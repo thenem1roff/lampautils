@@ -51,3 +51,16 @@ test('runtime Fix Size flag prevents duplicate registration',()=>{
 test('raw Github URLs are recognized',()=>{
   const f=fixture({local:[{url:'https://raw.githubusercontent.com/nb557/plugins/refs/heads/main/fix_size.js',status:1}]});f.open('all');f.confirm();assert.ok(!f.added.some(x=>x.url===size));
 });
+
+test('v1.0.1 replaces Podborki with Tweaks & Tricks',()=>{
+  const f=fixture();f.open('all');f.confirm();
+  assert.ok(f.added.some(x=>x.url==='https://andreyurl54.github.io/diesel5/tricks.js'));
+  assert.ok(!f.added.some(x=>x.url==='https://lampaplugins.github.io/store/p.js'));
+});
+test('existing Tweaks & Tricks is not duplicated and Podborki is not silently removed',()=>{
+  const f=fixture({local:[{url:'https://andreyurl54.github.io/diesel5/tricks.js',status:1},{url:'https://lampaplugins.github.io/store/p.js',status:1}]});
+  f.open('all');f.confirm();
+  assert.equal(f.added.length,6);
+  assert.ok(!f.added.some(x=>x.url.includes('/tricks.js')));
+  assert.ok(f.local.some(x=>x.url==='https://lampaplugins.github.io/store/p.js'));
+});
