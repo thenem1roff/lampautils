@@ -29,7 +29,7 @@ function fixture(db={},fields={}) {
     vm.runInContext(source,context);
     return {calls,checks,buttons,labels,results,errors,Parser,db,context,messages,
         stock:()=>stock,cleared:()=>cleared,advance:t=>now+=t,timeout:()=>timer(),
-        pick:i=>menu.onSelect(menu.items[i]),items:()=>Array.from(menu.items,x=>x.host),
+        menu:()=>menu,pick:i=>menu.onSelect(menu.items[i]),items:()=>Array.from(menu.items,x=>x.host),
         search:(p={search:'test'})=>Parser.get(p,x=>results.push(x),e=>errors.push(e))};
 }
 test('idle is silent, valid empty search is final',()=>{
@@ -61,10 +61,12 @@ test('manual persists and never falls back',()=>{
     const g=fixture(f.db);g.search();assert.equal(g.calls[0].url,'https://jr.maxvol.pro');
     g.calls[0].fail();assert.equal(g.calls.length,1);assert.equal(g.errors.length,1);
 });
-test('move up, down, first, persist and use new order',()=>{
-    const f=fixture();f.buttons.list();f.pick(1);f.pick(1);assert.equal(f.items()[0],'jacred.su');
-    f.pick(0);f.pick(1);assert.equal(f.items()[0],'jac.red');
-    f.pick(2);f.pick(3);const g=fixture(f.db);g.search();assert.equal(g.calls[0].url,'https://jr.maxvol.pro');
+test('move anywhere in two selections, cancel, preserve focus and order on reload',()=>{
+    const f=fixture();f.buttons.list();const list=f.items();
+    f.pick(7);f.menu().onBack();assert.deepEqual(f.items(),list);
+    f.pick(7);f.pick(0);assert.equal(f.items()[0],'lampa.app');assert.ok(f.menu().items[0].selected);
+    f.pick(0);f.pick(7);assert.deepEqual(f.items(),list);
+    f.pick(2);f.pick(0);const g=fixture(f.db);g.search();assert.equal(g.calls[0].url,'https://jr.maxvol.pro');
 });
 test('ping is sequential, separate stable sort puts failed hosts last, preserves manual',()=>{
     const f=fixture();f.buttons.mode();f.pick(1);f.pick(0);f.buttons.check();
@@ -91,4 +93,39 @@ test('ignores injected domains and repeated initialization',()=>{
     const f=fixture({lampautils_autoparser_v1:{order:['unknown','jac.red','jac.red']}});
     const get=f.Parser.get;vm.runInContext(source,f.context);assert.equal(f.Parser.get,get);
     f.buttons.list();assert.equal(f.items().length,8);assert.equal(f.items()[0],'jac.red');
+});
+
+test('diagnostic search only, zero seeders count, named audio and rate; never scan row 21',()=>{
+    const f=fixture();f.buttons.check();
+    assert.match(f.checks[0].url,/Klaus&year=2019/);
+    const rows=[{Seeders:0,Peers:0,info:{voices:['Dub']}},
+      {Seeders:'1',Peers:'0',ffprobe:[{codec_type:'audio',tags:{language:'rus',title:'MVO'}},
+        {codec_type:'video',bit_rate:'8400000'}]}];
+    while(rows.length<20)rows.push({});
+    rows.push(new Proxy({},{get(){throw Error('over limit')}}));
+    f.checks[0].done({Results:rows});f.checks[1].done(ok);f.checks[2].fail();
+    f.buttons.list();const items=f.menu().items;
+    assert.match(items[0].subtitle,/Озвучки 2\/20 · Раздают\/качают 2\/20 · Битрейт 1\/20/);
+    assert.match(items[1].subtitle,/Пустая выдача/);assert.match(items[2].subtitle,/Нет ответа/);
+    f.buttons.check();assert.equal(f.calls.length,0);
+});
+test('offline test leaves manual selection, cooldown and local data untouched',()=>{
+    const f=fixture(),storage=new Map(),l=f.context.window;
+    l.localStorage={getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)};
+    l.Lampa.Platform={get:()=> 'webos'};l.Lampa.Manifest={app_version:'3.5.3'};
+    f.buttons.mode();f.pick(1);f.pick(3);const before=JSON.stringify(f.db);
+    f.buttons.device();f.pick(0);
+    const rows=f.menu().items;assert.match(rows[0].subtitle,/Успешно/);
+    assert.match(rows[1].title,/webos/);assert.match(rows[1].subtitle,/3\.5\.3/);
+    assert.match(rows[2].subtitle,/Вручную/);assert.equal(rows[3].subtitle,'jacred.stream');
+    assert.match(rows[5].subtitle,/работают/);assert.equal(storage.size,0);
+    assert.equal(f.calls.length+f.checks.length,0);assert.equal(JSON.stringify(f.db),before);
+});
+test('diagnostics report inaccessible storage and changed search hook',()=>{
+    const f=fixture();f.Parser.get=()=>{};f.buttons.device();
+    assert.match(f.menu().items[2].subtitle,/изменён/);assert.match(f.menu().items[5].subtitle,/Нет доступа/);
+});
+test('manual selection from editor and subsequent reorder keep chosen host',()=>{
+    const f=fixture();f.buttons.list();f.pick(2);f.pick(8);f.pick(5);f.pick(0);
+    f.search();assert.equal(f.calls[0].url,'https://jr.maxvol.pro');
 });
