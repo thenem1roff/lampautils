@@ -1,4 +1,4 @@
-/* LampaUtils v1.0.2 — personal plugin installer, thenem1roff */
+/* LampaUtils v1.0.3 — personal plugin installer, thenem1roff */
 (function () {
     'use strict';
     if (!window.Lampa || window.lampautils_installer_ready) return;
@@ -6,13 +6,13 @@
     var L = window.Lampa;
     var COMPONENT = 'lampautils_installer';
     var CATALOG = [
-        {id:'parser', name:'Переключение парсера', author:'lampame', url:'https://lampame.github.io/main/pubtorr.js', aliases:['https://lampame.github.io/main/pubtorr/pubtorr.js'], required:true, info:'Каталог парсеров.'},
-        {id:'interface', name:'Интерфейс мод', author:'bywolf88', url:'https://bywolf88.github.io/lampa-plugins/interface_mod.js', alternatives:['https://lampaplugins.github.io/store/interface_mod.js'], required:true, info:'Темы и оформление. Используется именно версия bywolf88.'},
-        {id:'ts', name:'TorrServer Settings', author:'pavelpikta', url:'https://lampaplugins.github.io/store/pavelpikta/torrserver-settings.js', info:'Настройки TorrServer из Lampa.'},
-        {id:'tracks', name:'Tracks', author:'CUB', url:'https://cub.best/plugin/tracks', info:'Названия аудиодорожек и субтитров; возможны требования CUB.'},
-        {id:'size', name:'Fix Size', author:'nb557', url:'https://nb557.github.io/plugins/fix_size.js', info:'Фиксированный размер интерфейса; настройка размера отдельно.'},
-        {id:'tmdb', name:'TMDB Proxy', author:'CUB', url:'https://cub.best/plugin/tmdb-proxy', optional:true, info:'Только при проблемах с TMDB. Сначала попробуйте встроенный прокси.'},
-        {id:'tricks', name:'Tweaks & Tricks', author:'AndreyURL54', url:'http://skaztv.online/js/tricks.js', alternatives:['https://andreyurl54.github.io/diesel5/tricks.js'], info:'Стилизация плеера в стиле YouTube и другие настройки. Содержит Яндекс Метрику; не включайте народный TorrServer при использовании своего сервера.'}
+        {id:'parser', name:'Переключение парсера', author:'lampame', url:'https://lampame.github.io/main/pubtorr.js', aliases:['https://lampame.github.io/main/pubtorr/pubtorr.js'], required:true, info:'Если торренты не находятся, выберите другой источник поиска из списка.'},
+        {id:'interface', name:'Интерфейс мод', author:'bywolf88', url:'https://bywolf88.github.io/lampa-plugins/interface_mod.js', alternatives:['https://lampaplugins.github.io/store/interface_mod.js'], required:true, info:'Добавляет выбор тем и настройки оформления меню Lampa.'},
+        {id:'ts', name:'TorrServer Settings', author:'pavelpikta', url:'https://lampaplugins.github.io/store/pavelpikta/torrserver-settings.js', info:'Позволяет менять настройки TorrServer прямо в Lampa.'},
+        {id:'tracks', name:'Tracks', author:'CUB', url:'https://cub.best/plugin/tracks', info:'Показывает названия озвучек и субтитров в плеере. Может потребоваться CUB.'},
+        {id:'size', name:'Fix Size', author:'nb557', url:'https://nb557.github.io/plugins/fix_size.js', info:'Фиксирует масштаб меню и карточек. Размер задаётся отдельно.'},
+        {id:'tmdb', name:'TMDB Proxy', author:'CUB', url:'https://cub.best/plugin/tmdb-proxy', optional:true, info:'Загружает постеры и описания через прокси, если встроенный прокси не помог.'},
+        {id:'tricks', name:'Tweaks & Tricks', author:'AndreyURL54', url:'http://skaztv.online/js/tricks.js', alternatives:['https://andreyurl54.github.io/diesel5/tricks.js'], info:'Оформляет плеер в стиле YouTube. Содержит Яндекс Метрику.'}
     ];
     var started = false, busy = false, remote = [], remoteNote = '';
 
@@ -89,7 +89,8 @@
         returnTo(controller);
         if (!ids.length) { notify('LampaUtils: нет подходящих плагинов'); return; }
         var names = CATALOG.filter(function(p){return ids.indexOf(p.id)>=0;}).map(function(p){return p.name;});
-        L.Select.show({title:title,items:[{title:'Подтвердить ('+ids.length+')',subtitle:names.join(', '),ok:true},{title:'Отмена'}],onBack:function(){returnTo(controller);},onSelect:function(item){if(item.ok) apply(ids,controller);else returnTo(controller);}});
+        var warning = ids.indexOf('tricks') >= 0 ? '. Если у вас свой TorrServer, не включайте «Народный TorrServer».' : '';
+        L.Select.show({title:title,items:[{title:'Подтвердить ('+ids.length+')',subtitle:names.join(', ')+warning,ok:true},{title:'Отмена'}],onBack:function(){returnTo(controller);},onSelect:function(item){if(item.ok) apply(ids,controller);else returnTo(controller);}});
     }
     function showCatalog(controller) {
         var s = snapshot();
@@ -118,9 +119,9 @@
             if (L.Controller.enabled().name !== controller) return;
             if (mode === 'choose') { showCatalog(controller); return; }
             var s = snapshot();
-            var ids = CATALOG.filter(function(p){return (mode !== 'required' || p.required) && status(p,s).code === 'missing';}).map(function(p){return p.id;});
+            var ids = CATALOG.filter(function(p){return p.required && status(p,s).code === 'missing';}).map(function(p){return p.id;});
             if (remoteNote) notify(remoteNote);
-            confirm(ids,controller,mode==='required'?'Установить базовые плагины':'Установить все недостающие, включая TMDB Proxy');
+            confirm(ids,controller,'Установить базовые плагины');
         }
         var api = L.Account && L.Account.Api;
         if (!api || typeof api.plugins !== 'function') { finish([], 'CUB: проверка по локальному списку и кэшу'); return; }
@@ -136,9 +137,8 @@
         function button(key,name,description,mode){
             L.SettingsApi.addParam({component:COMPONENT,param:{name:COMPONENT+'_'+key,type:'button'},field:{name:name,description:description},onChange:function(){open(mode);}});
         }
-        button('choose','Выбрать плагины','Отметьте нужные расширения. Уже установленные не дублируются.','choose');
-        button('all','Установить все недостающие','Все семь из каталога, включая необязательный TMDB Proxy.','all');
         button('required','Установить базовые','Переключение парсера и Интерфейс мод bywolf88.','required');
+        button('choose','Выбрать плагины','Отметьте нужные расширения и нажмите «Установить выбранные».','choose');
     }
     window.lampautils_installer_ready = true;
     if(window.appready) init(); else L.Listener.follow('app',function(e){if(e.type==='ready')init();});
