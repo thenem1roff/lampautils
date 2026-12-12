@@ -52,15 +52,27 @@ test('raw Github URLs are recognized',()=>{
   const f=fixture({local:[{url:'https://raw.githubusercontent.com/nb557/plugins/refs/heads/main/fix_size.js',status:1}]});f.open('all');f.confirm();assert.ok(!f.added.some(x=>x.url===size));
 });
 
-test('v1.0.1 replaces Podborki with Tweaks & Tricks',()=>{
+test('v1.0.2 replaces Podborki with Tweaks & Tricks',()=>{
   const f=fixture();f.open('all');f.confirm();
-  assert.ok(f.added.some(x=>x.url==='https://andreyurl54.github.io/diesel5/tricks.js'));
+  assert.ok(f.added.some(x=>x.url==='http://skaztv.online/js/tricks.js'));
   assert.ok(!f.added.some(x=>x.url==='https://lampaplugins.github.io/store/p.js'));
 });
 test('existing Tweaks & Tricks is not duplicated and Podborki is not silently removed',()=>{
-  const f=fixture({local:[{url:'https://andreyurl54.github.io/diesel5/tricks.js',status:1},{url:'https://lampaplugins.github.io/store/p.js',status:1}]});
+  const f=fixture({local:[{url:'http://skaztv.online/js/tricks.js',status:1},{url:'https://lampaplugins.github.io/store/p.js',status:1}]});
   f.open('all');f.confirm();
   assert.equal(f.added.length,6);
   assert.ok(!f.added.some(x=>x.url.includes('/tricks.js')));
   assert.ok(f.local.some(x=>x.url==='https://lampaplugins.github.io/store/p.js'));
+});
+
+test('HTTPS Skaz URL is recognized as the installed plugin',()=>{
+  const f=fixture({local:[{url:'https://skaztv.online/js/tricks.js',status:1}]});
+  f.open('all');f.confirm();assert.equal(f.added.length,6);
+  assert.ok(!f.added.some(x=>x.url==='http://skaztv.online/js/tricks.js'));
+});
+test('old Tricks source is flagged as an alternative and not installed alongside',()=>{
+  const f=fixture({local:[{url:'https://andreyurl54.github.io/diesel5/tricks.js',status:1}]});
+  f.open('choose');const item=f.menu.items.find(x=>x.id==='tricks');
+  assert.match(item.subtitle,/Другая версия/);assert.equal(item.checkbox,false);
+  f.open('all');f.confirm();assert.equal(f.added.length,6);
 });
