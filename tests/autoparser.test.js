@@ -24,7 +24,7 @@ function fixture(db={},fields={}) {
         }},
         Reguest:class {timeout(){} clear(){} native(url,done,fail){checks.push({url,done,fail});}}
     };
-    const context=vm.createContext({window:{Lampa,appready:true},Date:{now:()=>now},
+    const context=vm.createContext({window:{Lampa,appready:true},Date:{now:()=>now,parse:Date.parse},
         setTimeout:fn=>timer=fn,clearTimeout:()=>timer=null});
     vm.runInContext(source,context);
     return {calls,checks,buttons,labels,results,errors,Parser,db,context,messages,
@@ -72,7 +72,7 @@ test('ping is sequential, separate stable sort puts failed hosts last, preserves
     const f=fixture();f.buttons.mode();f.pick(1);f.pick(0);f.buttons.check();
     for(let i=0;i<8;i++){
         assert.equal(f.checks.length,i+1);f.advance(i===2?10:50);
-        if(!i)f.timeout();else f.checks[i].done(ok);
+        if(!i)f.timeout();else f.checks[i].done({Results:[{}]});
     }
     f.buttons.list();assert.equal(f.items()[0],'jac.red');f.buttons.sort();
     assert.equal(f.items()[0],'jr.maxvol.pro');assert.equal(f.items()[1],'jacred.su');
@@ -95,19 +95,55 @@ test('ignores injected domains and repeated initialization',()=>{
     f.buttons.list();assert.equal(f.items().length,8);assert.equal(f.items()[0],'jac.red');
 });
 
-test('diagnostic search only, zero seeders count, named audio and rate; never scan row 21',()=>{
+test('short labels, zero counters, audio tags, and early stop',()=>{
     const f=fixture();f.buttons.check();
-    assert.match(f.checks[0].url,/Klaus&year=2019/);
-    const rows=[{Seeders:0,Peers:0,info:{voices:['Dub']}},
-      {Seeders:'1',Peers:'0',ffprobe:[{codec_type:'audio',tags:{language:'rus',title:'MVO'}},
-        {codec_type:'video',bit_rate:'8400000'}]}];
-    while(rows.length<20)rows.push({});
-    rows.push(new Proxy({},{get(){throw Error('over limit')}}));
-    f.checks[0].done({Results:rows});f.checks[1].done(ok);f.checks[2].fail();
-    f.buttons.list();const items=f.menu().items;
-    assert.match(items[0].subtitle,/Озвучки 2\/20 · Раздают\/качают 2\/20 · Битрейт 1\/20/);
-    assert.match(items[1].subtitle,/Пустая выдача/);assert.match(items[2].subtitle,/Нет ответа/);
+    const trap=new Proxy({},{get(){throw Error('over limit')}});
+    const rows=[{Seeders:0,Peers:0},{ffprobe:[{codec_type:'audio',tags:{language:'rus',title:'MVO'}}]},trap];
+    [rows,[{Seeders:'0',Peers:'1'}],[{info:{voices:['Dub']}}],Array(20).fill({}).concat([trap])]
+        .forEach((Results,i)=>f.checks[i].done({Results}));
+    f.checks[4].fail();f.buttons.list();const items=f.menu().items;
+    assert.match(items[0].subtitle,/Полная информация/);
+    assert.doesNotMatch(items[0].subtitle,/Битрейт|\d+\/\d+/);
+    assert.match(items[1].subtitle,/Озвучки не найдены/);
+    assert.match(items[2].subtitle,/Нет статистики раздачи/);
+    assert.match(items[3].subtitle,/Базовая информация/);
+    assert.match(items[4].subtitle,/Нет ответа/);
     f.buttons.check();assert.equal(f.calls.length,0);
+});
+test('one retry only on empty; first response defines latency even if retry fails',()=>{
+    const f=fixture();f.buttons.check();f.advance(42);f.checks[0].done(ok);
+    assert.match(f.checks[0].url,/year=2000/);assert.match(f.checks[1].url,/year=2005/);
+    f.advance(1000);f.checks[1].fail();f.checks[2].done(ok);f.checks[3].done(ok);
+    f.checks[4].done(ok);f.checks[5].done({Results:[{Seeders:1,Peers:0,info:{voices:['Dub']}}]});
+    f.checks[6].fail();
+    assert.equal(f.checks.length,8);
+    assert.equal(new Set([0,2,4,6].map(i=>f.checks[i].url.split('&Query=')[1])).size,1);
+    f.buttons.list();const items=f.menu().items;
+    assert.match(items[0].subtitle,/42 мс · Не определено/);
+    assert.match(items[1].subtitle,/Не определено/);
+    assert.match(items[2].subtitle,/Полная информация/);
+    assert.match(items[3].subtitle,/Нет ответа/);
+});
+test('rotating five films include Tenet and cancel stops retries',()=>{
+    const f=fixture(),years=[];
+    for(let i=0;i<5;i++){
+        f.buttons.check();const c=f.checks[i];years.push(c.url.match(/year=(\d+)/)[1]);
+        if(c.url.includes('year=2020'))assert.match(c.url,/Tenet/);
+        f.buttons.check();c.done(ok);
+    }
+    assert.deepEqual(years.sort(),['2000','2005','2010','2015','2020']);
+    assert.equal(f.checks.length,5);
+});
+test('public popular row only, ignores series, new releases and unrelated rows',()=>{
+    const f=fixture(),l=f.context.window.Lampa;f.advance(Date.now());
+    const movie={title:'Пример',original_title:'Sample',release_date:'2013-01-01',vote_count:10000};
+    const items=[{data:{title:'History',results:[{...movie,original_title:'Private'}]}},
+        {data:{title:'Popular',results:[{...movie,media_type:'tv',original_title:'TV'},
+        {...movie,release_date:'2099-01-01',original_title:'Future'},movie]}}];
+    l.Activity={active:()=>({component:'main',activity:{component:{items}}})};
+    l.Lang={translate:()=> 'Popular'};f.buttons.check();
+    assert.match(f.checks[0].url,/Sample&year=2013/);
+    f.checks[0].done(ok);assert.doesNotMatch(f.checks[1].url,/Sample/);
 });
 test('offline test leaves manual selection, cooldown and local data untouched',()=>{
     const f=fixture(),storage=new Map(),l=f.context.window;
@@ -152,7 +188,7 @@ test('diagnostic and ping begin at selected host, sort keeps explicit choice',()
     const f=fixture();f.buttons.list();f.pick(7);
     f.buttons.device();f.pick(0);assert.match(f.menu().items[0].subtitle,/lampa.app → jac.red/);
     f.buttons.check();assert.match(f.checks[0].url,/^https:\/\/lampa\.app\//);
-    for(let i=0;i<8;i++){f.advance(8-i);f.checks[i].done(ok);}
+    for(let i=0;i<8;i++){f.advance(8-i);f.checks[i].done({Results:[{}]});}
     f.buttons.sort();assert.equal(f.items()[7],'lampa.app');f.search();
     assert.equal(f.calls[0].url,'https://lampa.app');
 });
