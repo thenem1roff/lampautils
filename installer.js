@@ -1,4 +1,4 @@
-/* LampaUtils v1.0.1 — personal plugin installer, thenem1roff */
+/* LampaUtils v1.0.2 — personal plugin installer, thenem1roff */
 (function () {
     'use strict';
     if (!window.Lampa || window.lampautils_installer_ready) return;
@@ -12,7 +12,7 @@
         {id:'tracks', name:'Tracks', author:'CUB', url:'https://cub.best/plugin/tracks', info:'Названия аудиодорожек и субтитров; возможны требования CUB.'},
         {id:'size', name:'Fix Size', author:'nb557', url:'https://nb557.github.io/plugins/fix_size.js', info:'Фиксированный размер интерфейса; настройка размера отдельно.'},
         {id:'tmdb', name:'TMDB Proxy', author:'CUB', url:'https://cub.best/plugin/tmdb-proxy', optional:true, info:'Только при проблемах с TMDB. Сначала попробуйте встроенный прокси.'},
-        {id:'tricks', name:'Tweaks & Tricks', author:'AndreyURL54', url:'https://andreyurl54.github.io/diesel5/tricks.js', info:'Стилизация плеера в стиле YouTube и другие настройки. Содержит Яндекс Метрику; не включайте народный TorrServer при использовании своего сервера.'}
+        {id:'tricks', name:'Tweaks & Tricks', author:'AndreyURL54', url:'http://skaztv.online/js/tricks.js', alternatives:['https://andreyurl54.github.io/diesel5/tricks.js'], info:'Стилизация плеера в стиле YouTube и другие настройки. Содержит Яндекс Метрику; не включайте народный TorrServer при использовании своего сервера.'}
     ];
     var started = false, busy = false, remote = [], remoteNote = '';
 
