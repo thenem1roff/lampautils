@@ -1,4 +1,4 @@
-/* LampaUtils v1.0.4 — personal plugin installer, thenem1roff */
+/* LampaUtils v1.0.5 — personal plugin installer, thenem1roff */
 (function () {
     'use strict';
     if (!window.Lampa || window.lampautils_installer_ready) return;
@@ -6,7 +6,7 @@
     var L = window.Lampa;
     var COMPONENT = 'lampautils_installer';
     var CATALOG = [
-        {id:'parser', name:'Переключение парсера', author:'lampame', url:'https://lampame.github.io/main/pubtorr.js', aliases:['https://lampame.github.io/main/pubtorr/pubtorr.js'], required:true, info:'Добавляет каталог источников поиска торрентов. Если один источник не отвечает, можно выбрать другой из списка.'},
+        {id:'parser', name:'AutoParser', author:'thenem1roff', url:'https://thenem1roff.github.io/lampautils/autoparser.js', required:true, info:'При ошибке поиска автоматически переходит к следующему парсеру. Можно менять порядок, проверять пинг или выбрать один парсер вручную.'},
         {id:'interface', name:'Интерфейс мод', author:'bywolf88', url:'https://bywolf88.github.io/lampa-plugins/interface_mod.js', alternatives:['https://lampaplugins.github.io/store/interface_mod.js'], required:true, info:'Позволяет менять тему Lampa, настраивать кнопки в карточках и показывать сезоны и серии на постерах.'},
         {id:'ts', name:'TorrServer Settings', author:'pavelpikta', url:'https://lampaplugins.github.io/store/pavelpikta/torrserver-settings.js', info:'Позволяет менять настройки TorrServer прямо в Lampa. Например, можно задать размер кэша и сохранить изменения на сервере.'},
         {id:'tracks', name:'Tracks', author:'CUB', url:'https://cub.best/plugin/tracks', info:'Показывает названия аудиодорожек и субтитров в плеере. Помогает выбрать нужную озвучку и язык.'},
@@ -49,6 +49,7 @@
         if (own.some(active)) return {code:'active', label:'Уже установлен'};
         if (sync.some(active)) return {code:'active', label:'Установлен через CUB'};
         if (run.length || (p.id === 'size' && window.fix_size_plugin)) return {code:'active', label:'Уже загружен / в очереди'};
+        if (p.id === 'parser' && window.lampautils_autoparser && !own.length && !sync.length) return {code:'active',label:'Уже загружен'};
         if (p.alternatives && match(s.local.concat(s.synced,s.runtime),p.alternatives).length) return {code:'conflict', label:'Другая версия уже добавлена; сначала удалите её вручную'};
         if (sync.length) return {code:'sync_disabled', label:'Отключён в CUB; включается штатно'};
         if (own.length) return {code:'disabled', label:'Установлен, но отключён', entry:own[0]};
@@ -82,6 +83,13 @@
         });
         returnTo(controller);
         if (!result.length) { notify('LampaUtils: ничего не выбрано'); return; }
+        if (ids.indexOf('parser') >= 0) {
+            var s = snapshot();
+            var legacy = ['https://lampame.github.io/main/pubtorr.js','https://lampame.github.io/main/pubtorr/pubtorr.js'];
+            if (match(s.local.concat(s.synced),legacy).some(active) || match(s.runtime,legacy).length) {
+                result.push({title:'Старый переключатель остался в Lampa',subtitle:'Для теста отключите «Переключение парсера» в расширениях и перезапустите Lampa.',noenter:true});
+            }
+        }
         result.push({title:'Готово',subtitle:'При необходимости перезапустите Lampa',done:true});
         L.Select.show({title:'LampaUtils — результат',items:result,onBack:function(){returnTo(controller);},onSelect:function(){returnTo(controller);}});
     }
@@ -137,7 +145,7 @@
         function button(key,name,description,mode){
             L.SettingsApi.addParam({component:COMPONENT,param:{name:COMPONENT+'_'+key,type:'button'},field:{name:name,description:description},onChange:function(){open(mode);}});
         }
-        button('required','Установить базовые','Переключение парсера и Интерфейс мод bywolf88.','required');
+        button('required','Установить базовые','AutoParser и Интерфейс мод bywolf88.','required');
         button('choose','Выбрать плагины','Отметьте нужные расширения и нажмите «Установить выбранные».','choose');
     }
     window.lampautils_installer_ready = true;

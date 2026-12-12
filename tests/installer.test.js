@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const fs = require('node:fs');
 const src = fs.readFileSync(require('node:path').join(__dirname,'..','installer.js'),'utf8');
-const parser = 'https://lampame.github.io/main/pubtorr.js';
+const parser = 'https://thenem1roff.github.io/lampautils/autoparser.js';
 const iface = 'https://bywolf88.github.io/lampa-plugins/interface_mod.js';
 const size = 'https://nb557.github.io/plugins/fix_size.js';
 const tmdb = 'https://cub.best/plugin/tmdb-proxy';
@@ -39,7 +39,7 @@ test('selection defaults include six, leaves TMDB proxy unchecked',()=>{
   const f=fixture();f.open('choose');assert.equal(f.menu.items.filter(x=>x.checked).length,6);assert.equal(f.menu.items.find(x=>x.id==='tmdb').checked,false);f.select('install');f.confirm();assert.equal(f.added.length,6);assert.ok(!f.added.some(x=>x.url===tmdb));
 });
 test('existing Fix Size, parser alias, CUB mirror and conflicting interface are skipped',()=>{
-  const f=fixture({local:[{url:size,status:1},{url:'http://lampame.github.io/main/pubtorr/pubtorr.js?x=1',status:1},{url:'https://lampaplugins.github.io/store/interface_mod.js',status:1}],remote:[{url:'https://cub.black/plugin/tracks',status:1}]});selectAll(f);f.confirm();assert.equal(f.added.length,3);assert.ok(!f.added.some(x=>[parser,iface,size].includes(x.url)));
+  const f=fixture({local:[{url:size,status:1},{url:'https://raw.githubusercontent.com/thenem1roff/lampautils/main/autoparser.js?x=1',status:1},{url:'https://lampaplugins.github.io/store/interface_mod.js',status:1}],remote:[{url:'https://cub.black/plugin/tracks',status:1}]});selectAll(f);f.confirm();assert.equal(f.added.length,3);assert.ok(!f.added.some(x=>[parser,iface,size].includes(x.url)));
 });
 test('base set contains exactly the user specified plugins',()=>{
   const f=fixture();f.open('required');f.confirm();assert.deepEqual(f.added.map(x=>x.url),[parser,iface]);
@@ -83,4 +83,23 @@ test('old Tricks source is flagged as an alternative and not installed alongside
   f.open('choose');const item=f.menu.items.find(x=>x.id==='tricks');
   assert.match(item.subtitle,/Другая версия/);assert.equal(item.checkbox,false);
   selectAll(f);f.confirm();assert.equal(f.added.length,6);
+});
+
+test('upgrade offers only AutoParser with existing base plugins and preserves legacy settings',()=>{
+  for(const url of ['https://lampame.github.io/main/pubtorr.js','http://lampame.github.io/main/pubtorr/pubtorr.js?v=1']){
+    const legacy={url,status:1};
+    const f=fixture({local:[legacy,{url:iface,status:1}]});
+    f.open('required');assert.equal(f.menu.items[0].subtitle,'AutoParser');f.confirm();
+    assert.deepEqual(f.added.map(p=>p.url),[parser]);assert.equal(legacy.status,1);
+    assert.ok(f.menu.items.some(p=>p.subtitle?.includes('отключите')));
+  }
+});
+test('AutoParser is selected in catalog and not duplicated via CUB or runtime',()=>{
+  const f=fixture();f.open('choose');
+  assert.ok(f.menu.items.some(p=>p.title==='AutoParser' && p.checked));
+  const synced=fixture({remote:[{url:parser,status:1}]});
+  const loaded=fixture();loaded.window.lampautils_autoparser=true;
+  for(const g of [synced,loaded]){
+    g.open('required');g.confirm();assert.deepEqual(g.added.map(p=>p.url),[iface]);
+  }
 });
