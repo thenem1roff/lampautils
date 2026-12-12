@@ -62,7 +62,7 @@ test('manual persists and never falls back',()=>{
     g.calls[0].fail();assert.equal(g.calls.length,1);assert.equal(g.errors.length,1);
 });
 test('move anywhere in two selections, cancel, preserve focus and order on reload',()=>{
-    const f=fixture();f.buttons.list();const list=f.items();
+    const f=fixture();f.buttons.edit();const list=f.items();
     f.pick(7);f.menu().onBack();assert.deepEqual(f.items(),list);
     f.pick(7);f.pick(0);assert.equal(f.items()[0],'lampa.app');assert.ok(f.menu().items[0].selected);
     f.pick(0);f.pick(7);assert.deepEqual(f.items(),list);
@@ -77,7 +77,7 @@ test('ping is sequential, separate stable sort puts failed hosts last, preserves
     f.buttons.list();assert.equal(f.items()[0],'jac.red');f.buttons.sort();
     assert.equal(f.items()[0],'jr.maxvol.pro');assert.equal(f.items()[1],'jacred.su');
     assert.equal(f.items()[7],'jac.red');f.search();assert.equal(f.calls[0].url,'https://jac.red');
-    f.buttons.mode();f.pick(0);f.search();assert.equal(f.calls[1].url,'https://jr.maxvol.pro');
+    f.buttons.mode();f.pick(0);f.search();assert.equal(f.calls[1].url,'https://jac.red');
 });
 test('cancel diagnostic and ignore late response',()=>{
     const f=fixture();f.buttons.check();f.buttons.check();f.checks[0].done(ok);
@@ -125,7 +125,34 @@ test('diagnostics report inaccessible storage and changed search hook',()=>{
     const f=fixture();f.Parser.get=()=>{};f.buttons.device();
     assert.match(f.menu().items[2].subtitle,/изменён/);assert.match(f.menu().items[5].subtitle,/Нет доступа/);
 });
-test('manual selection from editor and subsequent reorder keep chosen host',()=>{
-    const f=fixture();f.buttons.list();f.pick(2);f.pick(8);f.pick(5);f.pick(0);
+test('manual selection from list and subsequent reorder keep chosen host',()=>{
+    const f=fixture();f.buttons.mode();f.pick(1);f.pick(0);
+    f.buttons.list();f.pick(2);f.buttons.edit();f.pick(5);f.pick(0);
     f.search();assert.equal(f.calls[0].url,'https://jr.maxvol.pro');
+    f.calls[0].fail();assert.equal(f.calls.length,1);assert.equal(f.errors.length,1);
+});
+test('OK picks a starting point without moving it, wraps and tries each host once',()=>{
+    const f=fixture();f.buttons.list();const list=f.items();f.pick(6);
+    const g=fixture(f.db);g.buttons.list();assert.deepEqual(g.items(),list);
+    assert.ok(g.menu().items[6].selected);assert.match(g.menu().items[6].title,/Активный/);
+    g.search();for(let i=0;i<8;i++)g.calls[i].fail();
+    assert.deepEqual(g.calls.map(c=>c.url),list.slice(6).concat(list.slice(0,6)).map(h=>'https://'+h));
+    assert.equal(g.errors.length,1);
+});
+test('editor follows sort, does not change active host, next follows edited order',()=>{
+    const f=fixture(), keys=Object.keys(f.buttons);
+    assert.equal(keys[keys.indexOf('sort')+1],'edit');
+    f.buttons.list();f.pick(1);f.buttons.edit();f.pick(7);assert.equal(f.menu().items.length,8);
+    f.pick(2);f.search();f.calls[0].fail();f.calls[1].done(ok);
+    assert.deepEqual(f.calls.map(c=>c.url),['https://jacred.su','https://lampa.app']);
+    f.buttons.list();assert.ok(f.menu().items[2].selected);
+    f.pick(1);f.search();assert.equal(f.calls[2].url,'https://jacred.su');
+});
+test('diagnostic and ping begin at selected host, sort keeps explicit choice',()=>{
+    const f=fixture();f.buttons.list();f.pick(7);
+    f.buttons.device();f.pick(0);assert.match(f.menu().items[0].subtitle,/lampa.app → jac.red/);
+    f.buttons.check();assert.match(f.checks[0].url,/^https:\/\/lampa\.app\//);
+    for(let i=0;i<8;i++){f.advance(8-i);f.checks[i].done(ok);}
+    f.buttons.sort();assert.equal(f.items()[7],'lampa.app');f.search();
+    assert.equal(f.calls[0].url,'https://lampa.app');
 });

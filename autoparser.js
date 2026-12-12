@@ -1,4 +1,4 @@
-/* AutoParser 1.1.0 | thenem1roff/lampautils */
+/* AutoParser 1.2.0 | thenem1roff/lampautils */
 (function () {
     'use strict';
     var L = window.Lampa;
@@ -6,7 +6,7 @@
     var catalog = ['jac.red', 'jacred.su', 'jr.maxvol.pro', 'jacred.stream',
         'ru.jacred.stream', 'jac.black', 'ru.jac.black', 'lampa.app'];
     var key = 'lampautils_autoparser_v1';
-    var order, manual, mode, enabled, current, running, redraw, started;
+    var order, active, manual, mode, enabled, current, running, redraw, started;
     var failures = {}, samples = {}, generation = 0, sampledAt = 0;
     var searchHook, compatible, metadata = {};
     var cooldown = 600000;
@@ -16,7 +16,7 @@
     }
     function notify(s) { L.Noty.show('AutoParser · ' + s); }
     function save() {
-        L.Storage.set(key, {order:order.slice(), manual:manual, mode:mode, enabled:enabled});
+        L.Storage.set(key, {order:order.slice(), active:active, manual:manual, mode:mode, enabled:enabled});
     }
     function load() {
         var cfg = L.Storage.get(key, '{}') || {};
@@ -28,6 +28,7 @@
             .replace(/^https?:\/\//,'').replace(/\/+$/,'');
         manual = order.indexOf(cfg.manual) >= 0 ? cfg.manual : order.indexOf(host) >= 0 ? host : order[0];
         mode = cfg.mode === 'manual' ? 'manual' : 'order';
+        active = order.indexOf(cfg.active) >= 0 ? cfg.active : mode === 'manual' ? manual : null;
         // Never silently replace a private server, personal key or multi-source setup.
         enabled = typeof cfg.enabled === 'boolean' ? cfg.enabled :
             (!host || host === order[0]) && !L.Storage.field('jackett_key') &&
@@ -36,11 +37,16 @@
     function jackettMode() {
         return L.Storage.field('parser_use') && L.Storage.field('parser_torrent_type') === 'jackett';
     }
+    function sequence() {
+        var i = order.indexOf(active);
+        return i > 0 ? order.slice(i).concat(order.slice(0,i)) : order.slice();
+    }
     function candidates() {
         if (mode === 'manual') return [manual];
         var now = Date.now();
-        var ready = order.filter(function (h) { return !(failures[h] > now); });
-        return ready.length ? ready : order.slice();
+        var list = sequence();
+        var ready = list.filter(function (h) { return !(failures[h] > now); });
+        return ready.length ? ready : list;
     }
     // Real searches and the offline self-test use the same sequential dispatcher.
     function dispatch(list, request, valid, failed, success, error) {
@@ -128,7 +134,7 @@
     // Only a user action starts probes. A valid empty Results array is enough.
     function diagnose() {
         if (running) return;
-        var queue = order.slice(), done = 0, net = new L.Reguest(), timer;
+        var queue = sequence(), done = 0, net = new L.Reguest(), timer;
         var job = {stop:function () {
             if (running !== job) return;
             running = null;
@@ -187,23 +193,35 @@
         });
         save();
         redraw();
-        showList(order[0]);
+        showList();
     }
     function back() { L.Controller.toggle('settings_component'); }
-    function showList(focus) {
+    function activate(h) {
+        active = manual = h;
+        enabled = true;
+        delete failures[h];
+        save();
+        redraw();
+        back();
+        notify('Активный парсер · ' + h);
+    }
+    function showList(edit,focus) {
         var top = candidates()[0];
         L.Select.show({
-            title:'Парсеры · ОК — переместить',
+            title:edit ? 'Изменить порядок · Выберите парсер' : 'Парсеры · ОК — сделать активным',
             items:order.map(function (h,i) {
                 var details = [ping(h)];
                 if (metadata[h]) details.push(metadata[h]);
-                var badge = h === top ? (mode === 'manual' ? ' · Выбран' : ' · Первый для поиска') : '';
+                var badge = h === top ? ' · Активный' : '';
                 if (mode === 'order' && failures[h] > Date.now() && h !== top) badge = ' · Пауза';
                 return {title:(i+1) + '. ' + h + badge, subtitle:details.join(' · '),
                     host:h, selected:h === (focus || top)};
             }),
             onBack:back,
-            onSelect:function (item) { move(item.host); }
+            onSelect:function (item) {
+                if (edit) move(item.host);
+                else activate(item.host);
+            }
         });
     }
     function move(h) {
@@ -213,25 +231,18 @@
                 (i < from ? 'Перед ' : 'После ') + other;
             return {title:(i+1) + '. ' + hint, to:i, selected:i === from};
         });
-        items.push({title:'Выбрать вручную',subtitle:'Искать только через ' + h,manual:true});
         L.Select.show({
             title:h + ' · ОК — поставить сюда',
             items:items,
-            onBack:function () { showList(h); },
+            onBack:function () { showList(true,h); },
             onSelect:function (item) {
-                if (item.manual) {
-                    manual = h;
-                    mode = 'manual';
-                    enabled = true;
-                    delete failures[h];
-                } else if (item.to !== from) {
+                if (item.to !== from) {
                     order.splice(from,1);
                     order.splice(item.to,0,h);
-                    delete failures[h];
-                } else return showList(h);
-                save();
-                redraw();
-                showList(h);
+                    save();
+                    redraw();
+                }
+                showList(true,h);
             }
         });
     }
@@ -249,7 +260,7 @@
         } catch (e) { return 'Нет доступа к локальному хранилищу'; }
     }
     function testSwitch() {
-        var list = order.slice(0,2), seen = [], passed = false;
+        var list = sequence().slice(0,2), seen = [], passed = false;
         dispatch(list,function (h,done,fail) {
             seen.push(h);
             if (h === list[0]) fail();
@@ -269,7 +280,7 @@
             'Запустите «Проверить доступность и пинг»';
         var rows = [
             {title:'Тест переключения',subtitle:result || 'Имитация ошибки первого парсера без сети и изменения настроек.',test:true},
-            {title:'Платформа · ' + safe(platform),subtitle:'Lampa ' + safe(L.Manifest && L.Manifest.app_version) + ' · AutoParser 1.1.0'},
+            {title:'Платформа · ' + safe(platform),subtitle:'Lampa ' + safe(L.Manifest && L.Manifest.app_version) + ' · AutoParser 1.2.0'},
             {title:'Подключение к поиску',subtitle:!compatible ? 'Нет совместимого API Jackett' :
                 !linked ? 'Обработчик поиска изменён' : !enabled ? 'AutoParser выключен' :
                 !jackettMode() ? 'Включите парсер и выберите Jackett' : 'Подключено · ' + (mode === 'order' ? 'По порядку' : 'Вручную')},
@@ -298,12 +309,8 @@
                     L.Select.show({title:'Выберите парсер',items:order.map(function (h) {
                         return {title:h,subtitle:ping(h),selected:h === manual};
                     }),onBack:chooseMode,onSelect:function (choice) {
-                        manual = choice.title;
                         mode = 'manual';
-                        enabled = true;
-                        save();
-                        redraw();
-                        back();
+                        activate(choice.title);
                     }});
                 } else {
                     mode = 'order';
@@ -330,7 +337,7 @@
             icon:'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h17l-4-4m4 4-4 4M21 17H4l4 4m-4-4 4-4"/></svg>'});
         function deviceButton() {
             button('device','Диагностика устройства',function () {
-                return 'AutoParser 1.1.0 · Версия Lampa, подключение, хранилище и тест переключения.';
+                return 'AutoParser 1.2.0 · Версия Lampa, подключение, хранилище и тест переключения.';
             },function () { device(); });
         }
         if (!compatible) return deviceButton();
@@ -349,7 +356,7 @@
                 'По порядку · Начинать с ' + candidates()[0] + ', при ошибке перейти к следующему.';
         },chooseMode);
         button('list','Список парсеров',function () {
-            return 'ОК — выбрать парсер, затем выберите новое место и нажмите ОК. Назад — отменить.';
+            return 'ОК — сделать парсер активным. Режим поиска и порядок списка сохранятся.';
         },function () { showList(); });
         button('check','Проверить доступность и пинг',function () {
             var n = Object.keys(samples).length;
@@ -364,6 +371,9 @@
         button('sort','Отсортировать по пингу',function () {
             return 'Быстрые парсеры окажутся сверху, недоступные — в конце. Порядок сохранится.';
         },sort);
+        button('edit','Изменить порядок вручную',function () {
+            return 'Выберите парсер, затем новое место. ОК — переместить, Назад — отменить.';
+        },function () { showList(true); });
         deviceButton();
     }
     function init() {
