@@ -1,4 +1,4 @@
-/* LampaUtils v1.0.3 — personal plugin installer, thenem1roff */
+/* LampaUtils v1.0.4 — personal plugin installer, thenem1roff */
 (function () {
     'use strict';
     if (!window.Lampa || window.lampautils_installer_ready) return;
@@ -6,13 +6,13 @@
     var L = window.Lampa;
     var COMPONENT = 'lampautils_installer';
     var CATALOG = [
-        {id:'parser', name:'Переключение парсера', author:'lampame', url:'https://lampame.github.io/main/pubtorr.js', aliases:['https://lampame.github.io/main/pubtorr/pubtorr.js'], required:true, info:'Если торренты не находятся, выберите другой источник поиска из списка.'},
-        {id:'interface', name:'Интерфейс мод', author:'bywolf88', url:'https://bywolf88.github.io/lampa-plugins/interface_mod.js', alternatives:['https://lampaplugins.github.io/store/interface_mod.js'], required:true, info:'Добавляет выбор тем и настройки оформления меню Lampa.'},
-        {id:'ts', name:'TorrServer Settings', author:'pavelpikta', url:'https://lampaplugins.github.io/store/pavelpikta/torrserver-settings.js', info:'Позволяет менять настройки TorrServer прямо в Lampa.'},
-        {id:'tracks', name:'Tracks', author:'CUB', url:'https://cub.best/plugin/tracks', info:'Показывает названия озвучек и субтитров в плеере. Может потребоваться CUB.'},
-        {id:'size', name:'Fix Size', author:'nb557', url:'https://nb557.github.io/plugins/fix_size.js', info:'Фиксирует масштаб меню и карточек. Размер задаётся отдельно.'},
-        {id:'tmdb', name:'TMDB Proxy', author:'CUB', url:'https://cub.best/plugin/tmdb-proxy', optional:true, info:'Загружает постеры и описания через прокси, если встроенный прокси не помог.'},
-        {id:'tricks', name:'Tweaks & Tricks', author:'AndreyURL54', url:'http://skaztv.online/js/tricks.js', alternatives:['https://andreyurl54.github.io/diesel5/tricks.js'], info:'Оформляет плеер в стиле YouTube. Содержит Яндекс Метрику.'}
+        {id:'parser', name:'Переключение парсера', author:'lampame', url:'https://lampame.github.io/main/pubtorr.js', aliases:['https://lampame.github.io/main/pubtorr/pubtorr.js'], required:true, info:'Добавляет каталог источников поиска торрентов. Если один источник не отвечает, можно выбрать другой из списка.'},
+        {id:'interface', name:'Интерфейс мод', author:'bywolf88', url:'https://bywolf88.github.io/lampa-plugins/interface_mod.js', alternatives:['https://lampaplugins.github.io/store/interface_mod.js'], required:true, info:'Позволяет менять тему Lampa, настраивать кнопки в карточках и показывать сезоны и серии на постерах.'},
+        {id:'ts', name:'TorrServer Settings', author:'pavelpikta', url:'https://lampaplugins.github.io/store/pavelpikta/torrserver-settings.js', info:'Позволяет менять настройки TorrServer прямо в Lampa. Например, можно задать размер кэша и сохранить изменения на сервере.'},
+        {id:'tracks', name:'Tracks', author:'CUB', url:'https://cub.best/plugin/tracks', info:'Показывает названия аудиодорожек и субтитров в плеере. Помогает выбрать нужную озвучку и язык.'},
+        {id:'size', name:'Fix Size', author:'nb557', url:'https://nb557.github.io/plugins/fix_size.js', info:'Позволяет задать размер текста, меню и карточек. Сохраняет выбранный масштаб при изменении размера окна.'},
+        {id:'tmdb', name:'TMDB Proxy', author:'CUB', url:'https://cub.best/plugin/tmdb-proxy', optional:true, info:'Помогает, если не загружаются постеры и описания фильмов. Направляет запросы к TMDB через прокси.'},
+        {id:'tricks', name:'Tweaks & Tricks (Приятные мелочи)', author:'AndreyURL54', url:'http://skaztv.online/js/tricks.js', alternatives:['https://andreyurl54.github.io/diesel5/tricks.js'], info:'Дополнительные настройки Lampa. Позволяет менять оформление интерфейса и плеера, скрывать лишние элементы и добавлять полезные функции.'}
     ];
     var started = false, busy = false, remote = [], remoteNote = '';
 
@@ -89,7 +89,7 @@
         returnTo(controller);
         if (!ids.length) { notify('LampaUtils: нет подходящих плагинов'); return; }
         var names = CATALOG.filter(function(p){return ids.indexOf(p.id)>=0;}).map(function(p){return p.name;});
-        var warning = ids.indexOf('tricks') >= 0 ? '. Если у вас свой TorrServer, не включайте «Народный TorrServer».' : '';
+        var warning = ids.indexOf('tricks') >= 0 ? '. Tweaks & Tricks содержит Яндекс Метрику. Если у вас свой TorrServer, не включайте «Народный TorrServer».' : '';
         L.Select.show({title:title,items:[{title:'Подтвердить ('+ids.length+')',subtitle:names.join(', ')+warning,ok:true},{title:'Отмена'}],onBack:function(){returnTo(controller);},onSelect:function(item){if(item.ok) apply(ids,controller);else returnTo(controller);}});
     }
     function showCatalog(controller) {
