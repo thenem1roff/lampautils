@@ -1,4 +1,4 @@
-/* Lampa Glass 0.7.3 | thenem1roff | standalone, ES5 */
+/* Lampa Glass 0.7.4 | thenem1roff | standalone, ES5 */
 (function (L, win, doc) {
     'use strict';
     if (!L || !L.Listener || win.lampaGlassLoaded) return;
@@ -665,6 +665,31 @@
         }, 160);
     });
     // Proxy actions retain Lampa's own parser, trailer and long-press handlers.
+    // Both built-in sources check these flags when dispatching requests.
+    // The reaction controls check them again when the detail view is built.
+    function bindSimpleDetails() {
+        var api = L.Api, config = win.lampa_settings;
+        if (!api || typeof api.full !== 'function' || !config || !config.disable_features) return;
+        var original = api.full;
+        function scoped(fn, context, args) {
+            var previous = config.disable_features;
+            var flags = Object.create(previous);
+            flags.reactions = flags.discuss = flags.metadata = true;
+            try {
+                config.disable_features = flags;
+                return fn.apply(context, args);
+            } finally {
+                config.disable_features = previous;
+            }
+        }
+        api.full = function (params, complete) {
+            if (!params || (params.source && params.source !== 'tmdb' && params.source !== 'cub') ||
+                typeof complete !== 'function' || !enabled('glass_simple_details')) return original.apply(this, arguments);
+            var args = Array.prototype.slice.call(arguments);
+            args[1] = function () { return scoped(complete, this, arguments); };
+            return scoped(original, this, args);
+        };
+    }
     L.Listener.follow('full', function (e) {
         if (e.type !== 'complite' || !e.body || !win.$) return;
         var root = win.$(e.body), bar = root.find('.full-start-new__buttons').first();
@@ -980,9 +1005,10 @@
                 field:{name:name,description:hint || ''},onChange:change});
         }
         function restart() { win.setTimeout(function () { win.location.reload(); },150); }
-        option('glass_theme','Оформление Lampa Glass',null,true,restart,'Перезапускает Lampa. Две следующие функции работают и со стандартной темой.');
+        option('glass_theme','Оформление Lampa Glass',null,true,restart,'Перезапускает Lampa. Три следующие функции работают и со стандартной темой.');
         option('glass_reload','Кнопка перезагрузки',null,true,restart);
         option('glass_actions','Кнопки просмотра в карточке фильма',null,true,restart);
+        option('glass_simple_details','Упрощённая карточка фильма',null,false,null,'Пропускать загрузку реакций, комментариев, метаданных CUB и настроений. Действует при следующем открытии фильма или сериала в TMDB и CUB.');
         option('glass_scale','Масштаб интерфейса',scales,'auto',updateScale,'Проценты отсчитываются от автоматического размера.');
         option(quality,'Качество постеров и фона',{low:'Низкое',medium:'Среднее',high:'Высокое',original:'Оригинал'},'medium',changeQuality,'При смене качества Lampa очистит кэш постеров и фонов Glass и перезапустится.');
         option('glass_large_titles','Крупные названия на главной',null,false,flags,'Увеличивает текст на карточках примерно на 30%. Размер логотипов сохраняется.');
@@ -1012,6 +1038,7 @@
         }
         header();
         settings();
+        bindSimpleDetails();
         bindTracks();
         if (!theme) return;
         bindCards();
