@@ -1,4 +1,4 @@
-/* Lampa Glass 0.8.2 | thenem1roff | standalone, ES5 */
+/* Lampa Glass 0.8.3 | thenem1roff | standalone, ES5 */
 (function (L, win, doc) {
     'use strict';
     if (!L || !L.Listener || win.lampaGlassLoaded) return;
@@ -1246,7 +1246,7 @@
     function bindMkv() {
         if (!win.electronAPI || !win.TextDecoder || !win.fetch || !win.AbortController ||
             !L.PlayerVideo || !L.PlayerVideo.listener || !L.Player || !L.Player.listener) return;
-        var state, decoder = new win.TextDecoder('utf-8');
+        var state, badge, decoder = new win.TextDecoder('utf-8');
         function number(b, p, n) {
             var v = 0;
             while (n--) v = v * 256 + b[p++];
@@ -1280,7 +1280,7 @@
         function read(s, offset, length) {
             var abort = new win.AbortController(), timer = setTimeout(function () { abort.abort(); },6000);
             s.abort = abort;
-            return win.fetch(s.url,{headers:{Range:'bytes='+offset+'-'+(offset+length-1)},signal:abort.signal})
+            return win.fetch(s.url+'&glass_subs=1',{cache:'no-store',headers:{Range:'bytes='+offset+'-'+(offset+length-1)},signal:abort.signal})
                 .then(function (r) {
                     if (r.status !== 206 || Number(r.headers.get('content-length')) > length) {
                         abort.abort();
@@ -1345,6 +1345,7 @@
             }).then(function () { s.busy = false; },function () { s.busy = false; });
         }
         function reset() {
+            if (badge) { badge.remove(); badge = null; }
             if (!state) return;
             if (state.abort) state.abort.abort();
             if (state.node) state.node.remove();
@@ -1352,16 +1353,26 @@
         }
         function tick(e) {
             var video = L.PlayerVideo.video(), url = video && (video.currentSrc || video.src);
-            if (!url || !/\/stream\/[^?]+\.mkv\?/i.test(url) || video.customSubs && video.customSubs.length ||
-                !video.textTracks || !video.textTracks.length) return reset();
+            var data = L.Player.playdata && L.Player.playdata();
+            if ((!url || !/\/stream\//i.test(url)) && data && data.torrent_hash) url = data.url;
+            if (!url || !/\/stream\/[^?]*\?/i.test(url) || video && video.customSubs && video.customSubs.length ||
+                !video || !video.textTracks || !video.textTracks.length) return reset();
             var slot = -1, tracks = video.textTracks;
-            for (var i=0;i<tracks.length;i++) if (tracks[i].mode === 'showing') { slot=i; break; }
-            if (slot < 0 || tracks[slot].activeCues && tracks[slot].activeCues.length) return reset();
+            for (var i=0;i<tracks.length;i++) if (tracks[i].mode === 'showing' || tracks[i].selected) { slot=i; break; }
+            if (slot < 0) return reset();
             if (!state || state.url !== url || state.track !== tracks[slot]) {
                 reset();
-                state = {url:url,track:tracks[slot],rows:[],scale:1};
-                index(state,slot).catch(function () {});
+                var current = state = {url:url,track:tracks[slot],rows:[],scale:1,status:'…'};
+                index(current,slot).then(function () {
+                    current.status = current.rows.length ? 'MKV · '+current.rows.length : 'нет индекса';
+                },function () { current.status = 'нет доступа'; });
             }
+            if (!badge) {
+                var info = doc.querySelector('.player:not(.iptv) .player-info__values');
+                if (info) badge = add(info,'lg-cache lg-sub-info');
+            }
+            var label = 'CC '+(slot+1)+' · '+state.status;
+            if (badge && badge.textContent !== label) badge.textContent = label;
             var s = state, now = (e.current - (Number(L.Storage.get('player_subs_shift_time','0')) || 0))*1000;
             var text = '', next;
             for (i=0;i<s.rows.length;i++) {
@@ -1372,9 +1383,16 @@
                     row.time >= now-8000 && (!next || row.time <= now)) next = row;
             }
             if (next && !s.busy) load(s,next);
+            var active = s.track.activeCues;
+            if (active && active.length && active[0].text) {
+                text = String(active[0].text).replace(/<[^>]*>/g,'');
+                if (s.track.mode === 'showing' && s.track.selected) s.track.mode = 'hidden';
+                s.status = 'TextTrack';
+            }
             if (!s.node && text) {
                 var box = doc.querySelector('.player:not(.iptv) .player-video__subtitles');
                 if (!box) return;
+                box.classList.remove('hide');
                 s.node = doc.createElement('span');
                 s.node.className = 'player-video__subtitles-text lg-mkv-sub';
                 s.node.style.whiteSpace = 'pre-line';
