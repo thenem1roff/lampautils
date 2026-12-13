@@ -1,4 +1,4 @@
-/* Lampa Glass 0.8.3 | thenem1roff | standalone, ES5 */
+/* Lampa Glass 0.8.4 | thenem1roff | standalone, ES5 */
 (function (L, win, doc) {
     'use strict';
     if (!L || !L.Listener || win.lampaGlassLoaded) return;
@@ -1243,10 +1243,11 @@
     // Only explicit choices in the built-in player menu become preferences.
     // Electron may list Matroska SubRip tracks without delivering TextTrack cues.
     // Read only indexed UTF-8 blocks from the current TorrServer stream.
+    var mkvChoice = function () {};
     function bindMkv() {
-        if (!win.electronAPI || !win.TextDecoder || !win.fetch || !win.AbortController ||
+        if (!(win.electronAPI || /Electron|Windows NT/i.test(win.navigator.userAgent)) || !win.TextDecoder || !win.fetch || !win.AbortController ||
             !L.PlayerVideo || !L.PlayerVideo.listener || !L.Player || !L.Player.listener) return;
-        var state, badge, decoder = new win.TextDecoder('utf-8');
+        var state, badge, source, choice, timerId, decoder = new win.TextDecoder('utf-8');
         function number(b, p, n) {
             var v = 0;
             while (n--) v = v * 256 + b[p++];
@@ -1352,24 +1353,33 @@
             state = null;
         }
         function tick(e) {
-            var video = L.PlayerVideo.video(), url = video && (video.currentSrc || video.src);
-            var data = L.Player.playdata && L.Player.playdata();
+            var video = doc.querySelector('.player:not(.iptv) video') || L.PlayerVideo.video();
+            var url = video && (video.currentSrc || video.src), data = source || (L.Player.playdata && L.Player.playdata());
+            if (!video) return reset();
             if ((!url || !/\/stream\//i.test(url)) && data && data.torrent_hash) url = data.url;
-            if (!url || !/\/stream\/[^?]*\?/i.test(url) || video && video.customSubs && video.customSubs.length ||
-                !video || !video.textTracks || !video.textTracks.length) return reset();
-            var slot = -1, tracks = video.textTracks;
+            var slot = -1, tracks = video.textTracks || [];
             for (var i=0;i<tracks.length;i++) if (tracks[i].mode === 'showing' || tracks[i].selected) { slot=i; break; }
+            if (choice) slot = choice.slot;
             if (slot < 0) return reset();
-            if (!state || state.url !== url || state.track !== tracks[slot]) {
+            if ((!url || !/\/stream\/[^?]*\?/i.test(url)) && choice && data && L.Torserver && L.Torserver.url) {
+                var file = /[?&]index=(\d+)/.exec(String(data.url || ''));
+                var id = file ? Number(file[1]) : data.id;
+                if (typeof id === 'number' && id >= 0 && data.torrent_hash)
+                    url = L.Torserver.url()+'/stream/video.mkv?link='+encodeURIComponent(data.torrent_hash)+'&index='+id+'&play';
+            }
+            if (!url || !/\/stream\/[^?]*\?/i.test(url)) return reset();
+            if (!choice && video.customSubs && video.customSubs.length) return reset();
+            var track = choice ? choice.track : tracks[slot];
+            if (!state || state.url !== url || state.track !== track) {
                 reset();
-                var current = state = {url:url,track:tracks[slot],rows:[],scale:1,status:'…'};
+                var current = state = {url:url,track:track,rows:[],scale:1,status:'…'};
                 index(current,slot).then(function () {
                     current.status = current.rows.length ? 'MKV · '+current.rows.length : 'нет индекса';
                 },function () { current.status = 'нет доступа'; });
             }
-            if (!badge) {
+            if (!badge || !badge.parentNode) {
                 var info = doc.querySelector('.player:not(.iptv) .player-info__values');
-                if (info) badge = add(info,'lg-cache lg-sub-info');
+                if (info) badge = add(info,'lg-sub-info');
             }
             var label = 'CC '+(slot+1)+' · '+state.status;
             if (badge && badge.textContent !== label) badge.textContent = label;
@@ -1383,10 +1393,12 @@
                     row.time >= now-8000 && (!next || row.time <= now)) next = row;
             }
             if (next && !s.busy) load(s,next);
+            var nativeText = doc.querySelector('.player .player-video__subtitles-text:not(.lg-mkv-sub)');
+            if (nativeText && nativeText.textContent.trim() && nativeText.offsetHeight) text = '';
             var active = s.track.activeCues;
             if (active && active.length && active[0].text) {
                 text = String(active[0].text).replace(/<[^>]*>/g,'');
-                if (s.track.mode === 'showing' && s.track.selected) s.track.mode = 'hidden';
+                if (s.track === tracks[slot] && s.track.mode === 'showing' && s.track.selected) s.track.mode = 'hidden';
                 s.status = 'TextTrack';
             }
             if (!s.node && text) {
@@ -1399,12 +1411,36 @@
                 s.node.style.pointerEvents = 'none';
                 box.appendChild(s.node);
             }
-            if (s.node && s.node.textContent !== text) s.node.textContent = text;
+            if (s.node && s.node.textContent !== text) {
+                s.node.textContent = text;
+                if (text) s.node.parentNode.classList.remove('hide');
+            }
         }
         L.PlayerVideo.listener.follow('timeupdate',tick);
-        L.Player.listener.follow('start',reset);
-        L.Player.listener.follow('destroy',reset);
-        if (L.PlayerPanel && L.PlayerPanel.listener) L.PlayerPanel.listener.follow('subsview',reset);
+        function stop() {
+            clearInterval(timerId);
+            source = choice = null;
+            reset();
+        }
+        mkvChoice = function (track, slot) {
+            clearInterval(timerId);
+            reset();
+            choice = null;
+            if (!source || !track || slot < 0 || track.url && !track.language) return;
+            choice = {track:track,slot:slot};
+            timerId = setInterval(function () {
+                var video = doc.querySelector('.player:not(.iptv) video');
+                if (video && !video.seeking && video.currentTime) tick({current:video.currentTime});
+            },300);
+        };
+        L.Player.listener.follow('start',function (data) {
+            stop();
+            if (data && data.torrent_hash && !data.iptv) source = data;
+        });
+        L.Player.listener.follow('destroy',stop);
+        if (L.PlayerPanel && L.PlayerPanel.listener) L.PlayerPanel.listener.follow('subsview',function (e) {
+            if (!e.status) mkvChoice(null,-1);
+        });
     }
 
     function bindTracks() {
@@ -1459,10 +1495,11 @@
             if (kind === 'subs') available(menu.items).forEach(function (row, index) {
                 if (row.index == null) try { row.index = index; } catch (ignore) {}
             });
-            if (!state || !kind) return;
+            if (!kind || (!state && kind !== 'subs')) return;
             var original = menu.onSelect;
             menu.onSelect = function (picked) {
-                try { remember(state,kind,picked,menu.items); } catch (ignore) {}
+                if (kind === 'subs') mkvChoice(picked,available(menu.items).indexOf(picked));
+                try { if (state) remember(state,kind,picked,menu.items); } catch (ignore) {}
                 return original.apply(this,arguments);
             };
         });
@@ -1501,6 +1538,7 @@
                         });
                         if (pick) { pick.mode = 'showing'; pick.selected = true; }
                         if (rows[0].index === -1) rows[0].selected = !pick;
+                        mkvChoice(pick,list.indexOf(pick));
                         L.PlayerPanel.listener.send('subsview',{status:!!pick});
                     }
                 } catch (ignore) { /* A native backend can expose read-only tracks. */ }
