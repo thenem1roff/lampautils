@@ -1,4 +1,4 @@
-/* LampaUtils v1.1.0 — personal plugin installer, thenem1roff */
+/* LampaUtils v1.2.0 — personal plugin installer, thenem1roff */
 (function () {
     'use strict';
     if (!window.Lampa || window.lampautils_installer_ready) return;
@@ -6,11 +6,11 @@
     var L = window.Lampa;
     var COMPONENT = 'lampautils_installer';
     var CATALOG = [
-        {id:'parser', name:'AutoParser', author:'thenem1roff', url:'https://thenem1roff.github.io/lampautils/autoparser.js', required:true, info:'При ошибке поиска автоматически переходит к следующему парсеру. Можно менять порядок, проверять пинг или выбрать один парсер вручную.'},
-        {id:'glass', name:'Lampa Glass', author:'thenem1roff', url:'https://thenem1roff.github.io/lampautils/lampa-glass.js', required:true, info:'Оформление в стиле tvOS, широкие карточки, настройка масштаба, плеера и логотипов.'},
-        {id:'glass_test', name:'Glass (test)', author:'Llowmikee et al.', url:'https://thenem1roff.github.io/lampautils/glass-test.js', optional:true, info:'Экспериментальная версия оформления на базе AppleTV AgNative NG. Не входит в базовую установку.'},
-        {id:'ts', name:'TorrServer Settings', author:'pavelpikta', url:'https://lampaplugins.github.io/store/pavelpikta/torrserver-settings.js', info:'Позволяет менять настройки TorrServer прямо в Lampa. Например, можно задать размер кэша и сохранить изменения на сервере.'},
-        {id:'tmdb', name:'TMDB Proxy', author:'CUB', url:'https://cub.best/plugin/tmdb-proxy', optional:true, info:'Помогает, если не загружаются постеры и описания фильмов. Направляет запросы к TMDB через прокси.'}
+        {id:'parser', restart:false, name:'AutoParser', author:'thenem1roff', url:'https://thenem1roff.github.io/lampautils/autoparser.js', required:true, info:'При ошибке поиска автоматически переходит к следующему парсеру. Можно менять порядок, проверять пинг или выбрать один парсер вручную.'},
+        {id:'glass', restart:true, name:'Lampa Glass', author:'thenem1roff', url:'https://thenem1roff.github.io/lampautils/lampa-glass.js', required:true, info:'Оформление в стиле tvOS, широкие карточки, настройка масштаба, плеера и логотипов.'},
+        {id:'glass_test', restart:true, name:'Glass (test)', author:'Llowmikee et al.', url:'https://thenem1roff.github.io/lampautils/glass-test.js', optional:true, info:'Экспериментальная версия оформления на базе AppleTV AgNative NG. Не входит в базовую установку.'},
+        {id:'ts', restart:false, name:'TorrServer Settings', author:'pavelpikta', url:'https://lampaplugins.github.io/store/pavelpikta/torrserver-settings.js', info:'Позволяет менять настройки TorrServer прямо в Lampa. Например, можно задать размер кэша и сохранить изменения на сервере.'},
+        {id:'tmdb', restart:true, name:'TMDB Proxy', author:'CUB', url:'https://cub.best/plugin/tmdb-proxy', optional:true, info:'Помогает, если не загружаются постеры и описания фильмов. Направляет запросы к TMDB через прокси.'}
     ];
     var started = false, busy = false, remote = [], remoteNote = '';
 
@@ -57,18 +57,20 @@
         return L.Plugins && ['get','add','save','push'].every(function(key){return typeof L.Plugins[key] === 'function';}) && L.Select && typeof L.Select.show === 'function';
     }
     function apply(ids, controller) {
-        var result = [];
+        var result = [], needsRestart = false, finishing = false;
         CATALOG.forEach(function(p) {
             if (ids.indexOf(p.id) < 0) return;
             var st = status(p,snapshot());
             try {
                 if (st.code === 'missing') {
                     L.Plugins.add({url:p.url,status:1,name:p.name,author:p.author});
+                    if (p.restart) needsRestart = true;
                     result.push({title:p.name,subtitle:'Добавлен в список; загрузку проверяет Lampa',noenter:true});
                 } else if (st.code === 'disabled') {
                     st.entry.status = 1;
                     L.Plugins.save();
                     L.Plugins.push(st.entry);
+                    if (p.restart) needsRestart = true;
                     result.push({title:p.name,subtitle:'Включён в списке; загрузку проверяет Lampa',noenter:true});
                 } else {
                     result.push({title:p.name,subtitle:'Пропущен: '+st.label,noenter:true});
@@ -87,8 +89,13 @@
                 result.push({title:'Старый переключатель остался в Lampa',subtitle:'Для теста отключите «Переключение парсера» в расширениях и перезапустите Lampa.',noenter:true});
             }
         }
-        result.push({title:'Готово',subtitle:'При необходимости перезапустите Lampa',done:true});
-        L.Select.show({title:'LampaUtils — результат',items:result,onBack:function(){returnTo(controller);},onSelect:function(){returnTo(controller);}});
+        result.push({title:'Готово',subtitle:needsRestart?'Приложение перезагрузится':'Вернуться назад',done:true});
+        L.Select.show({title:'LampaUtils — результат',items:result,onBack:function(){returnTo(controller);},onSelect:function(item){
+            if (!item || !item.done || finishing) return;
+            finishing = true;
+            if (needsRestart) window.location.reload();
+            else returnTo(controller);
+        }});
     }
     function confirm(ids, controller, title) {
         returnTo(controller);
