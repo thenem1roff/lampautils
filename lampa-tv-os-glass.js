@@ -81,7 +81,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.5.2 (бета)';
+  const PLUGIN_VERSION = '0.5.3 (бета)';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
   const PLUGIN_UPSTREAM = 'Llowmikee/AppleTVAGNativeNG';
 
@@ -4256,6 +4256,120 @@
       style.textContent = rules.join('\n');
     }
 
+    // Use the existing native source buttons, without moving them out of the
+    // hidden source container (episodes and third-party plugins still use it).
+    function clearDirectWatchButtons(item, grouped) {
+      var state = item.__glassDirectWatch;
+      if (!state) return;
+      var last = item.last;
+      Object.keys(state.buttons).forEach(function (key) {
+        var entry = state.buttons[key];
+        if (last === entry.button[0]) item.last = state.play && state.play[0];
+        entry.button.remove();
+      });
+      state.buttons = {};
+      if (state.playHidden && state.play) state.play.removeClass(grouped ? 'glass-direct-hidden' : 'glass-direct-hidden hide');
+      if (state.priorityHidden) state.priorityHidden.removeClass('glass-direct-hidden hide');
+      state.playHidden = false;
+      state.priorityHidden = null;
+    }
+
+    function syncDirectWatchButtons(item) {
+      if (!item || !item.html || !item.html.find || !window.$) return;
+      var state = item.__glassDirectWatch;
+      if (!state) return;
+      var bar = item.html.find('.full-start-new__buttons').first();
+      var play = bar.find('.button--play').first();
+      if (!pluginEnabled() || !bar.length || !play.length ||
+          play.hasClass('button--kinopoisk') || (window.lampa_settings && window.lampa_settings.read_only)) {
+        clearDirectWatchButtons(item, true);
+        return;
+      }
+      // Native groupButtons has just run. Remove our previous hiding marker
+      // before computing the new layout, without overriding native visibility.
+      play.removeClass('glass-direct-hidden');
+      if (state.priorityHidden) state.priorityHidden.removeClass('glass-direct-hidden hide');
+      state.priorityHidden = null;
+      state.play = play;
+      state.playHidden = false;
+      var sources = item.html.find('.buttons--container > .full-start__button').not('.hide');
+      var wanted = [
+        {key:'torrent', selector:'.view--torrent', label:{ru:'Торрент',uk:'Торент',be:'Тарэнт',en:'Torrent'}},
+        {key:'youtube', selector:'.view--trailer', label:{ru:'YouTube',uk:'YouTube',be:'YouTube',en:'YouTube'}}
+      ];
+      var ordered = [], directCount = 0, priorityMatches = false;
+      var priorityKey = '';
+      try { priorityKey = String(Lampa.Storage.get('full_btn_priority','') || ''); } catch (e) {}
+      var last = item.last;
+      var lostFocus = false;
+      wanted.forEach(function (def) {
+        var src = sources.filter(def.selector).first();
+        var entry = state.buttons[def.key];
+        if (!src.length || !src.hasClass('selector')) {
+          if (entry) {
+            if (last === entry.button[0]) lostFocus = true;
+            entry.button.remove();
+            delete state.buttons[def.key];
+          }
+          return;
+        }
+        directCount++;
+        try {
+          if (priorityKey && Lampa.Utils && Lampa.Utils.hash &&
+              String(Lampa.Utils.hash(src.clone().removeClass('focus').prop('outerHTML'))) === priorityKey) priorityMatches = true;
+        } catch (e) {}
+        if (!entry || entry.source[0] !== src[0]) {
+          if (entry) {
+            if (last === entry.button[0]) lostFocus = true;
+            entry.button.remove();
+          }
+          var button = src.clone().removeClass('focus hover hide view--torrent view--trailer')
+            .addClass('selector glass-direct-source glass-direct-' + def.key);
+          button.on('hover:enter', function () { item.last = button[0]; src.trigger('hover:enter'); });
+          button.on('hover:focus hover:hover hover:touch', function () { item.last = button[0]; });
+          entry = state.buttons[def.key] = {source:src,button:button};
+        }
+        entry.button.find('span').text(def.label[getUiLang()] || def.label.en);
+        ordered.push(entry.button);
+      });
+      // Keep native Watch if an additional source is available.
+      // Avoid duplicate priority button for the two sources, preserve others.
+      if (priorityMatches) {
+        var priority = bar.find('.button--priority').first();
+        if (priority.length && !priority.hasClass('hide')) {
+          if (last === priority[0]) lostFocus = true;
+          priority.addClass('glass-direct-hidden hide');
+          state.priorityHidden = priority;
+        }
+      }
+      // Insert only if needed; repeated controller toggles preserve elements.
+      for (var i = 0; i < ordered.length; i++) {
+        var anchor = i ? ordered[i-1][0] : play[0];
+        if (anchor.nextElementSibling !== ordered[i][0]) $(anchor).after(ordered[i]);
+      }
+      if (directCount && directCount === sources.length && !play.hasClass('hide')) {
+        play.addClass('glass-direct-hidden hide');
+        state.playHidden = true;
+      }
+      if (last && last.classList && last.classList.contains('button--priority') && !bar[0].contains(last)) lostFocus = true;
+      if (lostFocus || (state.playHidden && last === play[0])) {
+        item.last = ordered.length ? ordered[0][0] : play[0];
+      }
+    }
+
+    function installDirectWatchButtons(e) {
+      // Only the native completion event is used: it is gated by Lampa's
+      // parental access and excludes Kinopoisk-only cards.
+      var item = e && e.link && e.link.items && e.link.items[0];
+      if (!item || typeof item.use !== 'function' || !item.html ||
+          !item.html.find || item.__glassDirectWatch) return;
+      item.__glassDirectWatch = {buttons:{},play:null,playHidden:false,priorityHidden:null};
+      item.use({
+        onGroupButtons: function () { syncDirectWatchButtons(this); },
+        onDestroy: function () { clearDirectWatchButtons(this); }
+      });
+    }
+
     function bindRuntimeListeners() {
       if (!window.Lampa || !Lampa.Listener || !Lampa.Storage || !Lampa.Storage.listener) return;
 
@@ -4301,6 +4415,7 @@
         Lampa.Listener.follow('full', function (e) {
           if (!pluginEnabled()) return;
           if (e.type === 'complite') {
+            try { installDirectWatchButtons(e); } catch (err) { }
             try {
               var render = e.object.activity.render();
               if (render && render.length) processCards(render[0]);
