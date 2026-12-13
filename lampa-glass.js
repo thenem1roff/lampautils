@@ -1,4 +1,4 @@
-/* Lampa Glass 0.8.0 | thenem1roff | standalone, ES5 */
+/* Lampa Glass 0.8.1 | thenem1roff | standalone, ES5 */
 (function (L, win, doc) {
     'use strict';
     if (!L || !L.Listener || win.lampaGlassLoaded) return;
@@ -1255,6 +1255,16 @@
         function signature(row) {
             return [clean(row.language),clean(row.label || row.name)].join('|');
         }
+        // TorrServer can replace a native track with "RUS · Title" and lang instead of language.
+        function subtitleId(id) {
+            var parts = id.split('|'), language = parts.shift(), title = parts.join('|');
+            var prefix = title.match(/^([a-z]{2,3}) · /);
+            if (prefix && (!language || language === prefix[1])) {
+                language = prefix[1];
+                title = title.slice(prefix[0].length);
+            }
+            return language + '|' + title;
+        }
         function available(rows) {
             return Array.prototype.filter.call(rows || [],function (row) { return row && row.index !== -1; });
         }
@@ -1277,6 +1287,8 @@
             if (!menu || !menu.items || typeof menu.onSelect !== 'function') return;
             var kind = menu.title === L.Lang.translate('player_tracks') ? 'audio' :
                 menu.title === L.Lang.translate('player_subs') ? 'subs' : '';
+            // The subtitle appearance menu has the same translated title but no Off row.
+            if (kind === 'subs' && (!menu.items[0] || menu.items[0].index !== -1)) return;
             // HTML TextTrack has no index. Lampa hides the subtitle layer unless index > -1.
             if (kind === 'subs') available(menu.items).forEach(function (row, index) {
                 if (row.index == null) try { row.index = index; } catch (ignore) {}
@@ -1299,9 +1311,14 @@
                 var list = available(rows), pick;
                 if (!pref.off) {
                     var matches = list.filter(function (row) { return signature(row) === pref.id; });
+                    if (!matches.length && kind === 'subs' && pref.id && pref.id !== '|') {
+                        var id = subtitleId(pref.id);
+                        matches = list.filter(function (row) { return subtitleId(signature(row)) === id; });
+                    }
                     if (matches.length === 1 && pref.id !== '|') pick = matches[0];
                     else if (list.map(signature).join('\n') === pref.layout) pick = list[pref.index];
-                    if (!pick || pick.onSelect || pick === state.applied[kind]) return;
+                    if (!pick || pick.onSelect) return;
+                    if (pick === state.applied[kind] && (kind !== 'subs' || (pick.selected && pick.mode !== 'disabled'))) return;
                 }
                 try {
                     state.applied[kind] = pick;
