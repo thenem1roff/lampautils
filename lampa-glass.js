@@ -1,4 +1,4 @@
-/* Lampa Glass 0.7.7 | thenem1roff | standalone, ES5 */
+/* Lampa Glass 0.7.8 | thenem1roff | standalone, ES5 */
 (function (L, win, doc) {
     'use strict';
     if (!L || !L.Listener || win.lampaGlassLoaded) return;
@@ -264,10 +264,12 @@
     ].join('\n');
     // Opt-in player skin. Never replace the timeline, play state, or input handlers.
     // Playback information is independent of the optional control skin.
-    style.textContent += 'body.lg-theme .player:not(.iptv) .player-next,body.lg-theme .player:not(.iptv) .player-panel__next-episode-name,body.lg-theme .player:not(.iptv) .value--pieces,.lg-buffer:empty{display:none!important}' +
-        '.lg-buffer{font-size:1.23em;white-space:nowrap;font-variant-numeric:tabular-nums;background:rgba(20,20,22,.58);border-radius:1em;padding:0 .6em}';
+    style.textContent += 'body.lg-theme .player:not(.iptv) .player-next,body.lg-theme .player:not(.iptv) .player-panel__next-episode-name,body.lg-theme .player:not(.iptv) .value--pieces{display:none!important}' +
+        'body.lg-theme .player:not(.iptv) .player-video__overlay,body.lg-theme .player:not(.iptv) .player-info__values .value--size span,body.lg-theme .player:not(.iptv) .lg-cache{background:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;box-shadow:none!important;padding:0}' +
+        'body.lg-theme .player:not(.iptv) .player-info__body,body.lg-theme .player:not(.iptv) .player-info__values,body.lg-theme .player:not(.iptv) .player-panel__line-one{text-shadow:0 1px 3px #000,0 0 6px #0009}' +
+        '.lg-cache{font-size:1.3em;white-space:nowrap;font-variant-numeric:tabular-nums}';
     var playerRules = [
-        '.player-panel__body{padding:.8em 3.2vw 1.05em;margin:0;background:linear-gradient(0deg,rgba(3,6,12,.76),rgba(3,6,12,.39) 70%,transparent);border:0;box-shadow:none}',
+        '.player-panel__body{padding:.8em 3.2vw 1.05em;margin:0;background:none;border:0;box-shadow:none}',
         '.player-panel__line-one{font-size:.92em;line-height:1.15;font-weight:600;letter-spacing:.015em;margin-bottom:.48em;font-variant-numeric:tabular-nums;text-shadow:0 1px 5px #000}',
         '.player-panel__timeline{height:.26em;min-height:3px;margin:0 0 .76em;background:rgba(245,248,255,.27);box-shadow:0 1px 4px rgba(0,0,0,.35);transition:box-shadow .15s}',
         '.player-panel__timeline,.player-panel__peding,.player-panel__position{border-radius:1em}',
@@ -289,7 +291,7 @@
         '.player-panel .player-panel__playpause{font-size:1.18em}',
         '.player-panel .button.focus,.player-panel .button.hover,.player-skip.focus{color:#101626!important;background:linear-gradient(160deg,#fff,#e6e6e8)!important;box-shadow:0 .22em .82em rgba(0,0,0,.4),inset 0 1px 1px #fff;transform:scale(1.09)}',
         '.player-panel__volume-drop{background:rgba(32,32,34,.94);border-radius:2em}',
-        '.player-info__body{padding:.95em 3.2vw 1.8em;background:linear-gradient(rgba(0,3,10,.76),rgba(0,3,10,.41) 64%,transparent);text-shadow:0 1px 5px #000}',
+        '.player-info__body{padding:.95em 3.2vw 1.8em;background:none;text-shadow:0 1px 5px #000}',
         '.player-info__title{font-size:1.55em;line-height:1.2;letter-spacing:-.022em;font-weight:600}',
         '.player-info__values{margin-top:.48em;font-size:.82em;max-width:80%;align-items:center}.player-info__name{font-size:1.05em}',
         '.player-info__time,.player-info__time-end{right:3.2vw;top:1em;font-variant-numeric:tabular-nums}.player-info__time-end{top:2.8em;opacity:.88}',
@@ -1195,56 +1197,43 @@
         tick();
         secondsTimer = setInterval(tick,1000);
     }
-    var skin = false, watching = false, lastSample = 0, cacheLabel = '', bufferLabel = '';
-    function renderBuffer() {
+    var skin = false, watching = false, cacheBadge, cacheSession = null;
+    function renderCache() {
+        if (!watching || !cacheSession) return;
         var host = doc.querySelector('.player:not(.iptv) .player-info__values');
         if (!host) return;
-        var badge = host.querySelector('.lg-buffer') || add(host,'lg-buffer');
-        var text = [bufferLabel,cacheLabel].filter(Boolean).join('  ·  ') || 'Буфер —';
-        if (badge.textContent !== text) badge.textContent = text;
+        cacheBadge = host.querySelector('.lg-cache') || add(host,'lg-cache');
+        var label = cacheSession.label || 'Кэш —';
+        if (cacheBadge.textContent !== label) cacheBadge.textContent = label;
     }
-    // Only the range that contains the playhead counts. Seeking can leave gaps.
-    function sampleBuffer() {
-        if (!watching || Date.now()-lastSample < 1000) return;
-        lastSample = Date.now();
-        bufferLabel = '';
-        try {
-            var video = L.PlayerVideo && L.PlayerVideo.video && L.PlayerVideo.video();
-            if (!video || !video.buffered) video = doc.querySelector('.player:not(.iptv) video');
-            var ranges = video && video.buffered, now = video && video.currentTime;
-            if (ranges && ranges.start && ranges.end && isFinite(now)) {
-                var ahead = 0;
-                for (var i = ranges.length-1; i >= 0; i--) {
-                    if (ranges.start(i) <= now && ranges.end(i) >= now) {
-                        ahead = Math.floor(ranges.end(i)-now);
-                        break;
-                    }
-                }
-                if (isFinite(ahead)) bufferLabel = 'Буфер ' + Math.floor(ahead/60) + ':' + ('0'+ahead%60).slice(-2);
-            }
-        } catch (ignore) { /* Native TV backends may omit TimeRanges. */ }
-        renderBuffer();
+    function resetCache(hash) {
+        if (cacheBadge && cacheBadge.parentNode) cacheBadge.parentNode.removeChild(cacheBadge);
+        cacheBadge = null;
+        cacheSession = hash ? {hash:hash, updated:0, request:0} : null;
     }
     function cacheStats(event) {
-        if (!watching) return;
-        cacheLabel = 'Кэш —';
         var c = event && event.cache, r = c && c.Readers && c.Readers[0];
-        if (r && c.Pieces) {
-            var start = Number(r.Reader), end = Number(r.End), cursor = start;
-            if (start >= 0 && end > start && end-start <= 65536) {
-                while (cursor < end && c.Pieces[cursor] && c.Pieces[cursor].Completed) cursor++;
-                cacheLabel = 'Кэш ' + Math.round(100*(cursor-start)/(end-start)) + '%';
-            }
-        }
-        renderBuffer();
+        if (!r || !c.Pieces) return;
+        var start = Number(r.Reader), end = Number(r.End), cursor = start;
+        if (!(start >= 0 && end > start && end-start <= 65536)) return;
+        while (cursor < end && c.Pieces[cursor] && c.Pieces[cursor].Completed) cursor++;
+        // Native stat events also arrive while the controls are hidden.
+        if (!cacheSession) cacheSession = {request:0};
+        cacheSession.label = 'Кэш ' + Math.round(100*(cursor-start)/(end-start)) + '%';
+        cacheSession.updated = Date.now();
+        renderCache();
     }
     function panelVisible(show) {
         watching = !!show;
-        cacheLabel = bufferLabel = '';
-        lastSample = 0;
-        var badge = doc.querySelector('.player-info .lg-buffer');
-        if (badge) badge.parentNode.removeChild(badge);
-        if (watching) sampleBuffer();
+        if (!watching || !cacheSession) return;
+        renderCache();
+        // Refresh an old reading on reveal without polling while the panel is hidden.
+        var session = cacheSession, server = L.Torserver, now = Date.now();
+        if (!session.hash || !server || !server.cache || now - Math.max(session.updated,session.request) < 4000) return;
+        session.request = now;
+        server.cache(session.hash,function (cache) {
+            if (session === cacheSession && session.request === now && session.updated < now) cacheStats({cache:cache});
+        },function () {});
     }
     // Only explicit choices in the built-in player menu become preferences.
     function bindTracks() {
@@ -1350,17 +1339,19 @@
         function listen(source, event, fn) {
             if (source && source.listener && source.listener.follow) source.listener.follow(event,fn);
         }
+        listen(L.Player,'start',function (data) {
+            resetCache(data && !data.iptv && data.torrent_hash);
+            if (watching) panelVisible(true);
+        });
         listen(L.PlayerPanel,'visible',function (e) { if (watching !== !!e.status) panelVisible(e.status); });
         listen(L.PlayerInfo,'stat',cacheStats);
-        listen(L.PlayerVideo,'timeupdate',sampleBuffer);
-        listen(L.PlayerVideo,'progress',sampleBuffer);
         listen(L.PlayerVideo,'rewind',function () {
-            if (watching && (cacheLabel || bufferLabel)) {
-                cacheLabel = bufferLabel = '';
-                renderBuffer();
+            if (cacheSession) {
+                cacheSession = {hash:cacheSession.hash, updated:0, request:cacheSession.request};
+                renderCache();
             }
         });
-        listen(L.Player,'destroy',function () { panelVisible(false); });
+        listen(L.Player,'destroy',function () { watching = false; resetCache(null); });
     }
     function flags() {
         if (!theme) return;
@@ -1398,7 +1389,7 @@
         option('glass_seconds','Секунды на часах',null,false,clockMode);
         option('glass_episodes','Список серий на карточке',null,true,flags,'При выборе сериала показывает ближайшие серии и прогресс просмотра.');
         option('glass_tracks','Запоминать озвучку и субтитры',null,true,null,'Для одной раздачи во встроенном плеере. Применяется при следующем запуске видео.');
-        option('glass_player','Плеер в стиле tvOS',null,false,flags,'Компактная панель и новые значки. Буфер и кэш доступны и при выключенном оформлении.');
+        option('glass_player','Плеер в стиле tvOS',null,false,flags,'Компактная панель и новые значки. Процент кэша TorrServer доступен и в обычном плеере Glass.');
         option('glass_profile','Показывать значок профиля CUB',null,false,flags);
         option('glass_colors','Цвет рейтинга',{color:'Цветной',mono:'Монохромный'},'color',flags);
         option('glass_rating','Рейтинг на карточках',{tmdb:'TMDB',kp:'Кинопоиск',cub:'CUB'},'tmdb',updateScores,'Если оценки нет, рядом с запасной оценкой указан её источник.');
