@@ -1,9 +1,135 @@
-/* Lampa Glass 0.5.0 | thenem1roff | standalone, ES5 */
+/* Lampa Glass 0.6.0 | thenem1roff | standalone, ES5 */
 (function (L, win, doc) {
     'use strict';
     if (!L || !L.Listener || win.lampaGlassLoaded) return;
     win.lampaGlassLoaded = true;
-    var quality = 'glass_art_size', size = L.Storage.get(quality, 'w780') === 'w300' ? 'w300' : 'w780';
+    var theme = enabled('glass_theme', true), quality = 'glass_art_size';
+    // Budget for 400 tiles and 40 detail images, rounded up to 32 MiB blocks.
+    // The last two columns are planning estimates in KiB. Eviction uses actual Blob sizes.
+    var profiles = {
+        low:      ['w780', 'w780', 'w342', 120, 120],
+        medium:   ['w780', 'w1280', 'w500', 120, 500],
+        high:     ['w1280', 'original', 'w780', 320, 1500],
+        original: ['original', 'original', 'original', 1100, 1800]
+    };
+    var level = L.Storage.get(quality, 'medium');
+    if (!Object.prototype.hasOwnProperty.call(profiles, level)) {
+        level = level === 'w300' ? 'low' : 'medium';
+        L.Storage.set(quality, level);
+    }
+    var profile = profiles[level], size = profile[0], sceneSize = profile[1];
+    var limitMB = Math.ceil((400*profile[3]+40*profile[4])/32768)*32;
+    var limit = limitMB*1048576, epoch = L.Storage.get('glass_art_epoch', '');
+    var dbReady, flights = {}, blockedHosts = {}, clearing = false;
+    function openCache() {
+        if (!dbReady) dbReady = new Promise(function (resolve) {
+            var req = win.indexedDB.open('lampa-glass-art',1);
+            req.onupgradeneeded = function () {
+                var store = req.result.createObjectStore('images');
+                store.createIndex('age','time');
+            };
+            req.onsuccess = function () { resolve(req.result); };
+            req.onerror = req.onblocked = function () { resolve(null); };
+        }).catch(function () { return null; });
+        return dbReady;
+    }
+    // Serialize the byte counter and FIFO eviction in the same transaction as each write.
+    function maintain(db, key, blob) {
+        var tx = db.transaction('images','readwrite'), store = tx.objectStore('images');
+        store.get('bytes').onsuccess = function (e) {
+            var total = e.target.result || 0;
+            function trim() {
+                if (total <= limit) return store.put(total,'bytes');
+                store.index('age').openCursor().onsuccess = function (event) {
+                    var cursor = event.target.result;
+                    if (!cursor || total <= limit) return store.put(cursor ? total : 0,'bytes');
+                    total -= cursor.value.blob.size;
+                    cursor.delete();
+                    cursor.continue();
+                };
+            }
+            if (!blob) return trim();
+            store.get(key).onsuccess = function (event) {
+                if (event.target.result) return;
+                store.put({time:Date.now(),blob:blob},key);
+                total += blob.size;
+                trim();
+            };
+        };
+    }
+    function clearArt() {
+        if (clearing) return;
+        clearing = true;
+        function done() {
+            L.Storage.set('glass_art_epoch', String(Date.now()));
+            win.location.reload();
+        }
+        function failed() {
+            clearing = false;
+            if (L.Noty) L.Noty.show('Не удалось очистить кэш постеров');
+        }
+        if (!win.Promise || !win.indexedDB) return done();
+        openCache().then(function (db) {
+            if (!db) return done();
+            var tx = db.transaction('images','readwrite');
+            tx.objectStore('images').clear();
+            tx.oncomplete = done;
+            tx.onabort = failed;
+        }).catch(failed);
+    }
+    function artSource(url, callback) {
+        if (!win.Promise || !win.indexedDB || !win.fetch || !win.URL || !URL.createObjectURL) return callback(url);
+        var host = url.split('/')[2];
+        if (blockedHosts[host]) return callback(url);
+        if (!flights[url]) {
+            flights[url] = openCache().then(function (db) {
+                if (!db) return null;
+                return new Promise(function (resolve) {
+                    var read = db.transaction('images').objectStore('images').get(url);
+                    read.onsuccess = function () { resolve(read.result && read.result.blob); };
+                    read.onerror = function () { resolve(null); };
+                }).then(function (blob) {
+                    if (blob || clearing || blockedHosts[host]) return blob;
+                    var controller = win.AbortController && new win.AbortController();
+                    var timeout = controller && setTimeout(function () { controller.abort(); },15000);
+                    return win.fetch(url,{cache:'no-store',credentials:'omit',signal:controller ? controller.signal : undefined}).then(function (response) {
+                        if (response.ok) return response.blob();
+                    }).then(function (file) {
+                        clearTimeout(timeout);
+                        if (!file || !file.size || !/^image\//.test(file.type)) return null;
+                        if (!clearing && file.size <= limit) maintain(db,url,file);
+                        return file;
+                    }).catch(function () { clearTimeout(timeout); blockedHosts[host] = true; });
+                });
+            }).catch(function () { return null; });
+            flights[url].then(function () { delete flights[url]; });
+        }
+        flights[url].then(function (file) {
+            var src = url;
+            try { if (file) src = URL.createObjectURL(file); } catch (ignore) {}
+            callback(src);
+        });
+    }
+    function release(src) {
+        if (src && src.indexOf('blob:') === 0) URL.revokeObjectURL(src);
+    }
+    function setArt(img,url) {
+        img.lgUrl = url;
+        artSource(url,function (src) {
+            if (img.lgUrl !== url) return release(src);
+            function finish() {
+                img.removeEventListener('load',finish);
+                img.removeEventListener('error',finish);
+                release(src);
+            }
+            img.addEventListener('load',finish);
+            img.addEventListener('error',finish);
+            img.src = src;
+        });
+    }
+    if (theme && win.Promise && win.indexedDB) openCache().then(function (db) {
+        if (db) maintain(db);
+    }).catch(function () {});
     var genres = {28:'Боевик',12:'Приключения',16:'Мультфильм',35:'Комедия',80:'Криминал',99:'Документальный',18:'Драма',10751:'Семейный',14:'Фэнтези',36:'История',27:'Ужасы',10402:'Музыка',9648:'Детектив',10749:'Мелодрама',878:'Фантастика',10770:'Телефильм',53:'Триллер',10752:'Военный',37:'Вестерн',10759:'Приключения',10762:'Детский',10763:'Новости',10764:'Реалити',10765:'Фантастика',10766:'Мелодрама',10767:'Ток-шоу',10768:'Военный'};
     var style = doc.createElement('style');
     style.textContent = [
@@ -180,10 +306,11 @@
             return 'body.lg-player .player:not(.iptv) .player-panel__'+key+'>svg{background:currentColor;-webkit-mask:'+mask+';mask:'+mask+'}body.lg-player .player:not(.iptv) .player-panel__'+key+'>svg>use{display:none}';
         }).join('');
     }
-    doc.head.appendChild(style);
-    doc.body.classList.add('lg-theme');
+    if (theme) doc.head.appendChild(style);
+    if (theme) doc.body.classList.add('lg-theme');
+    style.textContent += '.lg-theme.lg-blur .lg-scene>img{filter:blur(.42vw);transform:scale(1.04)}.lg-theme .full-start-new__poster.card--tv:not(.card--adult)>.card__type{display:none!important}';
     // Skip Lampa's stock card-focus background lookup without changing saved preferences.
-    if (L.Utils && typeof L.Utils.cardImgBackground === 'function') {
+    if (theme && L.Utils && typeof L.Utils.cardImgBackground === 'function') {
         L.Utils.cardImgBackground = function () { return ''; };
     }
     function add(parent, cls, text) {
@@ -194,7 +321,23 @@
         return node;
     }
     function image(path, width) {
-        return L.TMDB.image('t/p/' + width + path);
+        var url = L.TMDB.image('t/p/' + width + path);
+        return epoch ? url + (url.indexOf('?') < 0 ? '?' : '&') + 'lg=' + epoch : url;
+    }
+    // Intercept only Lampa's stock detail backdrop, before it requests the fixed w1280 copy.
+    if (theme && L.Utils && typeof L.Utils.imgLoad === 'function') {
+        var nativeImage = L.Utils.imgLoad;
+        L.Utils.imgLoad = function (node, src, loaded, error) {
+            var img = node && (node.nodeType ? node : node[0]);
+            var match = img && img.classList && img.classList.contains('full-start__background') &&
+                typeof src === 'string' && src.match(/\/t\/p\/w1280(\/[\w.-]+)(?:\?|$)/);
+            if (!match || !L.TMDB || !L.TMDB.image) return nativeImage.apply(this,arguments);
+            var url = image(match[1],sceneSize);
+            img.lgUrl = url;
+            img.onload = function () { if (loaded) loaded(img); };
+            img.onerror = function () { nativeImage(node,src,loaded,error); };
+            setArt(img,url);
+        };
     }
     // Only request logos for visible cards, with bounded concurrency and shared results.
     var cache = {}, order = [], pending = {}, queue = [], running = 0;
@@ -268,7 +411,7 @@
         var img = card.querySelector('.card__img');
         var preview = img && (img.currentSrc || img.getAttribute('src'));
         var url = path && L.TMDB && L.TMDB.image ?
-            image(path, size === 'w300' ? size : (win.innerWidth > 1920 ? 'original' : 'w1280')) : preview;
+            image(path, sceneSize) : preview;
         if (!url) return resetScene();
         if (sceneKey === url) return;
         clearTimeout(sceneTimer);
@@ -304,7 +447,14 @@
                 } else resetIfCurrent();
             };
             function resetIfCurrent() { if (revision === sceneVersion) resetScene(); }
-            next.src = url;
+            artSource(url, function (src) {
+                if (revision !== sceneVersion) return release(src);
+                function finish() { release(src); }
+                next.addEventListener('load',finish);
+                next.addEventListener('error',finish);
+                next.src = src;
+                next.lgUrl = url;
+            });
         }, 230);
     }
     function initialScene() {
@@ -312,7 +462,7 @@
         selectScene(root.querySelector('.lg-wide.focus') || root.querySelector('.lg-wide'));
     }
     L.Listener.follow('activity', function (e) {
-        if (e.type !== 'start') return;
+        if (!theme || e.type !== 'start') return;
         resetScene();
         inFull = e.component === 'full';
         if (!inFull) initialScene();
@@ -331,16 +481,44 @@
         var tv = data.media_type === 'tv' || (!data.media_type && !!(data.first_air_date || data.original_name || (data.name && !data.release_date)));
         card.classList.add('lg-wide');
         if (win.$) win.$(card).on('hover:focus hover:hover mouseenter', function () { selectScene(card); });
-        if (data.backdrop_path && L.TMDB && L.TMDB.image) {
-            var url = image(data.backdrop_path, size);
+        if ((data.backdrop_path || data.poster_path) && L.TMDB && L.TMDB.image) {
+            var url = image(data.backdrop_path || data.poster_path, data.backdrop_path ? size : profile[2]);
+            img.lgUrl = url;
+            var base = L.Maker && L.Maker.map && L.Maker.map('Card').Card;
+            var index = base && item.components ? item.components.indexOf(base) : -1;
             if (typeof item.getPosterPath === 'function') {
-                var fallback = item.getPosterPath;
-                item.getPosterPath = function () { return item.img_errors ? fallback.call(item) : url; };
-                if (img.getAttribute('src')) img.src = url;
-            } else {
-                card.addEventListener('visible', function () { img.src = url; });
-                if (img.getAttribute('src')) img.src = url;
-            }
+                var fallback = item.getPosterPath, current = url;
+                item.getPosterPath = function () { return item.img_errors ? fallback.call(item) : current; };
+                // Delay only the native image loader. Other visible events still run immediately.
+                if (index >= 0 && base.onVisible) {
+                    var loader = Object.create(base), destroyed = false, loading = false;
+                    loader.onVisible = function () {
+                        if (loading || destroyed) return;
+                        loading = true;
+                        artSource(url, function (src) {
+                            if (destroyed) return release(src);
+                            current = src;
+                            base.onVisible.call(item);
+                            function finish() {
+                                img.removeEventListener('load',finish);
+                                img.removeEventListener('error',finish);
+                                release(src);
+                                current = url;
+                                loading = false;
+                            }
+                            img.addEventListener('load',finish);
+                            img.addEventListener('error',finish);
+                        });
+                    };
+                    loader.onDestroy = function () {
+                        destroyed = true;
+                        release(current);
+                        base.onDestroy.call(item);
+                    };
+                    item.components[index] = loader;
+                }
+            } else card.addEventListener('visible', function () { setArt(img,url); });
+            if (img.getAttribute('src')) setArt(img,url);
         }
         var art = add(view, 'lg-art');
         add(art, 'lg-label', tv ? 'СЕРИАЛ' : 'ФИЛЬМ');
@@ -350,7 +528,7 @@
         var tags = data.genres && data.genres.length ? data.genres : data.genre_ids;
         var labels = Array.isArray(tags) ? tags.map(function (g) { return g && (g.name || genres[g] || (typeof g === 'string' && !/^\d+$/.test(g) ? g : '')); }).filter(Boolean).slice(0, 2) : [];
         add(info, 'lg-meta', [year && year[0], labels.join(', ')].filter(Boolean).join(' · '));
-        if (observer && size === 'w780' && L.TMDB && L.TMDB.api && L.TMDB.key && /^\d+$/.test(data.id) && (!data.source || data.source === 'tmdb')) {
+        if (observer && level !== 'low' && L.TMDB && L.TMDB.api && L.TMDB.key && /^\d+$/.test(data.id) && (!data.source || data.source === 'tmdb')) {
             name.lgKey = (tv ? 'tv/' : 'movie/') + data.id;
             observer.observe(name);
         }
@@ -403,7 +581,7 @@
         });
     }
     L.Listener.follow('line', function (e) {
-        if (!e.line || !e.items || !e.body) return;
+        if (!theme || !e.line || !e.items || !e.body) return;
         var box = e.body.nodeType ? e.body : e.body[0];
         if (!box) return;
         if (e.type === 'destroy') {
@@ -435,6 +613,26 @@
     L.Listener.follow('full', function (e) {
         if (e.type !== 'complite' || !e.body || !win.$) return;
         var root = win.$(e.body), bar = root.find('.full-start-new__buttons').first();
+        if (theme) {
+            var movie = e.data && e.data.movie;
+            root.find('.full-start-new__poster .card__type,.full-start__poster .card__type').each(function () {
+                if (this.textContent.trim() === 'TV') this.style.display = 'none';
+            });
+            if (movie && !movie.adult && L.TMDB && L.TMDB.image) {
+                var bg = root.find('.full-start__background')[0];
+                var poster = root.find('.full-start-new__poster .full--poster,.full-start__poster .full--poster')[0];
+                if (bg && movie.backdrop_path) {
+                    var fullUrl = image(movie.backdrop_path, sceneSize);
+                    if (bg.lgUrl !== fullUrl) setArt(bg,fullUrl);
+                }
+                if (poster && movie.poster_path && win.innerWidth > 480) {
+                    var previous = poster.src;
+                    poster.onerror = function () { poster.onerror = null; if (previous) poster.src = previous; };
+                    setArt(poster,image(movie.poster_path,profile[2]));
+                }
+            }
+        }
+        if (!enabled('glass_actions',true)) return;
         var play = bar.find('.button--play').first();
         if (!play.length || play.hasClass('button--kinopoisk') || bar.find('.lg-action,.custom-torrent-btn').length) return;
         var owner = e.link && e.link.items && e.link.items[0];
@@ -457,12 +655,16 @@
         refresh();
         if (owner && owner.use) owner.use({onGroupButtons:refresh});
     });
-    style.textContent += '.lg-theme .lg-replaced:not(.button--kinopoisk){display:none!important}';
+    if (!theme) {
+        style = doc.createElement('style');
+        doc.head.appendChild(style);
+    }
+    style.textContent += '.lg-replaced:not(.button--kinopoisk){display:none!important}';
     var dimension = doc.createElement('style'), secondsTimer, started;
     var ratingSource = L.Storage.get('glass_rating', 'tmdb');
     var scales = {auto:'Авто',s80:'80%',s90:'90%',s100:'100%',s110:'110%',s125:'125%',s140:'140%'};
     doc.head.appendChild(dimension);
-    function enabled(key) { return String(L.Storage.get(key, false)) === 'true'; }
+    function enabled(key, initial) { return String(L.Storage.get(key, !!initial)) === 'true'; }
     function resizeGlass() {
         var w = win.innerWidth, h = win.innerHeight, mode = L.Storage.get('glass_scale', 'auto');
         var factor = Object.prototype.hasOwnProperty.call(scales, mode) && mode !== 'auto' ? Number(mode.slice(1))/100 : 1;
@@ -510,7 +712,7 @@
         if (!actions) return;
         var head = actions.parentNode, gear = actions.querySelector('.open--settings'), reload = actions.querySelector('.lg-reload');
         if (gear && reload && gear.nextSibling !== reload.parentNode) actions.insertBefore(reload.parentNode, gear.nextSibling);
-        if (!head.classList.contains('lg-bar')) {
+        if (theme && !head.classList.contains('lg-bar')) {
             var bar = doc.createElement('div'), markers = head.querySelector('.head__markers'), clock = head.querySelector('.head__time');
             bar.className = 'lg-bar';
             head.insertBefore(bar, actions);
@@ -602,6 +804,8 @@
         listen(L.Player,'destroy',function () { panelVisible(false); });
     }
     function flags() {
+        if (!theme) return;
+        doc.body.classList.toggle('lg-blur',enabled('glass_blur',true));
         var next = enabled('glass_player');
         if (next !== skin) {
             skin = next;
@@ -618,32 +822,41 @@
             api.addParam({component:section,param:{name:key,type:values?'select':'trigger',values:values,default:initial},
                 field:{name:name,description:hint || ''},onChange:change});
         }
+        function restart() { win.setTimeout(function () { win.location.reload(); },150); }
+        option('glass_theme','Оформление Lampa Glass',null,true,restart,'Перезапускает Lampa. Две следующие функции работают и со стандартной темой.');
+        option('glass_reload','Кнопка перезагрузки',null,true,restart);
+        option('glass_actions','Кнопки просмотра в карточке фильма',null,true,restart);
         option('glass_scale','Масштаб интерфейса',scales,'auto',updateScale,'Проценты отсчитываются от автоматического размера.');
-        option(quality,'Качество карточек',{w300:'Лёгкое',w780:'Высокое'},'w780',null,'В лёгком режиме вместо логотипов показываются названия. Применяется после перезапуска.');
+        option(quality,'Качество постеров и фона',{low:'Низкое',medium:'Среднее',high:'Высокое',original:'Оригинал'},'medium',restart,'Для главной и страницы фильма. При изменении Lampa перезапустится.');
+        option('glass_blur','Размывать фон на главной',null,true,flags);
+        api.addParam({component:section,param:{name:'glass_clear_art',type:'button'},field:{name:'Очистить кэш постеров',description:'Кэш Glass до '+limitMB+' МиБ. Lampa перезапустится и загрузит изображения заново.'},onChange:clearArt});
         option('glass_seconds','Секунды на часах',null,false,clockMode);
         option('glass_player','Плеер в стиле tvOS',null,false,flags,'Компактная панель и новые значки. Буфер и кэш доступны и при выключенном оформлении.');
         option('glass_profile','Показывать значок профиля CUB',null,false,flags);
         option('glass_colors','Цвет рейтинга',{color:'Цветной',mono:'Монохромный'},'color',flags);
         option('glass_rating','Рейтинг на карточках',{tmdb:'TMDB',kp:'Кинопоиск',cub:'CUB'},'tmdb',updateScores,'Если оценки нет, рядом с запасной оценкой указан её источник.');
     }
-    resizeGlass();
-    flags();
-    win.addEventListener('resize',resizeGlass);
+    if (theme) {
+        resizeGlass();
+        flags();
+        win.addEventListener('resize',resizeGlass);
+    }
     function ready() {
         if (started) return;
         started = true;
-        if (L.Head && L.Head.addIcon && !doc.querySelector('.lg-reload')) {
+        if (enabled('glass_reload', true) && L.Head && L.Head.addIcon && !doc.querySelector('.lg-reload')) {
             L.Head.addIcon('<svg class="lg-reload" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 5v6h-6M20 11a8 8 0 1 0-2 6"/></svg>', function () { win.location.reload(); });
             var icon = doc.querySelector('.lg-reload');
             if (icon) icon.parentNode.setAttribute('title', 'Перезагрузить Lampa');
         }
         header();
+        settings();
+        if (!theme) return;
         bindCards();
         initialScene();
         bindPlayer();
         if (doc.querySelector('.player:not(.iptv) .player-panel.panel--visible')) panelVisible(true);
         clockMode();
-        settings();
         updateScale();
     }
     if (win.appready) ready();
