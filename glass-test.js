@@ -79,7 +79,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.4.3-test.5';
+  const PLUGIN_VERSION = '0.4.3-test.6';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
 
   const ru = {
@@ -101,6 +101,9 @@
     set_topnav_title: 'Пункты верхней панели',
     set_topnav_item_desc: 'Пункт menu_list: ',
     set_logo_lang_name: 'Язык логотипов',
+    logo_diag_name: 'Диагностика логотипов',
+    logo_diag_desc: 'Причины отсутствия логотипов на последних обработанных карточках',
+    logo_diag_empty: 'Нет данных для диагностики',
     set_logo_lang_desc: 'Если логотипа на выбранном языке нет, используется английский',
     set_font_size_name: 'Размер шрифта',
     set_font_size_desc: 'Масштаб текста',
@@ -233,6 +236,9 @@
     set_topnav_title: 'Top navigation items',
     set_topnav_item_desc: 'menu_list item: ',
     set_logo_lang_name: 'Logo language',
+    logo_diag_name: 'Logo diagnostics',
+    logo_diag_desc: 'Reasons for missing logos on recently processed cards',
+    logo_diag_empty: 'No diagnostic data yet',
     set_logo_lang_desc: 'If no logo in chosen language, English is used',
     set_font_size_name: 'Font size',
     set_font_size_desc: 'Text scale',
@@ -365,6 +371,9 @@
     set_topnav_title: 'Пункти верхньої панелі',
     set_topnav_item_desc: 'Пункт menu_list: ',
     set_logo_lang_name: 'Мова логотипів',
+    logo_diag_name: 'Діагностика логотипів',
+    logo_diag_desc: 'Причини відсутності логотипів на останніх оброблених картках',
+    logo_diag_empty: 'Немає даних',
     set_logo_lang_desc: 'Якщо логотип обраною мовою відсутній, використовується англійська',
     set_font_size_name: 'Розмір шрифту',
     set_font_size_desc: 'Масштаб тексту',
@@ -497,6 +506,9 @@
     set_topnav_title: 'Пункты верхняй панэлі',
     set_topnav_item_desc: 'Пункт menu_list: ',
     set_logo_lang_name: 'Мова лагатыпаў',
+    logo_diag_name: 'Дыягностыка лагатыпаў',
+    logo_diag_desc: 'Прычыны адсутнасці лагатыпаў на апошніх апрацаваных картках',
+    logo_diag_empty: 'Няма даных',
     set_logo_lang_desc: 'Калі лагатыпа на выбранай мове няма, выкарыстоўваецца англійская',
     set_font_size_name: 'Памер шрыфту',
     set_font_size_desc: 'Маштаб тэксту',
@@ -833,7 +845,7 @@
     _fetchTried[key] = true;
     fetch(url).then(function (r) {
       if (!r.ok) { idbSet(STORE_IMG, key, null, { s: 0, failed: true }); return; }
-      r.blob().then(function (b) { idbSet(STORE_IMG, key, b, { s: b.size }); });
+      r.blob().then(function (b) { if (b.size && /^image\//i.test(b.type)) idbSet(STORE_IMG, key, b, { s: b.size }); });
     }).catch(function () {
       idbSet(STORE_IMG, key, null, { s: 0, failed: true });
     });
@@ -1029,7 +1041,7 @@
     var clockTimer = null;
     var logoCache = {};
     var logoPending = {};
-    var logoQueue = [], logoActive = 0, logoObserver = null;
+    var logoQueue = [], logoActive = 0, logoObserver = null, logoDiagnostics = [];
     var posterCache = {};
     var posterPending = {};
     var titledBackdropCache = {};
@@ -3575,6 +3587,13 @@
             resetCardSwitches();
             setTimeout(function () { schedulePatch(); }, 80);
           }
+        });
+
+        Lampa.SettingsApi.addParam({
+          component: SETTINGS_COMPONENT,
+          param: { name: 'glass_test_logo_diagnostics', type: 'button' },
+          field: { name: t('logo_diag_name'), description: t('logo_diag_desc') },
+          onChange: showLogoDiagnostics
         });
 
         try {
@@ -7135,7 +7154,7 @@
 
     function loadLogoJob(job) {
       var key = job.key, finished = false, lookupTimer, xhr;
-      function finish(logos, cacheable) {
+      function finish(logos, cacheable, reason) {
         if (finished) return;
         finished = true;
         clearTimeout(lookupTimer);
@@ -7148,7 +7167,7 @@
         logoActive--;
         job.waiters.forEach(function (w) {
           if (!w.target || document.body.contains(w.target)) {
-            try { w.callback(logos || []); } catch (e) { }
+            try { w.callback(logos || [], reason || (logos.length ? 'ok' : 'no_logo')); } catch (e) { }
           }
         });
         pumpLogoQueue();
@@ -7156,23 +7175,62 @@
       function network() {
         if (finished) return;
         clearTimeout(lookupTimer);
-        try {
-          xhr = new XMLHttpRequest();
-          // No language filter: a single lookup can fall back to original/other languages.
-          xhr.open('GET', artworkApiUrl(job.type + '/' + job.id + '/images'), true);
-          xhr.timeout = 5500;
-          xhr.onload = function () {
-            if (xhr.status < 200 || xhr.status >= 300) return finish([], false);
-            try {
-              var data = JSON.parse(xhr.responseText);
-              if (!Array.isArray(data.logos)) return finish([], false);
-              finish(rankLogos(data.logos, job.lang, job.original), true);
-            } catch (e) { finish([], false); }
-          };
-          xhr.onerror = xhr.onabort = xhr.ontimeout = function () { finish([], false); };
-          lookupTimer = setTimeout(function () { finish([], false); try { xhr.abort(); } catch (e) {} }, 6500);
-          xhr.send();
-        } catch (e) { finish([], false); }
+        var url;
+        try { url = artworkApiUrl(job.type + '/' + job.id + '/images'); }
+        catch (e) { return finish([], false, 'route'); }
+        var attempt = 0;
+        function request() {
+          if (finished) return;
+          var current = ++attempt, settled = false;
+          var nativeRequest = null;
+          function done(data, error) {
+            if (finished || settled || attempt !== current) return;
+            settled = true;
+            clearTimeout(lookupTimer);
+            if (!error && typeof data === 'string') {
+              try { data = JSON.parse(data); } catch (e) { error = 'response'; }
+            }
+            if (!error && data && Array.isArray(data.logos)) {
+              var logos = rankLogos(data.logos, job.lang, job.original);
+              return finish(logos, true, logos.length ? 'ok' : 'no_logo');
+            }
+            // Native Lampa networking supports Android and CUB mirror handling.
+            // If that transport fails, try the old working XHR transport once.
+            // Do not retry rate limits or authentication/authorization failures.
+            var reason = error || 'response';
+            if (current === 1 && nativeRequest && !/^(?:HTTP (?:401|403|404|429))$/.test(reason)) return request();
+            finish([], false, reason);
+          }
+          lookupTimer = setTimeout(function () {
+            done(null, 'timeout');
+            try { if (nativeRequest) nativeRequest.clear(); } catch (e) { }
+            try { if (xhr && current === 2) xhr.abort(); } catch (e) { }
+          }, 7000);
+          try {
+            if (current === 1 && typeof Lampa.Reguest === 'function') {
+              nativeRequest = new Lampa.Reguest();
+              if (typeof nativeRequest.native === 'function') {
+                nativeRequest.native(url, function (data) { done(data); }, function (err) {
+                  done(null, err && err.status ? 'HTTP ' + err.status : 'network');
+                }, false, {timeout:5500, dataType:'json'});
+                return;
+              }
+              nativeRequest = null;
+            }
+            xhr = new XMLHttpRequest();
+            xhr.open('GET', url, true);
+            xhr.timeout = 5500;
+            xhr.onload = function () {
+              if (xhr.status < 200 || xhr.status >= 300) return done(null, 'HTTP ' + xhr.status);
+              done(xhr.responseText);
+            };
+            xhr.onerror = function () { done(null, 'network'); };
+            xhr.onabort = function () { done(null, 'abort'); };
+            xhr.ontimeout = function () { done(null, 'timeout'); };
+            xhr.send();
+          } catch (e) { done(null, 'network'); }
+        }
+        request();
       }
       // Never let a blocked IndexedDB open stall the request queue.
       var lookupStarted = false;
@@ -7189,11 +7247,11 @@
     }
 
     function fetchLogo(id, type, callback, target, original) {
-      if (!/^\d+$/.test(String(id || '')) || !/^(movie|tv)$/.test(type || '')) return callback([]);
+      if (!/^\d+$/.test(String(id || '')) || !/^(movie|tv)$/.test(type || '')) return callback([], 'id');
       var lang = getLogoLang();
-      var key = 'logo-v2/' + type + '/' + id + '/' + lang + '/' + (original || '');
+      var key = 'logo-v3/' + type + '/' + id + '/' + lang + '/' + (original || '');
       var entry = logoCache[key];
-      if (validLogoEntry(entry)) return callback(entry.logos);
+      if (validLogoEntry(entry)) return callback(entry.logos, entry.logos.length ? 'ok' : 'no_logo');
       var waiter = {callback:callback, target:target};
       if (logoPending[key]) { logoPending[key].waiters.push(waiter); return; }
       var job = logoPending[key] = {key:key, id:id, type:type, lang:lang, original:original, waiters:[waiter]};
@@ -7202,13 +7260,76 @@
       pumpLogoQueue();
     }
 
+    function recordLogoDiagnostic(data, type, id, reason) {
+      var name = data && (data.title || data.name || data.original_title || data.original_name) || '?';
+      var key = String(type || '?') + '/' + String(id || '?') + '/' + name;
+      logoDiagnostics = logoDiagnostics.filter(function (row) { return row.key !== key; });
+      logoDiagnostics.unshift({key:key, title:String(name), type:type || '?', id:id || '?', reason:reason});
+      if (logoDiagnostics.length > 100) logoDiagnostics.length = 100;
+    }
+
+    function showLogoDiagnostics() {
+      if (!Lampa.Select || !Lampa.Select.show) return;
+      var ru = getUiLang() === 'ru';
+      var reasons = ru ? {
+        'ok':'Загружен', 'no_logo':'TMDB не вернул логотип', 'id':'Нет корректного TMDB ID или типа',
+        'waiting':'Ожидает видимости', 'loading':'Загрузка', 'image':'Не загрузилось изображение',
+        'network':'Ошибка сети', 'timeout':'Тайм-аут', 'response':'Некорректный ответ API', 'route':'Ошибка маршрута API', 'abort':'Запрос отменён'
+      } : {
+        'ok':'Loaded', 'no_logo':'No logo returned by TMDB', 'id':'Missing TMDB ID or media type',
+        'waiting':'Waiting for visibility', 'loading':'Loading', 'image':'Image load failed',
+        'network':'Network error', 'timeout':'Timeout', 'response':'Invalid API response', 'route':'API route failed', 'abort':'Aborted'
+      };
+      var rows = logoDiagnostics.filter(function (row) { return row.reason !== 'ok'; }).concat(logoDiagnostics.filter(function (row) { return row.reason === 'ok'; }));
+      var items = rows.slice(0, 40).map(function (row) {
+        return {title:escapeHtml(row.title), subtitle:escapeHtml(row.type + '/' + row.id + ' — ' + (reasons[row.reason] || row.reason)), noenter:true};
+      });
+      if (!items.length) items.push({title:t('logo_diag_empty'), noenter:true});
+      items.push({title:ru ? 'Готово' : 'Done'});
+      function back() { Lampa.Controller.toggle('settings_component'); }
+      Lampa.Select.show({title:t('logo_diag_name'), items:items, onBack:back, onSelect:back});
+    }
+
     function requestVisibleLogo(target, data, callback, typeOverride) {
       var type = typeOverride || logoTypeOf(data), id = logoIdOf(data);
-      if (!id || !type) return;
+      var lang = getLogoLang(), attempts = 0, state = 'waiting', retryAt = 0;
+      function report(reason) { recordLogoDiagnostic(data, type, id, reason); }
+      if (!id || !type) { report('id'); return; }
       function start() {
-        if (!document.body.contains(target) || !pluginEnabled()) return;
-        fetchLogo(id, type, callback, target, data.original_language);
+        if (!document.body.contains(target) || !pluginEnabled() || getLogoLang() !== lang ||
+            target.__glassLogoRequest !== start || state === 'loading' || state === 'done' ||
+            attempts >= 2 || Date.now() < retryAt) return;
+        attempts++;
+        state = 'loading';
+        report('loading');
+        function received(logos, reason) {
+          if (target.__glassLogoRequest !== start) return;
+          if (!logos.length) {
+            state = reason === 'no_logo' ? 'done' : 'retry';
+            retryAt = Date.now() + 2500;
+            report(reason || 'network');
+            return;
+          }
+          state = 'done';
+          callback(logos, function (ok) { report(ok ? 'ok' : 'image'); });
+        }
+        var supplied = data.images && data.images.logos;
+        if (Array.isArray(supplied) && supplied.length) {
+          var ranked = rankLogos(supplied, lang, data.original_language);
+          if (ranked.length) return received(ranked, 'ok');
+        }
+        fetchLogo(id, type, received, target, data.original_language);
       }
+      target.__glassLogoRequest = start;
+      report('waiting');
+      // A focused card must not depend solely on IntersectionObserver (some TV
+      // webviews miss callbacks for transformed/scrolling elements).
+      if (window.$) {
+        try {
+          $(target).off('hover:focus.glassLogo hover:hover.glassLogo').on('hover:focus.glassLogo hover:hover.glassLogo', start);
+        } catch (e) { }
+      }
+      if (target.classList.contains('focus') || target.classList.contains('hover')) return start();
       if (!window.IntersectionObserver) return start();
       if (!logoObserver) {
         try {
@@ -7217,30 +7338,41 @@
               if (!entry.isIntersecting && !entry.intersectionRatio) return;
               var el = entry.target, run = el.__glassLogoRequest;
               logoObserver.unobserve(el);
-              el.__glassLogoRequest = null;
               if (run) run();
             });
           }, {rootMargin:'80px'});
         } catch (e) { return start(); }
       }
-      target.__glassLogoRequest = start;
       logoObserver.observe(target);
     }
 
-    function logoImgUrl(path) {
-      var size = /\.svg$/i.test(path) ? 'original' : resolvePerfLevel() === 'high' ? 'w300' : 'w185';
-      return Lampa.TMDB.image('t/p/' + size + path);
+    function logoImgUrls(path) {
+      var size = resolvePerfLevel() === 'high' ? 'w300' : 'w185';
+      var paths = /\.svg$/i.test(path) ?
+        ['t/p/' + size + path.replace(/\.svg$/i, '.png'), 't/p/original' + path] :
+        ['t/p/' + size + path, 't/p/original' + path];
+      return paths.map(function (p) { return Lampa.TMDB.image(p); });
     }
 
-    // Only replace the readable title after the image has actually loaded.
-    // Retry an alternate logo if the image CDN or the selected format fails.
-    function renderLogo(img, logos, isCurrent, ready) {
-      var index = 0;
+    // Only replace text after load. Try a direct image URL after a failed cached
+    // Blob, then an alternate size/format before moving to another candidate.
+    function renderLogo(img, logos, isCurrent, ready, failed) {
+      var index = 0, variants = [], logo, url, useCache = true;
       function next() {
-        if (!isCurrent() || index >= logos.length) return;
-        var logo = logos[index++], url;
-        try { url = logoImgUrl(logo.path); } catch (e) { return next(); }
-        var settled = false, started = false, timer, source;
+        if (!isCurrent()) return;
+        if (!variants.length) {
+          if (index >= logos.length) { if (failed) failed(); return; }
+          logo = logos[index++];
+          try { variants = logoImgUrls(logo.path); } catch (e) { return next(); }
+        }
+        url = variants.shift();
+        useCache = true;
+        attempt();
+      }
+      function attempt() {
+        if (!isCurrent()) return;
+        var settled = false, started = false, timer, cacheTimer, source;
+        var currentUrl = url, cached = useCache;
         function release(src) {
           if (src && src.indexOf('blob:') === 0) try { URL.revokeObjectURL(src); } catch (e) {}
         }
@@ -7248,11 +7380,14 @@
           if (settled) return;
           settled = true;
           clearTimeout(timer);
+          clearTimeout(cacheTimer);
           img.onload = img.onerror = null;
-          release(source);
-          if (!isCurrent()) return;
-          if (ok) ready(logo);
-          else next();
+          try {
+            if (!isCurrent()) return;
+            if (ok) ready(logo);
+            else if (cached && source && source.indexOf('blob:') === 0) { useCache = false; attempt(); }
+            else next();
+          } finally { release(source); }
         }
         function setSource(src) {
           if (settled || started || !isCurrent()) { release(src); return; }
@@ -7262,11 +7397,11 @@
           img.onerror = function () { finish(false); };
           img.src = src;
         }
-        // Cache lookup is bounded independently of a possibly blocked IndexedDB.
-        var cacheTimer = setTimeout(function () { setSource(url); }, 300);
-        timer = setTimeout(function () { clearTimeout(cacheTimer); finish(false); }, 5500);
-        try { imgLoad(url, function (src) { clearTimeout(cacheTimer); setSource(src); }); }
-        catch (e) { clearTimeout(cacheTimer); setSource(url); }
+        timer = setTimeout(function () { finish(false); }, 5500);
+        if (!cached) return setSource(currentUrl);
+        cacheTimer = setTimeout(function () { setSource(currentUrl); }, 300);
+        try { imgLoad(currentUrl, function (src) { clearTimeout(cacheTimer); setSource(src); }); }
+        catch (e) { clearTimeout(cacheTimer); setSource(currentUrl); }
       }
       next();
     }
@@ -7378,7 +7513,7 @@
         return;
       }
       var data = extractCardData(cardEl);
-      if (!data) return;
+      if (!data || !cardEl.querySelector('.card__view')) return;
       cardEl.setAttribute('data-nfx-switched', '1');
 
       var perfLevel = resolvePerfLevel();
@@ -7540,10 +7675,10 @@
       view.appendChild(overlay);
 
       var titleDiv = overlay.querySelector('.nfx-card-overlay__title');
-      if (titleDiv) requestVisibleLogo(cardEl, data, function (logos) {
+      if (titleDiv) requestVisibleLogo(cardEl, data, function (logos, report) {
         function current() {
           return pluginEnabled() && document.body.contains(titleDiv) && titleDiv.parentNode === overlay &&
-            extractCardData(cardEl) === data;
+            logoIdOf(extractCardData(cardEl)) === logoIdOf(data) && logoTypeOf(extractCardData(cardEl)) === logoTypeOf(data);
         }
         if (!logos.length || !current()) return;
         var img = document.createElement('img');
@@ -7553,6 +7688,7 @@
         renderLogo(img, logos, current, function (logo) {
           if (!current()) return;
           titleDiv.parentNode.replaceChild(img, titleDiv);
+          report(true);
           var logoLang = getLogoLang();
           if (logoTitleEnabled() && logo.iso_639_1 && logo.iso_639_1 !== logoLang && title) {
             var localTitle = document.createElement('div');
@@ -7560,7 +7696,7 @@
             localTitle.textContent = title;
             img.parentNode.insertBefore(localTitle, img.nextSibling);
           }
-        });
+        }, function () { report(false); });
       });
 
       if (badgeEnabled() && (data.title || data.name)) {
@@ -7623,7 +7759,7 @@
       if (titleEl.textContent) body.insertBefore(titleEl, body.firstChild);
 
       if (showInfo && showInfo.id) {
-        requestVisibleLogo(cardEl, {id:showInfo.id, source:data && data.source, tmdb_id:data && data.tv_id}, function (logos) {
+        requestVisibleLogo(cardEl, {id:showInfo.id, name:showInfo.name, source:data && data.source, tmdb_id:data && data.tv_id}, function (logos, report) {
           var host = cardEl.querySelector('.full-episode__body');
           function current() { return pluginEnabled() && host && document.body.contains(host) && cardEl.querySelector('.full-episode__body') === host; }
           if (!logos.length || !current()) return;
@@ -7636,7 +7772,8 @@
             var existing = host.querySelector('.nfx-episode-title');
             if (existing) existing.parentNode.replaceChild(img, existing);
             else if (!host.querySelector('.nfx-episode-logo')) host.insertBefore(img, host.firstChild);
-          });
+            report(true);
+          }, function () { report(false); });
         }, 'tv');
       }
     }

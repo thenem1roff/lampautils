@@ -1,0 +1,34 @@
+/* Glass logo image fallback and diagnostic reason handling. */
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const source=fs.readFileSync(require('node:path').join(__dirname,'..','glass-test.js'),'utf8');
+const code=source.slice(source.indexOf('    function logoImgUrls('),source.indexOf('    function fetchTitledBackdrop('));
+function fixture(cache){
+  const sources=[], events=[], timers=[];
+  let img={};
+  Object.defineProperty(img,'src',{set(v){sources.push(v);}});
+  const Lampa={TMDB:{image:p=>'https://images/'+p}};
+  const api=new Function('Lampa','resolvePerfLevel','imgLoad','URL','setTimeout','clearTimeout',code+';return {urls:logoImgUrls,render:renderLogo};')(
+    Lampa,()=> 'low',(url,cb)=>cb(cache?'blob:old':url),{revokeObjectURL:s=>events.push('release:'+s)},fn=>{timers.push(fn);return timers.length;},()=>{});
+  return {api,img,sources,events};
+}
+test('SVG tries raster version first and original second',()=>{
+  const f=fixture(false);
+  assert.deepEqual(f.api.urls('/a.svg'),['https://images/t/p/w185/a.png','https://images/t/p/original/a.svg']);
+});
+test('failed cached blob retries direct URL before original size',()=>{
+  const f=fixture(true);
+  f.api.render(f.img,[{path:'/a.png'}],()=>true,()=>f.events.push('ready'),()=>f.events.push('failed'));
+  assert.equal(f.sources[0],'blob:old');f.img.onerror();
+  assert.equal(f.sources[1],'https://images/t/p/w185/a.png');f.img.onerror();
+  assert.equal(f.sources[2],'blob:old');f.img.onerror();
+  assert.equal(f.sources[3],'https://images/t/p/original/a.png');f.img.onload();
+  assert.equal(f.events.includes('ready'),true);assert.equal(f.events.includes('failed'),false);
+});
+test('all image variants exhausted reports failure',()=>{
+  const f=fixture(false);
+  f.api.render(f.img,[{path:'/a.png'}],()=>true,()=>f.events.push('ready'),()=>f.events.push('failed'));
+  f.img.onerror();f.img.onerror();
+  assert.deepEqual(f.events,['failed']);
+});
