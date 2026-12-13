@@ -1,4 +1,4 @@
-/* Lampa Glass 0.7.1 | thenem1roff | standalone, ES5 */
+/* Lampa Glass 0.7.2 | thenem1roff | standalone, ES5 */
 (function (L, win, doc) {
     'use strict';
     if (!L || !L.Listener || win.lampaGlassLoaded) return;
@@ -198,7 +198,7 @@
         '.lg-info{position:absolute;left:5%;right:5%;bottom:8%;text-shadow:0 1px 4px #000}',
         '.lg-name{font-weight:700;font-size:1.02em;line-height:1.13;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;max-height:2.26em}',
         '.lg-meta{font-size:.75em;margin-top:.32em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
-        '.lg-info img.lg-logo{display:block;width:auto;height:auto;max-width:79%;max-height:3.3em;filter:drop-shadow(0 1px 3px #0008)}',
+        '.lg-info img.lg-logo{display:block;width:auto;height:auto;max-width:79%;max-height:3.3em}',
         '.lg-theme .lg-wide .time-line{z-index:3}',
         'body.lg-theme.lg-no-episodes .lg-wide .card-watched{display:none!important}',
         'body.lg-theme:not(.lg-no-episodes) .lg-wide.focus .card-watched~.lg-art,body.lg-theme:not(.lg-no-episodes) .lg-wide.focus .card-watched~.card__quality{visibility:hidden}',
@@ -353,63 +353,97 @@
             setArt(img,url);
         };
     }
-    // Only request logos for visible cards, with bounded concurrency and shared results.
-    var cache = {}, order = [], pending = {}, queue = [], running = 0;
-    function pump() {
-        if (running >= 2 || !queue.length) return;
-        var key = queue.shift(), nodes = pending[key], xhr = new XMLHttpRequest();
-        if (!nodes.some(function (n) { return doc.body.contains(n); })) {
-            delete pending[key];
-            return pump();
+    // Keep text until the logo loads. Only one lookup or image load runs at a time.
+    var observer, logoTimer, logoBusy = null, logoQueue = [], logoPaths = {}, logoOrder = [];
+    function scheduleLogo(delay) {
+        clearTimeout(logoTimer);
+        if (logoQueue.length) logoTimer = setTimeout(loadLogo, delay);
+    }
+    function forgetLogo(name) {
+        observer.unobserve(name);
+        name.lgVisible = false;
+        var index = logoQueue.indexOf(name);
+        if (index >= 0) logoQueue.splice(index, 1);
+    }
+    function loadLogo() {
+        if (logoBusy) return;
+        var name, key, xhr, logo, timeout;
+        while (logoQueue.length) {
+            name = logoQueue.shift();
+            if (name.lgVisible && doc.body.contains(name)) break;
+            name = null;
         }
-        running++;
-        function finish(path) {
-            if (!pending[key]) return;
-            running--;
-            delete pending[key];
-            cache[key] = path;
-            order.push(key);
-            if (order.length > 200) delete cache[order.shift()];
-            if (path) nodes.forEach(function (n) { showLogo(n, path); });
-            pump();
+        if (!name) return;
+        key = name.lgKey;
+        logoBusy = name;
+        function done() {
+            clearTimeout(timeout);
+            if (logo) logo.onload = logo.onerror = null;
+            logoBusy = null;
+            scheduleLogo(level === 'low' ? 180 : 90);
         }
+        function show(path) {
+            if (!name.lgVisible || !doc.body.contains(name)) return done();
+            if (!path || !/^\/[\w.-]+$/.test(path)) {
+                forgetLogo(name);
+                return done();
+            }
+            logo = new Image();
+            logo.className = 'lg-logo';
+            logo.alt = name.textContent;
+            logo.decoding = 'async';
+            logo.fetchPriority = 'low';
+            logo.onload = function () {
+                if (name.lgVisible && doc.body.contains(name)) {
+                    forgetLogo(name);
+                    name.parentNode.replaceChild(logo, name);
+                }
+                done();
+            };
+            logo.onerror = done;
+            timeout = setTimeout(function () {
+                logo.removeAttribute('src');
+                done();
+            }, 5500);
+            logo.src = image(path, 'w300');
+        }
+        if (key in logoPaths) return show(logoPaths[key]);
         try {
+            xhr = new XMLHttpRequest();
             xhr.open('GET', L.TMDB.api(key + '/images?include_image_language=ru,en&api_key=' + encodeURIComponent(L.TMDB.key())));
             xhr.timeout = 5500;
             xhr.onload = function () {
-                var logos = [];
-                try { logos = JSON.parse(xhr.responseText).logos || []; } catch (ignore) {}
-                if (!Array.isArray(logos)) logos = [];
-                var first = logos.filter(function (a) { return a && a.iso_639_1 === 'ru'; })[0] || logos[0];
-                finish(first && first.file_path);
+                var logos;
+                try { logos = JSON.parse(xhr.responseText).logos; } catch (ignore) {}
+                if (!Array.isArray(logos)) return done();
+                var first = logos[0];
+                for (var i = 0; i < logos.length; i++) {
+                    if (logos[i] && logos[i].iso_639_1 === 'ru') {
+                        first = logos[i];
+                        break;
+                    }
+                }
+                logoPaths[key] = first && first.file_path;
+                logoOrder.push(key);
+                if (logoOrder.length > 200) delete logoPaths[logoOrder.shift()];
+                show(logoPaths[key]);
             };
-            xhr.onerror = xhr.onabort = xhr.ontimeout = function () { finish(null); };
+            xhr.onerror = xhr.onabort = xhr.ontimeout = done;
             xhr.send();
-        } catch (ignore) { finish(null); }
+        } catch (ignore) { done(); }
     }
-    function showLogo(name, path) {
-        if (!doc.body.contains(name) || !/^\/[\w.-]+$/.test(path)) return;
-        var logo = new Image();
-        logo.className = 'lg-logo';
-        logo.alt = name.textContent;
-        logo.onload = function () {
-            if (name.parentNode) name.parentNode.replaceChild(logo, name);
-        };
-        logo.src = image(path, 'w300');
-    }
-    var observer = win.IntersectionObserver && new IntersectionObserver(function (entries) {
-        entries.forEach(function (entry) {
-            if (!entry.isIntersecting && !entry.intersectionRatio) return;
-            var name = entry.target, key = name.lgKey;
-            observer.unobserve(name);
-            if (!doc.body.contains(name)) return;
-            if (key in cache) return showLogo(name, cache[key]);
-            if (pending[key]) return pending[key].push(name);
-            pending[key] = [name];
-            queue.push(key);
-            pump();
+    if (theme && enabled('glass_logos') && win.IntersectionObserver) {
+        observer = new win.IntersectionObserver(function (entries) {
+            entries.forEach(function (entry) {
+                var name = entry.target;
+                name.lgVisible = !!(entry.isIntersecting || entry.intersectionRatio);
+                var index = logoQueue.indexOf(name);
+                if (!name.lgVisible && index >= 0) logoQueue.splice(index, 1);
+                if (name.lgVisible && name !== logoBusy && index < 0) logoQueue.push(name);
+            });
+            scheduleLogo(350);
         });
-    });
+    }
     // Load only the settled selection. Retain the current image until its replacement is decoded.
     var scene, sceneTimer, sceneKey = '', sceneVersion = 0, inFull = false;
     function resetScene() {
@@ -419,6 +453,7 @@
         if (scene) scene.textContent = '';
     }
     function selectScene(card) {
+        if (observer && logoQueue.length) scheduleLogo(350);
         if (inFull || !card || !doc.body.contains(card)) return;
         var data = card.card_data, path = data && data.backdrop_path;
         if (!data || data.adult) return resetScene();
@@ -542,7 +577,7 @@
         var tags = data.genres && data.genres.length ? data.genres : data.genre_ids;
         var labels = Array.isArray(tags) ? tags.map(function (g) { return g && (g.name || genres[g] || (typeof g === 'string' && !/^\d+$/.test(g) ? g : '')); }).filter(Boolean).slice(0, 2) : [];
         add(info, 'lg-meta', [year && year[0], labels.join(', ')].filter(Boolean).join(' · '));
-        if (observer && level !== 'low' && L.TMDB && L.TMDB.api && L.TMDB.key && /^\d+$/.test(data.id) && (!data.source || data.source === 'tmdb')) {
+        if (observer && L.TMDB && L.TMDB.api && L.TMDB.key && /^\d+$/.test(data.id) && (!data.source || data.source === 'tmdb')) {
             name.lgKey = (tv ? 'tv/' : 'movie/') + data.id;
             observer.observe(name);
         }
@@ -560,7 +595,7 @@
                 if (observer && this.use && this.html.classList.contains('lg-wide')) {
                     this.use({onDestroy:function () {
                         var name = this.html.querySelector('.lg-name');
-                        if (name) observer.unobserve(name);
+                        if (name) forgetLogo(name);
                     }});
                 }
             }
@@ -601,7 +636,7 @@
         if (e.type === 'destroy') {
             if (observer) {
                 var names = box.querySelectorAll('.lg-name');
-                for (var n = 0; n < names.length; n++) observer.unobserve(names[n]);
+                for (var n = 0; n < names.length; n++) forgetLogo(names[n]);
             }
             delete box.lgEvent;
             delete e.line.lgEvent;
@@ -943,6 +978,7 @@
         option('glass_actions','Кнопки просмотра в карточке фильма',null,true,restart);
         option('glass_scale','Масштаб интерфейса',scales,'auto',updateScale,'Проценты отсчитываются от автоматического размера.');
         option(quality,'Качество постеров и фона',{low:'Низкое',medium:'Среднее',high:'Высокое',original:'Оригинал'},'medium',restart,'Для главной и страницы фильма. При изменении Lampa перезапустится.');
+        option('glass_logos','Логотипы фильмов на карточках',null,false,restart,'Вместо текста загружает фирменные названия фильмов и сериалов. Обычный текст работает быстрее. При изменении Lampa перезапустится.');
         option('glass_blur','Размывать фон на главной',null,true,flags);
         api.addParam({component:section,param:{name:'glass_clear_art',type:'button'},field:{name:'Очистить кэш постеров',description:'Кэш Glass до '+limitMB+' МиБ. Lampa перезапустится и загрузит изображения заново.'},onChange:clearArt});
         option('glass_seconds','Секунды на часах',null,false,clockMode);
