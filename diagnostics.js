@@ -1,9 +1,9 @@
-/* LampaUtils — Диагностика 1.0.0. Local, read-only snapshot and report. */
+/* LampaUtils — Диагностика 1.0.1. Local, read-only snapshot and report. */
 (function (L, doc) {
   'use strict';
   if (!L || !L.SettingsApi || window.__lampautilsDiagnostics) return;
   window.__lampautilsDiagnostics = true;
-  var VERSION = '1.0.0';
+  var VERSION = '1.0.1';
   var component = 'lampautils_diagnostics', snapshot = null;
   function esc(v) {
     return String(v == null || v === '' ? '—' : v).replace(/[&<>"']/g, function(c) {
@@ -47,10 +47,13 @@
       if (!title) return;
       var overlay = card.querySelector('.nfx-card-overlay');
       var logo = card.querySelector('.nfx-card-overlay__logo, .lg-logo');
+      var badgeRating = card.querySelector('.nfx-card-rating');
       rows.push({title:String(title), section:section(card), key:identity(d), id:d.id,
         tmdb_id:d.tmdb_id || d.tmdbId || null, source:d.source || null,
         rating:d.vote_average == null ? null : d.vote_average,
         backdrop:d.backdrop_path || null, poster:d.poster_path || null,
+        selected_art:card.getAttribute('data-glass-art-path') || null,
+        displayed_rating:badgeRating ? badgeRating.textContent.trim() : null,
         rendered:renderedPath(card,'.card__img'), logo:logo ?
           (logo.tagName === 'CANVAS' || (logo.complete && logo.naturalWidth > 0) ? 'загружен' : 'элемент есть') :
           (overlay && overlay.querySelector('.nfx-card-overlay__title') ? 'текст вместо логотипа' : 'не определено')});
@@ -129,7 +132,7 @@
       var fields = [g.backdrop?'фон':'',g.poster?'постер':'',g.rating?'рейтинг':''].filter(Boolean).join(', ');
       add({type:'title'},{name:esc(g.rows[0].title)+' · '+esc(g.key)+' · '+esc(fields)});
       g.rows.forEach(function(r) {
-        add({type:'static'},{name:esc(r.section),description:'ID: '+esc(r.id)+' | '+esc(r.source)+' | Рейтинг: '+esc(r.rating)+'<br>Backdrop: '+esc(r.backdrop)+'<br>Poster: '+esc(r.poster)+'<br>Отображается: '+esc(r.rendered)+' · Логотип: '+esc(r.logo)});
+        add({type:'static'},{name:esc(r.section),description:'ID: '+esc(r.id)+' | '+esc(r.source)+' | Рейтинг: '+esc(r.rating)+'<br>Backdrop: '+esc(r.backdrop)+'<br>Poster: '+esc(r.poster)+'<br>Выбрано: '+esc(r.selected_art)+' · Рейтинг на карточке: '+esc(r.displayed_rating)+'<br>Отображается: '+esc(r.rendered)+' · Логотип: '+esc(r.logo)});
       });
     });
     if (!groups.length) add({type:'static'},{name:'Различий у повторяющихся карточек не найдено'});

@@ -79,7 +79,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.4.3-test.6';
+  const PLUGIN_VERSION = '0.4.3-test.7';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
 
   const ru = {
@@ -1042,6 +1042,7 @@
     var logoCache = {};
     var logoPending = {};
     var logoQueue = [], logoActive = 0, logoObserver = null, logoDiagnostics = [];
+    var artworkRecords = Object.create(null), artworkOrder = [], artworkQueue = [], artworkActive = 0, artworkTimer = null;
     var posterCache = {};
     var posterPending = {};
     var titledBackdropCache = {};
@@ -1869,6 +1870,10 @@
     function restoreOriginalImg(cardEl) {
       var img = cardEl.querySelector('.card__img');
       if (!img) return;
+      var cachedArt = img.__glassArtBlob || img.getAttribute('data-nfx-blob');
+      if (cachedArt) try { URL.revokeObjectURL(cachedArt); } catch (e) {}
+      img.__glassArtBlob = null;
+      img.removeAttribute('data-nfx-blob');
       var origSrc = img.getAttribute('data-nfx-original-src');
       if (origSrc !== null) {
         if (img.tagName === 'IMG') img.src = origSrc;
@@ -1885,6 +1890,10 @@
 
     function resetCardSwitches() {
       qsa('.card[data-nfx-switched]').forEach(function (c) {
+        c.__glassArtToken = null;
+        c.__glassApplyArtwork = null;
+        c.removeAttribute('data-glass-art-key');
+        c.removeAttribute('data-glass-art-path');
         restoreOriginalImg(c);
         c.removeAttribute('data-nfx-switched');
         var overlay = c.querySelector('.nfx-card-overlay');
@@ -7499,6 +7508,179 @@
       });
     }
 
+    // A small session-local index of presentation data, not DOM elements or bitmaps.
+    // The original card_data is never changed. Only resolve conflicting copies.
+    function artworkIdentity(data) {
+      var type = logoTypeOf(data), id = logoIdOf(data);
+      return type && id ? type + '/' + id : null;
+    }
+
+    function artworkPath(path) {
+      return typeof path === 'string' && /^\/[\w.-]+\.(?:png|webp|jpe?g)$/i.test(path) ? path : null;
+    }
+
+    function artworkValues(data) {
+      var vote = Number(data.vote_average);
+      return {backdrop_path:artworkPath(data.backdrop_path), poster_path:artworkPath(data.poster_path),
+        vote_average:isFinite(vote) && vote > 0 && vote <= 10 ? Math.round(vote * 10) / 10 : null};
+    }
+
+    function mergeArtworkValues(values, incoming, authoritative) {
+      var changed = false, conflict = false;
+      ['backdrop_path','poster_path','vote_average'].forEach(function (field) {
+        var next = incoming[field];
+        if (next == null || next === values[field]) return;
+        if (values[field] == null || authoritative) {
+          values[field] = next;
+          changed = true;
+        } else conflict = true;
+      });
+      return {changed:changed, conflict:conflict};
+    }
+
+    function updateArtworkCopies(record) {
+      // Only find copies of this specific film; never rebuild the entire page.
+      if (!pluginEnabled()) return;
+      qsa('.card[data-glass-art-key="' + record.key + '"]').forEach(function (card) {
+        if (card.__glassApplyArtwork) card.__glassApplyArtwork(record);
+      });
+    }
+
+    function queueArtworkCheck(record) {
+      if (record.pending || record.verified || Date.now() < (record.retryAt || 0) || artworkQueue.length >= 100) return;
+      record.pending = true;
+      artworkQueue.push(record);
+      if (artworkTimer == null) artworkTimer = setTimeout(pumpArtworkChecks, 150);
+    }
+
+    function pumpArtworkChecks() {
+      if (artworkTimer != null) clearTimeout(artworkTimer);
+      artworkTimer = null;
+      var limit = resolvePerfLevel() === 'high' ? 2 : 1;
+      while (artworkActive < limit && artworkQueue.length) {
+        var record = artworkQueue.shift();
+        if (artworkRecords[record.key] !== record || !pluginEnabled()) {
+          record.pending = false;
+          continue;
+        }
+        artworkActive++;
+        checkArtworkRecord(record);
+      }
+    }
+
+    function checkArtworkRecord(record) {
+      var ended = false, timer, xhr, request;
+      function finish(data) {
+        if (ended) return;
+        ended = true;
+        clearTimeout(timer);
+        artworkActive--;
+        record.pending = false;
+        if (artworkRecords[record.key] === record) {
+          if (data && typeof data === 'string') {
+            try { data = JSON.parse(data); } catch (e) { data = null; }
+          }
+          if (data && String(data.id) === record.key.split('/')[1] &&
+              (Object.prototype.hasOwnProperty.call(data,'backdrop_path') ||
+               Object.prototype.hasOwnProperty.call(data,'poster_path') ||
+               Object.prototype.hasOwnProperty.call(data,'vote_average'))) {
+            record.verified = true;
+            if (mergeArtworkValues(record.values, artworkValues(data), true).changed) {
+              record.revision++;
+              updateArtworkCopies(record);
+            }
+          } else record.retryAt = Date.now() + 60000;
+        }
+        if (artworkQueue.length && artworkTimer == null) artworkTimer = setTimeout(pumpArtworkChecks, 0);
+      }
+      timer = setTimeout(function () {
+        finish(null);
+        try { if (request && request.clear) request.clear(); } catch (e) {}
+        try { if (xhr) xhr.abort(); } catch (e) {}
+      }, 7000);
+      try {
+        var url = artworkApiUrl(record.key);
+        if (typeof Lampa.Reguest === 'function') {
+          request = new Lampa.Reguest();
+          if (typeof request.native === 'function') {
+            request.native(url, finish, function () { finish(null); }, false, {timeout:5500, dataType:'json'});
+            return;
+          }
+        }
+        xhr = new XMLHttpRequest();
+        xhr.open('GET', url, true);
+        xhr.timeout = 5500;
+        xhr.onload = function () { finish(xhr.status >= 200 && xhr.status < 300 ? xhr.responseText : null); };
+        xhr.onerror = xhr.onabort = xhr.ontimeout = function () { finish(null); };
+        xhr.send();
+      } catch (e) { finish(null); }
+    }
+
+    function getCardArtwork(data) {
+      var key = artworkIdentity(data), incoming = artworkValues(data);
+      if (!key) return {key:null, values:incoming, revision:0};
+      var record = artworkRecords[key];
+      if (!record) {
+        record = artworkRecords[key] = {key:key, values:incoming, revision:0};
+        artworkOrder.push(key);
+        if (artworkOrder.length > 800) delete artworkRecords[artworkOrder.shift()];
+        return record;
+      }
+      var result = mergeArtworkValues(record.values, incoming, false);
+      if (result.changed) {
+        record.revision++;
+        updateArtworkCopies(record);
+      }
+      if (result.conflict) queueArtworkCheck(record);
+      return record;
+    }
+
+    function cardArtworkChoice(values, mode, horizontal, alternative, alternateDone) {
+      if (alternative) return {path:alternative, backdrop:mode === 'poster'};
+      if (mode === 'backdrop' && (horizontal || alternateDone) && values.backdrop_path) {
+        return {path:values.backdrop_path, backdrop:true};
+      }
+      if (values.poster_path) return {path:values.poster_path, backdrop:false};
+      return values.backdrop_path ? {path:values.backdrop_path, backdrop:true} : null;
+    }
+
+    function cardMetaHtml(data, vote) {
+      var year = (data.release_date || data.first_air_date || '').substring(0,4);
+      var left = [], parts = [], genres = getGenreNames(data);
+      if (vote > 0) left.push('<span class="nfx-card-overlay__match">' + Math.round(vote * 10) + '%</span>');
+      if (year) left.push('<span>' + escapeHtml(year) + '</span>');
+      if (left.length) parts.push(left.join(' '));
+      if (genres.length) parts.push('<span>' + escapeHtml(genres.slice(0,2).join(', ')) + '</span>');
+      return parts.length ? '<div class="nfx-card-overlay__meta">' + parts.join('<span style="opacity:0.4"> · </span>') + '</div>' : '';
+    }
+
+    function updateArtworkRating(view, data, vote) {
+      if (!view) return;
+      var overlay = view.querySelector('.nfx-card-overlay'), meta = overlay && overlay.querySelector('.nfx-card-overlay__meta');
+      // Keep the logo/title and every other DOM node intact.
+      var match = meta && meta.querySelector('.nfx-card-overlay__match');
+      if (match && vote > 0) match.textContent = Math.round(vote * 10) + '%';
+      else if (vote > 0 || match) {
+        if (!overlay) {
+          overlay = document.createElement('div');
+          overlay.className = 'nfx-card-overlay';
+          view.appendChild(overlay);
+        }
+        if (meta) meta.remove();
+        overlay.insertAdjacentHTML('beforeend', cardMetaHtml(data, vote));
+      }
+      var rating = view.querySelector('.nfx-card-rating');
+      if (ratingEnabled() && vote > 0) {
+        if (!rating) {
+          rating = document.createElement('div');
+          rating.className = 'nfx-card-rating';
+          view.appendChild(rating);
+        }
+        rating.setAttribute('data-score', Math.min(10, Math.max(1, Math.round(vote))));
+        rating.textContent = vote.toFixed(1);
+      } else if (rating) rating.remove();
+    }
+
     function isSursButtonCard(cardEl) {
       if (!cardEl || !cardEl.classList) return false;
       return cardEl.classList.contains('card--button-compact') ||
@@ -7507,7 +7689,11 @@
     }
 
     function switchCardToBackdrop(cardEl) {
-      if (cardEl.getAttribute('data-nfx-switched')) return;
+      if (cardEl.getAttribute('data-nfx-switched')) {
+        var latest = artworkRecords[cardEl.getAttribute('data-glass-art-key')];
+        if (latest && cardEl.__glassApplyArtwork) cardEl.__glassApplyArtwork(latest);
+        return;
+      }
       if (isSursButtonCard(cardEl)) {
         cardEl.setAttribute('data-nfx-switched', 'surs');
         return;
@@ -7522,28 +7708,78 @@
 
       var imgEl = cardEl.querySelector('.card__img');
       var useHorizontal = backdropEnabled();
+      var artRecord = getCardArtwork(data), art = artRecord.values, artRevision = artRecord.revision;
+      var alternative = null, alternateDone = false, lastUrl = null;
+      var artToken = {};
+      cardEl.__glassArtToken = artToken;
+      if (artRecord.key) cardEl.setAttribute('data-glass-art-key', artRecord.key);
 
-      function setImgUrl(url) {
-        if (!imgEl) return;
-        if (imgEl.tagName === 'IMG') {
-          imgLoad(url, function (src) {
-            imgEl.onload = function () { if (src !== url) URL.revokeObjectURL(src); };
-            imgEl.onerror = function () { if (src !== url) URL.revokeObjectURL(src); };
+      function isCurrentArt() {
+        return cardEl.__glassArtToken === artToken && cardEl.getAttribute('data-nfx-switched') === '1' &&
+          pluginEnabled() && (!artRecord.key || artworkIdentity(extractCardData(cardEl)) === artRecord.key);
+      }
+
+      function releaseArt(src) {
+        if (src && src.indexOf('blob:') === 0) try { URL.revokeObjectURL(src); } catch (e) {}
+      }
+
+      function setImgUrl(url, path) {
+        if (!imgEl || lastUrl === url || !isCurrentArt()) return;
+        lastUrl = url;
+        imgLoad(url, function (src) {
+          if (!isCurrentArt() || lastUrl !== url) { releaseArt(src); return; }
+          cardEl.setAttribute('data-glass-art-path', path);
+          if (imgEl.tagName === 'IMG') {
+            // Release each temporary cached Blob even if another URL supersedes it.
+            var old = imgEl.__glassArtBlob;
+            if (old) releaseArt(old);
+            imgEl.__glassArtBlob = src !== url ? src : null;
+            function done() {
+              if (imgEl.__glassArtBlob === src) imgEl.__glassArtBlob = null;
+              releaseArt(src);
+            }
+            imgEl.onload = done;
+            imgEl.onerror = function () {
+              done();
+              // A corrupt cached Blob must not leave the canonical image blank.
+              if (src !== url && lastUrl === url && isCurrentArt()) {
+                imgEl.onerror = null;
+                imgEl.src = url;
+              }
+            };
             imgEl.src = src;
             imgEl.style.objectFit = 'cover';
             imgEl.style.objectPosition = 'center';
-          });
-        } else {
-          imgLoad(url, function (src) {
+          } else {
             var prev = imgEl.getAttribute('data-nfx-blob');
-            if (prev) URL.revokeObjectURL(prev);
+            if (prev) releaseArt(prev);
             if (src !== url) imgEl.setAttribute('data-nfx-blob', src);
+            else imgEl.removeAttribute('data-nfx-blob');
             imgEl.style.backgroundImage = 'url(' + src + ')';
             imgEl.style.backgroundSize = 'cover';
             imgEl.style.backgroundPosition = 'center';
-          });
-        }
+          }
+        });
       }
+
+      function applyArtImage() {
+        var choice = cardArtworkChoice(art, cardImageMode, useHorizontal, alternative, alternateDone);
+        if (choice) setImgUrl(Lampa.TMDB.image('t/p/' + (choice.backdrop ? getBackdropQuality() : getPosterQuality()) + choice.path), choice.path);
+      }
+
+      cardEl.__glassApplyArtwork = function (record) {
+        if (!isCurrentArt() || (artRecord === record && artRevision === record.revision)) return;
+        artRecord = record;
+        art = record.values;
+        artRevision = record.revision;
+        if (record.key) cardEl.setAttribute('data-glass-art-key', record.key);
+        applyArtImage();
+        if (lastArtVote !== art.vote_average) {
+          lastArtVote = art.vote_average;
+          updateArtworkRating(cardEl.querySelector('.card__view'), data, lastArtVote || 0);
+        }
+      };
+      var lastArtVote = art.vote_average;
 
       if (imgEl && cardImageMode === 'backdrop') {
         if (imgEl.tagName === 'IMG') {
@@ -7553,25 +7789,19 @@
         } else if (!imgEl.hasAttribute('data-nfx-original-bg')) {
           imgEl.setAttribute('data-nfx-original-bg', imgEl.style.backgroundImage || '');
         }
-        if (useHorizontal) {
-          if (data.backdrop_path) {
-            setImgUrl(Lampa.TMDB.image('t/p/' + getBackdropQuality() + data.backdrop_path));
-          }
-        } else {
-          var bTmdbType = data.name ? 'tv' : 'movie';
-          if (data.poster_path) {
-            setImgUrl(Lampa.TMDB.image('t/p/' + getPosterQuality() + data.poster_path));
-          }
-          if (data.id) {
-            fetchCleanPoster(data.id, bTmdbType, function (cleanPath) {
-              if (cleanPath) {
-                setImgUrl(Lampa.TMDB.image('t/p/' + getPosterQuality() + cleanPath));
-              } else if (data.backdrop_path) {
-                setImgUrl(Lampa.TMDB.image('t/p/' + getBackdropQuality() + data.backdrop_path));
-              }
+        applyArtImage();
+        if (!useHorizontal) {
+          var bTmdbType = logoTypeOf(data), bTmdbId = logoIdOf(data);
+          if (bTmdbType && bTmdbId) {
+            fetchCleanPoster(bTmdbId, bTmdbType, function (cleanPath) {
+              if (!isCurrentArt()) return;
+              alternative = artworkPath(cleanPath);
+              alternateDone = true;
+              applyArtImage();
             });
-          } else if (data.backdrop_path) {
-            setImgUrl(Lampa.TMDB.image('t/p/' + getBackdropQuality() + data.backdrop_path));
+          } else {
+            alternateDone = true;
+            applyArtImage();
           }
         }
       }
@@ -7587,23 +7817,12 @@
           }
         }
 
-        var pTmdbType = data.name ? 'tv' : 'movie';
+        var pTmdbType = logoTypeOf(data), pTmdbId = logoIdOf(data);
         var pView = cardEl.querySelector('.card__view');
-        var pVote = data.vote_average ? parseFloat(data.vote_average) : 0;
-        var pYear = '';
-        if (data.release_date) pYear = data.release_date.substring(0, 4);
-        else if (data.first_air_date) pYear = data.first_air_date.substring(0, 4);
-        var pGenreNames = getGenreNames(data);
-        var pMetaLeft = [];
-        if (pVote > 0) pMetaLeft.push('<span class="nfx-card-overlay__match">' + Math.round(pVote * 10) + '%</span>');
-        if (pYear) pMetaLeft.push('<span>' + pYear + '</span>');
-        var pMetaParts = [];
-        if (pMetaLeft.length) pMetaParts.push(pMetaLeft.join(' '));
-        if (pGenreNames.length) pMetaParts.push('<span>' + escapeHtml(pGenreNames.slice(0, 2).join(', ')) + '</span>');
-        var pMetaHtml = pMetaParts.length ? '<div class="nfx-card-overlay__meta">' + pMetaParts.join('<span style="opacity:0.4"> · </span>') + '</div>' : '';
 
         function buildPosterOverlay() {
           if (!pView || pView.querySelector('.nfx-card-overlay')) return;
+          var pVote = art.vote_average || 0, pMetaHtml = cardMetaHtml(data, pVote);
           var pLocalLang = getLogoLang();
           var pTitleText = data.title || data.name || '';
           var pPosterNonLocal = pTitleText && pLocalLang !== 'en' && data.original_language && data.original_language !== pLocalLang;
@@ -7629,17 +7848,15 @@
           }
         }
 
-        if (useHorizontal && data.id && !isUltra) {
-          if (data.poster_path) setImgUrl(Lampa.TMDB.image('t/p/' + getPosterQuality() + data.poster_path));
-          fetchTitledBackdrop(data.id, pTmdbType, function (titledPath) {
-            if (titledPath) {
-              setImgUrl(Lampa.TMDB.image('t/p/' + getBackdropQuality() + titledPath));
-            }
-            buildPosterOverlay();
+        // Render metadata immediately, even while a titled image is being resolved.
+        applyArtImage();
+        buildPosterOverlay();
+        if (useHorizontal && pTmdbType && pTmdbId && !isUltra) {
+          fetchTitledBackdrop(pTmdbId, pTmdbType, function (titledPath) {
+            if (!isCurrentArt()) return;
+            alternative = artworkPath(titledPath);
+            applyArtImage();
           });
-        } else {
-          if (data.poster_path) setImgUrl(Lampa.TMDB.image('t/p/' + getPosterQuality() + data.poster_path));
-          buildPosterOverlay();
         }
         return;
       }
@@ -7653,22 +7870,10 @@
         if (titleEl) title = titleEl.textContent.trim();
       }
 
-      var vote = data.vote_average ? parseFloat(data.vote_average) : 0;
-      var year = '';
-      if (data.release_date) year = data.release_date.substring(0, 4);
-      else if (data.first_air_date) year = data.first_air_date.substring(0, 4);
-
+      var vote = art.vote_average || 0;
       var overlay = document.createElement('div');
       overlay.className = 'nfx-card-overlay';
-
-      var metaLeft = [];
-      if (vote > 0) metaLeft.push('<span class="nfx-card-overlay__match">' + Math.round(vote * 10) + '%</span>');
-      if (year) metaLeft.push('<span>' + year + '</span>');
-      var genreNames = getGenreNames(data);
-      var metaParts = [];
-      if (metaLeft.length) metaParts.push(metaLeft.join(' '));
-      if (genreNames.length) metaParts.push('<span>' + escapeHtml(genreNames.slice(0, 2).join(', ')) + '</span>');
-      var metaHtml = metaParts.length ? '<div class="nfx-card-overlay__meta">' + metaParts.join('<span style="opacity:0.4"> · </span>') + '</div>' : '';
+      var metaHtml = cardMetaHtml(data, vote);
 
       var titleHtml = title ? '<div class="nfx-card-overlay__title">' + escapeHtml(title) + '</div>' : '';
       overlay.innerHTML = titleHtml + metaHtml;
