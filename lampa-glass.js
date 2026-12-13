@@ -1,4 +1,4 @@
-/* Lampa Glass 0.7.9 | thenem1roff | standalone, ES5 */
+/* Lampa Glass 0.8.0 | thenem1roff | standalone, ES5 */
 (function (L, win, doc) {
     'use strict';
     if (!L || !L.Listener || win.lampaGlassLoaded) return;
@@ -1222,7 +1222,9 @@
         if (typeof filled !== 'number' || !isFinite(filled) || filled < 0 ||
             typeof capacity !== 'number' || !isFinite(capacity) || capacity <= 0) return;
         var percent = filled >= capacity ? 100 : Math.min(99, Math.round(100 * filled / capacity));
-        cacheSession.label = 'Кэш ' + percent + '%';
+        var total = Math.max(1, Math.round(capacity / 1048576));
+        var used = filled >= capacity ? total : Math.min(total - 1, Math.floor(filled / 1048576));
+        cacheSession.label = 'Кэш ' + used + '/' + total + ' МБ (' + percent + '%)';
         cacheSession.updated = Date.now();
         renderCache();
     }
@@ -1264,17 +1266,22 @@
                 id:signature(picked), index:index, layout:list.map(signature).join('\n').slice(0,2048)
             };
             else return;
-            state.manual[kind] = true;
+            state.manual[kind] = rows;
+            clearTimeout(state[kind]);
             var entries = history().filter(function (row) { return row && row.hash !== state.saved.hash; });
             entries.unshift(state.saved);
             L.Storage.set(key,entries.slice(0,50));
         }
         L.Select.listener.follow('preshow',function (e) {
             var state = session, menu = e.active;
-            if (!state || !menu || !menu.items || typeof menu.onSelect !== 'function') return;
+            if (!menu || !menu.items || typeof menu.onSelect !== 'function') return;
             var kind = menu.title === L.Lang.translate('player_tracks') ? 'audio' :
                 menu.title === L.Lang.translate('player_subs') ? 'subs' : '';
-            if (!kind) return;
+            // HTML TextTrack has no index. Lampa hides the subtitle layer unless index > -1.
+            if (kind === 'subs') available(menu.items).forEach(function (row, index) {
+                if (row.index == null) try { row.index = index; } catch (ignore) {}
+            });
+            if (!state || !kind) return;
             var original = menu.onSelect;
             menu.onSelect = function (picked) {
                 try { remember(state,kind,picked,menu.items); } catch (ignore) {}
@@ -1283,10 +1290,12 @@
         });
         function restore(kind, rows) {
             var state = session, pref = state && state.saved[kind];
-            if (!pref || state.manual[kind] || !rows || !rows.length || !enabled('glass_tracks',true)) return;
+            if (!pref || !rows || !rows.length || !enabled('glass_tracks',true)) return;
+            // A late TorrServer list can replace the tracks after a manual selection.
+            if (state.manual[kind] && (kind !== 'subs' || state.manual[kind] === rows)) return;
             clearTimeout(state[kind]);
             state[kind] = setTimeout(function () {
-                if (state !== session || state.manual[kind] || !enabled('glass_tracks',true)) return;
+                if (state !== session || !enabled('glass_tracks',true)) return;
                 var list = available(rows), pick;
                 if (!pref.off) {
                     var matches = list.filter(function (row) { return signature(row) === pref.id; });
@@ -1372,24 +1381,27 @@
                 field:{name:name,description:hint || ''},onChange:change});
         }
         function restart() { win.setTimeout(function () { win.location.reload(); },150); }
-        option('glass_theme','Оформление Lampa Glass',null,true,restart,'Перезапускает Lampa. Четыре следующие функции работают и со стандартной темой.');
-        option('glass_reload','Кнопка перезагрузки',null,true,restart);
-        option('glass_actions','Кнопки просмотра в карточке фильма',null,true,restart);
-        option('glass_simple_details','Упрощённая карточка фильма',null,false,null,'Пропускать загрузку реакций, комментариев, метаданных CUB и настроений. Действует при следующем открытии фильма или сериала в TMDB и CUB.');
-        option('glass_timing','Диагностика открытия карточки',null,false,null,'Показывает время загрузки и отрисовки в миллисекундах на 15 секунд. Замеры остаются на устройстве.');
-        option('glass_scale','Масштаб интерфейса',scales,'auto',updateScale,'Проценты отсчитываются от автоматического размера.');
-        option(quality,'Качество постеров и фона',{low:'Низкое',medium:'Среднее',high:'Высокое',original:'Оригинал'},'medium',changeQuality,'При смене качества Lampa очистит кэш постеров и фонов Glass и перезапустится.');
-        option('glass_large_titles','Крупные названия на главной',null,false,flags,'Увеличивает текст на карточках примерно на 30%. Размер логотипов сохраняется.');
-        option('glass_logos','Логотипы фильмов на карточках',null,true,configureLogos,'Показывает фирменное название фильма или сериала. Если логотип недоступен, остаётся текст.');
-        option('glass_blur','Размывать фон на главной',null,true,flags);
-        api.addParam({component:section,param:{name:'glass_clear_art',type:'button'},field:{name:'Очистить кэш постеров',description:'Кэш Glass до '+limitMB+' МиБ. Lampa перезапустится и загрузит изображения заново.'},onChange:clearArt});
-        option('glass_seconds','Секунды на часах',null,false,clockMode);
-        option('glass_episodes','Список серий на карточке',null,true,flags,'При выборе сериала показывает ближайшие серии и прогресс просмотра.');
-        option('glass_tracks','Запоминать озвучку и субтитры',null,true,null,'Для одной раздачи во встроенном плеере. Применяется при следующем запуске видео.');
-        option('glass_player','Плеер в стиле tvOS',null,false,flags,'Компактная панель и новые значки. Процент кэша TorrServer доступен и в обычном плеере Glass.');
-        option('glass_profile','Показывать значок профиля CUB',null,false,flags);
-        option('glass_colors','Цвет рейтинга',{color:'Цветной',mono:'Монохромный'},'color',flags);
-        option('glass_rating','Рейтинг на карточках',{tmdb:'TMDB',kp:'Кинопоиск',cub:'CUB'},'tmdb',updateScores,'Если оценки нет, рядом с запасной оценкой указан её источник.');
+        option('glass_theme','Включить тему Lampa Glass',null,true,restart,'Выключите, чтобы вернуть стандартное оформление. После изменения Lampa перезапустится.');
+        option('glass_scale','Масштаб интерфейса',scales,'auto',updateScale,'Меняет размер карточек, меню и текста. 100% соответствует автоматическому масштабу.');
+        option('glass_reload','Кнопка перезагрузки Lampa',null,true,restart,'Добавляет в верхнюю панель круглую стрелку для перезапуска приложения. Изменение перезапустит Lampa.');
+        option('glass_profile','Значок профиля CUB',null,false,flags,'Показывает кнопку входа в профиль CUB на верхней панели.');
+        option('glass_seconds','Секунды на часах',null,false,clockMode,'Добавляет секунды к текущему времени на верхней панели.');
+
+        option(quality,'Качество постеров и фона',{low:'Низкое',medium:'Среднее',high:'Высокое',original:'Оригинал'},'medium',changeQuality,'Ниже качество — меньше нагрузка на устройство. При смене качества Glass очистит кэш изображений и перезапустит Lampa.');
+        api.addParam({component:section,param:{name:'glass_clear_art',type:'button'},field:{name:'Очистить кэш постеров и фонов',description:'Удаляет сохранённые изображения Glass и перезапускает Lampa. При просмотре каталога изображения загрузятся заново. Лимит кэша — '+limitMB+' МБ.'},onChange:clearArt});
+        option('glass_blur','Размывать фон на главной',null,true,flags,'Смягчает изображение выбранного фильма за рядами карточек, чтобы текст было легче читать.');
+        option('glass_logos','Логотипы вместо названий',null,true,configureLogos,'Показывает на карточке название в стиле постера. Если логотипа нет или опция выключена, остаётся обычный текст.');
+        option('glass_large_titles','Крупные названия на главной',null,false,flags,'Увеличивает текст названий на карточках примерно на 30%. Размер логотипов не меняется.');
+        option('glass_rating','Источник рейтинга',{tmdb:'TMDB',kp:'Кинопоиск',cub:'CUB'},'tmdb',updateScores,'Выберите, чью оценку показывать на карточках. Если её нет, Glass покажет доступную оценку с названием источника.');
+        option('glass_colors','Цвет рейтинга',{color:'По оценке',mono:'Одноцветный'},'color',flags,'Выделяет оценки разными цветами в зависимости от рейтинга или показывает их одним цветом.');
+        option('glass_episodes','Серии на карточке сериала',null,true,flags,'При выборе сериала в ряду «Продолжить просмотр» показывает ближайшие серии и прогресс просмотра.');
+
+        option('glass_actions','Кнопки просмотра в карточке фильма',null,true,restart,'Выносит доступные варианты просмотра и трейлер на отдельные кнопки. После изменения Lampa перезапустится.');
+        option('glass_simple_details','Упрощённая карточка фильма',null,false,null,'При открытии фильма или сериала из TMDB или CUB пропускает загрузку реакций, комментариев, настроений и дополнительных данных CUB.');
+        option('glass_player','Панель плеера в стиле tvOS',null,false,flags,'Делает панель управления встроенного плеера компактнее и меняет значки кнопок.');
+        option('glass_tracks','Запоминать озвучку и субтитры',null,true,null,'Встроенный плеер запоминает выбранные дорожки и отключение субтитров для следующих серий и повторного просмотра той же раздачи.');
+
+        option('glass_timing','Диагностика открытия карточки',null,false,null,'Нужна только для отладки интерфейса. При открытии карточки на 15 секунд показывает время загрузки данных и отрисовки в миллисекундах.');
     }
     if (theme) {
         resizeGlass();
