@@ -1,4 +1,4 @@
-/* Lampa Glass 0.7.5 | thenem1roff | standalone, ES5 */
+/* Lampa Glass 0.7.6 | thenem1roff | standalone, ES5 */
 (function (L, win, doc) {
     'use strict';
     if (!L || !L.Listener || win.lampaGlassLoaded) return;
@@ -81,9 +81,9 @@
             tx.onabort = failed;
         }).catch(failed);
     }
-    function artSource(url, callback) {
+    function artSource(url, callback, group) {
         if (!win.Promise || !win.indexedDB || !win.fetch || !win.URL || !URL.createObjectURL) return callback(url);
-        var host = url.split('/')[2];
+        var host = (group || '') + url.split('/')[2];
         if (blockedHosts[host]) return callback(url);
         if (!flights[url]) {
             flights[url] = openCache().then(function (db) {
@@ -203,7 +203,7 @@
         '.lg-name{font-weight:700;font-size:1.02em;line-height:1.13;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;max-height:2.26em}',
         '.lg-theme.lg-home.lg-large-titles .mapping--line>.lg-wide .lg-name{font-size:1.32em}',
         '.lg-meta{font-size:.75em;margin-top:.32em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
-        '.lg-info img.lg-logo{display:block;width:auto;height:auto;max-width:79%;max-height:3.3em}',
+        '.lg-info .lg-logo{display:block;width:auto;height:auto;max-width:79%;max-height:3.3em}',
         '.lg-theme .lg-wide .time-line{z-index:3}',
         'body.lg-theme.lg-no-episodes .lg-wide .card-watched{display:none!important}',
         'body.lg-theme:not(.lg-no-episodes) .lg-wide.focus .card-watched~.lg-art,body.lg-theme:not(.lg-no-episodes) .lg-wide.focus .card-watched~.card__quality{visibility:hidden}',
@@ -360,6 +360,28 @@
     }
     // Keep text until the logo loads. Only one lookup or image load runs at a time.
     var observer, logoTimer, logoBusy = null, logoQueue = [], logoPaths = {}, logoOrder = [];
+    var logoImages = {}, recentLogos = [];
+    function placeLogo(name, logo) {
+        if (!name.lgVisible || !doc.body.contains(name)) return;
+        forgetLogo(name);
+        if (!logo) return;
+        var copy;
+        if (logo.src.indexOf('blob:') === 0) {
+            copy = logo.cloneNode(false);
+            copy.alt = name.textContent;
+        } else {
+            // Cross-origin image hosts without fetch support may forbid HTTP caching.
+            copy = doc.createElement('canvas');
+            copy.width = logo.naturalWidth;
+            copy.height = logo.naturalHeight;
+            var ctx = copy.getContext('2d');
+            if (!ctx) return;
+            ctx.drawImage(logo, 0, 0);
+            copy.className = 'lg-logo';
+            copy.setAttribute('aria-label', name.textContent);
+        }
+        name.parentNode.replaceChild(copy, name);
+    }
     function scheduleLogo(delay) {
         clearTimeout(logoTimer);
         if (logoQueue.length) logoTimer = setTimeout(loadLogo, delay);
@@ -381,6 +403,11 @@
         if (!name) return;
         key = name.lgKey;
         logoBusy = name;
+        function visible() {
+            return [name].concat(logoQueue).filter(function (n) {
+                return n.lgKey === key && n.lgVisible && doc.body.contains(n);
+            });
+        }
         function done() {
             clearTimeout(timeout);
             if (logo) logo.onload = logo.onerror = null;
@@ -388,31 +415,43 @@
             scheduleLogo(level === 'low' ? 180 : 90);
         }
         function show(path) {
-            if (!name.lgVisible || !doc.body.contains(name)) return done();
+            if (!visible().length) return done();
             if (!path || !/^\/[\w.-]+$/.test(path)) {
-                forgetLogo(name);
+                visible().forEach(forgetLogo);
                 return done();
             }
+            artSource(image(path, 'w300'), draw, 'logo:');
+        }
+        function draw(src) {
+            if (!visible().length) { release(src); return done(); }
             logo = new Image();
             logo.className = 'lg-logo';
-            logo.alt = name.textContent;
             logo.decoding = 'async';
             logo.fetchPriority = 'low';
             logo.onload = function () {
-                if (name.lgVisible && doc.body.contains(name)) {
-                    forgetLogo(name);
-                    name.parentNode.replaceChild(logo, name);
+                logoImages[key] = logo;
+                recentLogos.push(key);
+                if (recentLogos.length > (level === 'low' ? 16 : 40)) {
+                    var oldest = recentLogos.shift();
+                    release(logoImages[oldest].src);
+                    delete logoImages[oldest];
                 }
-                done();
+                try { visible().forEach(function (n) { placeLogo(n, logo); }); }
+                finally { done(); }
             };
-            logo.onerror = done;
+            logo.onerror = function () { release(src); visible().forEach(forgetLogo); done(); };
             timeout = setTimeout(function () {
-                logo.removeAttribute('src');
+                release(src);
                 done();
+                logo.removeAttribute('src');
             }, 5500);
-            logo.src = image(path, 'w300');
+            logo.src = src;
         }
         if (key in logoPaths) return show(logoPaths[key]);
+        function failed() {
+            visible().forEach(forgetLogo);
+            done();
+        }
         try {
             xhr = new XMLHttpRequest();
             xhr.open('GET', L.TMDB.api(key + '/images?include_image_language=ru,en&api_key=' + encodeURIComponent(L.TMDB.key())));
@@ -420,7 +459,7 @@
             xhr.onload = function () {
                 var logos;
                 try { logos = JSON.parse(xhr.responseText).logos; } catch (ignore) {}
-                if (!Array.isArray(logos)) return done();
+                if (!Array.isArray(logos)) return failed();
                 var first = logos[0];
                 for (var i = 0; i < logos.length; i++) {
                     if (logos[i] && logos[i].iso_639_1 === 'ru') {
@@ -433,15 +472,16 @@
                 if (logoOrder.length > 200) delete logoPaths[logoOrder.shift()];
                 show(logoPaths[key]);
             };
-            xhr.onerror = xhr.onabort = xhr.ontimeout = done;
+            xhr.onerror = xhr.onabort = xhr.ontimeout = failed;
             xhr.send();
-        } catch (ignore) { done(); }
+        } catch (ignore) { failed(); }
     }
     if (theme && enabled('glass_logos') && win.IntersectionObserver) {
         observer = new win.IntersectionObserver(function (entries) {
             entries.forEach(function (entry) {
                 var name = entry.target;
                 name.lgVisible = !!(entry.isIntersecting || entry.intersectionRatio);
+                if (name.lgVisible && logoImages[name.lgKey]) return placeLogo(name, logoImages[name.lgKey]);
                 var index = logoQueue.indexOf(name);
                 if (!name.lgVisible && index >= 0) logoQueue.splice(index, 1);
                 if (name.lgVisible && name !== logoBusy && index < 0) logoQueue.push(name);
@@ -665,6 +705,84 @@
         }, 160);
     });
     // Proxy actions retain Lampa's own parser, trailer and long-press handlers.
+    // The activity starts before Lampa waits for its initial service list.
+    // Keep diagnostics local to the current page; never store URLs or profile data.
+    function nowMs() {
+        return win.performance && win.performance.now ? win.performance.now() : Date.now();
+    }
+    function startTiming(page) {
+        if (!page || !page.use || !enabled('glass_timing')) return;
+        var start = nowMs(), last = start, gap = 0, finished = false, timer;
+        var panel = add(doc.body, 'lg-timing');
+        panel.style.cssText = 'position:fixed;right:3%;bottom:5%;z-index:99999;pointer-events:none;' +
+            'color:white;background:rgba(15,15,16,.93);border:1px solid #ffffff48;border-radius:1em;' +
+            'padding:.85em 1.15em;font-size:.88em;line-height:1.45;white-space:pre;font-variant-numeric:tabular-nums';
+        var lines = {'До запроса':'…'};
+        function show() {
+            if (!panel.parentNode) return;
+            panel.textContent = 'Карточка · мс\n' + Object.keys(lines).map(function (k) {
+                return k + '   ' + lines[k];
+            }).join('\n');
+        }
+        function stop() {
+            finished = true;
+            clearTimeout(timer);
+            if (panel.parentNode) panel.parentNode.removeChild(panel);
+            delete page.lgTiming;
+        }
+        function frame() {
+            if (finished) return;
+            var time = nowMs();
+            gap = Math.max(gap, time - last);
+            last = time;
+            win.requestAnimationFrame(frame);
+        }
+        if (win.requestAnimationFrame) frame();
+        function mark(key, value) {
+            lines[key] = typeof value === 'number' ? Math.round(value) : value;
+            show();
+        }
+        function finish(failed) {
+            if (finished) return;
+            finished = true;
+            mark('Пауза между кадрами, макс.',Math.max(gap,nowMs()-last));
+            mark(failed ? 'Ошибка через' : 'До показа ≈',nowMs()-start);
+            clearTimeout(timer);
+            timer = setTimeout(stop,15000);
+        }
+        page.lgTiming = {
+            mark:mark,
+            request:function () { mark('До запроса',nowMs()-start); },
+            failed:function () { finish(true); },
+            built:function (begin) {
+                mark('Сборка',nowMs()-begin);
+                var bg = page.html && page.html.querySelector && page.html.querySelector('.full-start__background');
+                if (bg) {
+                    function loaded() {
+                        bg.removeEventListener('load',loaded);
+                        bg.removeEventListener('error',loaded);
+                        mark('Фон от начала',bg.naturalWidth ? nowMs()-start : 'ошибка');
+                    }
+                    if (bg.complete && bg.naturalWidth) loaded();
+                    else {
+                        mark('Фон от начала','…');
+                        bg.addEventListener('load',loaded);
+                        bg.addEventListener('error',loaded);
+                    }
+                }
+                if (!win.requestAnimationFrame) return finish(false);
+                win.requestAnimationFrame(function () { win.requestAnimationFrame(function () { finish(false); }); });
+            }
+        };
+        page.use({onPause:stop,onDestroy:stop});
+        timer = setTimeout(stop,45000);
+        show();
+    }
+    L.Listener.follow('activity', function (e) {
+        if (e.type === 'init' && e.component === 'full' && e.object && e.object.activity) {
+            startTiming(e.object.activity.component);
+        }
+    });
     // Only split native detail pages. Other Api.full consumers still need the complete result.
     function lazyPage(params) {
         var page = params.activity && params.activity.component;
@@ -686,6 +804,7 @@
             ',null&include_video_language=' + languages;
         var result = {reactions:{result:[]}}, pending = 1, closed = false, started = false, position = 0;
         var timetable = params.method === 'tv' && L.TimeTable, deferredUpdate;
+        var timing = page.lgTiming, requested, reactionsAt;
         if (L.Utils.dcma(params.method, params.id)) return error();
         page.use({
             onDestroy:function () { closed = true; },
@@ -710,23 +829,35 @@
         }
         function received(movie) {
             if (closed) return;
+            if (timing) timing.mark(params.source === 'cub' ? 'Фильм · CUB' : 'Фильм · TMDB',nowMs()-requested);
             if (!movie || movie.status_code || !movie.id) return error();
             movie.source = params.source || 'tmdb';
             if (movie.external_ids) movie.imdb_id = movie.external_ids.imdb_id;
             result.movie = movie;
             result.videos = movie.videos && Array.isArray(movie.videos.results) ? movie.videos : {results:[]};
             if (!(movie.overview || '').trim() && language !== 'en') {
+                var english = timing && nowMs();
+                function translated() {
+                    if (timing) timing.mark('Описание EN',nowMs()-english);
+                    readyPart();
+                }
                 tmdb.get(path, {langs:'en'}, function (en) {
                     if (en.overview) movie.overview = en.overview;
-                    readyPart();
-                }, readyPart, week);
+                    translated();
+                }, translated, week);
             } else readyPart();
         }
         // Reactions are visible beside the play button only in the standard card.
         if (!simple && !config.disable_features.reactions && L.Storage.field('card_interfice_reactions')) {
             pending++;
-            cub.reactionsGet(params, function (data) { result.reactions = data; readyPart(); });
+            if (timing) { timing.mark('Реакции CUB','…'); reactionsAt = nowMs(); }
+            cub.reactionsGet(params, function (data) {
+                if (timing) timing.mark('Реакции CUB',nowMs()-reactionsAt);
+                result.reactions = data;
+                readyPart();
+            });
         }
+        if (timing) requested = nowMs();
         if (params.source === 'cub') {
             cub.list({url:'3/' + query + '&api_key=' + encodeURIComponent(L.TMDB.key()) +
                 '&language=' + encodeURIComponent(language)}, received, error);
@@ -849,6 +980,24 @@
             if (!params || (params.source && params.source !== 'tmdb' && params.source !== 'cub') ||
                 typeof complete !== 'function') return original.apply(this, arguments);
             var simple = enabled('glass_simple_details'), page = lazyPage(params);
+            var component = params.activity && params.activity.component;
+            var timing = component && component.lgTiming;
+            if (timing) {
+                timing.request();
+                var called = nowMs(), callback = complete, fail = arguments[2];
+                complete = function () {
+                    var begin = nowMs();
+                    timing.mark('Все данные первого экрана',begin-called);
+                    var value = callback.apply(this, arguments);
+                    timing.built(begin);
+                    return value;
+                };
+                arguments[1] = complete;
+                if (typeof fail === 'function') arguments[2] = function () {
+                    timing.failed();
+                    return fail.apply(this, arguments);
+                };
+            }
             if (page && typeof arguments[2] === 'function') {
                 return openDetails(page, params, simple ? function () {
                     return scoped(complete, this, arguments);
@@ -1175,10 +1324,11 @@
                 field:{name:name,description:hint || ''},onChange:change});
         }
         function restart() { win.setTimeout(function () { win.location.reload(); },150); }
-        option('glass_theme','Оформление Lampa Glass',null,true,restart,'Перезапускает Lampa. Три следующие функции работают и со стандартной темой.');
+        option('glass_theme','Оформление Lampa Glass',null,true,restart,'Перезапускает Lampa. Четыре следующие функции работают и со стандартной темой.');
         option('glass_reload','Кнопка перезагрузки',null,true,restart);
         option('glass_actions','Кнопки просмотра в карточке фильма',null,true,restart);
         option('glass_simple_details','Упрощённая карточка фильма',null,false,null,'Пропускать загрузку реакций, комментариев, метаданных CUB и настроений. Действует при следующем открытии фильма или сериала в TMDB и CUB.');
+        option('glass_timing','Диагностика открытия карточки',null,false,null,'Показывает время загрузки и отрисовки в миллисекундах на 15 секунд. Замеры остаются на устройстве.');
         option('glass_scale','Масштаб интерфейса',scales,'auto',updateScale,'Проценты отсчитываются от автоматического размера.');
         option(quality,'Качество постеров и фона',{low:'Низкое',medium:'Среднее',high:'Высокое',original:'Оригинал'},'medium',changeQuality,'При смене качества Lampa очистит кэш постеров и фонов Glass и перезапустится.');
         option('glass_large_titles','Крупные названия на главной',null,false,flags,'Увеличивает текст на карточках примерно на 30%. Размер логотипов сохраняется.');
