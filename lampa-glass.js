@@ -1,4 +1,4 @@
-/* Lampa Glass 0.7.0 | thenem1roff | standalone, ES5 */
+/* Lampa Glass 0.7.1 | thenem1roff | standalone, ES5 */
 (function (L, win, doc) {
     'use strict';
     if (!L || !L.Listener || win.lampaGlassLoaded) return;
@@ -170,7 +170,7 @@
         '}',
         '.lg-theme .card.lg-wide{flex-shrink:0;outline:none!important;transition:transform .19s cubic-bezier(.2,.8,.2,1)}',
         '.lg-theme .mapping--line>.lg-wide,.lg-theme .mapping--line>.card-more--first{width:21em!important}',
-        '.lg-theme .mapping--grid>.lg-wide.focus,.lg-theme .mapping--grid>.lg-wide.hover{transform:scale(1.035)!important}',
+        '.lg-theme .mapping--grid>.card.lg-wide.focus,.lg-theme .mapping--grid>.card.lg-wide.hover{transform:scale(1.055)!important}',
         '.lg-theme .mapping--grid>.lg-wide .lg-art{font-size:min(1em,1.05vw)}',
         '@media(max-width:767px){.lg-theme .mapping--grid>.lg-wide .lg-art{font-size:min(1em,2.4vw)}}',
         '.lg-theme .card-more__box{background:rgba(255,255,255,.09);border-radius:1.35em;box-shadow:inset 0 1px 1px #ffffff30}',
@@ -188,8 +188,10 @@
         '.lg-theme .card.lg-wide .card__img{object-fit:cover;border-radius:0!important;width:100%;height:100%}',
         '.lg-theme .card.lg-wide .card__view:after,.lg-theme .card.lg-wide:after,.lg-theme .card.lg-wide .card__type,.lg-theme .card.lg-wide .card__vote,.lg-theme .card.lg-wide .card__age,.lg-theme .card.lg-wide .card__title{display:none!important}',
         '.lg-theme .lg-wide .card__quality{left:auto;right:.9em;bottom:auto;top:3em;font-size:.7em;border-radius:2em;padding:.35em .65em;color:white;background:#101012bf;z-index:2}',
-        '.lg-theme .card.lg-wide.focus,.lg-theme .card.lg-wide.hover{z-index:5;transform:scale(1.075)!important}',
-        '.lg-theme .lg-wide.focus .card__view,.lg-theme .lg-wide.hover .card__view{box-shadow:0 .75em 1.5em #0009}',
+        '.lg-theme .card.lg-wide.focus,.lg-theme .card.lg-wide.hover{z-index:5;transform:scale(1.10)!important}',
+        '.lg-theme .lg-wide.focus .card__view,.lg-theme .lg-wide.hover .card__view{box-shadow:0 .45em 1.15em rgba(0,0,0,.65)}',
+        // Keep the focus ring inside the rounded image, above the episode overlay.
+        '.lg-theme .lg-wide.focus .card__view:before,.lg-theme .lg-wide.hover .card__view:before,.lg-theme .card-more.focus .card-more__box:before,.lg-theme .card-more.hover .card-more__box:before{content:"";position:absolute;top:0;right:0;bottom:0;left:0;pointer-events:none;z-index:20;box-sizing:border-box;border-radius:inherit;border:2px solid white;border-width:clamp(2px,.18em,4px);box-shadow:inset 0 0 0 1px rgba(0,0,0,.48)}',
         '.lg-art{position:absolute;inset:0;top:0;left:0;right:0;bottom:0;z-index:1;pointer-events:none;color:white;background:linear-gradient(0deg,rgba(0,0,0,.92),rgba(0,0,0,.38) 34%,transparent 65%)}',
         '.lg-label,.lg-score{position:absolute;top:.72em;left:.85em;background:rgba(9,12,18,.72);padding:.32em .85em;border-radius:2em;font-size:.73em;line-height:1.12;font-weight:700;box-shadow:inset 0 0 0 1px #ffffff26}',
         '.lg-score{left:auto;right:.85em;padding:.32em .65em;color:#a1e35b}.lg-score.low{color:#ffd86b}',
