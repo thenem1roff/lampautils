@@ -1,4 +1,4 @@
-/* Lampa Glass 0.7.4 | thenem1roff | standalone, ES5 */
+/* Lampa Glass 0.7.5 | thenem1roff | standalone, ES5 */
 (function (L, win, doc) {
     'use strict';
     if (!L || !L.Listener || win.lampaGlassLoaded) return;
@@ -665,9 +665,172 @@
         }, 160);
     });
     // Proxy actions retain Lampa's own parser, trailer and long-press handlers.
+    // Only split native detail pages. Other Api.full consumers still need the complete result.
+    function lazyPage(params) {
+        var page = params.activity && params.activity.component;
+        var tmdb = L.Api.sources && L.Api.sources.tmdb;
+        var permit = L.Account && L.Account.Permit;
+        return params.component === 'full' && /^(movie|tv)$/.test(params.method) && /^\d+$/.test(params.id) &&
+            page && page.use && page.emit && page.props && Array.isArray(page.rows) && page.rows[0] === 'start' &&
+            tmdb && tmdb.get && tmdb.filterAdult && L.Utils.dcma && permit && !permit.child && !permit.child_small &&
+            (params.source !== 'cub' || (L.Api.sources.cub.list && L.TMDB && L.TMDB.key)) && page;
+    }
+    function openDetails(page, params, complete, error, simple) {
+        var tmdb = L.Api.sources.tmdb, cub = L.Api.sources.cub, config = win.lampa_settings;
+        var language = L.Storage.field('tmdb_lang') || 'en', lang = language.split(/[-_]/)[0];
+        var path = params.method + '/' + params.id, week = {life:10080};
+        var fields = 'content_ratings,release_dates,external_ids,keywords,alternative_titles,images';
+        if (!config.disable_features.trailers) fields += ',videos';
+        var languages = lang === 'en' ? 'en' : lang + ',en';
+        var query = path + '?append_to_response=' + fields + '&include_image_language=' + languages +
+            ',null&include_video_language=' + languages;
+        var result = {reactions:{result:[]}}, pending = 1, closed = false, started = false, position = 0;
+        var timetable = params.method === 'tv' && L.TimeTable, deferredUpdate;
+        if (L.Utils.dcma(params.method, params.id)) return error();
+        page.use({
+            onDestroy:function () { closed = true; },
+            onDown:loadRows,
+            onScroll:function (offset) {
+                position = offset;
+                if (offset > 0) loadRows();
+            }
+        });
+        function readyPart() {
+            if (--pending || closed) return;
+            // The native renderer also asks the timetable for this same season.
+            // Defer only this page's update, never the application's scheduled refresh.
+            var update = timetable && timetable.update;
+            if (update) timetable.update = function (movie) {
+                if (movie === result.movie && !page.kinopoisk && !movie.adult) deferredUpdate = update;
+                else return update.apply(this, arguments);
+            };
+            try { complete(result); }
+            finally { if (update) timetable.update = update; }
+            if (page.active > 0 || position > 0) loadRows();
+        }
+        function received(movie) {
+            if (closed) return;
+            if (!movie || movie.status_code || !movie.id) return error();
+            movie.source = params.source || 'tmdb';
+            if (movie.external_ids) movie.imdb_id = movie.external_ids.imdb_id;
+            result.movie = movie;
+            result.videos = movie.videos && Array.isArray(movie.videos.results) ? movie.videos : {results:[]};
+            if (!(movie.overview || '').trim() && language !== 'en') {
+                tmdb.get(path, {langs:'en'}, function (en) {
+                    if (en.overview) movie.overview = en.overview;
+                    readyPart();
+                }, readyPart, week);
+            } else readyPart();
+        }
+        // Reactions are visible beside the play button only in the standard card.
+        if (!simple && !config.disable_features.reactions && L.Storage.field('card_interfice_reactions')) {
+            pending++;
+            cub.reactionsGet(params, function (data) { result.reactions = data; readyPart(); });
+        }
+        if (params.source === 'cub') {
+            cub.list({url:'3/' + query + '&api_key=' + encodeURIComponent(L.TMDB.key()) +
+                '&language=' + encodeURIComponent(language)}, received, error);
+        } else tmdb.get(query, params, received, error, week);
+
+        function loadRows() {
+            var movie = result.movie;
+            if (started || closed || pending || !movie || movie.adult || page.kinopoisk) return;
+            started = true;
+            var translate = L.Lang.translate;
+            function append(type, data) {
+                if (closed) return;
+                page.rows.push([type, data]);
+                // Let the native scroll handler create only the rows in its display window.
+                page.emit('scroll', position);
+            }
+            function cards(key, title, data) {
+                if (closed || !data || !Array.isArray(data.results)) return;
+                data.results = tmdb.filterAdult(data.results);
+                if (!data.results.length) return;
+                page.props.set(key, data);
+                data.title = translate(title);
+                append('cards', data);
+            }
+            function skip() {}
+            if (params.method === 'tv') {
+                var seasonPath = path + '/season/' + L.Utils.countSeasons(movie);
+                tmdb.get(seasonPath, {}, function (data) {
+                    if (closed || !data || !data.episodes) return;
+                    if (deferredUpdate) {
+                        var get = tmdb.get;
+                        tmdb.get = function (url, options, success) {
+                            if (url === seasonPath) return success(data);
+                            return get.apply(this, arguments);
+                        };
+                        try { deferredUpdate.call(timetable, movie); }
+                        finally { tmdb.get = get; }
+                    }
+                    page.props.set('episodes', data);
+                    var episodes = data.episodes;
+                    if (data.seasons_count > 1 && data.episodes_original) {
+                        var seasons = L.Utils.splitEpisodesIntoSeasons(data.episodes_original);
+                        episodes = seasons[data.seasons_count] || seasons[1] || episodes;
+                        data.name = translate('torrent_serial_season') + ' ' + data.seasons_count;
+                    }
+                    var today = new Date(), aired = [], next;
+                    today.setHours(0,0,0,0);
+                    episodes.forEach(function (ep) {
+                        if (!ep.air_date) return;
+                        var date = L.Utils.parseToDate(ep.air_date);
+                        if (date <= today) aired.push(ep);
+                        else if (!next && date > today) next = ep;
+                    });
+                    if (next) { next.comeing = true; aired.push(next); }
+                    aired.forEach(function (ep) {
+                        ep.original_name = movie.original_name || movie.name;
+                        if (movie.original_name) ep.card = movie;
+                    });
+                    if (aired.length) append('episodes', {movie:movie,title:data.name || translate('full_series_release'),results:aired});
+                }, skip, {life:4320});
+            }
+            tmdb.get(path + '/credits', params, function (data) {
+                if (closed) return;
+                page.props.set('persons', data);
+                var directors = (data.crew || []).filter(function (p) { return p.job === 'Director'; });
+                if (directors.length) append('persons', {results:directors,title:translate('title_producer')});
+                if (data.cast && data.cast.length) append('persons', {results:data.cast,title:translate('title_actors')});
+            }, skip, week);
+            if (movie.belongs_to_collection) {
+                tmdb.get('collection/' + movie.belongs_to_collection.id, {}, function (data) {
+                    if (closed || !data.parts) return;
+                    data.results = data.parts.slice(0,19).sort(function (a,b) {
+                        return (a.release_date || a.first_air_date || '').localeCompare(b.release_date || b.first_air_date || '');
+                    });
+                    cards('collection','title_collection',data);
+                }, skip, week);
+            }
+            tmdb.get(path + '/recommendations', params, function (data) {
+                cards('recomend','title_recomendations',data);
+            }, skip, week);
+            tmdb.get(path + '/similar', params, function (data) {
+                cards('simular','title_similar',data);
+            }, skip, week);
+            if (simple) return;
+            var localized = L.Lang.selected(['ru','uk','be']);
+            if (localized && config.account_use) cub.discussGet(params, function (data) {
+                if (closed) return;
+                page.props.set('discuss',data);
+                data.movie = movie;
+                data.title = translate('title_comments');
+                data.results = data.result || [];
+                append('discuss',data);
+            }, skip);
+            if (params.method === 'movie') cub.metadataGet(params, function (data) {
+                if (closed || data.status !== 'completed') return;
+                page.props.set('metadata', data);
+                append('metadata_chart', {movie:movie,metadata:data});
+                if (localized) append('metadata_tags', {movie:movie,metadata:data});
+            });
+        }
+    }
     // Both built-in sources check these flags when dispatching requests.
     // The reaction controls check them again when the detail view is built.
-    function bindSimpleDetails() {
+    function bindDetails() {
         var api = L.Api, config = win.lampa_settings;
         if (!api || typeof api.full !== 'function' || !config || !config.disable_features) return;
         var original = api.full;
@@ -684,7 +847,14 @@
         }
         api.full = function (params, complete) {
             if (!params || (params.source && params.source !== 'tmdb' && params.source !== 'cub') ||
-                typeof complete !== 'function' || !enabled('glass_simple_details')) return original.apply(this, arguments);
+                typeof complete !== 'function') return original.apply(this, arguments);
+            var simple = enabled('glass_simple_details'), page = lazyPage(params);
+            if (page && typeof arguments[2] === 'function') {
+                return openDetails(page, params, simple ? function () {
+                    return scoped(complete, this, arguments);
+                } : complete, arguments[2], simple);
+            }
+            if (!simple) return original.apply(this, arguments);
             var args = Array.prototype.slice.call(arguments);
             args[1] = function () { return scoped(complete, this, arguments); };
             return scoped(original, this, args);
@@ -1038,7 +1208,7 @@
         }
         header();
         settings();
-        bindSimpleDetails();
+        bindDetails();
         bindTracks();
         if (!theme) return;
         bindCards();
