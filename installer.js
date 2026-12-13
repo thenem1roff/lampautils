@@ -8,6 +8,7 @@
     var CATALOG = [
         {id:'parser', name:'AutoParser', author:'thenem1roff', url:'https://thenem1roff.github.io/lampautils/autoparser.js', required:true, info:'При ошибке поиска автоматически переходит к следующему парсеру. Можно менять порядок, проверять пинг или выбрать один парсер вручную.'},
         {id:'glass', name:'Lampa Glass', author:'thenem1roff', url:'https://thenem1roff.github.io/lampautils/lampa-glass.js', required:true, info:'Оформление в стиле tvOS, широкие карточки, настройка масштаба, плеера и логотипов.'},
+        {id:'glass_test', name:'Glass (test)', author:'Llowmikee et al.', url:'https://thenem1roff.github.io/lampautils/glass-test.js', optional:true, info:'Экспериментальная версия оформления на базе AppleTV AgNative NG. Не входит в базовую установку.'},
         {id:'ts', name:'TorrServer Settings', author:'pavelpikta', url:'https://lampaplugins.github.io/store/pavelpikta/torrserver-settings.js', info:'Позволяет менять настройки TorrServer прямо в Lampa. Например, можно задать размер кэша и сохранить изменения на сервере.'},
         {id:'tmdb', name:'TMDB Proxy', author:'CUB', url:'https://cub.best/plugin/tmdb-proxy', optional:true, info:'Помогает, если не загружаются постеры и описания фильмов. Направляет запросы к TMDB через прокси.'}
     ];
