@@ -81,7 +81,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.4.3-test.2';
+  const PLUGIN_VERSION = '0.4.3-test.3';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
 
   const ru = {
@@ -141,7 +141,11 @@
     val_perf_auto: 'Автоматически',
     perf_test_running: 'Проверка производительности',
     perf_test_repeat: 'Повторить тест производительности',
-    perf_test_repeat_desc: 'Включить автоматический режим и повторить тест при перезапуске Lampa',
+    perf_test_repeat_desc: 'Запустить тест сейчас и автоматически выбрать профиль по результату',
+    perf_test_busy: 'Тест уже выполняется',
+    perf_test_disabled: 'Включите Glass (test) перед проверкой',
+    perf_test_failed: 'Тест не завершён. Предыдущий профиль сохранён',
+    perf_test_result: 'Результат теста',
     perf_test_estimate: 'по характеристикам',
     val_perf_high: 'Максимум (все эффекты)',
     val_perf_low: 'Слабое устройство',
@@ -276,7 +280,11 @@
     val_perf_auto: 'Auto',
     perf_test_running: 'Performance test',
     perf_test_repeat: 'Repeat performance test',
-    perf_test_repeat_desc: 'Enable Auto and rerun the test when Lampa restarts',
+    perf_test_repeat_desc: 'Run the test now and select a profile automatically',
+    perf_test_busy: 'Test already running',
+    perf_test_disabled: 'Enable Glass (test) before testing',
+    perf_test_failed: 'Test not completed. Previous profile retained',
+    perf_test_result: 'Test result',
     perf_test_estimate: 'device estimate',
     val_perf_high: 'Maximum (all effects)',
     val_perf_low: 'Weak device',
@@ -411,7 +419,11 @@
     val_perf_auto: 'Автоматично',
     perf_test_running: 'Перевірка продуктивності',
     perf_test_repeat: 'Повторити тест продуктивності',
-    perf_test_repeat_desc: 'Увімкнути автоматичний режим і повторити тест після перезапуску Lampa',
+    perf_test_repeat_desc: 'Запустити тест зараз і автоматично вибрати профіль',
+    perf_test_busy: 'Тест уже виконується',
+    perf_test_disabled: 'Увімкніть Glass (test) перед перевіркою',
+    perf_test_failed: 'Тест не завершено. Попередній профіль збережено',
+    perf_test_result: 'Результат тесту',
     perf_test_estimate: 'за характеристиками',
     val_perf_high: 'Максимум (всі ефекти)',
     val_perf_low: 'Слабкий пристрій',
@@ -546,7 +558,11 @@
     val_perf_auto: 'Аўтаматычна',
     perf_test_running: 'Праверка прадукцыйнасці',
     perf_test_repeat: 'Паўтарыць тэст прадукцыйнасці',
-    perf_test_repeat_desc: 'Уключыць аўтаматычны рэжым і паўтарыць тэст пасля перазапуску Lampa',
+    perf_test_repeat_desc: 'Запусціць тэст зараз і аўтаматычна выбраць профіль',
+    perf_test_busy: 'Тэст ужо выконваецца',
+    perf_test_disabled: 'Уключыце Glass (test) перад праверкай',
+    perf_test_failed: 'Тэст не завершаны. Папярэдні профіль захаваны',
+    perf_test_result: 'Вынік тэсту',
     perf_test_estimate: 'па характарыстыках',
     val_perf_high: 'Максімум (усе эфекты)',
     val_perf_low: 'Слабая прылада',
@@ -1118,6 +1134,7 @@
     var detectedPerfLevel = null;
     var perfBenchmarkResult = null;
     var perfBenchmarkRunning = false;
+    var perfModeValues = null;
     var PERF_BENCH_KEY = 'lampaglass_test_perf_benchmark_v1';
     var PERF_BENCH_VERSION = 2;
     var flexGapSupport = null;
@@ -1300,12 +1317,6 @@
       return null;
     }
 
-    function clearPerfBenchmark() {
-      perfBenchmarkResult = null;
-      detectedPerfLevel = null;
-      try { window.localStorage.removeItem(PERF_BENCH_KEY); } catch (e) { }
-    }
-
     function perfFrameStats(samples) {
       if (samples.length < 3) return null;
       var total = samples.reduce(function (a, b) { return a + b; }, 0);
@@ -1328,8 +1339,9 @@
 
     // Render visible UI-like cards, not an offscreen canvas. Do not block Lampa's
     // startup task queue; only defer this theme's own initialization.
-    function runPerfBenchmark(done) {
+    function runPerfBenchmark(done, manual) {
       if (perfBenchmarkRunning) return;
+      var initialMode = getPerfMode();
       var root, timer, raf, ended = false, startedAt = Date.now(), phase = 0;
       var cards = [], backdrop, label, phaseStarted = null, last = null, samples = [], results = [];
       var phases = [1200, 2200, 1800], blurSupported = false;
@@ -1373,7 +1385,7 @@
       function frame(ts) {
         if (ended) return;
         try {
-          if (document.hidden || getPerfMode() !== 'auto' || !pluginEnabled()) return finish(null);
+          if (document.hidden || !pluginEnabled() || getPerfMode() !== initialMode || (!manual && initialMode !== 'auto')) return finish(null);
           if (Date.now() - startedAt > 15000) return finish(null);
           if (phaseStarted === null) phaseStarted = ts;
           var elapsed = ts - phaseStarted;
@@ -1404,9 +1416,10 @@
       perfBenchmarkRunning = true;
       timer = setTimeout(function () { finish(null); }, 15000);
       try {
-        if (!document.body || document.hidden || !window.requestAnimationFrame) return finish(null);
+        if (!document.body || document.hidden || !window.requestAnimationFrame || !pluginEnabled() || (!manual && initialMode !== 'auto')) return finish(null);
         root = node('div', document.body, 'position:fixed;top:0;left:0;right:0;bottom:0;z-index:2147483647;overflow:hidden;background:#141923;color:#fff;pointer-events:none;font:20px sans-serif;');
         root.setAttribute('aria-hidden', 'true');
+        if (manual) root.style.pointerEvents = 'auto';
         backdrop = node('div', root, 'position:absolute;top:-8%;left:-8%;width:116%;height:116%;background:repeating-linear-gradient(115deg,#273853 0px,#486281 55px,#18223a 120px,#695578 180px);will-change:transform;');
         var grid = node('div', root, 'position:absolute;left:5%;top:12%;width:90%;height:72%;display:flex;flex-wrap:wrap;justify-content:space-between;align-content:space-between;');
         for (var i=0;i<12;i++) {
@@ -1428,6 +1441,48 @@
       var measured = readPerfBenchmark(), level = measured ? measured.level : detectPerfLevel();
       return t('val_perf_auto') + ' (' + t('val_perf_' + level) +
         (measured ? ', ' + (level === 'high' ? measured.heavy.fps : measured.light.fps) + ' FPS' : ', ' + t('perf_test_estimate')) + ')';
+    }
+
+    function refreshPerfLabel() {
+      var label = autoPerfLabel();
+      if (perfModeValues) perfModeValues.auto = label;
+      if (getPerfMode() === 'auto') {
+        qsa('[data-name="' + PERF_MODE_KEY + '"] .settings-param__value').forEach(function (el) {
+          el.textContent = label;
+        });
+      }
+    }
+
+    function perfTestNotify(message) {
+      try { if (Lampa.Noty && Lampa.Noty.show) Lampa.Noty.show(message); } catch (e) { }
+    }
+
+    function repeatPerfBenchmark() {
+      if (perfBenchmarkRunning) return perfTestNotify(t('perf_test_busy'));
+      if (!pluginEnabled()) return perfTestNotify(t('perf_test_disabled'));
+      var previousLevel = resolvePerfLevel();
+      // Keep the previous setting and cached result until a complete new test exists.
+      runPerfBenchmark(function (result) {
+        if (!result) return perfTestNotify(t('perf_test_failed'));
+        Lampa.Storage.set(PERF_MODE_KEY, 'auto');
+        refreshPerfLabel();
+        syncGlareClass();
+        syncPerfMode();
+        initGlareRuntime();
+        if (result.level !== previousLevel) {
+          perfModeDirty = true;
+          if (result.level === 'ultra') removeHeroBanner();
+          schedulePatch();
+        }
+        perfTestNotify(t('perf_test_result') + ': ' + autoPerfLabel());
+        // CSS is applied now. The existing reload dialog is offered only for a
+        // changed profile, to rebuild already rendered cards and runtime features.
+        if (result.level !== previousLevel) {
+          showReloadConfirm(function () {
+            try { Lampa.Controller.toggle('settings_component'); } catch (e) { }
+          });
+        }
+      }, true);
     }
 
     function detectPerfLevel() {
@@ -3217,12 +3272,12 @@
           param: {
             name: PERF_MODE_KEY,
             type: 'select',
-            values: {
+            values: (perfModeValues = {
               auto: autoPerfLabel(),
               high: t('val_perf_high'),
               low: t('val_perf_low'),
               ultra: t('val_perf_ultra')
-            },
+            }),
             default: 'auto'
           },
           field: {
@@ -3243,14 +3298,7 @@
           component: SETTINGS_COMPONENT,
           param: { name: 'lampaglass_test_perf_repeat', type: 'button' },
           field: { name: t('perf_test_repeat'), description: t('perf_test_repeat_desc') },
-          onChange: function () {
-            showReloadConfirm(function () {
-              try { Lampa.Controller.toggle('settings_component'); } catch (e) { }
-            }, function () {
-              clearPerfBenchmark();
-              Lampa.Storage.set(PERF_MODE_KEY, 'auto');
-            });
-          }
+          onChange: repeatPerfBenchmark
         });
 
         Lampa.SettingsApi.addParam({
