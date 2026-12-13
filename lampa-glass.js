@@ -1,4 +1,4 @@
-/* Lampa Glass 0.7.2 | thenem1roff | standalone, ES5 */
+/* Lampa Glass 0.7.3 | thenem1roff | standalone, ES5 */
 (function (L, win, doc) {
     'use strict';
     if (!L || !L.Listener || win.lampaGlassLoaded) return;
@@ -57,7 +57,10 @@
             };
         };
     }
-    function clearArt() {
+    function changeQuality(value) {
+        if (value !== level) clearArt(true);
+    }
+    function clearArt(changingQuality) {
         if (clearing) return;
         clearing = true;
         function done() {
@@ -66,6 +69,7 @@
         }
         function failed() {
             clearing = false;
+            if (changingQuality === true) L.Storage.set(quality, level);
             if (L.Noty) L.Noty.show('Не удалось очистить кэш постеров');
         }
         if (!win.Promise || !win.indexedDB) return done();
@@ -197,6 +201,7 @@
         '.lg-score{left:auto;right:.85em;padding:.32em .65em;color:#a1e35b}.lg-score.low{color:#ffd86b}',
         '.lg-info{position:absolute;left:5%;right:5%;bottom:8%;text-shadow:0 1px 4px #000}',
         '.lg-name{font-weight:700;font-size:1.02em;line-height:1.13;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;max-height:2.26em}',
+        '.lg-theme.lg-home.lg-large-titles .mapping--line>.lg-wide .lg-name{font-size:1.32em}',
         '.lg-meta{font-size:.75em;margin-top:.32em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
         '.lg-info img.lg-logo{display:block;width:auto;height:auto;max-width:79%;max-height:3.3em}',
         '.lg-theme .lg-wide .time-line{z-index:3}',
@@ -514,6 +519,7 @@
         if (!theme || e.type !== 'start') return;
         resetScene();
         inFull = e.component === 'full';
+        doc.body.classList.toggle('lg-home', e.component === 'main');
         if (!inFull) initialScene();
     });
     function decorate(item) {
@@ -711,7 +717,7 @@
     style.textContent += '.lg-replaced:not(.button--kinopoisk){display:none!important}';
     var dimension = doc.createElement('style'), secondsTimer, started;
     var ratingSource = L.Storage.get('glass_rating', 'tmdb');
-    var scales = {auto:'Авто',s80:'80%',s90:'90%',s100:'100%',s110:'110%',s125:'125%',s140:'140%'};
+    var scales = {auto:'Авто',s70:'70%',s75:'75%',s80:'80%',s90:'90%',s100:'100%',s110:'110%',s125:'125%',s140:'140%',s150:'150%',s160:'160%'};
     doc.head.appendChild(dimension);
     function enabled(key, initial) { return String(L.Storage.get(key, !!initial)) === 'true'; }
     function resizeGlass() {
@@ -955,6 +961,7 @@
     function flags() {
         if (!theme) return;
         doc.body.classList.toggle('lg-no-episodes',!enabled('glass_episodes',true));
+        doc.body.classList.toggle('lg-large-titles',enabled('glass_large_titles'));
         doc.body.classList.toggle('lg-blur',enabled('glass_blur',true));
         var next = enabled('glass_player');
         if (next !== skin) {
@@ -977,7 +984,8 @@
         option('glass_reload','Кнопка перезагрузки',null,true,restart);
         option('glass_actions','Кнопки просмотра в карточке фильма',null,true,restart);
         option('glass_scale','Масштаб интерфейса',scales,'auto',updateScale,'Проценты отсчитываются от автоматического размера.');
-        option(quality,'Качество постеров и фона',{low:'Низкое',medium:'Среднее',high:'Высокое',original:'Оригинал'},'medium',restart,'Для главной и страницы фильма. При изменении Lampa перезапустится.');
+        option(quality,'Качество постеров и фона',{low:'Низкое',medium:'Среднее',high:'Высокое',original:'Оригинал'},'medium',changeQuality,'При смене качества Lampa очистит кэш постеров и фонов Glass и перезапустится.');
+        option('glass_large_titles','Крупные названия на главной',null,false,flags,'Увеличивает текст на карточках примерно на 30%. Размер логотипов сохраняется.');
         option('glass_logos','Логотипы фильмов на карточках',null,false,restart,'Вместо текста загружает фирменные названия фильмов и сериалов. Обычный текст работает быстрее. При изменении Lampa перезапустится.');
         option('glass_blur','Размывать фон на главной',null,true,flags);
         api.addParam({component:section,param:{name:'glass_clear_art',type:'button'},field:{name:'Очистить кэш постеров',description:'Кэш Glass до '+limitMB+' МиБ. Lampa перезапустится и загрузит изображения заново.'},onChange:clearArt});
@@ -1007,6 +1015,8 @@
         bindTracks();
         if (!theme) return;
         bindCards();
+        var active = L.Activity && L.Activity.active && L.Activity.active();
+        if (active) doc.body.classList.toggle('lg-home', active.component === 'main');
         initialScene();
         bindPlayer();
         if (doc.querySelector('.player:not(.iptv) .player-panel.panel--visible')) panelVisible(true);
