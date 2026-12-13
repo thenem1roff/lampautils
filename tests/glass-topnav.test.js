@@ -2,7 +2,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
-const source=fs.readFileSync(require('node:path').join(__dirname,'..','glass-test.js'),'utf8');
+const source=fs.readFileSync(require('node:path').join(__dirname,'..','lampa-tv-os-glass.js'),'utf8');
 const focus=source.slice(source.indexOf('    function settingsReturnIndex('),source.indexOf('    // Standard Lampa top-level settings sections'));
 const order=source.slice(source.indexOf('    function getStoredTopnavActions('),source.indexOf('    function syncGlareClass('));
 function fixture(realStorage=false){

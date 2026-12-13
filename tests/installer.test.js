@@ -5,8 +5,11 @@ const vm = require('node:vm');
 const fs = require('node:fs');
 const src = fs.readFileSync(require('node:path').join(__dirname,'..','installer.js'),'utf8');
 const parser = 'https://thenem1roff.github.io/lampautils/autoparser.js';
-const glassUrl = 'https://thenem1roff.github.io/lampautils/lampa-glass.js';
-const glassTest = 'https://thenem1roff.github.io/lampautils/glass-test.js';
+const oldGlassUrl = 'https://thenem1roff.github.io/lampautils/lampa-glass.js';
+const glassUrl = 'https://thenem1roff.github.io/lampautils/lampa-tv-os-glass.js';
+const legacyGlassTest = 'https://thenem1roff.github.io/lampautils/glass-test.js';
+const proxy = 'https://thenem1roff.github.io/lampautils/tmdb-auto-proxy.js';
+const diagnostics = 'https://thenem1roff.github.io/lampautils/diagnostics.js';
 const tmdb = 'https://cub.best/plugin/tmdb-proxy';
 function fixture(opts={}) {
   const local=(opts.local||[]).slice(), added=[], pushed=[], params={}, buttons=[], messages=[];
@@ -31,22 +34,22 @@ function selectAll(f) {
 test('base installation comes first, followed only by plugin selection',()=>{
   assert.deepEqual(fixture().buttons,['Установить базовые','Выбрать плагины']);
 });
-test('catalog contains five supported plugins and installs once',()=>{
+test('catalog contains six supported plugins and installs once',()=>{
   const f=fixture();selectAll(f);f.confirm();
-  assert.deepEqual(f.added.map(x=>x.url),[parser,glassUrl,glassTest,'https://lampaplugins.github.io/store/pavelpikta/torrserver-settings.js',tmdb]);
-  selectAll(f);assert.equal(f.added.length,5);assert.match(f.messages.at(-1),/нет подходящих/);
+  assert.deepEqual(f.added.map(x=>x.url),[parser,glassUrl,proxy,diagnostics,'https://lampaplugins.github.io/store/pavelpikta/torrserver-settings.js',tmdb]);
+  selectAll(f);assert.equal(f.added.length,6);assert.match(f.messages.at(-1),/нет подходящих/);
 });
-test('base installation contains only AutoParser and Glass',()=>{
-  const f=fixture();f.open('required');f.confirm();assert.deepEqual(f.added.map(x=>x.url),[parser,glassUrl]);
+test('base installation contains AutoParser, new theme and TMDB Auto Proxy',()=>{
+  const f=fixture();f.open('required');f.confirm();assert.deepEqual(f.added.map(x=>x.url),[parser,glassUrl,proxy]);
 });
 test('selection defaults and duplicate detection for aliases and mirrors',()=>{
   const f=fixture({local:[{url:'https://raw.githubusercontent.com/thenem1roff/lampautils/main/autoparser.js?x=1',status:1}],remote:[{url:'https://cub.black/plugin/tmdb-proxy',status:1}]});
-  f.open('choose');assert.deepEqual(Array.from(f.menu.items.filter(x=>x.checked),x=>x.id),['glass','ts']);
-  selectAll(f);f.confirm();assert.equal(f.added.length,3);
+  f.open('choose');assert.deepEqual(Array.from(f.menu.items.filter(x=>x.checked),x=>x.id),['glass_test','tmdb_auto','ts']);
+  selectAll(f);f.confirm();assert.equal(f.added.length,4);
 });
 test('disabled local Glass needs explicit selection',()=>{
   const f=fixture({local:[{url:glassUrl,status:0}]});
-  f.open('choose');const item=f.menu.items.find(x=>x.id==='glass');
+  f.open('choose');const item=f.menu.items.find(x=>x.id==='glass_test');
   assert.equal(item.checked,false);item.checked=true;f.select('install');f.confirm();
   assert.equal(f.pushed.length,1);assert.equal(f.local[0].status,1);assert.ok(!f.added.some(x=>x.url===glassUrl));
 });
@@ -60,8 +63,8 @@ test('upgrade offers only AutoParser with existing base plugins and preserves le
   for(const url of ['https://lampame.github.io/main/pubtorr.js','http://lampame.github.io/main/pubtorr/pubtorr.js?v=1']){
     const legacy={url,status:1};
     const f=fixture({local:[legacy,{url:glassUrl,status:1}]});
-    f.open('required');assert.equal(f.menu.items[0].subtitle,'AutoParser');f.confirm();
-    assert.deepEqual(f.added.map(p=>p.url),[parser]);assert.equal(legacy.status,1);
+    f.open('required');assert.equal(f.menu.items[0].subtitle,'AutoParser, TMDB Auto Proxy');f.confirm();
+    assert.deepEqual(f.added.map(p=>p.url),[parser,proxy]);assert.equal(legacy.status,1);
     assert.ok(f.menu.items.some(p=>p.subtitle?.includes('отключите')));
   }
 });
@@ -71,19 +74,19 @@ test('AutoParser is selected in catalog and not duplicated via CUB or runtime',(
   const synced=fixture({remote:[{url:parser,status:1}]});
   const loaded=fixture();loaded.window.lampautils_autoparser=true;
   for(const g of [synced,loaded]){
-    g.open('required');g.confirm();assert.deepEqual(g.added.map(p=>p.url),[glassUrl]);
+    g.open('required');g.confirm();assert.deepEqual(g.added.map(p=>p.url),[glassUrl,proxy]);
   }
 });
 
-test('Lampa Glass is selected and can be installed on its own',()=>{
+test('new theme is selected and can be installed on its own',()=>{
   const f=fixture();f.open('choose');
-  const glass=f.menu.items.find(x=>x.id==='glass');
+  const glass=f.menu.items.find(x=>x.id==='glass_test');
   assert.equal(glass.checked,true);
   for(const item of f.menu.items) if(item.checkbox) item.checked=item===glass;
   f.select('install');f.confirm();
-  assert.deepEqual(f.added.map(x=>x.url),['https://thenem1roff.github.io/lampautils/lampa-glass.js']);
-  const loaded=fixture();loaded.window.lampaGlassLoaded=true;loaded.open('choose');
-  assert.equal(loaded.menu.items.find(x=>x.id==='glass').checkbox,false);
+  assert.deepEqual(f.added.map(x=>x.url),[glassUrl]);
+  const loaded=fixture();loaded.window.__LAMPAGLASS_TEST_TOPNAV__=true;loaded.open('choose');
+  assert.equal(loaded.menu.items.find(x=>x.id==='glass_test').checkbox,false);
 });
 
 function installOnly(f,ids){
@@ -92,7 +95,7 @@ function installOnly(f,ids){
   f.select('install');f.confirm();
 }
 test('result reloads once only on Done for restart-required installs',()=>{
-  for(const ids of [['glass'],['glass_test'],['tmdb'],['parser','glass']]){
+  for(const ids of [['glass_test'],['tmdb_auto'],['tmdb'],['parser','glass_test']]){
     const f=fixture();installOnly(f,ids);
     assert.equal(f.reloads,0);
     assert.equal(f.menu.items.find(x=>x.done).subtitle,'Приложение перезагрузится');
@@ -101,22 +104,39 @@ test('result reloads once only on Done for restart-required installs',()=>{
   }
 });
 test('hot-load plugins return to settings without restarting',()=>{
-  for(const ids of [['parser'],['ts'],['parser','ts']]){
+  for(const ids of [['parser'],['ts'],['diagnostics'],['parser','ts']]){
     const f=fixture();installOnly(f,ids);
     assert.equal(f.menu.items.find(x=>x.done).subtitle,'Вернуться назад');
     f.select('done');assert.equal(f.reloads,0);assert.equal(f.controller,'settings_component');
   }
 });
 test('enabling disabled Glass requires restart',()=>{
-  const f=fixture({local:[{url:glassUrl,status:0}]});installOnly(f,['glass']);
+  const f=fixture({local:[{url:glassUrl,status:0}]});installOnly(f,['glass_test']);
   assert.equal(f.pushed.length,1);f.select('done');assert.equal(f.reloads,1);
 });
 test('already installed or failed restart-required plugin does not trigger restart',()=>{
-  const f=fixture({local:[{url:glassUrl,status:1}]});installOnly(f,['parser','glass']);
+  const f=fixture({local:[{url:glassUrl,status:1}]});installOnly(f,['parser','glass_test']);
   f.select('done');assert.equal(f.reloads,0);
-  const g=fixture({failUrl:glassUrl});installOnly(g,['parser','glass']);
+  const g=fixture({failUrl:glassUrl});installOnly(g,['parser','glass_test']);
   assert.equal(g.menu.items.find(x=>x.done).subtitle,'Вернуться назад');g.select('done');assert.equal(g.reloads,0);
 });
 test('Back on result does not restart',()=>{
   const f=fixture();installOnly(f,['glass_test']);f.menu.onBack();assert.equal(f.reloads,0);
+});
+
+test('old theme is absent from catalog; old test URL is detected as same new theme',()=>{
+  const f=fixture({local:[{url:oldGlassUrl,status:1},{url:legacyGlassTest,status:1}]});
+  f.open('choose');assert.equal(f.menu.items.some(x=>x.title==='Lampa Glass'),false);
+  assert.equal(f.menu.items.find(x=>x.id==='glass_test').checkbox,false);
+  f.open('required');f.confirm();assert.deepEqual(f.added.map(x=>x.url),[parser,proxy]);
+  assert.equal(f.local[0].status,1);
+});
+test('diagnostics is optional and old active theme is not removed automatically',()=>{
+  const f=fixture({local:[{url:oldGlassUrl,status:1}]});
+  f.open('choose');assert.equal(f.menu.items.find(x=>x.id==='diagnostics').checked,false);
+  f.open('required');f.confirm();assert.ok(f.menu.items.some(x=>x.title==='Старый Lampa Glass ещё активен'));
+  assert.equal(f.local[0].status,1);
+});
+test('installer uses native settings placement after Plugins',()=>{
+  assert.match(src,/component:COMPONENT,name:'LampaUtils',after:'plugins'/);
 });

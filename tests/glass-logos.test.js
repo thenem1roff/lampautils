@@ -2,7 +2,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
-const s=fs.readFileSync(require('node:path').join(__dirname,'..','glass-test.js'),'utf8');
+const s=fs.readFileSync(require('node:path').join(__dirname,'..','lampa-tv-os-glass.js'),'utf8');
 const code=s.slice(s.indexOf('    function artworkApiUrl('),s.indexOf('    function validLogoEntry('));
 const Lampa={TMDB:{key:()=> 'test',api:p=>'proxy/'+p}};
 const api=new Function('window','Lampa','TMDB_KEY',code+';return {artworkApiUrl,logoTypeOf,logoIdOf,rankLogos};')({Lampa},Lampa,'fallback');
@@ -20,4 +20,9 @@ assert.equal(api.logoTypeOf({name:'x',media_type:'movie'}),'movie');
 assert.equal(api.logoIdOf({source:'other',id:111,tmdb_id:222}),'222');
 assert.equal(api.logoIdOf({source:'other',id:111}),null);
 assert.equal(api.logoTypeOf({media_type:'person'}),null);
+});
+
+test('theme has no separate logo diagnostics and sits below Interface',()=>{
+  assert.equal(/logoDiagnostics|recordLogoDiagnostic|showLogoDiagnostics|logo_diag_/.test(s),false);
+  assert.match(s,/component: SETTINGS_COMPONENT,\s*after: 'interface'/);
 });

@@ -192,3 +192,7 @@ test('diagnostic and ping begin at selected host, sort keeps explicit choice',()
     f.buttons.sort();assert.equal(f.items()[7],'lampa.app');f.search();
     assert.equal(f.calls[0].url,'https://lampa.app');
 });
+
+test('AutoParser uses native placement below Parser',()=>{
+    assert.match(source,/component:'autoparser',name:'AutoParser',after:'parser'/);
+});

@@ -2,7 +2,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
-const source=fs.readFileSync(require('node:path').join(__dirname,'..','glass-test.js'),'utf8');
+const source=fs.readFileSync(require('node:path').join(__dirname,'..','lampa-tv-os-glass.js'),'utf8');
 const identity=source.slice(source.indexOf('    function logoTypeOf('),source.indexOf('    function rankLogos('));
 const code=source.slice(source.indexOf('    function artworkIdentity('),source.indexOf('    function cardMetaHtml('));
 function fixture(){

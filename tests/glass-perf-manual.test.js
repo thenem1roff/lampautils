@@ -2,7 +2,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
-const source=fs.readFileSync(require('node:path').join(__dirname,'..','glass-test.js'),'utf8');
+const source=fs.readFileSync(require('node:path').join(__dirname,'..','lampa-tv-os-glass.js'),'utf8');
 const code=source.slice(source.indexOf('    function refreshPerfLabel()'),source.indexOf('    function detectPerfLevel()'));
 function fixture(opts={}){
   const events=[], notices=[], values={auto:'old'}, row={textContent:'old'};

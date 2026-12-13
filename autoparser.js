@@ -1,4 +1,4 @@
-/* AutoParser 1.3.0 | thenem1roff/lampautils */
+/* AutoParser 1.3.1 | thenem1roff/lampautils */
 (function () {
     'use strict';
     var L = window.Lampa;
@@ -330,7 +330,7 @@
             'Запустите «Проверить доступность и пинг»';
         var rows = [
             {title:'Тест переключения',subtitle:result || 'Имитация ошибки первого парсера без сети и изменения настроек.',test:true},
-            {title:'Платформа · ' + safe(platform),subtitle:'Lampa ' + safe(L.Manifest && L.Manifest.app_version) + ' · AutoParser 1.3.0'},
+            {title:'Платформа · ' + safe(platform),subtitle:'Lampa ' + safe(L.Manifest && L.Manifest.app_version) + ' · AutoParser 1.3.1'},
             {title:'Подключение к поиску',subtitle:!compatible ? 'Нет совместимого API Jackett' :
                 !linked ? 'Обработчик поиска изменён' : !enabled ? 'AutoParser выключен' :
                 !jackettMode() ? 'Включите парсер и выберите Jackett' : 'Подключено · ' + (mode === 'order' ? 'По порядку' : 'Вручную')},
@@ -383,11 +383,11 @@
                 }});
         }
         redraw = function () { Object.keys(views).forEach(function (id) { views[id](); }); };
-        api.addComponent({component:'autoparser',name:'AutoParser',
+        api.addComponent({component:'autoparser',name:'AutoParser',after:'parser',
             icon:'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h17l-4-4m4 4-4 4M21 17H4l4 4m-4-4 4-4"/></svg>'});
         function deviceButton() {
             button('device','Диагностика устройства',function () {
-                return 'AutoParser 1.3.0 · Версия Lampa, подключение, хранилище и тест переключения.';
+                return 'AutoParser 1.3.1 · Версия Lampa, подключение, хранилище и тест переключения.';
             },function () { device(); });
         }
         if (!compatible) return deviceButton();
