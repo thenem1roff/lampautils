@@ -81,7 +81,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.4.3-test.1';
+  const PLUGIN_VERSION = '0.4.3-test.2';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
 
   const ru = {
@@ -1119,7 +1119,7 @@
     var perfBenchmarkResult = null;
     var perfBenchmarkRunning = false;
     var PERF_BENCH_KEY = 'lampaglass_test_perf_benchmark_v1';
-    var PERF_BENCH_VERSION = 1;
+    var PERF_BENCH_VERSION = 2;
     var flexGapSupport = null;
     var cardPatchTimer = 0;
 
@@ -7925,32 +7925,40 @@
       }, 1000);
     }
 
-    var startupReady = false, startupMeasured = true, startupBooted = false;
+    var startupRequested = false, startupBooted = false;
     function bootPlugin() {
-      startupReady = true;
-      if (!startupMeasured || startupBooted) return;
+      if (startupBooted) return;
       startupBooted = true;
       registerSettings();
       startPlugin();
     }
 
-    // The installer hot-loads the script into an already running Lampa.
-    // Benchmark on a real cold start, after the installer's reload.
-    if (!window.appready && pluginEnabled() && getPerfMode() === 'auto' && !readPerfBenchmark()) {
-      startupMeasured = false;
-      runPerfBenchmark(function () {
-        startupMeasured = true;
-        if (startupReady) bootPlugin();
-      });
+    function needsStartupBenchmark() {
+      return pluginEnabled() && getPerfMode() === 'auto' && !readPerfBenchmark();
     }
 
+    function onStartupReady() {
+      if (startupRequested || startupBooted) return;
+      startupRequested = true;
+      if (!needsStartupBenchmark()) return bootPlugin();
+      // Lampa sends app:ready after Plugins.load and synchronous app initialization.
+      // Let the welcome fade-out, initial screen and other ready listeners settle.
+      setTimeout(function () {
+        if (!needsStartupBenchmark()) return bootPlugin();
+        runPerfBenchmark(function () { bootPlugin(); });
+      }, 2500);
+    }
+
+    // Hot installation must not benchmark in the current running session.
+    // The installer's reload will enter the cold-start path below.
     if (window.appready) bootPlugin();
     else {
       try {
         Lampa.Listener.follow('app', function (e) {
-          if (e.type === 'ready') bootPlugin();
+          if (e.type === 'ready') onStartupReady();
         });
       } catch (e) {
+        // Without a reliable app-ready signal do not measure a partially loaded app.
         if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bootPlugin);
         else bootPlugin();
       }
