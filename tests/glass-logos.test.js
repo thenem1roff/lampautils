@@ -1,0 +1,23 @@
+/* Logo source, language priority and ID checks. */
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const s=fs.readFileSync(require('node:path').join(__dirname,'..','glass-test.js'),'utf8');
+const code=s.slice(s.indexOf('    function artworkApiUrl('),s.indexOf('    function validLogoEntry('));
+const Lampa={TMDB:{key:()=> 'test',api:p=>'proxy/'+p}};
+const api=new Function('window','Lampa','TMDB_KEY',code+';return {artworkApiUrl,logoTypeOf,logoIdOf,rankLogos};')({Lampa},Lampa,'fallback');
+const logo=(lang,path,score=5)=>({iso_639_1:lang,file_path:path,vote_average:score});
+test('uses configured Lampa route and key',()=>assert.equal(api.artworkApiUrl('movie/123/images'),'proxy/movie/123/images?api_key=test'));
+test('preferred then English then original then neutral',()=>{
+const ranked=api.rankLogos([logo('ja','/j.png',9),logo('en','/e.png'),logo(null,'/n.png'),logo('ru','/r.png')],'ru','ja');
+assert.deepEqual(ranked.map(x=>x.path),['/r.png','/e.png','/j.png','/n.png']);
+});
+test('other languages remain available and malformed paths rejected',()=>{
+assert.deepEqual(api.rankLogos([logo('de','/d.svg'),logo('ru','https://bad')],'ru','ja').map(x=>x.path),['/d.svg']);
+});
+test('explicit media type and TMDB ID take precedence',()=>{
+assert.equal(api.logoTypeOf({name:'x',media_type:'movie'}),'movie');
+assert.equal(api.logoIdOf({source:'other',id:111,tmdb_id:222}),'222');
+assert.equal(api.logoIdOf({source:'other',id:111}),null);
+assert.equal(api.logoTypeOf({media_type:'person'}),null);
+});

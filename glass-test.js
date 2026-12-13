@@ -79,7 +79,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.4.3-test.4';
+  const PLUGIN_VERSION = '0.4.3-test.5';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
 
   const ru = {
@@ -1029,6 +1029,7 @@
     var clockTimer = null;
     var logoCache = {};
     var logoPending = {};
+    var logoQueue = [], logoActive = 0, logoObserver = null;
     var posterCache = {};
     var posterPending = {};
     var titledBackdropCache = {};
@@ -2225,36 +2226,28 @@
 
         if (id) {
           var requestedId = id;
-          var logoType = item.name ? 'tv' : 'movie';
-          fetchLogo(id, logoType, function (logo) {
+          var logoType = logoTypeOf(item);
+          fetchLogo(logoIdOf(item), logoType, function (logos) {
             if (!heroCurrentItem || heroCurrentItem.id !== requestedId) return;
             var h = document.querySelector('.agnative-hero');
             if (!h) return;
             var lEl = h.querySelector('.agnative-hero__logo');
             var tEl = h.querySelector('.agnative-hero__title');
-            if (!logo || !logo.path) {
-              if (lEl) lEl.style.display = 'none';
-              if (tEl) tEl.style.display = '';
-              return;
+            if (!logos.length || !lEl) return;
+            function current() {
+              return heroCurrentItem === item && document.body.contains(lEl);
             }
-            var logoUrl = logoImgUrl(logo.path);
-            imgLoad(logoUrl, function (src) {
-              if (!heroCurrentItem || heroCurrentItem.id !== requestedId) {
-                if (src !== logoUrl) { try { URL.revokeObjectURL(src); } catch (e) {} }
-                return;
-              }
-              if (!lEl) return;
-              lEl.onload = function () { if (src !== logoUrl) { try { URL.revokeObjectURL(src); } catch (e) {} } };
-              lEl.onerror = function () {
-                if (src !== logoUrl) { try { URL.revokeObjectURL(src); } catch (e) {} }
-                lEl.style.display = 'none';
-                if (tEl) tEl.style.display = '';
-              };
-              lEl.src = src;
-              lEl.style.display = '';
+            // Use a separate image to prevent stale slide callbacks from overwriting the next slide.
+            var candidate = document.createElement('img');
+            candidate.className = lEl.className;
+            candidate.alt = item.title || item.name || '';
+            renderLogo(candidate, logos, current, function () {
+              if (!current()) return;
+              lEl.parentNode.replaceChild(candidate, lEl);
+              candidate.style.display = '';
               if (tEl) tEl.style.display = 'none';
             });
-          });
+          }, null, item.original_language);
         }
 
       } catch (e) { }
@@ -3579,9 +3572,7 @@
             description: t('set_logo_lang_desc')
           },
           onChange: function () {
-            logoCache = {};
-            titledBackdropCache = {};
-            clearAll();
+            resetCardSwitches();
             setTimeout(function () { schedulePatch(); }, 80);
           }
         });
@@ -4236,7 +4227,7 @@
           if (e.name === LOGO_LANG_KEY) {
             logoCache = {};
             titledBackdropCache = {};
-            clearAll();
+            resetCardSwitches();
             setTimeout(function () { schedulePatch(); }, 80);
             return;
           }
@@ -7068,68 +7059,216 @@
       }, sourceItem);
     }
 
-    function fetchLogo(id, type, callback) {
-      if (!id) return callback(null);
-      var lang = getLogoLang();
-      var cacheKey = type + '/' + id + '/' + lang;
+    // Request through Lampa's own API route, including any installed TMDB proxy.
+    function artworkApiUrl(path) {
+      var tmdb = window.Lampa && Lampa.TMDB;
+      var key = tmdb && typeof tmdb.key === 'function' ? tmdb.key() : TMDB_KEY;
+      var query = path + (path.indexOf('?') < 0 ? '?' : '&') + 'api_key=' + encodeURIComponent(key);
+      return tmdb && typeof tmdb.api === 'function' ? tmdb.api(query) : 'https://api.themoviedb.org/3/' + query;
+    }
 
-      if (cacheKey in logoCache) return callback(logoCache[cacheKey]);
+    function logoTypeOf(data) {
+      if (!data) return null;
+      var type = data.media_type || data.method || data.type;
+      if (type === 'movie' || type === 'tv') return type;
+      if (type === 'person' || type === 'collection') return null;
+      return data.name || data.original_name || data.first_air_date ? 'tv' : 'movie';
+    }
 
-      if (logoPending[cacheKey]) {
-        logoPending[cacheKey].push(callback);
-        return;
+    function logoIdOf(data) {
+      if (!data) return null;
+      var id = data.tmdb_id || data.tmdbId;
+      if (!id && (!data.source || data.source === 'tmdb' || data.source === 'cub')) id = data.id;
+      return /^\d+$/.test(String(id || '')) && Number(id) > 0 ? String(id) : null;
+    }
+
+    function rankLogos(logos, lang, original) {
+      function rank(l) {
+        if (l === lang) return 0;
+        if (l === 'en') return 1;
+        if (original && l === original) return 2;
+        if (!l) return 3;
+        return 4;
       }
-
-      logoPending[cacheKey] = [callback];
-
-      metaGet(cacheKey, function (persisted) {
-        if (persisted !== undefined) {
-          logoCache[cacheKey] = persisted;
-          var cbs = logoPending[cacheKey] || [];
-          delete logoPending[cacheKey];
-          for (var i = 0; i < cbs.length; i++) cbs[i](persisted);
-          return;
-        }
-
-        var langs = [lang];
-        if (lang !== 'en') langs.push('en');
-        langs.push('null');
-
-        var url = 'https://api.themoviedb.org/3/' + type + '/' + id +
-          '/images?api_key=' + TMDB_KEY + '&include_image_language=' + langs.join(',');
-
-        fetch(url).then(function (r) { return r.json(); }).then(function (data) {
-          var logo = null;
-          if (data.logos && data.logos.length) {
-            var preferred = data.logos.filter(function (l) { return l.iso_639_1 === lang; });
-            var english = data.logos.filter(function (l) { return l.iso_639_1 === 'en'; });
-            var picked = preferred[0] || english[0] || data.logos[0];
-            if (picked && picked.file_path) {
-              logo = {
-                path: picked.file_path,
-                width: picked.width,
-                height: picked.height,
-                iso_639_1: picked.iso_639_1 || null
-              };
-            }
-          }
-          logoCache[cacheKey] = logo;
-          metaSet(cacheKey, logo);
-          if (logo) imgPreload(logoImgUrl(logo.path));
-          var cbs = logoPending[cacheKey] || [];
-          delete logoPending[cacheKey];
-          for (var i = 0; i < cbs.length; i++) cbs[i](logo);
-        }).catch(function () {
-          logoCache[cacheKey] = null;
-          var cbs = logoPending[cacheKey] || [];
-          delete logoPending[cacheKey];
-          for (var i = 0; i < cbs.length; i++) cbs[i](null);
-        });
+      var seen = {};
+      return logos.filter(function (l) {
+        if (!l || !/^\/[\w.-]+\.(?:png|svg|webp|jpe?g)$/i.test(l.file_path || '') || seen[l.file_path]) return false;
+        seen[l.file_path] = true;
+        return true;
+      }).sort(function (a,b) {
+        return rank(a.iso_639_1) - rank(b.iso_639_1) ||
+          ((Number(b.vote_average)||0) - (Number(a.vote_average)||0)) ||
+          ((Number(b.vote_count)||0) - (Number(a.vote_count)||0)) ||
+          ((Number(b.width)||0) - (Number(a.width)||0));
+      }).slice(0, 4).map(function (l) {
+        return {path:l.file_path, width:l.width, height:l.height, iso_639_1:l.iso_639_1 || null};
       });
     }
 
-    function logoImgUrl(logoPath) {
-      return Lampa.TMDB.image('t/p/w300' + logoPath);
+    function validLogoEntry(entry) {
+      return entry && Array.isArray(entry.logos) && entry.until > Date.now();
+    }
+
+    function rememberLogoEntry(key, entry) {
+      delete logoCache[key];
+      logoCache[key] = entry;
+      var keys = Object.keys(logoCache);
+      while (keys.length > 500) delete logoCache[keys.shift()];
+    }
+
+    function logoLimit() {
+      var level = resolvePerfLevel();
+      return level === 'ultra' ? 1 : level === 'low' ? 2 : 4;
+    }
+
+    function pumpLogoQueue() {
+      while (logoActive < logoLimit() && logoQueue.length) {
+        var job = logoQueue.shift();
+        if (!job.waiters.some(function (w) { return !w.target || document.body.contains(w.target); })) {
+          delete logoPending[job.key];
+          continue;
+        }
+        logoActive++;
+        loadLogoJob(job);
+      }
+    }
+
+    function loadLogoJob(job) {
+      var key = job.key, finished = false, lookupTimer, xhr;
+      function finish(logos, cacheable) {
+        if (finished) return;
+        finished = true;
+        clearTimeout(lookupTimer);
+        if (cacheable) {
+          var entry = {logos:logos, until:Date.now() + (logos.length ? 7 : 1)*86400000};
+          rememberLogoEntry(key, entry);
+          try { metaSet(key, entry); } catch (e) { }
+        }
+        delete logoPending[key];
+        logoActive--;
+        job.waiters.forEach(function (w) {
+          if (!w.target || document.body.contains(w.target)) {
+            try { w.callback(logos || []); } catch (e) { }
+          }
+        });
+        pumpLogoQueue();
+      }
+      function network() {
+        if (finished) return;
+        clearTimeout(lookupTimer);
+        try {
+          xhr = new XMLHttpRequest();
+          // No language filter: a single lookup can fall back to original/other languages.
+          xhr.open('GET', artworkApiUrl(job.type + '/' + job.id + '/images'), true);
+          xhr.timeout = 5500;
+          xhr.onload = function () {
+            if (xhr.status < 200 || xhr.status >= 300) return finish([], false);
+            try {
+              var data = JSON.parse(xhr.responseText);
+              if (!Array.isArray(data.logos)) return finish([], false);
+              finish(rankLogos(data.logos, job.lang, job.original), true);
+            } catch (e) { finish([], false); }
+          };
+          xhr.onerror = xhr.onabort = xhr.ontimeout = function () { finish([], false); };
+          lookupTimer = setTimeout(function () { finish([], false); try { xhr.abort(); } catch (e) {} }, 6500);
+          xhr.send();
+        } catch (e) { finish([], false); }
+      }
+      // Never let a blocked IndexedDB open stall the request queue.
+      var lookupStarted = false;
+      function lookup(entry) {
+        if (lookupStarted || finished) return;
+        lookupStarted = true;
+        if (validLogoEntry(entry)) {
+          rememberLogoEntry(key, entry);
+          finish(entry.logos, false);
+        } else network();
+      }
+      lookupTimer = setTimeout(function () { lookup(null); }, 350);
+      try { metaGet(key, lookup); } catch (e) { lookup(null); }
+    }
+
+    function fetchLogo(id, type, callback, target, original) {
+      if (!/^\d+$/.test(String(id || '')) || !/^(movie|tv)$/.test(type || '')) return callback([]);
+      var lang = getLogoLang();
+      var key = 'logo-v2/' + type + '/' + id + '/' + lang + '/' + (original || '');
+      var entry = logoCache[key];
+      if (validLogoEntry(entry)) return callback(entry.logos);
+      var waiter = {callback:callback, target:target};
+      if (logoPending[key]) { logoPending[key].waiters.push(waiter); return; }
+      var job = logoPending[key] = {key:key, id:id, type:type, lang:lang, original:original, waiters:[waiter]};
+      if (!target || target.classList.contains('focus') || target.classList.contains('hover')) logoQueue.unshift(job);
+      else logoQueue.push(job);
+      pumpLogoQueue();
+    }
+
+    function requestVisibleLogo(target, data, callback, typeOverride) {
+      var type = typeOverride || logoTypeOf(data), id = logoIdOf(data);
+      if (!id || !type) return;
+      function start() {
+        if (!document.body.contains(target) || !pluginEnabled()) return;
+        fetchLogo(id, type, callback, target, data.original_language);
+      }
+      if (!window.IntersectionObserver) return start();
+      if (!logoObserver) {
+        try {
+          logoObserver = new window.IntersectionObserver(function (entries) {
+            entries.forEach(function (entry) {
+              if (!entry.isIntersecting && !entry.intersectionRatio) return;
+              var el = entry.target, run = el.__glassLogoRequest;
+              logoObserver.unobserve(el);
+              el.__glassLogoRequest = null;
+              if (run) run();
+            });
+          }, {rootMargin:'80px'});
+        } catch (e) { return start(); }
+      }
+      target.__glassLogoRequest = start;
+      logoObserver.observe(target);
+    }
+
+    function logoImgUrl(path) {
+      var size = /\.svg$/i.test(path) ? 'original' : resolvePerfLevel() === 'high' ? 'w300' : 'w185';
+      return Lampa.TMDB.image('t/p/' + size + path);
+    }
+
+    // Only replace the readable title after the image has actually loaded.
+    // Retry an alternate logo if the image CDN or the selected format fails.
+    function renderLogo(img, logos, isCurrent, ready) {
+      var index = 0;
+      function next() {
+        if (!isCurrent() || index >= logos.length) return;
+        var logo = logos[index++], url;
+        try { url = logoImgUrl(logo.path); } catch (e) { return next(); }
+        var settled = false, started = false, timer, source;
+        function release(src) {
+          if (src && src.indexOf('blob:') === 0) try { URL.revokeObjectURL(src); } catch (e) {}
+        }
+        function finish(ok) {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          img.onload = img.onerror = null;
+          release(source);
+          if (!isCurrent()) return;
+          if (ok) ready(logo);
+          else next();
+        }
+        function setSource(src) {
+          if (settled || started || !isCurrent()) { release(src); return; }
+          started = true;
+          source = src;
+          img.onload = function () { finish(true); };
+          img.onerror = function () { finish(false); };
+          img.src = src;
+        }
+        // Cache lookup is bounded independently of a possibly blocked IndexedDB.
+        var cacheTimer = setTimeout(function () { setSource(url); }, 300);
+        timer = setTimeout(function () { clearTimeout(cacheTimer); finish(false); }, 5500);
+        try { imgLoad(url, function (src) { clearTimeout(cacheTimer); setSource(src); }); }
+        catch (e) { clearTimeout(cacheTimer); setSource(url); }
+      }
+      next();
     }
 
     function fetchTitledBackdrop(id, type, callback) {
@@ -7157,8 +7296,7 @@
         var langs = [lang];
         if (lang !== 'en') langs.push('en');
 
-        var url = 'https://api.themoviedb.org/3/' + type + '/' + id +
-          '/images?api_key=' + TMDB_KEY + '&include_image_language=' + langs.join(',');
+        var url = artworkApiUrl(type + '/' + id + '/images?include_image_language=' + langs.join(','));
 
         fetch(url).then(function (r) { return r.json(); }).then(function (data) {
           var path = null;
@@ -7202,8 +7340,7 @@
           return;
         }
 
-        var url = 'https://api.themoviedb.org/3/' + type + '/' + id +
-          '/images?api_key=' + TMDB_KEY + '&include_image_language=null';
+        var url = artworkApiUrl(type + '/' + id + '/images?include_image_language=null');
 
         fetch(url).then(function (r) { return r.json(); }).then(function (data) {
           var path = null;
@@ -7240,10 +7377,9 @@
         cardEl.setAttribute('data-nfx-switched', 'surs');
         return;
       }
-      cardEl.setAttribute('data-nfx-switched', '1');
-
       var data = extractCardData(cardEl);
       if (!data) return;
+      cardEl.setAttribute('data-nfx-switched', '1');
 
       var perfLevel = resolvePerfLevel();
       var isUltra = perfLevel === 'ultra';
@@ -7403,36 +7539,29 @@
       overlay.innerHTML = titleHtml + metaHtml;
       view.appendChild(overlay);
 
-      var tmdbType = data.name ? 'tv' : 'movie';
-
-      if (!isUltra) {
-        fetchLogo(data.id, tmdbType, function (logo) {
-          if (!logo) return;
-          var titleDiv = overlay.querySelector('.nfx-card-overlay__title');
-          if (titleDiv) {
-            var img = document.createElement('img');
-            img.className = 'nfx-card-overlay__logo';
-            img.alt = title;
-            img.loading = 'lazy';
-            var logoUrl = logoImgUrl(logo.path);
-            imgLoad(logoUrl, function (src) {
-              img.onload = function () { if (src !== logoUrl) URL.revokeObjectURL(src); };
-              img.onerror = function () { if (src !== logoUrl) URL.revokeObjectURL(src); img.style.display = 'none'; };
-              img.src = src;
-            });
-            titleDiv.replaceWith(img);
-
-            var logoLang = getLogoLang();
-            var isNonLocalLogo = logoLang !== 'en' && logo.iso_639_1 && logo.iso_639_1 !== logoLang;
-            if (logoTitleEnabled() && isNonLocalLogo && title) {
-              var localTitle = document.createElement('div');
-              localTitle.className = 'nfx-card-overlay__local-title';
-              localTitle.textContent = title;
-              img.parentNode.insertBefore(localTitle, img.nextSibling);
-            }
+      var titleDiv = overlay.querySelector('.nfx-card-overlay__title');
+      if (titleDiv) requestVisibleLogo(cardEl, data, function (logos) {
+        function current() {
+          return pluginEnabled() && document.body.contains(titleDiv) && titleDiv.parentNode === overlay &&
+            extractCardData(cardEl) === data;
+        }
+        if (!logos.length || !current()) return;
+        var img = document.createElement('img');
+        img.className = 'nfx-card-overlay__logo';
+        img.alt = title;
+        img.decoding = 'async';
+        renderLogo(img, logos, current, function (logo) {
+          if (!current()) return;
+          titleDiv.parentNode.replaceChild(img, titleDiv);
+          var logoLang = getLogoLang();
+          if (logoTitleEnabled() && logo.iso_639_1 && logo.iso_639_1 !== logoLang && title) {
+            var localTitle = document.createElement('div');
+            localTitle.className = 'nfx-card-overlay__local-title';
+            localTitle.textContent = title;
+            img.parentNode.insertBefore(localTitle, img.nextSibling);
           }
         });
-      }
+      });
 
       if (badgeEnabled() && (data.title || data.name)) {
         var badge = document.createElement('div');
@@ -7494,24 +7623,21 @@
       if (titleEl.textContent) body.insertBefore(titleEl, body.firstChild);
 
       if (showInfo && showInfo.id) {
-        fetchLogo(showInfo.id, 'tv', function (logo) {
-          if (!logo) return;
+        requestVisibleLogo(cardEl, {id:showInfo.id, source:data && data.source, tmdb_id:data && data.tv_id}, function (logos) {
           var host = cardEl.querySelector('.full-episode__body');
-          if (!host) return;
-          var existing = host.querySelector('.nfx-episode-title');
+          function current() { return pluginEnabled() && host && document.body.contains(host) && cardEl.querySelector('.full-episode__body') === host; }
+          if (!logos.length || !current()) return;
           var img = document.createElement('img');
           img.className = 'nfx-episode-logo';
           img.alt = showInfo.name || '';
-          img.loading = 'lazy';
-          var epLogoUrl = logoImgUrl(logo.path);
-          imgLoad(epLogoUrl, function (src) {
-            img.onload = function () { if (src !== epLogoUrl) URL.revokeObjectURL(src); };
-            img.onerror = function () { if (src !== epLogoUrl) URL.revokeObjectURL(src); img.style.display = 'none'; };
-            img.src = src;
+          img.decoding = 'async';
+          renderLogo(img, logos, current, function () {
+            if (!current()) return;
+            var existing = host.querySelector('.nfx-episode-title');
+            if (existing) existing.parentNode.replaceChild(img, existing);
+            else if (!host.querySelector('.nfx-episode-logo')) host.insertBefore(img, host.firstChild);
           });
-          if (existing) existing.replaceWith(img);
-          else host.insertBefore(img, host.firstChild);
-        });
+        }, 'tv');
       }
     }
 
