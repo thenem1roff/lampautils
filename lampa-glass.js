@@ -1,4 +1,4 @@
-/* Lampa Glass 0.8.1 | thenem1roff | standalone, ES5 */
+/* Lampa Glass 0.8.2 | thenem1roff | standalone, ES5 */
 (function (L, win, doc) {
     'use strict';
     if (!L || !L.Listener || win.lampaGlassLoaded) return;
@@ -1241,6 +1241,154 @@
         },function () {});
     }
     // Only explicit choices in the built-in player menu become preferences.
+    // Electron may list Matroska SubRip tracks without delivering TextTrack cues.
+    // Read only indexed UTF-8 blocks from the current TorrServer stream.
+    function bindMkv() {
+        if (!win.electronAPI || !win.TextDecoder || !win.fetch || !win.AbortController ||
+            !L.PlayerVideo || !L.PlayerVideo.listener || !L.Player || !L.Player.listener) return;
+        var state, decoder = new win.TextDecoder('utf-8');
+        function number(b, p, n) {
+            var v = 0;
+            while (n--) v = v * 256 + b[p++];
+            return v;
+        }
+        function width(byte) {
+            for (var n = 1, bit = 128; bit; bit >>= 1, n++) if (byte & bit) return n;
+            throw Error('Invalid EBML');
+        }
+        function value(b, p, n) { return number(b,p,n) - Math.pow(128,n); }
+        function children(b, parent, id) {
+            var found = [], p = parent ? parent[0] : 0, end = Math.min(parent ? parent[1] : b.length,b.length);
+            while (p < end) {
+                var n = width(b[p]), tag = number(b,p,n);
+                p += n;
+                if (p >= end) break;
+                n = width(b[p]);
+                var size = value(b,p,n);
+                p += n;
+                if (!(size >= 0)) break;
+                if (tag === id) found.push([p,p+size]);
+                p += size;
+            }
+            return found;
+        }
+        function field(b, parent, id) {
+            if (!parent) return -1;
+            var a = children(b,parent,id)[0];
+            return a && a[1] <= b.length ? number(b,a[0],a[1]-a[0]) : -1;
+        }
+        function read(s, offset, length) {
+            var abort = new win.AbortController(), timer = setTimeout(function () { abort.abort(); },6000);
+            s.abort = abort;
+            return win.fetch(s.url,{headers:{Range:'bytes='+offset+'-'+(offset+length-1)},signal:abort.signal})
+                .then(function (r) {
+                    if (r.status !== 206 || Number(r.headers.get('content-length')) > length) {
+                        abort.abort();
+                        throw Error('Range unavailable');
+                    }
+                    return r.arrayBuffer();
+                }).then(function (data) {
+                    clearTimeout(timer);
+                    if (s !== state) throw Error('Ended');
+                    return new Uint8Array(data);
+                });
+        }
+        function index(s, slot) {
+            return read(s,0,65536).then(function (b) {
+                var seg = children(b,null,0x18538067)[0], seek = children(b,seg,0x114d9b74)[0];
+                var tracks = children(b,seg,0x1654ae6b)[0], pos = -1;
+                if (!seek || !tracks) return;
+                var entry = children(b,tracks,0xae).filter(function (a) { return field(b,a,0x83) === 17; })[slot];
+                if (!entry) return;
+                var codec = children(b,entry,0x86)[0];
+                if (!codec || decoder.decode(b.subarray(codec[0],codec[1])) !== 'S_TEXT/UTF8') return;
+                s.id = field(b,entry,0xd7);
+                var scale = field(b,children(b,seg,0x1549a966)[0],0x2ad7b1);
+                if (scale > 0) s.scale = scale / 1000000;
+                children(b,seek,0x4dbb).forEach(function (a) {
+                    if (field(b,a,0x53ab) === 0x1c53bb6b) pos = field(b,a,0x53ac);
+                });
+                if (pos < 0) return;
+                return read(s,seg[0]+pos,524288).then(function (c) {
+                    var cues = children(c,null,0x1c53bb6b)[0];
+                    if (!cues) return;
+                    children(c,cues,0xbb).forEach(function (a) {
+                        var time = field(c,a,0xb3);
+                        children(c,a,0xb7).forEach(function (r) {
+                            if (field(c,r,0xf7) !== s.id) return;
+                            var cluster = field(c,r,0xf1), rel = field(c,r,0xf0);
+                            if (time >= 0 && cluster >= 0 && rel >= 0)
+                                s.rows.push({time:time*s.scale,offset:seg[0]+cluster+rel});
+                        });
+                    });
+                });
+            });
+        }
+        function load(s, row) {
+            // CueRelativePosition skips the cluster header (4-byte ID + 1..8 size bytes).
+            s.busy = true;
+            row.attempts = (row.attempts || 0) + 1;
+            row.retry = Date.now()+1800;
+            read(s,row.offset,4096).then(function (b) {
+                for (var p=5;p<=12;p++) {
+                    if (b[p] !== 0xa0) continue;
+                    var n = width(b[p+1]), start = p+1+n, group = [start,start+value(b,p+1,n)];
+                    if (group[1] > b.length) continue;
+                    var block = children(b,group,0xa1)[0], duration = field(b,group,0x9b);
+                    if (!block || block[1] > group[1] || duration <= 0) continue;
+                    n = width(b[block[0]]);
+                    if (value(b,block[0],n) !== s.id) continue;
+                    row.text = decoder.decode(b.subarray(block[0]+n+3,block[1])).replace(/<[^>]*>|\{\\[^}]*\}/g,'').trim();
+                    row.end = row.time + duration*s.scale;
+                    break;
+                }
+            }).then(function () { s.busy = false; },function () { s.busy = false; });
+        }
+        function reset() {
+            if (!state) return;
+            if (state.abort) state.abort.abort();
+            if (state.node) state.node.remove();
+            state = null;
+        }
+        function tick(e) {
+            var video = L.PlayerVideo.video(), url = video && (video.currentSrc || video.src);
+            if (!url || !/\/stream\/[^?]+\.mkv\?/i.test(url) || video.customSubs && video.customSubs.length ||
+                !video.textTracks || !video.textTracks.length) return reset();
+            var slot = -1, tracks = video.textTracks;
+            for (var i=0;i<tracks.length;i++) if (tracks[i].mode === 'showing') { slot=i; break; }
+            if (slot < 0 || tracks[slot].activeCues && tracks[slot].activeCues.length) return reset();
+            if (!state || state.url !== url || state.track !== tracks[slot]) {
+                reset();
+                state = {url:url,track:tracks[slot],rows:[],scale:1};
+                index(state,slot).catch(function () {});
+            }
+            var s = state, now = (e.current - (Number(L.Storage.get('player_subs_shift_time','0')) || 0))*1000;
+            var text = '', next;
+            for (i=0;i<s.rows.length;i++) {
+                var row = s.rows[i];
+                if (row.time > now+9000) break;
+                if (row.time <= now && now < row.end && row.text) text = row.text;
+                if (!row.end && (!row.attempts || (row.attempts < 2 && Date.now() > row.retry && now >= row.time)) &&
+                    row.time >= now-8000 && (!next || row.time <= now)) next = row;
+            }
+            if (next && !s.busy) load(s,next);
+            if (!s.node && text) {
+                var box = doc.querySelector('.player:not(.iptv) .player-video__subtitles');
+                if (!box) return;
+                s.node = doc.createElement('span');
+                s.node.className = 'player-video__subtitles-text lg-mkv-sub';
+                s.node.style.whiteSpace = 'pre-line';
+                s.node.style.pointerEvents = 'none';
+                box.appendChild(s.node);
+            }
+            if (s.node && s.node.textContent !== text) s.node.textContent = text;
+        }
+        L.PlayerVideo.listener.follow('timeupdate',tick);
+        L.Player.listener.follow('start',reset);
+        L.Player.listener.follow('destroy',reset);
+        if (L.PlayerPanel && L.PlayerPanel.listener) L.PlayerPanel.listener.follow('subsview',reset);
+    }
+
     function bindTracks() {
         if (!L.Player || !L.Player.listener || !L.PlayerVideo || !L.PlayerVideo.listener ||
             !L.PlayerPanel || !L.Select || !L.Select.listener || !L.Lang) return;
@@ -1437,6 +1585,7 @@
         settings();
         bindDetails();
         bindTracks();
+        bindMkv();
         if (!theme) return;
         bindCards();
         var active = L.Activity && L.Activity.active && L.Activity.active();
