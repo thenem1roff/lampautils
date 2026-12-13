@@ -15,26 +15,82 @@
   // Do not collect credentials, account data or full authenticated URLs.
   // ================================================================
   var TASK = {
-    id: 'runtime-check-1',
-    title: 'Проверка среды выполнения',
-    timeoutMs: 10000,
+    id: 'embedded-subtitle-pipeline-1',
+    title: 'Проверка дорожек субтитров',
+    timeoutMs: 48000,
     run: function (ctx) {
-      var w = ctx.window, n = w.navigator || {};
-      return {
-        app_ready: !!w.appready,
-        screen: {width:w.screen && w.screen.width, height:w.screen && w.screen.height, pixel_ratio:w.devicePixelRatio},
-        viewport: {width:w.innerWidth, height:w.innerHeight},
-        logical_cores: n.hardwareConcurrency || null,
-        reported_ram_gb: n.deviceMemory || null,
-        features: {
-          animation_frame: typeof w.requestAnimationFrame === 'function',
-          intersection_observer: typeof w.IntersectionObserver === 'function',
-          mutation_observer: typeof w.MutationObserver === 'function',
-          indexed_db: !!w.indexedDB,
-          native_request: typeof ctx.Lampa.Reguest === 'function',
-          clipboard: !!(n.clipboard && n.clipboard.writeText)
+      var app = ctx.Lampa, w = ctx.window, d = ctx.document;
+      var start = Date.now(), states = [], last = '', probe = null;
+      var controller = typeof w.AbortController === 'function' ? new w.AbortController() : null;
+      if (controller) ctx.onCleanup(function () { controller.abort(); });
+      function snapshot() {
+        var video = d.querySelector('.player:not(.iptv) video');
+        var button = d.querySelector('.player:not(.iptv) .player-panel__subs');
+        if (!video) return null;
+        return {
+          media_ready: video.readyState,
+          media_error: video.error ? video.error.code : null,
+          native_text_tracks: video.textTracks ? video.textTracks.length : null,
+          lampa_custom_tracks: video.customSubs ? video.customSubs.length : 0,
+          button: !button ? 'absent' : button.classList.contains('hide') ? 'hidden' :
+            w.getComputedStyle(button).display === 'none' ? 'hidden_by_style' : 'shown'
+        };
+      }
+      function target() {
+        var data = app.Player && app.Player.playdata && app.Player.playdata();
+        if (!data || !data.torrent_hash || !app.Torserver || typeof app.Torserver.url !== 'function') return null;
+        var index = /[?&]index=(\d+)/.exec(String(data.url || ''));
+        var file = index ? Number(index[1]) : data.id;
+        if (!Number.isInteger(file) || file < 0) return null;
+        var hash = String(data.torrent_hash);
+        if (!/^[0-9a-f]{40}$/i.test(hash)) return null;
+        try {
+          var base = new w.URL(app.Torserver.url());
+          var stream = new w.URL(data.url);
+          if (!/^https?:$/.test(base.protocol) || base.origin !== stream.origin) return null;
+          return base.href.replace(/\/$/, '') + '/subs/' + hash + '/' + file;
+        } catch (e) { return null; }
+      }
+      function server(url) {
+        if (!url || typeof w.fetch !== 'function') return Promise.resolve({status:'unavailable'});
+        return w.fetch(url, {credentials:'omit', cache:'no-store', signal:controller ? controller.signal : undefined})
+          .then(function (response) {
+            if (!response.ok) return {http:response.status};
+            return response.json().then(function (rows) {
+              return {http:response.status, tracks:Array.isArray(rows) ? rows.length : null};
+            }, function () { return {http:response.status, invalid_response:true}; });
+          }, function () { return {status:'request_failed'}; });
+      }
+      ctx.log({hint:'Откройте воспроизведение во встроенном плеере в течение 35 секунд.'});
+      return new Promise(function (resolve) {
+        var firstReady = 0, finished = false, response = null;
+        function done() {
+          if (finished) return;
+          finished = true;
+          resolve({
+            snapshots:states,
+            torrserver_subs:response || {status:probe ? 'pending' : 'unavailable'},
+            subtitle_source:app.Storage && app.Storage.get('subtitles_source', 'torserver') === 'legacy' ? 'legacy' : 'torserver'
+          });
         }
-      };
+        var timer = w.setInterval(function () {
+          var snap = snapshot();
+          var now = Date.now();
+          if (snap) {
+            var key = JSON.stringify(snap);
+            if (key !== last && states.length < 20) {
+              states.push({at_ms:now-start, state:snap});
+              last = key;
+            }
+            if (snap.media_ready >= 1 && !firstReady) firstReady = now;
+            var url = !probe && target();
+            if (url) probe = server(url).then(function (result) { response = result; });
+            if (firstReady && now-firstReady >= 8000 && (!probe || response || now-firstReady >= 12000)) done();
+          }
+          if (now-start >= 43000) done();
+        }, 400);
+        ctx.onCleanup(function () { w.clearInterval(timer); });
+      });
     }
   };
   // END DIAGNOSTIC TASK
