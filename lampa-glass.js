@@ -1,4 +1,4 @@
-/* Lampa Glass 0.7.8 | thenem1roff | standalone, ES5 */
+/* Lampa Glass 0.7.9 | thenem1roff | standalone, ES5 */
 (function (L, win, doc) {
     'use strict';
     if (!L || !L.Listener || win.lampaGlassLoaded) return;
@@ -1212,14 +1212,17 @@
         cacheSession = hash ? {hash:hash, updated:0, request:0} : null;
     }
     function cacheStats(event) {
-        var c = event && event.cache, r = c && c.Readers && c.Readers[0];
-        if (!r || !c.Pieces) return;
-        var start = Number(r.Reader), end = Number(r.End), cursor = start;
-        if (!(start >= 0 && end > start && end-start <= 65536)) return;
-        while (cursor < end && c.Pieces[cursor] && c.Pieces[cursor].Completed) cursor++;
-        // Native stat events also arrive while the controls are hidden.
-        if (!cacheSession) cacheSession = {request:0};
-        cacheSession.label = 'Кэш ' + Math.round(100*(cursor-start)/(end-start)) + '%';
+        var c = event && event.cache;
+        if (!c || !cacheSession) return;
+        var hash = c.Hash || c.hash;
+        if (hash && String(hash).toLowerCase() !== String(cacheSession.hash).toLowerCase()) return;
+        // TorrServer reports occupied bytes and capacity independently of the read position.
+        var filled = c.Filled === undefined ? c.filled : c.Filled;
+        var capacity = c.Capacity === undefined ? c.capacity : c.Capacity;
+        if (typeof filled !== 'number' || !isFinite(filled) || filled < 0 ||
+            typeof capacity !== 'number' || !isFinite(capacity) || capacity <= 0) return;
+        var percent = filled >= capacity ? 100 : Math.min(99, Math.round(100 * filled / capacity));
+        cacheSession.label = 'Кэш ' + percent + '%';
         cacheSession.updated = Date.now();
         renderCache();
     }
@@ -1345,12 +1348,6 @@
         });
         listen(L.PlayerPanel,'visible',function (e) { if (watching !== !!e.status) panelVisible(e.status); });
         listen(L.PlayerInfo,'stat',cacheStats);
-        listen(L.PlayerVideo,'rewind',function () {
-            if (cacheSession) {
-                cacheSession = {hash:cacheSession.hash, updated:0, request:cacheSession.request};
-                renderCache();
-            }
-        });
         listen(L.Player,'destroy',function () { watching = false; resetCache(null); });
     }
     function flags() {
