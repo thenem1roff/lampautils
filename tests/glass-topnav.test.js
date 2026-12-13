@@ -1,0 +1,37 @@
+/* Glass (test): top navigation defaults, order and submenu return focus. */
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const source=fs.readFileSync(require('node:path').join(__dirname,'..','glass-test.js'),'utf8');
+const focus=source.slice(source.indexOf('    function settingsReturnIndex('),source.indexOf('    // Standard Lampa top-level settings sections'));
+const order=source.slice(source.indexOf('    function getStoredTopnavActions('),source.indexOf('    function syncGlareClass('));
+function fixture(){
+  const rows=['about','performance','agnative_open_topnav_settings','size','agnative_open_hero_settings','cache','agnative_open_settings_hide'].map(name=>({getAttribute:()=>name}));
+  const calls=[], map={}, tasks=[];
+  let synced=0, patched=0;
+  const Lampa={Settings:{create:(name,params)=>calls.push({name,params})},Storage:{get:(k,d)=>Object.hasOwn(map,k)?map[k]:d,set:(k,v)=>map[k]=v}};
+  const window={Lampa};
+  const funcs=new Function('window','Lampa','qsa','SETTINGS_COMPONENT','TOPNAV_SETTINGS_COMPONENT','HERO_SETTINGS_COMPONENT','SETTINGS_HIDE_COMPONENT','TOPNAV_ITEMS_KEY','topnavSettingsOpen','schedulePatch','setTimeout','getAvailableTopnavItems','t',focus+order+';return {openTopnavSettingsSection,openHeroSettingsSection,openSettingsHideSection,getStoredTopnavActions,setStoredTopnavActions,syncTopnavPositions};')(
+    window,Lampa,sel=>sel==='.settings__body .selector'?rows:[],'parent','top','hero','hide','items',false,()=>patched++,fn=>tasks.push(fn),
+    ()=>['main','movie','cartoon','tv','anime'].map(action=>({action})),x=>x);
+  return {calls,map,tasks,funcs,patched:()=>patched};
+}
+test('default menu is main movie cartoon tv and other items hidden',()=>{
+  const f=fixture();assert.deepEqual(f.funcs.getStoredTopnavActions(),['main','movie','cartoon','tv']);
+  f.funcs.syncTopnavPositions();assert.equal(f.map.agnative_topnav_item_cartoon,'p3');assert.equal(f.map.agnative_topnav_item_tv,'p4');assert.equal(f.map.agnative_topnav_item_anime,'off');
+});
+test('existing custom order remains and shifted selector values stay in sync',()=>{
+  const f=fixture();f.funcs.setStoredTopnavActions(['tv','anime','movie']);
+  assert.deepEqual(f.funcs.getStoredTopnavActions(),['tv','anime','movie']);
+  assert.equal(f.map.agnative_topnav_item_tv,'p1');assert.equal(f.map.agnative_topnav_item_movie,'p3');assert.equal(f.map.agnative_topnav_item_main,'off');
+});
+test('all three submenus restore their own parent row',()=>{
+  for(const [method,child,index] of [['openTopnavSettingsSection','top',2],['openHeroSettingsSection','hero',4],['openSettingsHideSection','hide',6]]){
+    const f=fixture();f.funcs[method]();f.tasks.shift()();assert.equal(f.calls[0].name,child);f.calls[0].params.onBack();
+    assert.deepEqual(f.calls[1],{name:'parent',params:{last_index:index}});
+  }
+});
+test('removed topnav controls and obsolete helpers are absent',()=>{
+  assert.equal(/TOPNAV_ENABLE_KEY|TOPNAV_ICONS_ORDER_KEY|topnavEnabled\(|getTopnavIconsOrder\(|removeTopnavUi\(/.test(source),false);
+  assert.equal(source.includes('var endDefs = [searchDef, favoriteDef];'),true);
+});

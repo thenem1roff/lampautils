@@ -73,15 +73,13 @@
     HERO_TRAILER_MODE_KEY: 'appletv_agnative_hero_trailer_mode',
     HERO_TRAILER_DELAY_KEY: 'appletv_agnative_hero_trailer_delay',
     HERO_TRAILER_QUALITY_KEY: 'appletv_agnative_hero_trailer_quality',
-    TOPNAV_ENABLE_KEY: 'appletv_agnative_topnav_visible',
-    TOPNAV_ICONS_ORDER_KEY: 'appletv_agnative_topnav_icons_order',
     TOPNAV_SIZE_KEY: 'appletv_agnative_topnav_size',
     TOPNAV_SIZE_ATTR: 'data-agnative-topnav-size',
     SETTINGS_HIDE_KEY: 'appletv_agnative_settings_hide',
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.4.3-test.3';
+  const PLUGIN_VERSION = '0.4.3-test.4';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
 
   const ru = {
@@ -99,8 +97,8 @@
     val_card_anim_appletv: 'DepthTV (based on marcreichel)',
     set_card_anim_orbit_name: 'Авто-анимация на ТВ',
     set_card_anim_orbit_desc: 'На сфокусированной карточке имитировать круговое движение',
-    set_topnav_name: 'Пункты Topnav', set_topnav_desc: 'Меню вверху страницы',
-    set_topnav_title: 'Пункты верхнего меню',
+    set_topnav_name: 'Пункты верхней панели', set_topnav_desc: 'Меню вверху страницы',
+    set_topnav_title: 'Пункты верхней панели',
     set_topnav_item_desc: 'Пункт menu_list: ',
     set_logo_lang_name: 'Язык логотипов',
     set_logo_lang_desc: 'Если логотипа на выбранном языке нет, используется английский',
@@ -207,15 +205,8 @@
     set_section_topnav: 'Верхняя панель',
     set_section_hero_banner: 'Hero-баннер',
     set_section_logos: 'Логотипы и постеры',
-    set_topnav_enable_name: 'Верхняя панель навигации',
-    set_topnav_enable_desc: 'Показывать или скрыть верхнюю панель (меню / часы)',
     set_topnav_size_name: 'Размер верхней панели',
     set_topnav_size_desc: 'Масштаб панели сверху (пункты меню, часы, профиль)',
-    set_topnav_icons_order_name: 'Поиск и избранное',
-    set_topnav_icons_order_desc: 'Где разместить иконки поиска и избранного на верхней панели',
-    val_topnav_icons_end: 'Оба в конце',
-    val_topnav_icons_start: 'Оба в начале',
-    val_topnav_icons_split: 'Поиск в начале, избранное в конце',
     set_topnav_position: 'Позиция',
     set_settings_hide_name: 'Скрыть разделы настроек',
     set_settings_hide_desc: 'Выбрать какие разделы верхнего уровня скрыть в настройках Lampa',
@@ -238,7 +229,7 @@
     val_card_anim_appletv: 'DepthTV (based on marcreichel)',
     set_card_anim_orbit_name: 'Auto animation on TV',
     set_card_anim_orbit_desc: 'Simulate a circular motion on the focused card',
-    set_topnav_name: 'Topnav items', set_topnav_desc: 'Top page menu',
+    set_topnav_name: 'Top navigation items', set_topnav_desc: 'Top page menu',
     set_topnav_title: 'Top navigation items',
     set_topnav_item_desc: 'menu_list item: ',
     set_logo_lang_name: 'Logo language',
@@ -346,15 +337,8 @@
     set_section_topnav: 'Top navigation',
     set_section_hero_banner: 'Hero banner',
     set_section_logos: 'Logos and posters',
-    set_topnav_enable_name: 'Top navigation bar',
-    set_topnav_enable_desc: 'Show or hide the top navigation (logo / menu items / time)',
     set_topnav_size_name: 'Top navigation size',
     set_topnav_size_desc: 'Scale of the topnav bar (menu items, clock, profile)',
-    set_topnav_icons_order_name: 'Search & favorites',
-    set_topnav_icons_order_desc: 'Where to place the search and favorites icons on the top navigation',
-    val_topnav_icons_end: 'Both at the end',
-    val_topnav_icons_start: 'Both at the start',
-    val_topnav_icons_split: 'Search at start, favorites at end',
     set_topnav_position: 'Position',
     set_settings_hide_name: 'Hide settings sections',
     set_settings_hide_desc: 'Choose which top-level sections to hide in Lampa settings',
@@ -377,8 +361,8 @@
     val_card_anim_appletv: 'DepthTV (based on marcreichel)',
     set_card_anim_orbit_name: 'Авто-анімація на ТВ',
     set_card_anim_orbit_desc: 'На сфокусованій картці імітувати круговий рух',
-    set_topnav_name: 'Пункти Topnav', set_topnav_desc: 'Меню вгорі сторінки',
-    set_topnav_title: 'Пункти верхнього меню',
+    set_topnav_name: 'Пункти верхньої панелі', set_topnav_desc: 'Меню вгорі сторінки',
+    set_topnav_title: 'Пункти верхньої панелі',
     set_topnav_item_desc: 'Пункт menu_list: ',
     set_logo_lang_name: 'Мова логотипів',
     set_logo_lang_desc: 'Якщо логотип обраною мовою відсутній, використовується англійська',
@@ -485,15 +469,8 @@
     set_section_topnav: 'Верхня панель',
     set_section_hero_banner: 'Hero-банер',
     set_section_logos: 'Логотипи та постери',
-    set_topnav_enable_name: 'Верхня панель навігації',
-    set_topnav_enable_desc: 'Показувати або приховати верхню панель (меню / годинник)',
     set_topnav_size_name: 'Розмір верхньої панелі',
     set_topnav_size_desc: 'Масштаб панелі вгорі (пункти меню, годинник, профіль)',
-    set_topnav_icons_order_name: 'Пошук та обране',
-    set_topnav_icons_order_desc: 'Де розмістити іконки пошуку та обраного на верхній панелі',
-    val_topnav_icons_end: 'Обидва в кінці',
-    val_topnav_icons_start: 'Обидва на початку',
-    val_topnav_icons_split: 'Пошук на початку, обране в кінці',
     set_topnav_position: 'Позиція',
     set_settings_hide_name: 'Сховати розділи налаштувань',
     set_settings_hide_desc: 'Вибрати які розділи верхнього рівня сховати в налаштуваннях Lampa',
@@ -516,8 +493,8 @@
     val_card_anim_appletv: 'DepthTV (based on marcreichel)',
     set_card_anim_orbit_name: 'Аўта-анімацыя на ТВ',
     set_card_anim_orbit_desc: 'На сфакусаванай картцы імітаваць кругавы рух',
-    set_topnav_name: 'Пункты Topnav', set_topnav_desc: 'Меню ўверсе старонкі',
-    set_topnav_title: 'Пункты верхняга меню',
+    set_topnav_name: 'Пункты верхняй панэлі', set_topnav_desc: 'Меню ўверсе старонкі',
+    set_topnav_title: 'Пункты верхняй панэлі',
     set_topnav_item_desc: 'Пункт menu_list: ',
     set_logo_lang_name: 'Мова лагатыпаў',
     set_logo_lang_desc: 'Калі лагатыпа на выбранай мове няма, выкарыстоўваецца англійская',
@@ -624,15 +601,8 @@
     set_section_topnav: 'Верхняя панэль',
     set_section_hero_banner: 'Hero-банер',
     set_section_logos: 'Лагатыпы і постэры',
-    set_topnav_enable_name: 'Верхняя панэль навігацыі',
-    set_topnav_enable_desc: 'Паказаць або схаваць верхнюю панэль (меню / гадзіннік)',
     set_topnav_size_name: 'Памер верхняй панэлі',
     set_topnav_size_desc: 'Маштаб верхняй панэлі (пункты меню, гадзіннік, профіль)',
-    set_topnav_icons_order_name: 'Пошук і абранае',
-    set_topnav_icons_order_desc: 'Дзе размясціць іконкі пошуку і абранага на верхняй панэлі',
-    val_topnav_icons_end: 'Абодва ў канцы',
-    val_topnav_icons_start: 'Абодва ў пачатку',
-    val_topnav_icons_split: 'Пошук у пачатку, абранае ў канцы',
     set_topnav_position: 'Пазіцыя',
     set_settings_hide_name: 'Схаваць раздзелы налад',
     set_settings_hide_desc: 'Выбраць якія раздзелы верхняга ўзроўню схаваць у наладах Lampa',
@@ -1049,8 +1019,6 @@
       HERO_TRAILER_MODE_KEY,
       HERO_TRAILER_DELAY_KEY,
       HERO_TRAILER_QUALITY_KEY,
-      TOPNAV_ENABLE_KEY,
-      TOPNAV_ICONS_ORDER_KEY,
       TOPNAV_SIZE_KEY,
       TOPNAV_SIZE_ATTR,
       SETTINGS_HIDE_KEY,
@@ -1651,53 +1619,48 @@
       } catch (e) { }
     }
 
-    function openSettingsSection(name, back) {
+    function settingsReturnIndex(buttonName) {
+      // Lampa Component uses the index in its .selector collection, including
+      // static rows, not the index in SettingsApi's full parameter list.
+      var rows = qsa('.settings__body .selector');
+      for (var i = 0; i < rows.length; i++) {
+        if (rows[i].getAttribute('data-name') === buttonName) return i;
+      }
+      return 0;
+    }
+
+    function openSettingsSection(name, buttonName, beforeOpen, afterBack) {
       if (!name || !window.Lampa || !Lampa.Settings || !Lampa.Settings.create) return;
+      var lastIndex = settingsReturnIndex(buttonName);
+      if (beforeOpen) beforeOpen();
       setTimeout(function () {
-        Lampa.Settings.create(name, back ? {
+        Lampa.Settings.create(name, {
           onBack: function () {
-            Lampa.Settings.create(back);
+            Lampa.Settings.create(SETTINGS_COMPONENT, { last_index: lastIndex });
+            if (afterBack) afterBack();
           }
-        } : {});
+        });
       }, 0);
     }
 
     function openTopnavSettingsSection() {
-      if (!window.Lampa || !Lampa.Settings || !Lampa.Settings.create) return;
-      topnavSettingsOpen = true;
-      setTimeout(function () {
-        Lampa.Settings.create(TOPNAV_SETTINGS_COMPONENT, {
-          onBack: function () {
-            topnavSettingsOpen = false;
-            Lampa.Settings.create(SETTINGS_COMPONENT);
-            setTimeout(function () { startPlugin(); }, 50);
-            setTimeout(function () { schedulePatch(); }, 120);
-          }
-        });
-      }, 0);
+      openSettingsSection(TOPNAV_SETTINGS_COMPONENT, 'agnative_open_topnav_settings', function () {
+        topnavSettingsOpen = true;
+        syncTopnavPositions();
+      }, function () {
+        topnavSettingsOpen = false;
+        schedulePatch();
+      });
     }
 
     function openHeroSettingsSection() {
-      if (!window.Lampa || !Lampa.Settings || !Lampa.Settings.create) return;
-      setTimeout(function () {
-        Lampa.Settings.create(HERO_SETTINGS_COMPONENT, {
-          onBack: function () {
-            Lampa.Settings.create(SETTINGS_COMPONENT);
-          }
-        });
-      }, 0);
+      openSettingsSection(HERO_SETTINGS_COMPONENT, 'agnative_open_hero_settings');
     }
 
     function openSettingsHideSection() {
-      if (!window.Lampa || !Lampa.Settings || !Lampa.Settings.create) return;
-      setTimeout(function () {
-        Lampa.Settings.create(SETTINGS_HIDE_COMPONENT, {
-          onBack: function () {
-            Lampa.Settings.create(SETTINGS_COMPONENT);
-            setTimeout(function () { schedulePatch(); }, 80);
-          }
-        });
-      }, 0);
+      openSettingsSection(SETTINGS_HIDE_COMPONENT, 'agnative_open_settings_hide', null, function () {
+        schedulePatch();
+      });
     }
 
     // Standard Lampa top-level settings sections (data-component values in settings/main template).
@@ -1746,8 +1709,8 @@
       return [
         { action: 'main', label: langText('menu_main', t('nav_main')) },
         { action: 'movie', label: langText('menu_movies', t('nav_movie')) },
-        { action: 'tv', label: langText('menu_tv', t('nav_tv')) },
         { action: 'cartoon', label: langText('menu_multmovie', t('nav_cartoon')) },
+        { action: 'tv', label: langText('menu_tv', t('nav_tv')) },
         { action: 'anime', label: langText('menu_anime', t('nav_anime')) },
         { action: 'release', label: langText('title_new', t('nav_release')) },
         { action: 'releases', label: langText('title_new', t('nav_release')) },
@@ -1790,9 +1753,9 @@
 
     function getStoredTopnavActions() {
       try {
-        if (!window.Lampa || !Lampa.Storage) return ['main', 'movie', 'tv', 'cartoon'];
+        if (!window.Lampa || !Lampa.Storage) return ['main', 'movie', 'cartoon', 'tv'];
         var raw = Lampa.Storage.get(TOPNAV_ITEMS_KEY, null);
-        if (raw === null || typeof raw === 'undefined') return ['main', 'movie', 'tv', 'cartoon'];
+        if (raw === null || typeof raw === 'undefined') return ['main', 'movie', 'cartoon', 'tv'];
         if (typeof raw === 'string') {
           try {
             raw = JSON.parse(raw);
@@ -1800,16 +1763,34 @@
             raw = raw.split(',').map(function (item) { return item.trim(); }).filter(Boolean);
           }
         }
-        return Array.isArray(raw) ? raw : ['main', 'movie', 'tv', 'cartoon'];
+        return Array.isArray(raw) ? raw : ['main', 'movie', 'cartoon', 'tv'];
       } catch (e) {
-        return ['main', 'movie', 'tv', 'cartoon'];
+        return ['main', 'movie', 'cartoon', 'tv'];
       }
+    }
+
+    // The ordered list is canonical. Keep the individual Lampa select values
+    // consistent after moving/hiding an item or reopening/resetting settings.
+    function syncTopnavPositions() {
+      var actions = getStoredTopnavActions();
+      if (!window.Lampa || !Lampa.Storage) return;
+      getAvailableTopnavItems().forEach(function (item) {
+        var index = actions.indexOf(item.action);
+        var value = index < 0 ? 'off' : 'p' + (index + 1);
+        var key = 'agnative_topnav_item_' + item.action;
+        if (Lampa.Storage.get(key, null) !== value) Lampa.Storage.set(key, value);
+        var label = index < 0 ? t('val_hide') : t('set_topnav_position') + ' ' + (index + 1);
+        qsa('.settings__body [data-name="' + key.replace(/[^a-zA-Z0-9_-]/g, '') + '"] .settings-param__value').forEach(function (el) {
+          el.textContent = label;
+        });
+      });
     }
 
     function setStoredTopnavActions(actions) {
       try {
         if (!window.Lampa || !Lampa.Storage) return;
         Lampa.Storage.set(TOPNAV_ITEMS_KEY, actions);
+        syncTopnavPositions();
       } catch (e) { }
     }
 
@@ -1931,7 +1912,7 @@
         Lampa.Storage.set(HERO_INTERVAL_KEY, '40');
         Lampa.Storage.set(HERO_BG_ANIM_KEY, 'off');
         Lampa.Storage.set(HERO_QUALITY_KEY, 'w1280');
-        Lampa.Storage.set(TOPNAV_ITEMS_KEY, ['main', 'movie', 'tv', 'cartoon']);
+        setStoredTopnavActions(['main', 'movie', 'cartoon', 'tv']);
         logoCache = {};
         titledBackdropCache = {};
         posterCache = {};
@@ -3325,24 +3306,6 @@
         Lampa.SettingsApi.addParam({
           component: SETTINGS_COMPONENT,
           param: {
-            name: TOPNAV_ENABLE_KEY,
-            type: 'select',
-            values: { on: t('val_on'), off: t('val_off') },
-            default: 'on'
-          },
-          field: {
-            name: t('set_topnav_enable_name'),
-            description: t('set_topnav_enable_desc')
-          },
-          onChange: function (value) {
-            if (value === 'off') removeTopnavUi();
-            else setTimeout(function () { schedulePatch(); }, 50);
-          }
-        });
-
-        Lampa.SettingsApi.addParam({
-          component: SETTINGS_COMPONENT,
-          param: {
             name: TOPNAV_SIZE_KEY,
             type: 'select',
             values: {
@@ -3360,27 +3323,6 @@
           },
           onChange: function () {
             syncTopnavSize();
-          }
-        });
-
-        Lampa.SettingsApi.addParam({
-          component: SETTINGS_COMPONENT,
-          param: {
-            name: TOPNAV_ICONS_ORDER_KEY,
-            type: 'select',
-            values: {
-              end: t('val_topnav_icons_end'),
-              start: t('val_topnav_icons_start'),
-              split: t('val_topnav_icons_split')
-            },
-            default: 'end'
-          },
-          field: {
-            name: t('set_topnav_icons_order_name'),
-            description: t('set_topnav_icons_order_desc')
-          },
-          onChange: function () {
-            setTimeout(function () { schedulePatch(); }, 50);
           }
         });
 
@@ -6941,17 +6883,6 @@
       startClock();
     }
 
-    function topnavEnabled() {
-      try { return window.Lampa && Lampa.Storage.get(TOPNAV_ENABLE_KEY, 'on') !== 'off'; } catch (e) { return true; }
-    }
-
-    function getTopnavIconsOrder() {
-      var v = 'end';
-      try { v = Lampa.Storage.get(TOPNAV_ICONS_ORDER_KEY, 'end'); } catch (e) { }
-      if (v !== 'start' && v !== 'split') v = 'end';
-      return v;
-    }
-
     function syncTopnavSize() {
       if (!document.body) return;
       var size = 'md';
@@ -6960,21 +6891,7 @@
       document.body.setAttribute(TOPNAV_SIZE_ATTR, size);
     }
 
-    function removeTopnavUi() {
-      try {
-        var shell = document.querySelector('.agnative-topnav-shell');
-        if (shell) shell.remove();
-        var dock = document.querySelector('.agnative-topnav-rightdock');
-        if (dock) dock.remove();
-        var clock = document.getElementById(CLOCK_ID);
-        if (clock) clock.remove();
-        var panel = document.querySelector('.agnative-control-panel');
-        if (panel) panel.remove();
-      } catch (e) { }
-    }
-
     function patchTopnav() {
-      if (!topnavEnabled()) { removeTopnavUi(); return false; }
       var head = qs('.head__body') || qs('.head');
       if (!head) return false;
 
@@ -7027,26 +6944,12 @@
       var searchDef = { role: 'search', svg: iconSearch(), handler: triggerSearch };
       var favoriteDef = { role: 'favorite', svg: iconFavorite(), handler: triggerFavorite };
 
-      var order = getTopnavIconsOrder();
-      var startDefs = [];
-      var endDefs = [];
-      if (order === 'start') {
-        startDefs = [searchDef, favoriteDef];
-      } else if (order === 'split') {
-        startDefs = [searchDef];
-        endDefs = [favoriteDef];
-      } else {
-        endDefs = [searchDef, favoriteDef];
-      }
-      // Settings icon (shown only when the clock control panel is off) always stays at the end.
+      // Search, favorites and the optional settings icon stay at the end.
+      var endDefs = [searchDef, favoriteDef];
       if (!controlPanelEnabled()) {
         endDefs.push({ role: 'settings', svg: iconSettings(), handler: triggerSettings });
       }
 
-      var firstMenu = itemsWrap.firstChild;
-      startDefs.forEach(function (def) {
-        itemsWrap.insertBefore(buildIconButton(def), firstMenu);
-      });
       endDefs.forEach(function (def) {
         rightWrap.appendChild(buildIconButton(def));
       });
