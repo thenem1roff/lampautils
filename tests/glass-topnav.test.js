@@ -35,3 +35,18 @@ test('removed topnav controls and obsolete helpers are absent',()=>{
   assert.equal(/TOPNAV_ENABLE_KEY|TOPNAV_ICONS_ORDER_KEY|topnavEnabled\(|getTopnavIconsOrder\(|removeTopnavUi\(/.test(source),false);
   assert.equal(source.includes('var endDefs = [searchDef, favoriteDef];'),true);
 });
+
+test('profile icon and its dedicated handlers are removed',()=>{
+  assert.equal(/ensureProfileButton|triggerProfile|iconProfile|getProfileButtonHtml|agnative-topnav-right__profile/.test(source),false);
+});
+test('reload always ends top navigation actions, after settings when present',()=>{
+  const code=source.slice(source.indexOf("      var searchDef ="),source.indexOf("      registerTopnavController(shell);"));
+  for(const panel of [false,true]){
+    const buttons=[], calls=[];
+    const handler=new Function('window',source.slice(source.indexOf('    function triggerReload('),source.indexOf('    function triggerSettings('))+';return triggerReload;')({location:{reload:()=>calls.push('reload')}});
+    new Function('iconSearch','iconFavorite','iconSettings','iconReload','triggerSearch','triggerFavorite','triggerSettings','triggerReload','controlPanelEnabled','t','rightWrap','buildIconButton',code)(
+      ()=>'',()=>'',()=>'',()=>'',()=>{},()=>{},()=>{},handler,()=>panel,x=>x,{appendChild:b=>buttons.push(b)},d=>d);
+    assert.deepEqual(buttons.map(b=>b.role),panel?['search','favorite','reload']:['search','favorite','settings','reload']);
+    buttons[buttons.length-1].handler();assert.deepEqual(calls,['reload']);
+  }
+});

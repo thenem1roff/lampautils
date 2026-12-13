@@ -79,7 +79,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.4.3-test.7';
+  const PLUGIN_VERSION = '0.4.3-test.8';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
 
   const ru = {
@@ -209,7 +209,8 @@
     set_section_hero_banner: 'Hero-баннер',
     set_section_logos: 'Логотипы и постеры',
     set_topnav_size_name: 'Размер верхней панели',
-    set_topnav_size_desc: 'Масштаб панели сверху (пункты меню, часы, профиль)',
+    set_topnav_size_desc: 'Масштаб панели сверху (пункты меню, иконки, часы)',
+    nav_reload: 'Перезагрузить Lampa',
     set_topnav_position: 'Позиция',
     set_settings_hide_name: 'Скрыть разделы настроек',
     set_settings_hide_desc: 'Выбрать какие разделы верхнего уровня скрыть в настройках Lampa',
@@ -344,7 +345,8 @@
     set_section_hero_banner: 'Hero banner',
     set_section_logos: 'Logos and posters',
     set_topnav_size_name: 'Top navigation size',
-    set_topnav_size_desc: 'Scale of the topnav bar (menu items, clock, profile)',
+    set_topnav_size_desc: 'Scale of the top navigation bar (menu items, icons, clock)',
+    nav_reload: 'Reload Lampa',
     set_topnav_position: 'Position',
     set_settings_hide_name: 'Hide settings sections',
     set_settings_hide_desc: 'Choose which top-level sections to hide in Lampa settings',
@@ -479,7 +481,8 @@
     set_section_hero_banner: 'Hero-банер',
     set_section_logos: 'Логотипи та постери',
     set_topnav_size_name: 'Розмір верхньої панелі',
-    set_topnav_size_desc: 'Масштаб панелі вгорі (пункти меню, годинник, профіль)',
+    set_topnav_size_desc: 'Масштаб панелі вгорі (пункти меню, іконки, годинник)',
+    nav_reload: 'Перезавантажити Lampa',
     set_topnav_position: 'Позиція',
     set_settings_hide_name: 'Сховати розділи налаштувань',
     set_settings_hide_desc: 'Вибрати які розділи верхнього рівня сховати в налаштуваннях Lampa',
@@ -614,7 +617,8 @@
     set_section_hero_banner: 'Hero-банер',
     set_section_logos: 'Лагатыпы і постэры',
     set_topnav_size_name: 'Памер верхняй панэлі',
-    set_topnav_size_desc: 'Маштаб верхняй панэлі (пункты меню, гадзіннік, профіль)',
+    set_topnav_size_desc: 'Маштаб верхняй панэлі (пункты меню, значкі, гадзіннік)',
+    nav_reload: 'Перазагрузіць Lampa',
     set_topnav_position: 'Пазіцыя',
     set_settings_hide_name: 'Схаваць раздзелы налад',
     set_settings_hide_desc: 'Выбраць якія раздзелы верхняга ўзроўню схаваць у наладах Lampa',
@@ -4833,12 +4837,10 @@
         'body.' + BODY_CLASS + ' .agnative-topnav-shell__item.selector { appearance:none; -webkit-appearance:none; border:0; background:none; color:rgba(255,255,255,.92); height:2.16em; display:inline-flex; align-items:center; justify-content:center; text-align:center; padding:0 .96em; border-radius:999px; font-size:.83em; font-weight:700; line-height:1; white-space:nowrap; transition:background .2s ease, transform .2s ease, box-shadow .2s ease; }',
         'body.' + BODY_CLASS + ' .agnative-topnav-shell__item--icon.selector { width:2.16em; min-width:2.16em; padding:0; }',
         'body.' + BODY_CLASS + ' .agnative-topnav-shell__item--icon svg { width:1em; height:1em; }',
-        'body.' + BODY_CLASS + ' .agnative-topnav-right__profile.selector { width:2.16em; min-width:2.16em; padding:0; overflow:hidden; }',
-        'body.' + BODY_CLASS + ' .agnative-topnav-right__profile-img { width:1.56em; height:1.56em; border-radius:999px; object-fit:cover; display:block; }',
         'body.' + BODY_CLASS + ' .agnative-topnav-shell__item.is-active, body.' + BODY_CLASS + ' .agnative-topnav-shell__item.hover, body.' + BODY_CLASS + ' .agnative-topnav-shell__item.focus { background:rgba(255,255,255,.14); box-shadow:inset 0 1px 0 rgba(255,255,255,.10); }',
         'body.' + BODY_CLASS + ' .agnative-topnav-rightdock { position:absolute; right:1.15em; top:.46em; z-index:20; height:2.6em; box-sizing:border-box; display:inline-flex; align-items:center; gap:.08em; padding:.21em .32em; border-radius:999px; background:rgba(22,24,30,.28); border:1px solid rgba(255,255,255,.10); box-shadow:inset 0 1px 0 rgba(255,255,255,.10), 0 8px 18px rgba(0,0,0,.12); backdrop-filter:blur(18px) saturate(140%); -webkit-backdrop-filter:blur(18px) saturate(140%); }',
         'body.' + BODY_CLASS + ' .agnative-topnav-rightdock .agnative-topnav-clock { position:static !important; right:auto !important; top:auto !important; z-index:auto !important; height:2.16em !important; min-width:4.2em !important; padding:0 .95em !important; background:transparent !important; border:0 !important; box-shadow:none !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important; transition:background .2s ease, transform .2s ease, box-shadow .2s ease; }',
-        'body.' + BODY_CLASS + ' .agnative-topnav-rightdock .agnative-topnav-clock.hover, body.' + BODY_CLASS + ' .agnative-topnav-rightdock .agnative-topnav-clock.focus, body.' + BODY_CLASS + ' .agnative-topnav-rightdock .agnative-topnav-right__profile.hover, body.' + BODY_CLASS + ' .agnative-topnav-rightdock .agnative-topnav-right__profile.focus { background:rgba(255,255,255,.14) !important; box-shadow:inset 0 1px 0 rgba(255,255,255,.10) !important; transform:translateY(-.02em); }',
+        'body.' + BODY_CLASS + ' .agnative-topnav-rightdock .agnative-topnav-clock.hover, body.' + BODY_CLASS + ' .agnative-topnav-rightdock .agnative-topnav-clock.focus { background:rgba(255,255,255,.14) !important; box-shadow:inset 0 1px 0 rgba(255,255,255,.10) !important; transform:translateY(-.02em); }',
         'body.' + BODY_CLASS + ' .agnative-topnav-clock { position:absolute; right:1.15em; top:.46em; z-index:20; display:inline-flex; align-items:center; justify-content:center; min-width:4.2em; height:2.6em; padding:0 .95em; border-radius:999px; background:rgba(22,24,30,.26); border:1px solid rgba(255,255,255,.10); box-shadow:inset 0 1px 0 rgba(255,255,255,.10), 0 8px 18px rgba(0,0,0,.12); backdrop-filter:blur(18px) saturate(140%); -webkit-backdrop-filter:blur(18px) saturate(140%); color:rgba(255,255,255,.95); font-size:.92em; font-weight:700; letter-spacing:.01em; }',
         'body.' + BODY_CLASS + ' .agnative-topnav-clock.selector { cursor:pointer; }',
         'body.' + BODY_CLASS + ' .agnative-control-panel { position:absolute; right:1.15em; top:3.7em; z-index:26; width:18.8em; padding:.72em; border-radius:1.18em; background:rgba(40,48,62,.76); border:1px solid rgba(255,255,255,.13); box-shadow:0 18px 48px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.09); backdrop-filter:blur(22px) saturate(136%); -webkit-backdrop-filter:blur(22px) saturate(136%); opacity:0; transform:translateY(-.35em) scale(.98); pointer-events:none; transition:opacity .2s ease, transform .2s ease; }',
@@ -5850,8 +5852,8 @@
       return '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M19.875 6.27a2.225 2.225 0 0 1 1.125 1.948v7.284c0 .809 -.443 1.555 -1.158 1.948l-6.75 4.27a2.269 2.269 0 0 1 -2.184 0l-6.75 -4.27a2.225 2.225 0 0 1 -1.158 -1.948v-7.285c0 -.809 .443 -1.554 1.158 -1.947l6.75 -3.98a2.33 2.33 0 0 1 2.25 0l6.75 3.98h-.033"/><path d="M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"/></svg>';
     }
 
-    function iconProfile() {
-      return '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="12" cy="8" r="4.1" stroke="currentColor" stroke-width="2"></circle><path d="M4 20c0-3.9 3.8-6 8-6s8 2.1 8 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path></svg>';
+    function iconReload() {
+      return '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.34 6.66M20 4v7h-7"/></svg>';
     }
 
     function iconFavorite() {
@@ -5897,20 +5899,6 @@
 
     function iconHome() {
       return '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M3 9L12 2L21 9V20C21 20.5304 20.7893 21.0391 20.4142 21.4142C20.0391 21.7893 19.5304 22 19 22H5C4.46957 22 3.96086 21.7893 3.58579 21.4142C3.21071 21.0391 3 20.5304 3 20V9Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path><path d="M9 22V12H15V22" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>';
-    }
-
-    function getProfileButtonHtml() {
-      try {
-        var permit = window.Lampa && Lampa.Account && Lampa.Account.Permit ? Lampa.Account.Permit : null;
-        var profile = permit && permit.account ? permit.account.profile : null;
-        var icon = profile && profile.icon ? profile.icon : '';
-        var protocol = window.Lampa && Lampa.Utils && typeof Lampa.Utils.protocol === 'function' ? Lampa.Utils.protocol() : '';
-        var domain = window.Lampa && Lampa.Manifest ? Lampa.Manifest.cub_domain : '';
-        if (icon && protocol && domain) {
-          return '<img class="agnative-topnav-right__profile-img" src="' + protocol + domain + '/img/profiles/' + icon + '.png" alt="profile">';
-        }
-      } catch (e) { }
-      return iconProfile();
     }
 
     function triggerSelectorEvent(node, eventName) {
@@ -6014,6 +6002,10 @@
       return false;
     }
 
+    function triggerReload() {
+      window.location.reload();
+    }
+
     function triggerSettings() {
       closeControlPanel(false);
       try {
@@ -6099,46 +6091,6 @@
         }
       } catch (e) { }
       return fallback;
-    }
-
-    function triggerProfile() {
-      closeControlPanel(false);
-      try {
-        var openProfilesDirect = function () {
-          if (window.Lampa && Lampa.Account && Lampa.Account.Profile && typeof Lampa.Account.Profile.select === 'function') {
-            Lampa.Account.Profile.select(function () {
-              if (window.Lampa && Lampa.Controller && typeof Lampa.Controller.toggle === 'function') {
-                Lampa.Controller.toggle('head');
-              }
-            });
-            return true;
-          }
-
-          if (window.Lampa && Lampa.Account && typeof Lampa.Account.showProfiles === 'function') {
-            Lampa.Account.showProfiles(function () {
-              if (window.Lampa && Lampa.Controller && typeof Lampa.Controller.toggle === 'function') {
-                Lampa.Controller.toggle('head');
-              }
-            });
-            return true;
-          }
-          return false;
-        };
-
-        var nativeBtn = qs('.head__action.open--profile, .open--profile');
-        if (nativeBtn) {
-          triggerSelectorEnter(nativeBtn);
-          setTimeout(function () {
-            if (!document.body) return;
-            if (document.body.classList.contains('selectbox--open')) return;
-            openProfilesDirect();
-          }, 80);
-          return true;
-        }
-
-        return openProfilesDirect();
-      } catch (e) { }
-      return false;
     }
 
     function consumeEvent(e) {
@@ -6861,23 +6813,6 @@
       return clock;
     }
 
-    function ensureProfileButton(head) {
-      if (!head) return null;
-      var dock = ensureRightDock(head) || head;
-      var profileBtn = qs('.agnative-topnav-right__profile[data-role="profile"]', dock) || qs('.agnative-topnav-right__profile[data-role="profile"]', head);
-      if (!profileBtn) {
-        profileBtn = document.createElement('div');
-        profileBtn.className = 'agnative-topnav-shell__item agnative-topnav-right__profile selector';
-        profileBtn.setAttribute('data-role', 'profile');
-        profileBtn.setAttribute('data-selector', 'true');
-        profileBtn.setAttribute('tabindex', '0');
-        bindAction(profileBtn, triggerProfile);
-      }
-      profileBtn.innerHTML = getProfileButtonHtml();
-      if (profileBtn.parentNode !== dock) dock.appendChild(profileBtn);
-      return profileBtn;
-    }
-
     function updateClock() {
       var clock = document.getElementById(CLOCK_ID);
       if (!clock) return;
@@ -6917,7 +6852,6 @@
       attachTopnavWheelForwarding();
       bindHeadMenuIconClick();
       ensureClock(head);
-      ensureProfileButton(head);
       startClock();
 
       var shell = qs('.agnative-topnav-shell', head);
@@ -6955,6 +6889,10 @@
         btn.setAttribute('data-role', def.role);
         btn.setAttribute('data-selector', 'true');
         btn.setAttribute('tabindex', '0');
+        if (def.label) {
+          btn.setAttribute('title', def.label);
+          btn.setAttribute('aria-label', def.label);
+        }
         btn.innerHTML = def.svg;
         bindAction(btn, def.handler);
         return btn;
@@ -6963,11 +6901,12 @@
       var searchDef = { role: 'search', svg: iconSearch(), handler: triggerSearch };
       var favoriteDef = { role: 'favorite', svg: iconFavorite(), handler: triggerFavorite };
 
-      // Search, favorites and the optional settings icon stay at the end.
+      // Reload follows settings (or favorites when settings are in the clock panel).
       var endDefs = [searchDef, favoriteDef];
       if (!controlPanelEnabled()) {
         endDefs.push({ role: 'settings', svg: iconSettings(), handler: triggerSettings });
       }
+      endDefs.push({ role: 'reload', svg: iconReload(), handler: triggerReload, label: t('nav_reload') });
 
       endDefs.forEach(function (def) {
         rightWrap.appendChild(buildIconButton(def));
