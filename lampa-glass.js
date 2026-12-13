@@ -1,4 +1,4 @@
-/* Lampa Glass 0.2.0 | thenem1roff | standalone, ES5 */
+/* Lampa Glass 0.3.0 | thenem1roff | standalone, ES5 */
 (function (L, win, doc) {
     'use strict';
     if (!L || !L.Listener || win.lampaGlassLoaded) return;
@@ -9,13 +9,9 @@
     style.textContent = [
         'body.lg-theme,body.lg-theme .background{background:radial-gradient(ellipse at 2% 5%,#1d4764 0%,transparent 50%),radial-gradient(ellipse at 93% 25%,#382d61 0%,transparent 55%),linear-gradient(148deg,#10172a,#080e1b 65%,#102637) #090e1e!important}',
         '.lg-theme .background canvas{display:none!important}',
-        '.lg-theme .head__actions,.lg-theme .items-line__more,.lg-theme .full-start__button,.lg-theme .player-panel__body{background:rgba(26,33,53,.86);box-shadow:inset 0 1px 1px #ffffff42,inset 0 0 0 1px #ffffff19,0 .3em 1em #02081938;border-radius:4em}',
+        '.lg-theme .head__actions,.lg-theme .items-line__more,.lg-theme .full-start__button{background:rgba(26,33,53,.86);box-shadow:inset 0 1px 1px #ffffff42,inset 0 0 0 1px #ffffff19,0 .3em 1em #02081938;border-radius:4em}',
         '.lg-theme .head__actions{padding:0 .55em}.lg-theme .head__action{border-radius:50%}',
-        '.lg-theme .items-line__more.focus,.lg-theme .full-start__button.focus,.lg-theme .head__action.focus{background:#fff;color:#101525}',
-        '.lg-theme .player-panel__body{margin:0 1.4em 1em;border-radius:1.75em;background:rgba(12,17,28,.8)}',
-        '.lg-theme .player-panel__position,.lg-theme .player-panel__position>div{background:white;border-radius:1em}',
-        '.lg-theme .player-panel__timeline,.lg-theme .player-panel__peding{border-radius:1em}',
-        '@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.lg-theme .head__actions,.lg-theme .player-panel__body{background:rgba(32,38,56,.56);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}}',
+        '@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.lg-theme .head__actions{background:rgba(32,38,56,.56);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}}',
         '.lg-theme .items-line.lg-row{padding-bottom:1.55em}',
         '.lg-theme .lg-bar{display:flex;align-items:center;margin-left:auto;border-radius:4em;padding:.22em .55em;background:rgba(22,31,52,.93);box-shadow:inset 0 1px 1px rgba(255,255,255,.22),inset 0 0 0 1px rgba(255,255,255,.1),0 .35em 1.2em rgba(0,0,0,.2)}',
         '.lg-theme .lg-bar .head__actions{padding:0;box-shadow:none;background:none;backdrop-filter:none;-webkit-backdrop-filter:none}',
@@ -34,9 +30,7 @@
         '.lg-theme .full-start-new__buttons .full-start__button{border-radius:3em;transition:background .16s,transform .16s;box-shadow:inset 0 1px 1px rgba(255,255,255,.27),inset 0 0 0 1px rgba(255,255,255,.14),0 .25em .6em rgba(0,0,0,.2)}',
         '.lg-theme .full-start-new__buttons .full-start__button:not(.focus):not(.hover),.lg-theme .full-start__rate,.lg-theme .full-start__pg,.lg-theme .full-start__status{background:rgba(41,52,79,.78);border-radius:2em}',
         '@media(min-width:791px){.lg-theme .full-start-new__title{font-size:3.2em;line-height:1.12;letter-spacing:-.025em}.lg-theme .full-start-new__tagline{font-size:1.42em;opacity:.82}.lg-theme .full-start-new__buttons{flex-wrap:wrap;row-gap:.55em}}',
-        '.lg-theme .lg-bar .head__action.focus,.lg-theme .full-start-new__buttons .full-start__button.focus{transform:scale(1.055)}',
-        '.lg-theme .settings-folder.focus,.lg-theme .settings-param.focus,.lg-theme .selectbox-item.focus,.lg-theme .menu__item.focus,.lg-theme .full-start__button.focus,.lg-theme .full-start__button.hover,.lg-theme .torrent-item.focus,.lg-theme .simple-keyboard .hg-button.focus{background:#f4f8ff;color:#10182b;box-shadow:0 .3em 1em rgba(0,0,0,.24)}',
-        '.lg-theme .settings-param.focus .settings-param__value{color:#275286}.lg-theme .lg-score.low{color:#ffcb60}.lg-theme .lg-score.poor{color:#ff8885}.lg-theme.lg-mono .lg-score{color:#fff}',
+        '.lg-theme .lg-score.low{color:#ffcb60}.lg-theme .lg-score.poor{color:#ff8885}.lg-theme.lg-mono .lg-score{color:#fff}',
         '@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.lg-theme:not(.light--version) .lg-bar,.lg-theme:not(.light--version) .settings__content,.lg-theme:not(.light--version) .selectbox__content{background:rgba(19,27,48,.84);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}}',
         '.lg-theme .card.lg-wide{width:21em!important;flex-shrink:0;outline:none!important;transition:transform .19s cubic-bezier(.2,.8,.2,1)}',
         '@media(max-width:790px){.lg-theme .card.lg-wide{width:42vw!important}.lg-theme .head__actions{padding:0;background:none;box-shadow:none}}',
@@ -56,6 +50,80 @@
         '.lg-theme .lg-wide .card-watched,.lg-theme .lg-wide .time-line{z-index:3}',
         '@media(prefers-reduced-motion:reduce){.lg-theme .card.lg-wide{transition:none}}'
     ].join('\n');
+    // Keep focus on the original selectors so remote, pointer and touch use the same actions.
+    function states(targets, suffixes, declarations) {
+        var selectors = [];
+        targets.split(' ').forEach(function (name) {
+            suffixes.split(',').forEach(function (state) { selectors.push('body.lg-theme .' + name + state); });
+        });
+        return selectors.join(',') + '{' + declarations + '}';
+    }
+    var rows = 'settings-folder settings-param selectbox-item torrent-item torrent-file torrent-serial online season-episode full-episode full-person watched-history timetable__item';
+    var buttons = 'menu__item simple-button full-start__button head__action items-line__more modal__button navigation-tabs__button search-source search-history-key hg-button reaction-ask__item full-review-add extensions__item extensions__block-add extensions__block-empty';
+    var active = '.focus,.hover';
+    var lift = 'color:#fff!important;background:linear-gradient(125deg,rgba(165,211,255,.25),rgba(172,162,251,.13)) #263852!important;box-shadow:inset 0 1px 1px rgba(255,255,255,.4),inset 0 -1px 1px rgba(154,200,255,.16),0 .32em .85em rgba(0,0,0,.24)!important;animation:none!important;outline:none!important;';
+    style.textContent += [
+        states(rows+' '+buttons,'','transition:transform .18s cubic-bezier(.2,.8,.25,1),box-shadow .16s,background-color .16s,color .16s'),
+        states(rows,active,lift+'border-radius:1em;transform:scale(1.008)'),
+        states(buttons,active,lift+'transform:scale(1.045)'),
+        states('simple-button modal__button navigation-tabs__button search-source search-history-key menu__item items-line__more','','border-radius:3em!important'),
+        states('torrent-serial torrent-file torrent-item online season-episode full-episode watched-history','','border-radius:1em;background:rgba(13,20,36,.57);box-shadow:inset 0 1px 0 rgba(255,255,255,.085)'),
+        states('torrent-item season-episode full-episode watched-history extensions__item extensions__block-add extensions__block-empty','.focus::after,.hover::after','content:none!important'),
+        'body.lg-theme .online.focus{margin-left:0;margin-right:0;padding:1.2em}',
+        'body.lg-theme .menu__item .menu__ico>img,body.lg-theme .settings-folder.focus .settings-folder__icon,body.lg-theme .selectbox-item.focus .selectbox-item__checkbox{filter:none!important;-webkit-filter:none!important}',
+        'body.lg-theme .menu__item .menu__ico [stroke]:not([stroke="none"]){stroke:currentColor!important}',
+        'body.lg-theme .menu__item .menu__ico [fill]:not([fill="none"]){fill:currentColor!important}',
+        'body.lg-theme .menu__item{padding-left:1.2em}.lg-theme .menu__item.focus .menu__text{font-weight:600}',
+        'body.lg-theme .settings-param.focus .settings-param__value{color:#d5eeff}.lg-theme .settings-param.focus .settings-param__descr{opacity:.93}',
+        'body.lg-theme .selectbox-item.focus::after{border-color:#fff}',
+        '.lg-theme .torrent-serial__img,.lg-theme .torrent-serial__episode{border-radius:.9em}.lg-theme .torrent-serial__size,.lg-theme .torrent-file__size,.lg-theme .torrent-item__size{color:white;background:#253750;border-radius:2em;padding:.22em .58em}',
+        '.lg-theme .torrent-item__details{color:rgba(240,246,255,.79)}.lg-theme .torrent-item.focus .torrent-item__details{color:#f5faff}',
+        '.lg-theme .torrent-item__ffprobe>div,.lg-theme .simple-button--filter>div{border-radius:.65em;background-color:rgba(232,241,255,.14)}',
+        '.lg-theme .torrent-item__seeds>span,.lg-theme .torrent-item__grabs>span,.lg-theme .torrent-item__bitrate>span{border-radius:.55em;background:rgba(8,15,28,.38)}',
+        '.lg-theme .torrent-serial .time-line,.lg-theme .torrent-file .time-line{border-radius:1em;overflow:hidden}',
+        '.lg-theme .full-episode.focus .full-episode__body{background:transparent;color:inherit}',
+        '.lg-theme .modal__title,.lg-theme .settings__title,.lg-theme .selectbox__title{font-weight:600;letter-spacing:-.02em}',
+        '@media(prefers-reduced-motion:reduce){'+states(rows+' '+buttons,'','transition:none!important')+states(rows+' '+buttons,active,'transform:none!important')+'}'
+    ].join('\n');
+    // Opt-in player skin. Never replace the timeline, play state, or input handlers.
+    var playerRules = [
+        '.player-next,.player-panel__next-episode-name{display:none!important}',
+        '.player-panel__body{padding:.8em 3.2vw 1.05em;margin:0;background:linear-gradient(0deg,rgba(3,6,12,.76),rgba(3,6,12,.39) 70%,transparent);border:0;box-shadow:none}',
+        '.player-panel__line-one{font-size:.92em;line-height:1.15;font-weight:600;letter-spacing:.015em;margin-bottom:.48em;font-variant-numeric:tabular-nums;text-shadow:0 1px 5px #000}',
+        '.player-panel__timeline{height:.26em;min-height:3px;margin:0 0 .76em;background:rgba(245,248,255,.27);box-shadow:0 1px 4px rgba(0,0,0,.35);transition:box-shadow .15s}',
+        '.player-panel__timeline,.player-panel__peding,.player-panel__position{border-radius:1em}',
+        '.player-panel__timeline.focus{box-shadow:0 0 0 .09em rgba(255,255,255,.38),0 0 .55em rgba(200,225,255,.38)}',
+        '.player-panel__position{background:#fff}.player-panel__peding{background:rgba(255,255,255,.3)}',
+        '.player-panel__position>div:after{width:.82em;height:.82em;border-radius:50%;box-shadow:0 .08em .4em rgba(0,0,0,.35)}',
+        '.player-panel__time,.player-panel .button .tooltip{border-radius:2em;background:rgba(12,18,28,.88);padding:.38em .8em;white-space:nowrap;font-size:.92em;color:#fff}',
+        '.player-panel .button .tooltip{top:auto;bottom:calc(100% + 1.9em)}',
+        '.player-panel__right .player-panel__box-buttons:last-child .button:last-child .tooltip{left:auto;right:0;transform:none}',
+        '.player-panel__left .button:first-child .tooltip{left:0;transform:none}',
+        '.player-panel__line-two{font-size:.96em}.player-panel__left,.player-panel__right{width:44%}.player-panel__center{width:12%}',
+        '.player-panel__box-buttons,.player-panel .player-panel__playpause:not(.focus){border-radius:4em;background:linear-gradient(160deg,rgba(255,255,255,.14),rgba(255,255,255,.035)) rgba(15,21,32,.65)!important;box-shadow:inset 0 1px 1px rgba(255,255,255,.34),0 .22em .65em rgba(0,0,0,.22)}',
+        '.player-panel__box-buttons{padding:.12em}.player-panel__box-buttons+.player-panel__box-buttons{margin-left:.4em}',
+        '.player-panel .button{width:2.7em;height:2.7em;padding:.64em;border-radius:50%;color:#fff;transition:transform .16s ease-out,box-shadow .16s}',
+        '.player-panel .button svg{width:1.32em!important;height:1.32em!important}',
+        '.player-panel .player-panel__quality{border-radius:4em;font-size:1em;font-weight:600;letter-spacing:.025em}',
+        '.player-panel .player-panel__playpause{font-size:1.18em}',
+        '.player-panel .button.focus,.player-panel .button.hover,.player-skip.focus{color:#101626!important;background:linear-gradient(160deg,#fff,#d5e3f5)!important;box-shadow:0 .22em .82em rgba(0,0,0,.4),inset 0 1px 1px #fff;transform:scale(1.09)}',
+        '.player-panel__volume-drop{background:rgba(22,28,40,.94);border-radius:2em}',
+        '.player-info__body{padding:.95em 3.2vw 1.8em;background:linear-gradient(rgba(0,3,10,.76),rgba(0,3,10,.41) 64%,transparent);text-shadow:0 1px 5px #000}',
+        '.player-info__title{font-size:1.55em;line-height:1.2;letter-spacing:-.022em;font-weight:600}',
+        '.player-info__values{margin-top:.48em;font-size:.82em;max-width:80%;align-items:center}.player-info__name{font-size:1.05em}',
+        '.player-info__values .value--pieces{display:none!important}.lg-buffer{font-size:1.25em;white-space:nowrap;font-variant-numeric:tabular-nums;background:rgba(6,12,24,.5);border-radius:1em;padding:0 .6em}.lg-buffer:empty{display:none}',
+        '.player-info__time,.player-info__time-end{right:3.2vw;top:1em;font-variant-numeric:tabular-nums}.player-info__time-end{top:2.8em;opacity:.88}',
+        '.player-info__time span{font-size:1.36em;font-weight:600}.player-info__time-end span{font-size:.92em}',
+        '.player-skip,.player-panel__volume-drop{border-radius:2em}'
+    ];
+    style.textContent += playerRules.map(function (rule) {
+        return rule.replace(/([^{}]+)\{/g,function (_,list) {
+            return list.split(',').map(function (selector) { return 'body.lg-player .player:not(.iptv) '+selector; }).join(',')+'{';
+        });
+    }).join('\n');
+    style.textContent += '@media(max-width:800px){body.lg-player .player:not(.iptv) .player-panel__tv-visible{display:none}body.lg-player .player:not(.iptv) .player-panel__mobile-visible{display:flex}body.lg-player .player:not(.iptv) .player-panel__line-two{font-size:1.08em}body.lg-player .player .player-panel__body{padding-bottom:max(.8em,env(safe-area-inset-bottom))}}' +
+        '@media(min-width:801px){body.lg-player .player:not(.iptv) .player-panel__line-two{font-size:min(.96em,1.33vw)}}' +
+        '@media(prefers-reduced-motion:reduce){body.lg-player .player .player-panel .button{transition:none;transform:none}}';
     doc.head.appendChild(style);
     doc.body.classList.add('lg-theme');
     // Skip Lampa's stock card-focus background lookup without changing saved preferences.
@@ -323,7 +391,78 @@
         tick();
         secondsTimer = setInterval(tick,1000);
     }
+    var skin = false, watching = false, lastSample = 0, cacheLabel = '', bufferLabel = '';
+    function renderBuffer() {
+        var host = doc.querySelector('.player:not(.iptv) .player-info__values');
+        if (!host) return;
+        var badge = host.querySelector('.lg-buffer') || add(host,'lg-buffer');
+        var text = [bufferLabel,cacheLabel].filter(Boolean).join('  ·  ');
+        if (badge.textContent !== text) badge.textContent = text;
+    }
+    // Only the range that contains the playhead counts. Seeking can leave gaps.
+    function sampleBuffer() {
+        if (!skin || !watching || Date.now()-lastSample < 1000) return;
+        lastSample = Date.now();
+        bufferLabel = '';
+        try {
+            var video = L.PlayerVideo.video(), ranges = video.buffered, now = video.currentTime;
+            if (ranges && ranges.start && ranges.end && isFinite(now)) {
+                var ahead = 0;
+                for (var i = ranges.length-1; i >= 0; i--) {
+                    if (ranges.start(i) <= now && ranges.end(i) >= now) {
+                        ahead = Math.floor(ranges.end(i)-now);
+                        break;
+                    }
+                }
+                if (isFinite(ahead)) bufferLabel = 'Буфер ' + Math.floor(ahead/60) + ':' + ('0'+ahead%60).slice(-2);
+            }
+        } catch (ignore) { /* Native TV backends may omit TimeRanges. */ }
+        renderBuffer();
+    }
+    function cacheStats(event) {
+        if (!skin || !watching) return;
+        cacheLabel = '';
+        var c = event && event.cache, r = c && c.Readers && c.Readers[0];
+        if (r && c.Pieces) {
+            var start = Number(r.Reader), end = Number(r.End), cursor = start;
+            if (start >= 0 && end > start && end-start <= 65536) {
+                while (cursor < end && c.Pieces[cursor] && c.Pieces[cursor].Completed) cursor++;
+                cacheLabel = 'Кэш ' + Math.round(100*(cursor-start)/(end-start)) + '%';
+            }
+        }
+        renderBuffer();
+    }
+    function panelVisible(show) {
+        watching = !!show;
+        cacheLabel = bufferLabel = '';
+        lastSample = 0;
+        var badge = doc.querySelector('.player-info .lg-buffer');
+        if (badge) badge.parentNode.removeChild(badge);
+        if (watching) sampleBuffer();
+    }
+    function bindPlayer() {
+        function listen(source, event, fn) {
+            if (source && source.listener && source.listener.follow) source.listener.follow(event,fn);
+        }
+        listen(L.PlayerPanel,'visible',function (e) { if (skin && watching !== !!e.status) panelVisible(e.status); });
+        listen(L.PlayerInfo,'stat',cacheStats);
+        listen(L.PlayerVideo,'timeupdate',sampleBuffer);
+        listen(L.PlayerVideo,'progress',sampleBuffer);
+        listen(L.PlayerVideo,'rewind',function () {
+            if (skin && watching && (cacheLabel || bufferLabel)) {
+                cacheLabel = bufferLabel = '';
+                renderBuffer();
+            }
+        });
+        listen(L.Player,'destroy',function () { if (skin) panelVisible(false); });
+    }
     function flags() {
+        var next = enabled('glass_player');
+        if (next !== skin) {
+            skin = next;
+            doc.body.classList.toggle('lg-player', skin);
+            panelVisible(skin && doc.querySelector('.player-panel.panel--visible'));
+        }
         doc.body.classList.toggle('lg-hide-profile', !enabled('glass_profile'));
         doc.body.classList.toggle('lg-mono', L.Storage.get('glass_colors','color') === 'mono');
     }
@@ -338,6 +477,7 @@
         option('glass_scale','Масштаб интерфейса',scales,'auto',updateScale,'Проценты отсчитываются от автоматического размера.');
         option(quality,'Качество карточек',{w300:'Лёгкое',w780:'Высокое'},'w780',null,'В лёгком режиме вместо логотипов показываются названия. Применяется после перезапуска.');
         option('glass_seconds','Секунды на часах',null,false,clockMode);
+        option('glass_player','Плеер в стиле tvOS',null,false,flags,'Компактное управление без превью следующей серии. Только встроенный плеер Lampa.');
         option('glass_profile','Показывать значок профиля CUB',null,false,flags);
         option('glass_colors','Цвет рейтинга',{color:'Цветной',mono:'Монохромный'},'color',flags);
         option('glass_rating','Рейтинг на карточках',{tmdb:'TMDB',kp:'Кинопоиск',cub:'CUB'},'tmdb',updateScores,'Если оценки нет, рядом с запасной оценкой указан её источник.');
@@ -354,6 +494,7 @@
             if (icon) icon.parentNode.setAttribute('title', 'Перезагрузить Lampa');
         }
         header();
+        bindPlayer();
         clockMode();
         settings();
         updateScale();
