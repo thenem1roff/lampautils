@@ -35,11 +35,11 @@ test('base installation comes first, followed only by plugin selection',()=>{
 });
 test('catalog contains six supported plugins and installs once',()=>{
   const f=fixture();selectAll(f);f.confirm();
-  assert.deepEqual(f.added.map(x=>x.url),[parser,glassUrl,proxy,diagnostics,'https://lampaplugins.github.io/store/pavelpikta/torrserver-settings.js',tmdb]);
+  assert.deepEqual(f.added.map(x=>x.url),[parser,glassUrl,tmdb,proxy,diagnostics,'https://lampaplugins.github.io/store/pavelpikta/torrserver-settings.js']);
   selectAll(f);assert.equal(f.added.length,6);assert.match(f.messages.at(-1),/нет подходящих/);
 });
-test('base installation contains AutoParser, new theme and TMDB Auto Proxy',()=>{
-  const f=fixture();f.open('required');f.confirm();assert.deepEqual(f.added.map(x=>x.url),[parser,glassUrl,proxy]);
+test('base installation contains AutoParser, new theme, original CUB and controller',()=>{
+  const f=fixture();f.open('required');f.confirm();assert.deepEqual(f.added.map(x=>x.url),[parser,glassUrl,tmdb,proxy]);
 });
 test('selection defaults and duplicate detection for aliases and mirrors',()=>{
   const f=fixture({local:[{url:'https://raw.githubusercontent.com/thenem1roff/lampautils/main/autoparser.js?x=1',status:1}],remote:[{url:'https://cub.black/plugin/tmdb-proxy',status:1}]});
@@ -62,8 +62,8 @@ test('upgrade offers only AutoParser with existing base plugins and preserves le
   for(const url of ['https://lampame.github.io/main/pubtorr.js','http://lampame.github.io/main/pubtorr/pubtorr.js?v=1']){
     const legacy={url,status:1};
     const f=fixture({local:[legacy,{url:glassUrl,status:1}]});
-    f.open('required');assert.equal(f.menu.items[0].subtitle,'AutoParser, TMDB Auto Proxy');f.confirm();
-    assert.deepEqual(f.added.map(p=>p.url),[parser,proxy]);assert.equal(legacy.status,1);
+    f.open('required');assert.equal(f.menu.items[0].subtitle,'AutoParser, TMDB Proxy, TMDB Auto Proxy');f.confirm();
+    assert.deepEqual(f.added.map(p=>p.url),[parser,tmdb,proxy]);assert.equal(legacy.status,1);
     assert.ok(f.menu.items.some(p=>p.subtitle?.includes('отключите')));
   }
 });
@@ -73,7 +73,7 @@ test('AutoParser is selected in catalog and not duplicated via CUB or runtime',(
   const synced=fixture({remote:[{url:parser,status:1}]});
   const loaded=fixture();loaded.window.lampautils_autoparser=true;
   for(const g of [synced,loaded]){
-    g.open('required');g.confirm();assert.deepEqual(g.added.map(p=>p.url),[glassUrl,proxy]);
+    g.open('required');g.confirm();assert.deepEqual(g.added.map(p=>p.url),[glassUrl,tmdb,proxy]);
   }
 });
 
@@ -128,7 +128,7 @@ test('old theme is absent from catalog and only canonical theme URL is installed
   const f=fixture({local:[{url:oldGlassUrl,status:1},{url:retiredUrl,status:1}]});
   f.open('choose');assert.equal(f.menu.items.some(x=>x.title==='Lampa Glass'),false);
   assert.equal(f.menu.items.find(x=>x.id==='glass_test').checkbox,true);
-  f.open('required');f.confirm();assert.deepEqual(f.added.map(x=>x.url),[parser,glassUrl,proxy]);
+  f.open('required');f.confirm();assert.deepEqual(f.added.map(x=>x.url),[parser,glassUrl,tmdb,proxy]);
   assert.equal(f.local[0].status,1);
 });
 test('diagnostics is optional and old active theme is not removed automatically',()=>{
@@ -139,4 +139,12 @@ test('diagnostics is optional and old active theme is not removed automatically'
 });
 test('installer uses native settings placement after Plugins',()=>{
   assert.match(src,/component:COMPONENT,name:'LampaUtils',after:'plugins'/);
+});
+
+test('base adds original CUB separately before controller and does not duplicate installed mirror',()=>{
+  const f=fixture({local:[{url:'https://cub.black/plugin/tmdb-proxy',status:1}]});
+  f.open('required');f.confirm();assert.deepEqual(f.added.map(x=>x.url),[parser,glassUrl,proxy]);
+  const g=fixture({local:[{url:tmdb,status:0}]});
+  g.open('required');g.confirm();assert.equal(g.local[0].status,0);
+  assert.ok(g.menu.items.some(x=>x.title==='TMDB Proxy (CUB) отключён'));
 });

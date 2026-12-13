@@ -1,4 +1,4 @@
-/* LampaUtils v1.3.1 — personal plugin installer, thenem1roff */
+/* LampaUtils v1.4.0 — personal plugin installer, thenem1roff */
 (function () {
     'use strict';
     if (!window.Lampa || window.lampautils_installer_ready) return;
@@ -8,10 +8,10 @@
     var CATALOG = [
         {id:'parser', restart:false, name:'AutoParser', author:'thenem1roff', url:'https://thenem1roff.github.io/lampautils/autoparser.js', required:true, info:'При ошибке поиска автоматически переходит к следующему парсеру. Можно менять порядок, проверять пинг или выбрать один парсер вручную.'},
         {id:'glass_test', restart:true, name:'Lampa tv os glass', author:'thenem1roff / Llowmikee et al.', url:'https://thenem1roff.github.io/lampautils/lampa-tv-os-glass.js', required:true, info:'Основная тема оформления в стиле tvOS. Форк Llowmikee/AppleTVAGNativeNG.'},
-        {id:'tmdb_auto', restart:true, name:'TMDB Auto Proxy', author:'thenem1roff', url:'https://thenem1roff.github.io/lampautils/tmdb-auto-proxy.js', required:true, info:'Проверяет доступность зеркал при массовых ошибках постеров и повторяет загрузку. Не меняет настройки API TMDB.'},
+        {id:'tmdb', restart:true, name:'TMDB Proxy', author:'CUB', url:'https://cub.best/plugin/tmdb-proxy', required:true, info:'Оригинальный прокси CUB для TMDB API и изображений; маршрутизацией управляет сам CUB.'},
+        {id:'tmdb_auto', restart:true, name:'TMDB Auto Proxy', author:'thenem1roff', url:'https://thenem1roff.github.io/lampautils/tmdb-auto-proxy.js', required:true, info:'Управляет штатным переключателем прокси CUB при массовых ошибках, проверяет постеры и API, повторяет загрузку и возвращается к прямому доступу.'},
         {id:'diagnostics', restart:false, name:'Диагностика', author:'thenem1roff', url:'https://thenem1roff.github.io/lampautils/diagnostics.js', optional:true, info:'Ручной сбор диагностических отчётов. Не выполняет проверки при запуске.'},
         {id:'ts', restart:false, name:'TorrServer Settings', author:'pavelpikta', url:'https://lampaplugins.github.io/store/pavelpikta/torrserver-settings.js', info:'Позволяет менять настройки TorrServer прямо в Lampa. Например, можно задать размер кэша и сохранить изменения на сервере.'},
-        {id:'tmdb', restart:true, name:'TMDB Proxy', author:'CUB', url:'https://cub.best/plugin/tmdb-proxy', optional:true, info:'Сторонний прокси CUB, необязательный; совместимость и доступность не подтверждены. Не включайте несколько сторонних прокси одновременно.'}
     ];
     var started = false, busy = false, remote = [], remoteNote = '';
 
@@ -97,6 +97,13 @@
                 result.push({title:'Старый Lampa Glass ещё активен',subtitle:'Отключите старую тему в расширениях перед перезапуском. Установщик её не удаляет.',noenter:true});
             }
         }
+        if (ids.indexOf('tmdb_auto') >= 0 || ids.indexOf('tmdb') >= 0) {
+            var cub = CATALOG.filter(function(p){return p.id === 'tmdb';})[0];
+            var cubState = status(cub,snapshot());
+            if (cubState.code === 'disabled' || cubState.code === 'sync_disabled') {
+                result.push({title:'TMDB Proxy (CUB) отключён',subtitle:'Включите его в расширениях или используйте встроенный CUB Proxy; автоматический модуль не заменяет маршрутизацию.',noenter:true});
+            }
+        }
         result.push({title:'Готово',subtitle:needsRestart?'Приложение перезагрузится':'Вернуться назад',done:true});
         L.Select.show({title:'LampaUtils — результат',items:result,onBack:function(){returnTo(controller);},onSelect:function(item){
             if (!item || !item.done || finishing) return;
@@ -156,7 +163,7 @@
         function button(key,name,description,mode){
             L.SettingsApi.addParam({component:COMPONENT,param:{name:COMPONENT+'_'+key,type:'button'},field:{name:name,description:description},onChange:function(){open(mode);}});
         }
-        button('required','Установить базовые','AutoParser, Lampa tv os glass и TMDB Auto Proxy.','required');
+        button('required','Установить базовые','AutoParser, Lampa tv os glass, TMDB Proxy (CUB) и TMDB Auto Proxy.','required');
         button('choose','Выбрать плагины','Отметьте нужные расширения и нажмите «Установить выбранные».','choose');
     }
     window.lampautils_installer_ready = true;
