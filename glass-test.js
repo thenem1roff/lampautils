@@ -81,7 +81,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.5 (бета)';
+  const PLUGIN_VERSION = '0.5.1 (бета)';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
   const PLUGIN_UPSTREAM = 'Llowmikee/AppleTVAGNativeNG';
 
@@ -1844,20 +1844,26 @@
     }
 
     function getStoredTopnavActions() {
+      var defaults = ['main', 'movie', 'cartoon', 'tv'];
       try {
-        if (!window.Lampa || !Lampa.Storage) return ['main', 'movie', 'cartoon', 'tv'];
-        var raw = Lampa.Storage.get(TOPNAV_ITEMS_KEY, null);
-        if (raw === null || typeof raw === 'undefined') return ['main', 'movie', 'cartoon', 'tv'];
+        if (!window.Lampa || !Lampa.Storage) return defaults;
+        // Lampa.Storage.get can return '' for a missing key (even with null fallback).
+        var raw = Lampa.Storage.get(TOPNAV_ITEMS_KEY, defaults);
+        if (raw === null || typeof raw === 'undefined') return defaults;
         if (typeof raw === 'string') {
+          raw = raw.trim();
+          if (!raw) return defaults;
           try {
             raw = JSON.parse(raw);
           } catch (e) {
             raw = raw.split(',').map(function (item) { return item.trim(); }).filter(Boolean);
+            if (!raw.length) return defaults;
           }
         }
-        return Array.isArray(raw) ? raw : ['main', 'movie', 'cartoon', 'tv'];
+        // An explicitly saved empty array means the user hid every item.
+        return Array.isArray(raw) ? raw : defaults;
       } catch (e) {
-        return ['main', 'movie', 'cartoon', 'tv'];
+        return defaults;
       }
     }
 
@@ -3284,21 +3290,6 @@
           }
         });
 
-        // Standard Lampa interface settings: separate from card and Hero quality.
-        Lampa.SettingsApi.addParam({
-          component: 'interface',
-          param: {
-            name: FOCUS_BG_QUALITY_KEY,
-            type: 'select',
-            values: { original: t('val_focus_bg_original'), medium: t('val_focus_bg_medium'), low: t('val_focus_bg_low') },
-            default: focusBackgroundProfileQuality(resolvePerfLevel())
-          },
-          field: {
-            name: t('set_focus_bg_quality'),
-            description: t('set_focus_bg_quality_desc')
-          }
-        });
-
         // ═══════════════════════════════════════════════════════════
         // 1. Основные
         // ═══════════════════════════════════════════════════════════
@@ -3381,6 +3372,21 @@
             showReloadConfirm(function () {
               try { Lampa.Controller.toggle('settings_component'); } catch (e) { }
             });
+          }
+        });
+
+        // Plugin-owned background setting, next to the performance profile.
+        Lampa.SettingsApi.addParam({
+          component: SETTINGS_COMPONENT,
+          param: {
+            name: FOCUS_BG_QUALITY_KEY,
+            type: 'select',
+            values: { original: t('val_focus_bg_original'), medium: t('val_focus_bg_medium'), low: t('val_focus_bg_low') },
+            default: focusBackgroundProfileQuality(resolvePerfLevel())
+          },
+          field: {
+            name: t('set_focus_bg_quality'),
+            description: t('set_focus_bg_quality_desc')
           }
         });
 
@@ -4184,8 +4190,10 @@
         var posValues = { off: t('val_hide') };
         for (var pi = 1; pi <= posMax; pi++) posValues['p' + pi] = t('set_topnav_position') + ' ' + pi;
 
+        // Correct stale per-row values from older versions before registration.
+        syncTopnavPositions();
+        var stored = getStoredTopnavActions();
         getAvailableTopnavItems().forEach(function (item) {
-          var stored = getStoredTopnavActions();
           var currentIdx = stored.indexOf(item.action);
           var currentDefault = currentIdx === -1 ? 'off' : ('p' + (currentIdx + 1));
 

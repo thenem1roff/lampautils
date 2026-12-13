@@ -5,11 +5,11 @@ const fs=require('node:fs');
 const source=fs.readFileSync(require('node:path').join(__dirname,'..','glass-test.js'),'utf8');
 const focus=source.slice(source.indexOf('    function settingsReturnIndex('),source.indexOf('    // Standard Lampa top-level settings sections'));
 const order=source.slice(source.indexOf('    function getStoredTopnavActions('),source.indexOf('    function syncGlareClass('));
-function fixture(){
+function fixture(realStorage=false){
   const rows=['about','performance','agnative_open_topnav_settings','size','agnative_open_hero_settings','cache','agnative_open_settings_hide'].map(name=>({getAttribute:()=>name}));
   const calls=[], map={}, tasks=[];
   let synced=0, patched=0;
-  const Lampa={Settings:{create:(name,params)=>calls.push({name,params})},Storage:{get:(k,d)=>Object.hasOwn(map,k)?map[k]:d,set:(k,v)=>map[k]=v}};
+  const Lampa={Settings:{create:(name,params)=>calls.push({name,params})},Storage:{get:(k,d)=>Object.hasOwn(map,k)?map[k]:(realStorage?(d||''):d),set:(k,v)=>map[k]=v}};
   const window={Lampa};
   const funcs=new Function('window','Lampa','qsa','SETTINGS_COMPONENT','TOPNAV_SETTINGS_COMPONENT','HERO_SETTINGS_COMPONENT','SETTINGS_HIDE_COMPONENT','TOPNAV_ITEMS_KEY','topnavSettingsOpen','schedulePatch','setTimeout','getAvailableTopnavItems','t',focus+order+';return {openTopnavSettingsSection,openHeroSettingsSection,openSettingsHideSection,getStoredTopnavActions,setStoredTopnavActions,syncTopnavPositions};')(
     window,Lampa,sel=>sel==='.settings__body .selector'?rows:[],'parent','top','hero','hide','items',false,()=>patched++,fn=>tasks.push(fn),
@@ -48,5 +48,25 @@ test('reload always ends top navigation actions, after settings when present',()
       ()=>'',()=>'',()=>'',()=>'',()=>{},()=>{},()=>{},handler,()=>panel,x=>x,{appendChild:b=>buttons.push(b)},d=>d);
     assert.deepEqual(buttons.map(b=>b.role),panel?['search','favorite','reload']:['search','favorite','settings','reload']);
     buttons[buttons.length-1].handler();assert.deepEqual(calls,['reload']);
+  }
+});
+
+test('native Lampa missing key, empty string and stale row defaults are corrected',()=>{
+  const f=fixture(true);
+  for(const raw of [undefined,'','   ']){
+    if(raw===undefined) delete f.map.items; else f.map.items=raw;
+    for(const action of ['main','movie','cartoon','tv']) f.map['agnative_topnav_item_'+action]='off';
+    assert.deepEqual(f.funcs.getStoredTopnavActions(),['main','movie','cartoon','tv']);
+    f.funcs.syncTopnavPositions();
+    for(const [i,action] of ['main','movie','cartoon','tv'].entries()) assert.equal(f.map['agnative_topnav_item_'+action],'p'+(i+1));
+  }
+});
+test('intentionally empty saved menu stays empty',()=>{
+  const f=fixture(true);
+  for(const raw of [[], '[]']){
+    f.map.items=raw;
+    assert.deepEqual(f.funcs.getStoredTopnavActions(),[]);
+    f.funcs.syncTopnavPositions();
+    assert.equal(f.map.agnative_topnav_item_main,'off');
   }
 });

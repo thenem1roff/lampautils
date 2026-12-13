@@ -29,3 +29,9 @@ test('hook keeps native background routing and changes only the matching backdro
   assert.equal(hook({url:'https://example.com/abc.jpg',backdrop_path:path}),'https://example.com/abc.jpg');
   f.disable();assert.equal(hook({url,backdrop_path:path}),url);
 });
+
+test('background quality is registered only in the plugin settings',()=>{
+  const matches=[...source.matchAll(/component:\s*([^,]+),\s*param:\s*\{\s*name:\s*FOCUS_BG_QUALITY_KEY,/g)];
+  assert.equal(matches.length,1);
+  assert.equal(matches[0][1],'SETTINGS_COMPONENT');
+});
