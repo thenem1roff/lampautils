@@ -1,4 +1,4 @@
-/* LampaUtils v1.0.5 — personal plugin installer, thenem1roff */
+/* LampaUtils v1.0.6 — personal plugin installer, thenem1roff */
 (function () {
     'use strict';
     if (!window.Lampa || window.lampautils_installer_ready) return;
@@ -8,6 +8,7 @@
     var CATALOG = [
         {id:'parser', name:'AutoParser', author:'thenem1roff', url:'https://thenem1roff.github.io/lampautils/autoparser.js', required:true, info:'При ошибке поиска автоматически переходит к следующему парсеру. Можно менять порядок, проверять пинг или выбрать один парсер вручную.'},
         {id:'interface', name:'Интерфейс мод', author:'bywolf88', url:'https://bywolf88.github.io/lampa-plugins/interface_mod.js', alternatives:['https://lampaplugins.github.io/store/interface_mod.js'], required:true, info:'Позволяет менять тему Lampa, настраивать кнопки в карточках и показывать сезоны и серии на постерах.'},
+        {id:'glass', name:'Lampa Glass', author:'thenem1roff', url:'https://thenem1roff.github.io/lampautils/lampa-glass.js', optional:true, info:'Тестовая тема в стиле iOS. Широкие карточки с логотипами увеличиваются при выборе. Перед тестом отключите другие темы и моды интерфейса.'},
         {id:'ts', name:'TorrServer Settings', author:'pavelpikta', url:'https://lampaplugins.github.io/store/pavelpikta/torrserver-settings.js', info:'Позволяет менять настройки TorrServer прямо в Lampa. Например, можно задать размер кэша и сохранить изменения на сервере.'},
         {id:'tracks', name:'Tracks', author:'CUB', url:'https://cub.best/plugin/tracks', info:'Показывает названия аудиодорожек и субтитров в плеере. Помогает выбрать нужную озвучку и язык.'},
         {id:'size', name:'Fix Size', author:'nb557', url:'https://nb557.github.io/plugins/fix_size.js', info:'Позволяет задать размер текста, меню и карточек. Сохраняет выбранный масштаб при изменении размера окна.'},
@@ -48,7 +49,7 @@
         var own = match(s.local, urls), sync = match(s.synced, urls), run = match(s.runtime, urls);
         if (own.some(active)) return {code:'active', label:'Уже установлен'};
         if (sync.some(active)) return {code:'active', label:'Установлен через CUB'};
-        if (run.length || (p.id === 'size' && window.fix_size_plugin)) return {code:'active', label:'Уже загружен / в очереди'};
+        if (run.length || (p.id === 'size' && window.fix_size_plugin) || (p.id === 'glass' && window.lampaGlassLoaded)) return {code:'active', label:'Уже загружен / в очереди'};
         if (p.id === 'parser' && window.lampautils_autoparser && !own.length && !sync.length) return {code:'active',label:'Уже загружен'};
         if (p.alternatives && match(s.local.concat(s.synced,s.runtime),p.alternatives).length) return {code:'conflict', label:'Другая версия уже добавлена; сначала удалите её вручную'};
         if (sync.length) return {code:'sync_disabled', label:'Отключён в CUB; включается штатно'};
