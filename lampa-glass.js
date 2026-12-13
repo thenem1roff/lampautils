@@ -1,4 +1,4 @@
-/* Lampa Glass 0.1.0 | thenem1roff | standalone, ES5 */
+/* Lampa Glass 0.2.0 | thenem1roff | standalone, ES5 */
 (function (L, win, doc) {
     'use strict';
     if (!L || !L.Listener || win.lampaGlassLoaded) return;
@@ -16,8 +16,28 @@
         '.lg-theme .player-panel__position,.lg-theme .player-panel__position>div{background:white;border-radius:1em}',
         '.lg-theme .player-panel__timeline,.lg-theme .player-panel__peding{border-radius:1em}',
         '@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.lg-theme .head__actions,.lg-theme .player-panel__body{background:rgba(32,38,56,.56);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}}',
-        '.lg-theme .items-line.lg-row{padding-bottom:1.55em;font-size:clamp(12px,1.48vh,1em)}',
-        '@media(min-aspect-ratio:2/1){.lg-theme .items-line.lg-row{font-size:clamp(12px,1.12vh,1em)}}',
+        '.lg-theme .items-line.lg-row{padding-bottom:1.55em}',
+        '.lg-theme .lg-bar{display:flex;align-items:center;margin-left:auto;border-radius:4em;padding:.22em .55em;background:rgba(22,31,52,.93);box-shadow:inset 0 1px 1px rgba(255,255,255,.22),inset 0 0 0 1px rgba(255,255,255,.1),0 .35em 1.2em rgba(0,0,0,.2)}',
+        '.lg-theme .lg-bar .head__actions{padding:0;box-shadow:none;background:none;backdrop-filter:none;-webkit-backdrop-filter:none}',
+        '.lg-theme .head__title{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+        '.lg-theme .lg-bar .head__action{margin-left:.32em;transition:background .15s,transform .15s}',
+        '.lg-theme .lg-bar .head__markers{margin:0 .7em}.lg-theme .lg-bar .head__time{align-items:center;margin:0 .65em 0 0;padding-left:.9em;border-left:1px solid rgba(255,255,255,.19);font-variant-numeric:tabular-nums}',
+        '.lg-theme .head__time-now{font-size:1.65em}.lg-theme .head__time-week{opacity:.72}.lg-theme .head__time-date,.lg-theme .head__time-week{font-size:.77em;line-height:1.12}',
+        '.lg-theme.lg-hide-profile .head .open--profile{display:none!important}.lg-clock[data-time]:after{content:attr(data-time);font-size:1.65em}.lg-theme .head__time-now.lg-clock{font-size:1em;margin-right:.82em;line-height:1.5}.lg-clock[data-time]{color:transparent;position:relative;width:7.3em}.lg-clock[data-time]:after{color:white;position:absolute;top:0;left:0;line-height:1}',
+        '@media(max-width:767px){.lg-theme .lg-bar{padding:.1em}.lg-theme .lg-bar .head__action{margin-left:0}.lg-theme .lg-bar .head__markers{margin:0 .25em}}',
+        '.lg-theme .wrap__left>.scroll,.lg-theme .settings__content,.lg-theme .selectbox__content,.lg-theme .modal__content,.lg-theme .settings-input__content{background:rgba(18,26,45,.97);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12),0 .8em 3em rgba(0,0,0,.32);border-radius:1.5em}',
+        '.lg-theme .wrap__left>.scroll{border-radius:0 1.5em 1.5em 0}.lg-theme .settings__content,.lg-theme .selectbox__content{border-radius:1.5em 0 0 1.5em}',
+        '.lg-theme .menu__item,.lg-theme .settings-folder,.lg-theme .settings-param,.lg-theme .selectbox-item,.lg-theme .torrent-item,.lg-theme .search__input,.lg-theme .simple-keyboard .hg-button{border-radius:1em;transition:background-color .15s,color .15s}',
+        '.lg-theme .menu__item{margin-right:.45em}.lg-theme .settings-folder,.lg-theme .settings-param,.lg-theme .selectbox-item{margin:.23em .75em;padding:1.05em 1.25em;background:rgba(255,255,255,.055)}',
+        '.lg-theme .settings-param__descr{opacity:.76;margin-top:.65em}.lg-theme .settings-param__value{color:#a7d7ff}',
+        '.lg-theme .full-start-new__right{min-width:0}.lg-theme .full-start-new__poster,.lg-theme .full-start-new__img{border-radius:1.25em}.lg-theme .full-start-new__poster{box-shadow:0 .8em 2em rgba(0,0,0,.36)}',
+        '.lg-theme .full-start-new__buttons .full-start__button{border-radius:3em;transition:background .16s,transform .16s;box-shadow:inset 0 1px 1px rgba(255,255,255,.27),inset 0 0 0 1px rgba(255,255,255,.14),0 .25em .6em rgba(0,0,0,.2)}',
+        '.lg-theme .full-start-new__buttons .full-start__button:not(.focus):not(.hover),.lg-theme .full-start__rate,.lg-theme .full-start__pg,.lg-theme .full-start__status{background:rgba(41,52,79,.78);border-radius:2em}',
+        '@media(min-width:791px){.lg-theme .full-start-new__title{font-size:3.2em;line-height:1.12;letter-spacing:-.025em}.lg-theme .full-start-new__tagline{font-size:1.42em;opacity:.82}.lg-theme .full-start-new__buttons{flex-wrap:wrap;row-gap:.55em}}',
+        '.lg-theme .lg-bar .head__action.focus,.lg-theme .full-start-new__buttons .full-start__button.focus{transform:scale(1.055)}',
+        '.lg-theme .settings-folder.focus,.lg-theme .settings-param.focus,.lg-theme .selectbox-item.focus,.lg-theme .menu__item.focus,.lg-theme .full-start__button.focus,.lg-theme .full-start__button.hover,.lg-theme .torrent-item.focus,.lg-theme .simple-keyboard .hg-button.focus{background:#f4f8ff;color:#10182b;box-shadow:0 .3em 1em rgba(0,0,0,.24)}',
+        '.lg-theme .settings-param.focus .settings-param__value{color:#275286}.lg-theme .lg-score.low{color:#ffcb60}.lg-theme .lg-score.poor{color:#ff8885}.lg-theme.lg-mono .lg-score{color:#fff}',
+        '@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.lg-theme:not(.light--version) .lg-bar,.lg-theme:not(.light--version) .settings__content,.lg-theme:not(.light--version) .selectbox__content{background:rgba(19,27,48,.84);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}}',
         '.lg-theme .card.lg-wide{width:21em!important;flex-shrink:0;outline:none!important;transition:transform .19s cubic-bezier(.2,.8,.2,1)}',
         '@media(max-width:790px){.lg-theme .card.lg-wide{width:42vw!important}.lg-theme .head__actions{padding:0;background:none;box-shadow:none}}',
         '@media(max-width:500px){.lg-theme .card.lg-wide{width:69vw!important}}',
@@ -111,7 +131,12 @@
     });
     function decorate(item) {
         var card = item && item.render && item.render(true);
-        if (!card || !card.classList || !card.classList.contains('card') || card.classList.contains('lg-wide')) return;
+        if (!card || !card.classList || !card.classList.contains('card')) return;
+        if (card.classList.contains('lg-wide')) {
+            var oldArt = card.querySelector('.lg-art');
+            if (oldArt && card.card_data && oldArt.lgSource !== ratingSource) score(oldArt, card.card_data);
+            return;
+        }
         var data = card.card_data, view = card.querySelector('.card__view'), img = card.querySelector('.card__img');
         if (!data || !view || !img || data.person || data.profile_path || !(data.title || data.name) ||
             !(data.backdrop_path || data.poster_path || data.poster) || (data.media_type && !/^(tv|movie)$/.test(data.media_type))) return;
@@ -128,9 +153,9 @@
                 if (img.getAttribute('src')) img.src = url;
             }
         }
-        var art = add(view, 'lg-art'), vote = Number(data.vote_average);
+        var art = add(view, 'lg-art');
         add(art, 'lg-label', tv ? 'СЕРИАЛ' : 'ФИЛЬМ');
-        if (vote > 0) add(art, 'lg-score' + (vote < 6.5 ? ' low' : ''), vote.toFixed(1));
+        score(art, data);
         var info = add(art, 'lg-info'), name = add(info, 'lg-name', data.title || data.name);
         var year = String(data.release_date || data.first_air_date || data.year || '').match(/^\d{4}/);
         var tags = data.genres && data.genres.length ? data.genres : data.genre_ids;
@@ -223,17 +248,115 @@
         if (owner && owner.use) owner.use({onGroupButtons:refresh});
     });
     style.textContent += '.lg-theme .lg-replaced:not(.button--kinopoisk){display:none!important}';
+    var dimension = doc.createElement('style'), secondsTimer, started;
+    var ratingSource = L.Storage.get('glass_rating', 'tmdb');
+    var scales = {auto:'Авто',s80:'80%',s90:'90%',s100:'100%',s110:'110%',s125:'125%',s140:'140%'};
+    doc.head.appendChild(dimension);
+    function enabled(key) { return String(L.Storage.get(key, false)) === 'true'; }
+    function resizeGlass() {
+        var w = win.innerWidth, h = win.innerHeight, mode = L.Storage.get('glass_scale', 'auto');
+        var factor = Object.prototype.hasOwnProperty.call(scales, mode) && mode !== 'auto' ? Number(mode.slice(1))/100 : 1;
+        var base = Math.max(10.6, Math.min(w/86, h/59));
+        var row = Math.max(12, Math.min(base, h * (w >= 2*h ? .0112 : .0148)));
+        var px = Math.max(10, base*factor);
+        dimension.textContent = 'body.lg-theme{font-size:'+px+'px!important}' +
+            '.lg-theme .items-line.lg-row{font-size:'+Math.max(11,row*factor)+'px}' +
+            '.lg-theme .head{font-size:'+Math.min(px,w/(w<768?31:53))+'px}';
+    }
+    function updateScale() {
+        resizeGlass();
+        if (L.Layer && L.Layer.update) L.Layer.update();
+        var rows = doc.querySelectorAll('.items-line__body');
+        for (var i = 0; i < rows.length; i++) if (rows[i].lgEvent) schedule(rows[i].lgEvent);
+    }
+    function score(art, data) {
+        art.lgSource = ratingSource;
+        var value = ratingSource === 'kp' ? data.kp_rating :
+            ratingSource === 'cub' ? (data.cub_hundred_rating || data.cub_rating) : data.vote_average;
+        var vote = Number(value), fallback = !(vote > 0 && vote <= 10);
+        if (fallback) vote = Number(data.vote_average);
+        var badge = art.querySelector('.lg-score');
+        if (!(vote > 0 && vote <= 10)) {
+            if (badge) art.removeChild(badge);
+            return;
+        }
+        if (!badge) badge = add(art, 'lg-score');
+        badge.className = 'lg-score' + (vote < 5 ? ' poor' : vote < 6.5 ? ' low' : '');
+        var label = data.source && data.source !== 'tmdb' ? 'Каталог' : 'TMDB';
+        badge.title = fallback || ratingSource === 'tmdb' ? label : ratingSource === 'kp' ? 'Кинопоиск' : 'CUB';
+        badge.textContent = (fallback ? label + ' ' : '') + vote.toFixed(1);
+    }
+    function updateScores() {
+        ratingSource = L.Storage.get('glass_rating', 'tmdb');
+        var cards = doc.querySelectorAll('.lg-wide');
+        for (var i = 0; i < cards.length; i++) {
+            var art = cards[i].querySelector('.lg-art');
+            if (art && cards[i].card_data) score(art, cards[i].card_data);
+        }
+    }
+    function header() {
+        var actions = doc.querySelector('.head .head__actions');
+        if (!actions) return;
+        var head = actions.parentNode, gear = actions.querySelector('.open--settings'), reload = actions.querySelector('.lg-reload');
+        if (gear && reload && gear.nextSibling !== reload.parentNode) actions.insertBefore(reload.parentNode, gear.nextSibling);
+        if (!head.classList.contains('lg-bar')) {
+            var bar = doc.createElement('div'), markers = head.querySelector('.head__markers'), clock = head.querySelector('.head__time');
+            bar.className = 'lg-bar';
+            head.insertBefore(bar, actions);
+            bar.appendChild(actions);
+            if (markers) bar.appendChild(markers);
+            if (clock) bar.appendChild(clock);
+        }
+    }
+    function clockMode() {
+        clearInterval(secondsTimer);
+        var clock = doc.querySelector('.head .head__time-now');
+        if (!clock) return;
+        var show = enabled('glass_seconds');
+        clock.classList.toggle('lg-clock', show);
+        if (!show) { clock.removeAttribute('data-time'); return; }
+        function tick() {
+            var offset = parseInt(String(L.Storage.get('time_offset','n0')).replace('n',''),10) || 0;
+            var date = new Date(Date.now() + offset*3600000);
+            clock.setAttribute('data-time',[date.getHours(),date.getMinutes(),date.getSeconds()].map(function (v) { return ('0'+v).slice(-2); }).join(':'));
+        }
+        tick();
+        secondsTimer = setInterval(tick,1000);
+    }
+    function flags() {
+        doc.body.classList.toggle('lg-hide-profile', !enabled('glass_profile'));
+        doc.body.classList.toggle('lg-mono', L.Storage.get('glass_colors','color') === 'mono');
+    }
+    function settings() {
+        var api = L.SettingsApi, section = 'lampa_glass';
+        if (!api || !api.addComponent || !api.addParam) return;
+        api.addComponent({component:section,name:'Lampa Glass',icon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2" y="4" width="20" height="15" rx="4"/><path d="M8 22h8M6 9h6M6 13h3"/></svg>'});
+        function option(key, name, values, initial, change, hint) {
+            api.addParam({component:section,param:{name:key,type:values?'select':'trigger',values:values,default:initial},
+                field:{name:name,description:hint || ''},onChange:change});
+        }
+        option('glass_scale','Масштаб интерфейса',scales,'auto',updateScale,'Проценты отсчитываются от автоматического размера.');
+        option(quality,'Качество карточек',{w300:'Лёгкое',w780:'Высокое'},'w780',null,'В лёгком режиме вместо логотипов показываются названия. Применяется после перезапуска.');
+        option('glass_seconds','Секунды на часах',null,false,clockMode);
+        option('glass_profile','Показывать значок профиля CUB',null,false,flags);
+        option('glass_colors','Цвет рейтинга',{color:'Цветной',mono:'Монохромный'},'color',flags);
+        option('glass_rating','Рейтинг на карточках',{tmdb:'TMDB',kp:'Кинопоиск',cub:'CUB'},'tmdb',updateScores,'Если оценки нет, рядом с запасной оценкой указан её источник.');
+    }
+    resizeGlass();
+    flags();
+    win.addEventListener('resize',resizeGlass);
     function ready() {
+        if (started) return;
+        started = true;
         if (L.Head && L.Head.addIcon && !doc.querySelector('.lg-reload')) {
             L.Head.addIcon('<svg class="lg-reload" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 5v6h-6M20 11a8 8 0 1 0-2 6"/></svg>', function () { win.location.reload(); });
             var icon = doc.querySelector('.lg-reload');
             if (icon) icon.parentNode.setAttribute('title', 'Перезагрузить Lampa');
         }
-        if (L.SettingsApi && L.SettingsApi.addParam) L.SettingsApi.addParam({
-            component: 'interface',
-            param: { name: quality, type: 'select', values: {w300:'Лёгкое',w780:'Высокое'}, default:'w780' },
-            field: { name: 'Lampa Glass · Качество карточек', description: 'В лёгком режиме используются уменьшенные кадры и текстовые названия. Изменения вступят в силу после перезапуска.' }
-        });
+        header();
+        clockMode();
+        settings();
+        updateScale();
     }
     if (win.appready) ready();
     else L.Listener.follow('app', function (e) { if (e.type === 'ready') ready(); });
