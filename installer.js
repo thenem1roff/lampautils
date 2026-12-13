@@ -1,4 +1,4 @@
-/* LampaUtils v1.0.6 — personal plugin installer, thenem1roff */
+/* LampaUtils v1.1.0 — personal plugin installer, thenem1roff */
 (function () {
     'use strict';
     if (!window.Lampa || window.lampautils_installer_ready) return;
@@ -7,13 +7,9 @@
     var COMPONENT = 'lampautils_installer';
     var CATALOG = [
         {id:'parser', name:'AutoParser', author:'thenem1roff', url:'https://thenem1roff.github.io/lampautils/autoparser.js', required:true, info:'При ошибке поиска автоматически переходит к следующему парсеру. Можно менять порядок, проверять пинг или выбрать один парсер вручную.'},
-        {id:'interface', name:'Интерфейс мод', author:'bywolf88', url:'https://bywolf88.github.io/lampa-plugins/interface_mod.js', alternatives:['https://lampaplugins.github.io/store/interface_mod.js'], required:true, info:'Позволяет менять тему Lampa, настраивать кнопки в карточках и показывать сезоны и серии на постерах.'},
-        {id:'glass', name:'Lampa Glass', author:'thenem1roff', url:'https://thenem1roff.github.io/lampautils/lampa-glass.js', optional:true, info:'Тестовая тема в стиле iOS. Широкие карточки с логотипами увеличиваются при выборе. Перед тестом отключите другие темы и моды интерфейса.'},
+        {id:'glass', name:'Lampa Glass', author:'thenem1roff', url:'https://thenem1roff.github.io/lampautils/lampa-glass.js', required:true, info:'Оформление в стиле tvOS, широкие карточки, настройка масштаба, плеера и логотипов.'},
         {id:'ts', name:'TorrServer Settings', author:'pavelpikta', url:'https://lampaplugins.github.io/store/pavelpikta/torrserver-settings.js', info:'Позволяет менять настройки TorrServer прямо в Lampa. Например, можно задать размер кэша и сохранить изменения на сервере.'},
-        {id:'tracks', name:'Tracks', author:'CUB', url:'https://cub.best/plugin/tracks', info:'Показывает названия аудиодорожек и субтитров в плеере. Помогает выбрать нужную озвучку и язык.'},
-        {id:'size', name:'Fix Size', author:'nb557', url:'https://nb557.github.io/plugins/fix_size.js', info:'Позволяет задать размер текста, меню и карточек. Сохраняет выбранный масштаб при изменении размера окна.'},
-        {id:'tmdb', name:'TMDB Proxy', author:'CUB', url:'https://cub.best/plugin/tmdb-proxy', optional:true, info:'Помогает, если не загружаются постеры и описания фильмов. Направляет запросы к TMDB через прокси.'},
-        {id:'tricks', name:'Tweaks & Tricks (Приятные мелочи)', author:'AndreyURL54', url:'http://skaztv.online/js/tricks.js', alternatives:['https://andreyurl54.github.io/diesel5/tricks.js'], info:'Дополнительные настройки Lampa. Позволяет менять оформление интерфейса и плеера, скрывать лишние элементы и добавлять полезные функции.'}
+        {id:'tmdb', name:'TMDB Proxy', author:'CUB', url:'https://cub.best/plugin/tmdb-proxy', optional:true, info:'Помогает, если не загружаются постеры и описания фильмов. Направляет запросы к TMDB через прокси.'}
     ];
     var started = false, busy = false, remote = [], remoteNote = '';
 
@@ -49,9 +45,8 @@
         var own = match(s.local, urls), sync = match(s.synced, urls), run = match(s.runtime, urls);
         if (own.some(active)) return {code:'active', label:'Уже установлен'};
         if (sync.some(active)) return {code:'active', label:'Установлен через CUB'};
-        if (run.length || (p.id === 'size' && window.fix_size_plugin) || (p.id === 'glass' && window.lampaGlassLoaded)) return {code:'active', label:'Уже загружен / в очереди'};
+        if (run.length || (p.id === 'glass' && window.lampaGlassLoaded)) return {code:'active', label:'Уже загружен / в очереди'};
         if (p.id === 'parser' && window.lampautils_autoparser && !own.length && !sync.length) return {code:'active',label:'Уже загружен'};
-        if (p.alternatives && match(s.local.concat(s.synced,s.runtime),p.alternatives).length) return {code:'conflict', label:'Другая версия уже добавлена; сначала удалите её вручную'};
         if (sync.length) return {code:'sync_disabled', label:'Отключён в CUB; включается штатно'};
         if (own.length) return {code:'disabled', label:'Установлен, но отключён', entry:own[0]};
         return {code:'missing', label:'Не установлен'};
@@ -98,8 +93,7 @@
         returnTo(controller);
         if (!ids.length) { notify('LampaUtils: нет подходящих плагинов'); return; }
         var names = CATALOG.filter(function(p){return ids.indexOf(p.id)>=0;}).map(function(p){return p.name;});
-        var warning = ids.indexOf('tricks') >= 0 ? '. Tweaks & Tricks содержит Яндекс Метрику. Если у вас свой TorrServer, не включайте «Народный TorrServer».' : '';
-        L.Select.show({title:title,items:[{title:'Подтвердить ('+ids.length+')',subtitle:names.join(', ')+warning,ok:true},{title:'Отмена'}],onBack:function(){returnTo(controller);},onSelect:function(item){if(item.ok) apply(ids,controller);else returnTo(controller);}});
+        L.Select.show({title:title,items:[{title:'Подтвердить ('+ids.length+')',subtitle:names.join(', '),ok:true},{title:'Отмена'}],onBack:function(){returnTo(controller);},onSelect:function(item){if(item.ok) apply(ids,controller);else returnTo(controller);}});
     }
     function showCatalog(controller) {
         var s = snapshot();
@@ -146,9 +140,10 @@
         function button(key,name,description,mode){
             L.SettingsApi.addParam({component:COMPONENT,param:{name:COMPONENT+'_'+key,type:'button'},field:{name:name,description:description},onChange:function(){open(mode);}});
         }
-        button('required','Установить базовые','AutoParser и Интерфейс мод bywolf88.','required');
+        button('required','Установить базовые','AutoParser и Lampa Glass.','required');
         button('choose','Выбрать плагины','Отметьте нужные расширения и нажмите «Установить выбранные».','choose');
     }
     window.lampautils_installer_ready = true;
     if(window.appready) init(); else L.Listener.follow('app',function(e){if(e.type==='ready')init();});
 })();
+
