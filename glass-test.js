@@ -1,4 +1,4 @@
-/* Glass (test) — experimental adaptation of AppleTV AgNative NG v0.4.3.
+/* Lampa tv os glass — experimental adaptation of AppleTV AgNative NG v0.4.3.
  * Original: https://github.com/Llowmikee/AppleTVAGNativeNG/tree/v0.4.3
  * Original authors retained in PLUGIN_AUTHORS. No upstream license identified.
  */
@@ -37,6 +37,8 @@
     CLOCK_SECONDS_KEY: 'appletv_agnative_clock_seconds',
     CONTROL_PANEL_KEY: 'appletv_agnative_control_panel',
     PERF_MODE_KEY: 'appletv_agnative_perf_mode',
+    FOCUS_BG_QUALITY_KEY: 'appletv_agnative_focus_bg_quality',
+    FOCUS_BG_PROFILE_KEY: 'appletv_agnative_focus_bg_profile',
     SETTINGS_COMPONENT: 'agnative',
     TOPNAV_SETTINGS_COMPONENT: 'agnative_topnav',
     GLARE_CLASS: 'appletv-agnative-topnav-glare',
@@ -79,16 +81,21 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.4.3-test.8';
+  const PLUGIN_VERSION = '0.5 (бета)';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
+  const PLUGIN_UPSTREAM = 'Llowmikee/AppleTVAGNativeNG';
 
   const ru = {
     nav_feed: 'Лента',
     badge_movie: 'ФИЛЬМ', badge_tv: 'СЕРИАЛ',
     set_about_version: 'Версия',
     set_about_authors: 'Авторы',
+    set_about_fork: 'Форк репозитория GitHub',
+    set_focus_bg_quality: 'Качество фонового изображения',
+    set_focus_bg_quality_desc: 'Разрешение фона при фокусе на карточке. Смена режима производительности снова выбирает качество автоматически.',
+    val_focus_bg_original: 'Оригинал', val_focus_bg_medium: 'Средний', val_focus_bg_low: 'Низкий',
     set_main_title: 'Основные настройки',
-    set_enable_name: 'Glass (test)',
+    set_enable_name: 'Lampa tv os glass',
     set_enable_desc: 'Включает и выключает плагин',
     set_card_anim_name: 'Анимация карточек',
     set_card_anim_desc: 'Эффект при наведении/фокусе на карточку',
@@ -123,7 +130,7 @@
     set_rating_style_desc: 'Цветной или монохромный стиль рейтинга tmdb',
     set_reset_name: 'Сбросить настройки',
     set_reset_desc: 'Вернуть все параметры плагина к значениям по умолчанию',
-    set_reset_done: 'Настройки Glass (test) сброшены',
+    set_reset_done: 'Настройки Lampa tv os glass сброшены',
     set_category_size_name: 'Размер названий категорий',
     set_category_size_desc: 'Заголовки полок (Популярное, Новинки и т.д.)',
     set_card_size_name: 'Размер карточек',
@@ -144,7 +151,7 @@
     perf_test_repeat: 'Повторить тест производительности',
     perf_test_repeat_desc: 'Запустить тест сейчас и автоматически выбрать профиль по результату',
     perf_test_busy: 'Тест уже выполняется',
-    perf_test_disabled: 'Включите Glass (test) перед проверкой',
+    perf_test_disabled: 'Включите Lampa tv os glass перед проверкой',
     perf_test_failed: 'Тест не завершён. Предыдущий профиль сохранён',
     perf_test_result: 'Результат теста',
     perf_test_estimate: 'по характеристикам',
@@ -223,8 +230,12 @@
     badge_movie: 'MOVIE', badge_tv: 'TV SHOW',
     set_about_version: 'Version',
     set_about_authors: 'Authors',
+    set_about_fork: 'Fork of GitHub repository',
+    set_focus_bg_quality: 'Background image quality',
+    set_focus_bg_quality_desc: 'Background resolution when focusing a card. Changing the performance mode selects quality again.',
+    val_focus_bg_original: 'Original', val_focus_bg_medium: 'Medium', val_focus_bg_low: 'Low',
     set_main_title: 'Main settings',
-    set_enable_name: 'Glass (test)',
+    set_enable_name: 'Lampa tv os glass',
     set_enable_desc: 'Enables and disables the plugin',
     set_card_anim_name: 'Card animation',
     set_card_anim_desc: 'Effect on card hover / focus',
@@ -259,7 +270,7 @@
     set_rating_style_desc: 'Colored or monochrome tmdb rating style',
     set_reset_name: 'Reset settings',
     set_reset_desc: 'Restore all plugin options to defaults',
-    set_reset_done: 'Glass (test) settings reset',
+    set_reset_done: 'Lampa tv os glass settings reset',
     set_category_size_name: 'Category title size',
     set_category_size_desc: 'Section titles (Popular, New, etc.)',
     set_card_size_name: 'Card size',
@@ -280,7 +291,7 @@
     perf_test_repeat: 'Repeat performance test',
     perf_test_repeat_desc: 'Run the test now and select a profile automatically',
     perf_test_busy: 'Test already running',
-    perf_test_disabled: 'Enable Glass (test) before testing',
+    perf_test_disabled: 'Enable Lampa tv os glass before testing',
     perf_test_failed: 'Test not completed. Previous profile retained',
     perf_test_result: 'Test result',
     perf_test_estimate: 'device estimate',
@@ -359,8 +370,12 @@
     badge_movie: 'ФІЛЬМ', badge_tv: 'СЕРІАЛ',
     set_about_version: 'Версія',
     set_about_authors: 'Автори',
+    set_about_fork: 'Форк репозиторію GitHub',
+    set_focus_bg_quality: 'Якість фонового зображення',
+    set_focus_bg_quality_desc: 'Роздільна здатність фону при фокусі на картці. Зміна режиму продуктивності знову вибирає якість.',
+    val_focus_bg_original: 'Оригінал', val_focus_bg_medium: 'Середня', val_focus_bg_low: 'Низька',
     set_main_title: 'Основні налаштування',
-    set_enable_name: 'Glass (test)',
+    set_enable_name: 'Lampa tv os glass',
     set_enable_desc: 'Вмикає та вимикає плагін',
     set_card_anim_name: 'Анімація карток',
     set_card_anim_desc: 'Ефект при наведенні/фокусі на картку',
@@ -395,7 +410,7 @@
     set_rating_style_desc: 'Кольоровий або монохромний вигляд стилю рейтингу tmdb',
     set_reset_name: 'Скинути налаштування',
     set_reset_desc: 'Повернути всі параметри плагіна до значень за замовчуванням',
-    set_reset_done: 'Налаштування Glass (test) скинуто',
+    set_reset_done: 'Налаштування Lampa tv os glass скинуто',
     set_category_size_name: 'Розмір назв категорій',
     set_category_size_desc: 'Заголовки поличок (Популярне, Новинки тощо)',
     set_card_size_name: 'Розмір карточок',
@@ -416,7 +431,7 @@
     perf_test_repeat: 'Повторити тест продуктивності',
     perf_test_repeat_desc: 'Запустити тест зараз і автоматично вибрати профіль',
     perf_test_busy: 'Тест уже виконується',
-    perf_test_disabled: 'Увімкніть Glass (test) перед перевіркою',
+    perf_test_disabled: 'Увімкніть Lampa tv os glass перед перевіркою',
     perf_test_failed: 'Тест не завершено. Попередній профіль збережено',
     perf_test_result: 'Результат тесту',
     perf_test_estimate: 'за характеристиками',
@@ -495,8 +510,12 @@
     badge_movie: 'ФІЛЬМ', badge_tv: 'СЕРЫЯЛ',
     set_about_version: 'Версія',
     set_about_authors: 'Аўтары',
+    set_about_fork: 'Форк рэпазіторыя GitHub',
+    set_focus_bg_quality: 'Якасць фонавай выявы',
+    set_focus_bg_quality_desc: 'Раздзяляльнасць фону пры фокусе на картцы. Змена рэжыму прадукцыйнасці зноў выбірае якасць.',
+    val_focus_bg_original: 'Арыгінал', val_focus_bg_medium: 'Сярэдняя', val_focus_bg_low: 'Нізкая',
     set_main_title: 'Асноўныя налады',
-    set_enable_name: 'Glass (test)',
+    set_enable_name: 'Lampa tv os glass',
     set_enable_desc: 'Уключае і выключае плагін',
     set_card_anim_name: 'Анімацыя картак',
     set_card_anim_desc: 'Эфект пры навядзенні/фокусе на картку',
@@ -531,7 +550,7 @@
     set_rating_style_desc: 'Каляровы ці манахромны выгляд стылю рэйтынгу tmdb',
     set_reset_name: 'Скінуць налады',
     set_reset_desc: 'Вярнуць усе параметры плагіна да значэнняў па змаўчанні',
-    set_reset_done: 'Налады Glass (test) скінуты',
+    set_reset_done: 'Налады Lampa tv os glass скінуты',
     set_category_size_name: 'Памер назваў катэгорый',
     set_category_size_desc: 'Загалоўкі паліц (Папулярнае, Навінкі і г.д.)',
     set_card_size_name: 'Памер карткі',
@@ -552,7 +571,7 @@
     perf_test_repeat: 'Паўтарыць тэст прадукцыйнасці',
     perf_test_repeat_desc: 'Запусціць тэст зараз і аўтаматычна выбраць профіль',
     perf_test_busy: 'Тэст ужо выконваецца',
-    perf_test_disabled: 'Уключыце Glass (test) перад праверкай',
+    perf_test_disabled: 'Уключыце Lampa tv os glass перад праверкай',
     perf_test_failed: 'Тэст не завершаны. Папярэдні профіль захаваны',
     perf_test_result: 'Вынік тэсту',
     perf_test_estimate: 'па характарыстыках',
@@ -1002,6 +1021,8 @@
       CLOCK_SECONDS_KEY,
       CONTROL_PANEL_KEY,
       PERF_MODE_KEY,
+      FOCUS_BG_QUALITY_KEY,
+      FOCUS_BG_PROFILE_KEY,
       SETTINGS_COMPONENT,
       TOPNAV_SETTINGS_COMPONENT,
       GLARE_CLASS,
@@ -1245,6 +1266,59 @@
       if (q === 'w500') return 'w780';
       if (q === 'w780') return 'w1280';
       return 'original';
+    }
+
+    // Change only the backdrop URL returned by Lampa's own focus helper.
+    // Keep its background toggle/type, routing, debounce, cache and fallback.
+    function focusBackgroundProfileQuality(level) {
+      return level === 'high' ? 'original' : level === 'low' ? 'medium' : 'low';
+    }
+
+    function getFocusBackgroundQuality() {
+      var def = focusBackgroundProfileQuality(resolvePerfLevel());
+      try {
+        var value = Lampa.Storage.get(FOCUS_BG_QUALITY_KEY, def);
+        return ['original', 'medium', 'low'].indexOf(value) >= 0 ? value : def;
+      } catch (e) { return def; }
+    }
+
+    function syncFocusBackgroundProfile(level) {
+      if (!pluginEnabled()) return;
+      try {
+        var profile = getPerfMode() + ':' + level;
+        if (Lampa.Storage.get(FOCUS_BG_PROFILE_KEY, '') === profile) return;
+        // Set the marker first: storage change listeners may run synchronously.
+        Lampa.Storage.set(FOCUS_BG_PROFILE_KEY, profile);
+        var quality = focusBackgroundProfileQuality(level);
+        if (Lampa.Storage.get(FOCUS_BG_QUALITY_KEY, '') !== quality) {
+          Lampa.Storage.set(FOCUS_BG_QUALITY_KEY, quality);
+        }
+      } catch (e) { }
+    }
+
+    function resizeFocusBackgroundUrl(url, path, quality) {
+      if (typeof url !== 'string' || typeof path !== 'string' ||
+          !/^\/[A-Za-z0-9_-]+\.(?:jpg|jpeg|png|webp)$/i.test(path)) return url;
+      var match = /\/t\/p\/(?:w\d+|original)\/+([A-Za-z0-9_-]+\.(?:jpg|jpeg|png|webp))(?=[?#]|$)/i.exec(url);
+      if (!match || '/' + match[1] !== path) return url;
+      var size = quality === 'original' ? 'original' : quality === 'medium' ? 'w1280' : 'w780';
+      return url.replace(/(\/t\/p\/)(?:w\d+|original)(?=\/)/i, '$1' + size);
+    }
+
+    var focusBackgroundHook = null;
+    function installFocusBackgroundHook() {
+      try {
+        var utils = Lampa.Utils;
+        if (!utils || typeof utils.cardImgBackground !== 'function' || focusBackgroundHook) return;
+        var native = utils.cardImgBackground;
+        var hook = function (data) {
+          var url = native.apply(this, arguments);
+          if (!pluginEnabled() || !data || !data.backdrop_path) return url;
+          return resizeFocusBackgroundUrl(url, data.backdrop_path, getFocusBackgroundQuality());
+        };
+        utils.cardImgBackground = hook;
+        focusBackgroundHook = hook;
+      } catch (e) { }
     }
 
     function getRatingStyle() {
@@ -1849,6 +1923,7 @@
     function syncPerfMode() {
       if (!document.body) return;
       var level = resolvePerfLevel();
+      syncFocusBackgroundProfile(level);
       document.body.setAttribute(PERF_ATTR, level);
       if (level === 'ultra') document.body.classList.remove(GLARE_CLASS);
     }
@@ -1927,6 +2002,7 @@
         Lampa.Storage.set(CLOCK_SECONDS_KEY, 'off');
         Lampa.Storage.set(CONTROL_PANEL_KEY, 'off');
         Lampa.Storage.set(PERF_MODE_KEY, 'auto');
+        Lampa.Storage.set(FOCUS_BG_QUALITY_KEY, focusBackgroundProfileQuality(resolvePerfLevel()));
         Lampa.Storage.set(LOGO_SIZE_KEY, 'md');
         Lampa.Storage.set(POSTER_QUALITY_KEY, 'w500');
         Lampa.Storage.set(OVERLAY_ALIGN_KEY, 'start');
@@ -3196,15 +3272,30 @@
         Lampa.SettingsApi.addComponent({
           component: SETTINGS_COMPONENT,
           icon: '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-tabler icons-tabler-outline icon-tabler-device-ipad-horizontal"><path stroke="none" d="M0 0h24v24H0z" fill="none" /><path d="M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-12" /><path d="M9 17h6" /></svg>',
-          name: 'Agnative'
+          name: 'Lampa tv os glass'
         });
 
         Lampa.SettingsApi.addParam({
           component: SETTINGS_COMPONENT,
           param: { name: 'agnative_about_info', type: 'static' },
           field: {
-            name: 'Glass (test)',
-            description: t('set_about_version') + ' ' + PLUGIN_VERSION + '  ' + t('set_about_authors') + ': ' + PLUGIN_AUTHORS
+            name: 'Lampa tv os glass',
+            description: t('set_about_version') + ' ' + PLUGIN_VERSION + '  ' + t('set_about_authors') + ': ' + t('set_about_fork') + ' ' + PLUGIN_UPSTREAM + ' (' + PLUGIN_AUTHORS + ')'
+          }
+        });
+
+        // Standard Lampa interface settings: separate from card and Hero quality.
+        Lampa.SettingsApi.addParam({
+          component: 'interface',
+          param: {
+            name: FOCUS_BG_QUALITY_KEY,
+            type: 'select',
+            values: { original: t('val_focus_bg_original'), medium: t('val_focus_bg_medium'), low: t('val_focus_bg_low') },
+            default: focusBackgroundProfileQuality(resolvePerfLevel())
+          },
+          field: {
+            name: t('set_focus_bg_quality'),
+            description: t('set_focus_bg_quality_desc')
           }
         });
 
@@ -8258,6 +8349,7 @@
       syncLogoSize();
       syncCardFlags();
       syncPerfMode();
+      installFocusBackgroundHook();
       syncFlexGapFlag();
       syncOverlayAlign();
       syncTopnavSize();
