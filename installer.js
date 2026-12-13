@@ -1,4 +1,4 @@
-/* LampaUtils v1.3.0 — personal plugin installer, thenem1roff */
+/* LampaUtils v1.3.1 — personal plugin installer, thenem1roff */
 (function () {
     'use strict';
     if (!window.Lampa || window.lampautils_installer_ready) return;
@@ -7,7 +7,7 @@
     var COMPONENT = 'lampautils_installer';
     var CATALOG = [
         {id:'parser', restart:false, name:'AutoParser', author:'thenem1roff', url:'https://thenem1roff.github.io/lampautils/autoparser.js', required:true, info:'При ошибке поиска автоматически переходит к следующему парсеру. Можно менять порядок, проверять пинг или выбрать один парсер вручную.'},
-        {id:'glass_test', restart:true, name:'Lampa tv os glass', author:'thenem1roff / Llowmikee et al.', url:'https://thenem1roff.github.io/lampautils/lampa-tv-os-glass.js', aliases:['https://thenem1roff.github.io/lampautils/glass-test.js'], required:true, info:'Основная тема оформления в стиле tvOS. Форк Llowmikee/AppleTVAGNativeNG.'},
+        {id:'glass_test', restart:true, name:'Lampa tv os glass', author:'thenem1roff / Llowmikee et al.', url:'https://thenem1roff.github.io/lampautils/lampa-tv-os-glass.js', required:true, info:'Основная тема оформления в стиле tvOS. Форк Llowmikee/AppleTVAGNativeNG.'},
         {id:'tmdb_auto', restart:true, name:'TMDB Auto Proxy', author:'thenem1roff', url:'https://thenem1roff.github.io/lampautils/tmdb-auto-proxy.js', required:true, info:'Проверяет доступность зеркал при массовых ошибках постеров и повторяет загрузку. Не меняет настройки API TMDB.'},
         {id:'diagnostics', restart:false, name:'Диагностика', author:'thenem1roff', url:'https://thenem1roff.github.io/lampautils/diagnostics.js', optional:true, info:'Ручной сбор диагностических отчётов. Не выполняет проверки при запуске.'},
         {id:'ts', restart:false, name:'TorrServer Settings', author:'pavelpikta', url:'https://lampaplugins.github.io/store/pavelpikta/torrserver-settings.js', info:'Позволяет менять настройки TorrServer прямо в Lampa. Например, можно задать размер кэша и сохранить изменения на сервере.'},

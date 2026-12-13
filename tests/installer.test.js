@@ -7,7 +7,6 @@ const src = fs.readFileSync(require('node:path').join(__dirname,'..','installer.
 const parser = 'https://thenem1roff.github.io/lampautils/autoparser.js';
 const oldGlassUrl = 'https://thenem1roff.github.io/lampautils/lampa-glass.js';
 const glassUrl = 'https://thenem1roff.github.io/lampautils/lampa-tv-os-glass.js';
-const legacyGlassTest = 'https://thenem1roff.github.io/lampautils/glass-test.js';
 const proxy = 'https://thenem1roff.github.io/lampautils/tmdb-auto-proxy.js';
 const diagnostics = 'https://thenem1roff.github.io/lampautils/diagnostics.js';
 const tmdb = 'https://cub.best/plugin/tmdb-proxy';
@@ -124,11 +123,12 @@ test('Back on result does not restart',()=>{
   const f=fixture();installOnly(f,['glass_test']);f.menu.onBack();assert.equal(f.reloads,0);
 });
 
-test('old theme is absent from catalog; old test URL is detected as same new theme',()=>{
-  const f=fixture({local:[{url:oldGlassUrl,status:1},{url:legacyGlassTest,status:1}]});
+test('old theme is absent from catalog and only canonical theme URL is installed',()=>{
+  const retiredUrl=glassUrl.replace('lampa-tv-os-glass.js','glass-'+'test.js');
+  const f=fixture({local:[{url:oldGlassUrl,status:1},{url:retiredUrl,status:1}]});
   f.open('choose');assert.equal(f.menu.items.some(x=>x.title==='Lampa Glass'),false);
-  assert.equal(f.menu.items.find(x=>x.id==='glass_test').checkbox,false);
-  f.open('required');f.confirm();assert.deepEqual(f.added.map(x=>x.url),[parser,proxy]);
+  assert.equal(f.menu.items.find(x=>x.id==='glass_test').checkbox,true);
+  f.open('required');f.confirm();assert.deepEqual(f.added.map(x=>x.url),[parser,glassUrl,proxy]);
   assert.equal(f.local[0].status,1);
 });
 test('diagnostics is optional and old active theme is not removed automatically',()=>{
