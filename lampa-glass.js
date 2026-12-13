@@ -1,4 +1,4 @@
-/* Lampa Glass 0.6.0 | thenem1roff | standalone, ES5 */
+/* Lampa Glass 0.7.0 | thenem1roff | standalone, ES5 */
 (function (L, win, doc) {
     'use strict';
     if (!L || !L.Listener || win.lampaGlassLoaded) return;
@@ -197,7 +197,16 @@
         '.lg-name{font-weight:700;font-size:1.02em;line-height:1.13;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;max-height:2.26em}',
         '.lg-meta{font-size:.75em;margin-top:.32em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
         '.lg-info img.lg-logo{display:block;width:auto;height:auto;max-width:79%;max-height:3.3em;filter:drop-shadow(0 1px 3px #0008)}',
-        '.lg-theme .lg-wide .card-watched,.lg-theme .lg-wide .time-line{z-index:3}',
+        '.lg-theme .lg-wide .time-line{z-index:3}',
+        'body.lg-theme.lg-no-episodes .lg-wide .card-watched{display:none!important}',
+        'body.lg-theme:not(.lg-no-episodes) .lg-wide.focus .card-watched~.lg-art,body.lg-theme:not(.lg-no-episodes) .lg-wide.focus .card-watched~.card__quality{visibility:hidden}',
+        'body.lg-theme:not(.lg-no-episodes) .lg-wide.focus .card-watched{display:flex!important;position:absolute;top:0;bottom:0;left:0;right:0;z-index:10;align-items:center;overflow:hidden;border-radius:inherit;background:linear-gradient(120deg,rgba(12,12,14,.91),rgba(22,22,24,.76));-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}',
+        'body.lg-theme .lg-wide .card-watched__inner{width:100%;padding:0 6%;box-sizing:border-box;min-width:0;container-type:inline-size}',
+        'body.lg-theme .lg-wide .card-watched__body{padding:0;font-size:.81em;font-size:4.6cqw;line-height:1.2}',
+        'body.lg-theme .lg-wide .card-watched__item{display:block!important;margin:.42em 0;color:rgba(255,255,255,.77)!important}',
+        'body.lg-theme .lg-wide .card-watched__item:first-child{font-weight:600;color:white!important}',
+        'body.lg-theme .lg-wide .card-watched__item .time-line{position:relative;left:auto;bottom:auto;margin:.34em 0 .58em;height:.23em;overflow:hidden;border-radius:1em;background:#ffffff42}',
+        'body.lg-theme.light--version .lg-wide .card-watched{backdrop-filter:none;-webkit-backdrop-filter:none}',
         '@media(prefers-reduced-motion:reduce){.lg-theme .card.lg-wide{transition:none}}'
     ].join('\n');
     // Keep focus on the original selectors so remote, pointer and touch use the same actions.
@@ -234,6 +243,9 @@
         'body.lg-theme .settings-param.focus .settings-param__value{color:#fff}.lg-theme .settings-param.focus .settings-param__descr{opacity:.93}',
         'body.lg-theme .selectbox-item.focus::after{border-color:#fff}',
         '.lg-theme .torrent-serial__img,.lg-theme .torrent-serial__episode{border-radius:.9em}.lg-theme .torrent-serial__size,.lg-theme .torrent-file__size,.lg-theme .torrent-item__size{color:white;background:#373739;border-radius:2em;padding:.22em .58em}',
+        '.lg-theme .torrent-item .torrent-item__viewed{position:static;display:flex;align-items:center;justify-content:center;box-sizing:border-box;width:1.55em;height:1.55em;padding:.22em;margin-top:.5em;border-radius:50%;background:#ffffffeb;color:#171719;box-shadow:0 .06em .25em #0003}',
+        '.lg-theme .torrent-item__viewed svg{width:100%;height:100%}',
+        '@supports selector(:has(*)){.lg-theme .torrent-item:has(>.torrent-item__viewed)>.torrent-item__title{padding-left:1.7em}.lg-theme .torrent-item>.torrent-item__viewed{position:absolute;top:1em;left:1em;margin:0}}',
         '.lg-theme .torrent-item__details{color:rgba(240,246,255,.79)}.lg-theme .torrent-item.focus .torrent-item__details{color:#f5faff}',
         '.lg-theme .torrent-item__ffprobe>div,.lg-theme .simple-button--filter>div{border-radius:.65em;background-color:rgba(232,241,255,.14)}',
         '.lg-theme .torrent-item__seeds>span,.lg-theme .torrent-item__grabs>span,.lg-theme .torrent-item__bitrate>span{border-radius:.55em;background:rgba(12,12,14,.38)}',
@@ -787,6 +799,106 @@
         if (badge) badge.parentNode.removeChild(badge);
         if (watching) sampleBuffer();
     }
+    // Only explicit choices in the built-in player menu become preferences.
+    function bindTracks() {
+        if (!L.Player || !L.Player.listener || !L.PlayerVideo || !L.PlayerVideo.listener ||
+            !L.PlayerPanel || !L.Select || !L.Select.listener || !L.Lang) return;
+        var key = 'glass_torrent_tracks', session;
+        function history() {
+            var rows = L.Storage.get(key, []);
+            return Array.isArray(rows) ? rows : [];
+        }
+        function clean(value) {
+            return String(value || '').trim().toLowerCase().replace(/\s+/g,' ').slice(0,120);
+        }
+        function signature(row) {
+            return [clean(row.language),clean(row.label || row.name)].join('|');
+        }
+        function available(rows) {
+            return Array.prototype.filter.call(rows || [],function (row) { return row && row.index !== -1; });
+        }
+        function remember(state, kind, picked, rows) {
+            if (state !== session || !enabled('glass_tracks',true) || !picked) return;
+            var list = available(rows), index = list.indexOf(picked);
+            if (kind === 'subs' && picked.index === -1) state.saved.subs = {off:true};
+            else if (index >= 0) state.saved[kind] = {
+                id:signature(picked), index:index, layout:list.map(signature).join('\n').slice(0,2048)
+            };
+            else return;
+            state.manual[kind] = true;
+            var entries = history().filter(function (row) { return row && row.hash !== state.saved.hash; });
+            entries.unshift(state.saved);
+            L.Storage.set(key,entries.slice(0,50));
+        }
+        L.Select.listener.follow('preshow',function (e) {
+            var state = session, menu = e.active;
+            if (!state || !menu || !menu.items || typeof menu.onSelect !== 'function') return;
+            var kind = menu.title === L.Lang.translate('player_tracks') ? 'audio' :
+                menu.title === L.Lang.translate('player_subs') ? 'subs' : '';
+            if (!kind) return;
+            var original = menu.onSelect;
+            menu.onSelect = function (picked) {
+                try { remember(state,kind,picked,menu.items); } catch (ignore) {}
+                return original.apply(this,arguments);
+            };
+        });
+        function restore(kind, rows) {
+            var state = session, pref = state && state.saved[kind];
+            if (!pref || state.manual[kind] || !rows || !rows.length || !enabled('glass_tracks',true)) return;
+            clearTimeout(state[kind]);
+            state[kind] = setTimeout(function () {
+                if (state !== session || state.manual[kind] || !enabled('glass_tracks',true)) return;
+                var list = available(rows), pick;
+                if (!pref.off) {
+                    var matches = list.filter(function (row) { return signature(row) === pref.id; });
+                    if (matches.length === 1 && pref.id !== '|') pick = matches[0];
+                    else if (list.map(signature).join('\n') === pref.layout) pick = list[pref.index];
+                    if (!pick || pick.onSelect || pick === state.applied[kind]) return;
+                }
+                try {
+                    state.applied[kind] = pick;
+                    if (kind === 'audio') {
+                        if (pick.enabled || pick.selected) return;
+                        list.forEach(function (row) {
+                            if (row !== pick) { row.enabled = false; row.selected = false; }
+                        });
+                        pick.enabled = true;
+                        pick.selected = true;
+                    } else {
+                        list.forEach(function (row) {
+                            if (row !== pick) { row.mode = 'disabled'; row.selected = false; }
+                        });
+                        if (pick) { pick.mode = 'showing'; pick.selected = true; }
+                        if (rows[0].index === -1) rows[0].selected = !pick;
+                        L.PlayerPanel.listener.send('subsview',{status:!!pick});
+                    }
+                } catch (ignore) { /* A native backend can expose read-only tracks. */ }
+            },100);
+        }
+        L.Player.listener.follow('start',function (data) {
+            session = null;
+            var hash = clean(data && data.torrent_hash);
+            if (!hash || data.iptv || !enabled('glass_tracks',true)) return;
+            var saved = history().filter(function (row) { return row && row.hash === hash; })[0];
+            session = {saved:saved || {hash:hash},manual:{},applied:{}};
+        });
+        L.Player.listener.follow('destroy',function () { session = null; });
+        // The panel also receives the combined list for TorrServer external audio.
+        function panelList(method,kind) {
+            var native = L.PlayerPanel[method];
+            if (typeof native !== 'function') return;
+            L.PlayerPanel[method] = function (list) {
+                var result = native.apply(this,arguments);
+                restore(kind,list);
+                return result;
+            };
+        }
+        panelList('setTracks','audio');
+        panelList('setSubs','subs');
+        L.PlayerVideo.listener.follow('subs',function (e) { restore('subs',e.subs); });
+        L.PlayerVideo.listener.follow('webos_subs',function (e) { restore('subs',e.subs); });
+        L.PlayerVideo.listener.follow('webos_tracks',function (e) { restore('audio',e.tracks); });
+    }
     function bindPlayer() {
         function listen(source, event, fn) {
             if (source && source.listener && source.listener.follow) source.listener.follow(event,fn);
@@ -805,6 +917,7 @@
     }
     function flags() {
         if (!theme) return;
+        doc.body.classList.toggle('lg-no-episodes',!enabled('glass_episodes',true));
         doc.body.classList.toggle('lg-blur',enabled('glass_blur',true));
         var next = enabled('glass_player');
         if (next !== skin) {
@@ -831,6 +944,8 @@
         option('glass_blur','Размывать фон на главной',null,true,flags);
         api.addParam({component:section,param:{name:'glass_clear_art',type:'button'},field:{name:'Очистить кэш постеров',description:'Кэш Glass до '+limitMB+' МиБ. Lampa перезапустится и загрузит изображения заново.'},onChange:clearArt});
         option('glass_seconds','Секунды на часах',null,false,clockMode);
+        option('glass_episodes','Список серий на карточке',null,true,flags,'При выборе сериала показывает ближайшие серии и прогресс просмотра.');
+        option('glass_tracks','Запоминать озвучку и субтитры',null,true,null,'Для одной раздачи во встроенном плеере. Применяется при следующем запуске видео.');
         option('glass_player','Плеер в стиле tvOS',null,false,flags,'Компактная панель и новые значки. Буфер и кэш доступны и при выключенном оформлении.');
         option('glass_profile','Показывать значок профиля CUB',null,false,flags);
         option('glass_colors','Цвет рейтинга',{color:'Цветной',mono:'Монохромный'},'color',flags);
@@ -851,6 +966,7 @@
         }
         header();
         settings();
+        bindTracks();
         if (!theme) return;
         bindCards();
         initialScene();
