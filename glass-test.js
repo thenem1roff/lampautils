@@ -81,7 +81,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.4.3';
+  const PLUGIN_VERSION = '0.4.3-test.1';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
 
   const ru = {
@@ -139,6 +139,10 @@
     set_cache_size_name: 'Размер кеша изображений',
     set_cache_size_desc: 'Максимальный объём изображений в локальном кеше. При превышении удаляются самые старые записи',
     val_perf_auto: 'Автоматически',
+    perf_test_running: 'Проверка производительности',
+    perf_test_repeat: 'Повторить тест производительности',
+    perf_test_repeat_desc: 'Включить автоматический режим и повторить тест при перезапуске Lampa',
+    perf_test_estimate: 'по характеристикам',
     val_perf_high: 'Максимум (все эффекты)',
     val_perf_low: 'Слабое устройство',
     val_perf_ultra: 'Очень слабое устройство',
@@ -270,6 +274,10 @@
     set_cache_size_name: 'Image cache size',
     set_cache_size_desc: 'Maximum size of locally cached images. Oldest entries are removed when the limit is exceeded',
     val_perf_auto: 'Auto',
+    perf_test_running: 'Performance test',
+    perf_test_repeat: 'Repeat performance test',
+    perf_test_repeat_desc: 'Enable Auto and rerun the test when Lampa restarts',
+    perf_test_estimate: 'device estimate',
     val_perf_high: 'Maximum (all effects)',
     val_perf_low: 'Weak device',
     val_perf_ultra: 'Very weak device',
@@ -401,6 +409,10 @@
     set_cache_size_name: 'Розмір кешу зображень',
     set_cache_size_desc: 'Максимальний обсяг зображень у локальному кеші. При перевищенні видаляються найстаріші записи',
     val_perf_auto: 'Автоматично',
+    perf_test_running: 'Перевірка продуктивності',
+    perf_test_repeat: 'Повторити тест продуктивності',
+    perf_test_repeat_desc: 'Увімкнути автоматичний режим і повторити тест після перезапуску Lampa',
+    perf_test_estimate: 'за характеристиками',
     val_perf_high: 'Максимум (всі ефекти)',
     val_perf_low: 'Слабкий пристрій',
     val_perf_ultra: 'Дуже слабкий пристрій',
@@ -532,6 +544,10 @@
     set_cache_size_name: 'Памер кэша выяў',
     set_cache_size_desc: 'Максімальны аб\'ём выяў у лакальным кэшы. Пры перавышэнні выдаляюцца самыя старыя запісы',
     val_perf_auto: 'Аўтаматычна',
+    perf_test_running: 'Праверка прадукцыйнасці',
+    perf_test_repeat: 'Паўтарыць тэст прадукцыйнасці',
+    perf_test_repeat_desc: 'Уключыць аўтаматычны рэжым і паўтарыць тэст пасля перазапуску Lampa',
+    perf_test_estimate: 'па характарыстыках',
     val_perf_high: 'Максімум (усе эфекты)',
     val_perf_low: 'Слабая прылада',
     val_perf_ultra: 'Вельмі слабая прылада',
@@ -1100,6 +1116,10 @@
     var swallowClickUntil = 0;
     var styleSignature = '';
     var detectedPerfLevel = null;
+    var perfBenchmarkResult = null;
+    var perfBenchmarkRunning = false;
+    var PERF_BENCH_KEY = 'lampaglass_test_perf_benchmark_v1';
+    var PERF_BENCH_VERSION = 1;
     var flexGapSupport = null;
     var cardPatchTimer = 0;
 
@@ -1254,7 +1274,165 @@
       } catch (e) { return 'auto'; }
     }
 
+    // Device-local result: never sync one television's benchmark to another.
+    function perfFingerprint() {
+      var nav = window.navigator || {}, sc = window.screen || {};
+      return JSON.stringify([nav.userAgent || '', nav.hardwareConcurrency || 0,
+        nav.deviceMemory || 0, sc.width || 0, sc.height || 0, window.devicePixelRatio || 1]);
+    }
+
+    function validPerfResult(result) {
+      return !!result && result.version === PERF_BENCH_VERSION &&
+        result.device === perfFingerprint() &&
+        ['high', 'low', 'ultra'].indexOf(result.level) >= 0 &&
+        [result.baseline, result.heavy, result.light].every(function (x) {
+          return x && typeof x.fps === 'number' && isFinite(x.fps) && x.fps > 0 &&
+            isFinite(x.median) && x.median > 0 && isFinite(x.p90) && x.p90 > 0;
+        });
+    }
+
+    function readPerfBenchmark() {
+      if (validPerfResult(perfBenchmarkResult)) return perfBenchmarkResult;
+      try {
+        var result = JSON.parse(window.localStorage.getItem(PERF_BENCH_KEY) || 'null');
+        if (validPerfResult(result)) return (perfBenchmarkResult = result);
+      } catch (e) { }
+      return null;
+    }
+
+    function clearPerfBenchmark() {
+      perfBenchmarkResult = null;
+      detectedPerfLevel = null;
+      try { window.localStorage.removeItem(PERF_BENCH_KEY); } catch (e) { }
+    }
+
+    function perfFrameStats(samples) {
+      if (samples.length < 3) return null;
+      var total = samples.reduce(function (a, b) { return a + b; }, 0);
+      if (!(total > 0)) return null;
+      var sorted = samples.slice().sort(function (a, b) { return a - b; });
+      return {fps: Math.round(samples.length * 1000 / total * 10) / 10,
+        median: sorted[Math.floor(sorted.length / 2)],
+        p90: sorted[Math.ceil(sorted.length * 0.9) - 1]};
+    }
+
+    function chooseMeasuredPerf(baseline, heavy, light, blurSupported) {
+      function passes(stats, minimum, ratio, maxP90) {
+        return stats.fps >= minimum && stats.fps >= Math.min(60, baseline.fps) * ratio &&
+          stats.p90 <= Math.max(maxP90, baseline.median * 1.7);
+      }
+      if (blurSupported && passes(heavy, 45, 0.85, 32)) return 'high';
+      if (passes(light, 27, 0.72, 55)) return 'low';
+      return 'ultra';
+    }
+
+    // Render visible UI-like cards, not an offscreen canvas. Do not block Lampa's
+    // startup task queue; only defer this theme's own initialization.
+    function runPerfBenchmark(done) {
+      if (perfBenchmarkRunning) return;
+      var root, timer, raf, ended = false, startedAt = Date.now(), phase = 0;
+      var cards = [], backdrop, label, phaseStarted = null, last = null, samples = [], results = [];
+      var phases = [1200, 2200, 1800], blurSupported = false;
+      function finish(result) {
+        if (ended) return;
+        ended = true;
+        perfBenchmarkRunning = false;
+        clearTimeout(timer);
+        if (raf != null && window.cancelAnimationFrame) window.cancelAnimationFrame(raf);
+        document.removeEventListener('visibilitychange', visibility);
+        if (root && root.parentNode) root.parentNode.removeChild(root);
+        if (result) {
+          perfBenchmarkResult = result;
+          try { window.localStorage.setItem(PERF_BENCH_KEY, JSON.stringify(result)); } catch (e) { }
+        }
+        done(result);
+      }
+      function visibility() { if (document.hidden) finish(null); }
+      function node(tag, parent, css) {
+        var el = document.createElement(tag);
+        el.style.cssText = css;
+        parent.appendChild(el);
+        return el;
+      }
+      function configure() {
+        var heavy = phase === 1, light = phase === 2;
+        label.textContent = t('perf_test_running') + ' ' + (phase + 1) + '/3';
+        cards.forEach(function (card, i) {
+          card.style.boxShadow = heavy ? '0 12px 34px rgba(0,0,0,.65),0 0 22px rgba(108,150,255,.55)' :
+            light ? '0 5px 12px rgba(0,0,0,.4)' : 'none';
+          card.style.background = heavy ? 'linear-gradient(145deg,rgba(255,255,255,.30),rgba(40,52,80,.22))' :
+            'linear-gradient(145deg,#566987,#29364b)';
+          card.style.backdropFilter = heavy ? 'blur(14px)' : 'none';
+          card.style.webkitBackdropFilter = heavy ? 'blur(14px)' : 'none';
+          card.style.filter = heavy && i % 4 === 0 ? 'brightness(1.1) saturate(1.2)' : 'none';
+        });
+        phaseStarted = null;
+        last = null;
+        samples = [];
+      }
+      function frame(ts) {
+        if (ended) return;
+        try {
+          if (document.hidden || getPerfMode() !== 'auto' || !pluginEnabled()) return finish(null);
+          if (Date.now() - startedAt > 15000) return finish(null);
+          if (phaseStarted === null) phaseStarted = ts;
+          var elapsed = ts - phaseStarted;
+          if (elapsed >= 350 && last !== null && last >= phaseStarted + 350 && ts > last) samples.push(ts - last);
+          last = ts;
+          if (elapsed >= phases[phase] + 350) {
+            var stats = perfFrameStats(samples);
+            if (!stats) return finish(null);
+            results.push(stats);
+            phase++;
+            if (phase === phases.length) {
+              var result = {version:PERF_BENCH_VERSION, device:perfFingerprint(), time:Date.now(),
+                baseline:results[0], heavy:results[1], light:results[2], blur:blurSupported};
+              result.level = chooseMeasuredPerf(result.baseline, result.heavy, result.light, blurSupported);
+              return finish(result);
+            }
+            configure();
+          }
+          backdrop.style.transform = 'translate3d(' + (Math.sin(ts / 420) * 32) + 'px,' + (Math.cos(ts / 570) * 24) + 'px,0)';
+          cards.forEach(function (card, i) {
+            var wave = Math.sin(ts / 240 + i * 0.7);
+            var scale = phase === 1 ? 1 + wave * 0.055 : 1 + wave * 0.025;
+            card.style.transform = 'translate3d(0,' + (wave * (phase === 1 ? 5 : 2)) + 'px,0) scale(' + scale + ')';
+          });
+          raf = window.requestAnimationFrame(frame);
+        } catch (e) { finish(null); }
+      }
+      perfBenchmarkRunning = true;
+      timer = setTimeout(function () { finish(null); }, 15000);
+      try {
+        if (!document.body || document.hidden || !window.requestAnimationFrame) return finish(null);
+        root = node('div', document.body, 'position:fixed;top:0;left:0;right:0;bottom:0;z-index:2147483647;overflow:hidden;background:#141923;color:#fff;pointer-events:none;font:20px sans-serif;');
+        root.setAttribute('aria-hidden', 'true');
+        backdrop = node('div', root, 'position:absolute;top:-8%;left:-8%;width:116%;height:116%;background:repeating-linear-gradient(115deg,#273853 0px,#486281 55px,#18223a 120px,#695578 180px);will-change:transform;');
+        var grid = node('div', root, 'position:absolute;left:5%;top:12%;width:90%;height:72%;display:flex;flex-wrap:wrap;justify-content:space-between;align-content:space-between;');
+        for (var i=0;i<12;i++) {
+          var card = node('div', grid, 'position:relative;width:23%;height:29%;border-radius:12px;border:1px solid rgba(255,255,255,.22);box-sizing:border-box;overflow:hidden;');
+          node('div',card,'position:absolute;left:8%;bottom:14%;width:64%;height:8%;border-radius:6px;background:rgba(255,255,255,.72);');
+          node('div',card,'position:absolute;left:8%;bottom:29%;width:42%;height:5%;border-radius:4px;background:rgba(255,255,255,.42);');
+          cards.push(card);
+        }
+        label = node('div',root,'position:absolute;bottom:3%;left:0;width:100%;text-align:center;text-shadow:0 2px 6px #000;');
+        blurSupported = !!(window.CSS && window.CSS.supports &&
+          (window.CSS.supports('backdrop-filter','blur(14px)') || window.CSS.supports('-webkit-backdrop-filter','blur(14px)')));
+        document.addEventListener('visibilitychange', visibility);
+        configure();
+        raf = window.requestAnimationFrame(frame);
+      } catch (e) { finish(null); }
+    }
+
+    function autoPerfLabel() {
+      var measured = readPerfBenchmark(), level = measured ? measured.level : detectPerfLevel();
+      return t('val_perf_auto') + ' (' + t('val_perf_' + level) +
+        (measured ? ', ' + (level === 'high' ? measured.heavy.fps : measured.light.fps) + ' FPS' : ', ' + t('perf_test_estimate')) + ')';
+    }
+
     function detectPerfLevel() {
+      var measured = readPerfBenchmark();
+      if (measured) return measured.level;
       if (detectedPerfLevel) return detectedPerfLevel;
       try {
         var nav = window.navigator || {};
@@ -1390,7 +1568,7 @@
       } catch (e) { }
     }
 
-    function showReloadConfirm(cancel) {
+    function showReloadConfirm(cancel, beforeReload) {
       try {
         if (!window.Lampa || !Lampa.Modal || !Lampa.Lang || !window.$) return;
         Lampa.Modal.open({
@@ -1409,6 +1587,7 @@
             {
               name: Lampa.Lang.translate('settings_param_yes'),
               onSelect: function () {
+                if (typeof beforeReload === 'function') beforeReload();
                 window.location.reload();
               }
             }
@@ -3039,7 +3218,7 @@
             name: PERF_MODE_KEY,
             type: 'select',
             values: {
-              auto: t('val_perf_auto'),
+              auto: autoPerfLabel(),
               high: t('val_perf_high'),
               low: t('val_perf_low'),
               ultra: t('val_perf_ultra')
@@ -3056,6 +3235,20 @@
             perfModeDirty = true;
             showReloadConfirm(function () {
               try { Lampa.Controller.toggle('settings_component'); } catch (e) { }
+            });
+          }
+        });
+
+        Lampa.SettingsApi.addParam({
+          component: SETTINGS_COMPONENT,
+          param: { name: 'lampaglass_test_perf_repeat', type: 'button' },
+          field: { name: t('perf_test_repeat'), description: t('perf_test_repeat_desc') },
+          onChange: function () {
+            showReloadConfirm(function () {
+              try { Lampa.Controller.toggle('settings_component'); } catch (e) { }
+            }, function () {
+              clearPerfBenchmark();
+              Lampa.Storage.set(PERF_MODE_KEY, 'auto');
             });
           }
         });
@@ -7732,9 +7925,23 @@
       }, 1000);
     }
 
+    var startupReady = false, startupMeasured = true, startupBooted = false;
     function bootPlugin() {
+      startupReady = true;
+      if (!startupMeasured || startupBooted) return;
+      startupBooted = true;
       registerSettings();
       startPlugin();
+    }
+
+    // The installer hot-loads the script into an already running Lampa.
+    // Benchmark on a real cold start, after the installer's reload.
+    if (!window.appready && pluginEnabled() && getPerfMode() === 'auto' && !readPerfBenchmark()) {
+      startupMeasured = false;
+      runPerfBenchmark(function () {
+        startupMeasured = true;
+        if (startupReady) bootPlugin();
+      });
     }
 
     if (window.appready) bootPlugin();
