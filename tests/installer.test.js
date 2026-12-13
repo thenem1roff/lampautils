@@ -31,15 +31,15 @@ function selectAll(f) {
 test('base installation comes first, followed only by plugin selection',()=>{
   assert.deepEqual(fixture().buttons,['Установить базовые','Выбрать плагины']);
 });
-test('clean installation registers seven unique URLs through the native API',()=>{
-  const f=fixture();selectAll(f);f.confirm();assert.equal(f.added.length,7);assert.equal(new Set(f.added.map(x=>x.url)).size,7);assert.equal(f.added[0].url,parser);assert.equal(f.added[1].url,iface);assert.ok(f.added.every(x=>x.status===1));
-  selectAll(f);assert.equal(f.added.length,7);assert.match(f.messages.at(-1),/нет подходящих/);
+test('clean installation registers eight unique URLs through the native API',()=>{
+  const f=fixture();selectAll(f);f.confirm();assert.equal(f.added.length,8);assert.equal(new Set(f.added.map(x=>x.url)).size,8);assert.equal(f.added[0].url,parser);assert.equal(f.added[1].url,iface);assert.ok(f.added.every(x=>x.status===1));
+  selectAll(f);assert.equal(f.added.length,8);assert.match(f.messages.at(-1),/нет подходящих/);
 });
 test('selection defaults include six, leaves TMDB proxy unchecked',()=>{
   const f=fixture();f.open('choose');assert.equal(f.menu.items.filter(x=>x.checked).length,6);assert.equal(f.menu.items.find(x=>x.id==='tmdb').checked,false);f.select('install');f.confirm();assert.equal(f.added.length,6);assert.ok(!f.added.some(x=>x.url===tmdb));
 });
 test('existing Fix Size, parser alias, CUB mirror and conflicting interface are skipped',()=>{
-  const f=fixture({local:[{url:size,status:1},{url:'https://raw.githubusercontent.com/thenem1roff/lampautils/main/autoparser.js?x=1',status:1},{url:'https://lampaplugins.github.io/store/interface_mod.js',status:1}],remote:[{url:'https://cub.black/plugin/tracks',status:1}]});selectAll(f);f.confirm();assert.equal(f.added.length,3);assert.ok(!f.added.some(x=>[parser,iface,size].includes(x.url)));
+  const f=fixture({local:[{url:size,status:1},{url:'https://raw.githubusercontent.com/thenem1roff/lampautils/main/autoparser.js?x=1',status:1},{url:'https://lampaplugins.github.io/store/interface_mod.js',status:1}],remote:[{url:'https://cub.black/plugin/tracks',status:1}]});selectAll(f);f.confirm();assert.equal(f.added.length,4);assert.ok(!f.added.some(x=>[parser,iface,size].includes(x.url)));
 });
 test('base set contains exactly the user specified plugins',()=>{
   const f=fixture();f.open('required');f.confirm();assert.deepEqual(f.added.map(x=>x.url),[parser,iface]);
@@ -54,7 +54,7 @@ test('waits for appready and registers once',()=>{
   const f=fixture({appready:false});assert.equal(Object.keys(f.params).length,0);f.ready();assert.equal(f.buttons.length,2);vm.runInContext(src,f.context);assert.equal(f.buttons.length,2);
 });
 test('runtime Fix Size flag prevents duplicate registration',()=>{
-  const f=fixture({fixFlag:true});selectAll(f);f.confirm();assert.equal(f.added.length,6);assert.ok(!f.added.some(x=>x.url===size));
+  const f=fixture({fixFlag:true});selectAll(f);f.confirm();assert.equal(f.added.length,7);assert.ok(!f.added.some(x=>x.url===size));
 });
 test('raw Github URLs are recognized',()=>{
   const f=fixture({local:[{url:'https://raw.githubusercontent.com/nb557/plugins/refs/heads/main/fix_size.js',status:1}]});selectAll(f);f.confirm();assert.ok(!f.added.some(x=>x.url===size));
@@ -68,21 +68,21 @@ test('catalog replaces Podborki with Tweaks & Tricks',()=>{
 test('existing Tweaks & Tricks is not duplicated and Podborki is not silently removed',()=>{
   const f=fixture({local:[{url:'http://skaztv.online/js/tricks.js',status:1},{url:'https://lampaplugins.github.io/store/p.js',status:1}]});
   selectAll(f);f.confirm();
-  assert.equal(f.added.length,6);
+  assert.equal(f.added.length,7);
   assert.ok(!f.added.some(x=>x.url.includes('/tricks.js')));
   assert.ok(f.local.some(x=>x.url==='https://lampaplugins.github.io/store/p.js'));
 });
 
 test('HTTPS Skaz URL is recognized as the installed plugin',()=>{
   const f=fixture({local:[{url:'https://skaztv.online/js/tricks.js',status:1}]});
-  selectAll(f);f.confirm();assert.equal(f.added.length,6);
+  selectAll(f);f.confirm();assert.equal(f.added.length,7);
   assert.ok(!f.added.some(x=>x.url==='http://skaztv.online/js/tricks.js'));
 });
 test('old Tricks source is flagged as an alternative and not installed alongside',()=>{
   const f=fixture({local:[{url:'https://andreyurl54.github.io/diesel5/tricks.js',status:1}]});
   f.open('choose');const item=f.menu.items.find(x=>x.id==='tricks');
   assert.match(item.subtitle,/Другая версия/);assert.equal(item.checkbox,false);
-  selectAll(f);f.confirm();assert.equal(f.added.length,6);
+  selectAll(f);f.confirm();assert.equal(f.added.length,7);
 });
 
 test('upgrade offers only AutoParser with existing base plugins and preserves legacy settings',()=>{
@@ -102,4 +102,15 @@ test('AutoParser is selected in catalog and not duplicated via CUB or runtime',(
   for(const g of [synced,loaded]){
     g.open('required');g.confirm();assert.deepEqual(g.added.map(p=>p.url),[iface]);
   }
+});
+
+test('Lampa Glass is opt-in and can be installed on its own',()=>{
+  const f=fixture();f.open('choose');
+  const glass=f.menu.items.find(x=>x.id==='glass');
+  assert.equal(glass.checked,false);
+  for(const item of f.menu.items) if(item.checkbox) item.checked=item===glass;
+  f.select('install');f.confirm();
+  assert.deepEqual(f.added.map(x=>x.url),['https://thenem1roff.github.io/lampautils/lampa-glass.js']);
+  const loaded=fixture();loaded.window.lampaGlassLoaded=true;loaded.open('choose');
+  assert.equal(loaded.menu.items.find(x=>x.id==='glass').checkbox,false);
 });
