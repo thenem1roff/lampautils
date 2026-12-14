@@ -81,7 +81,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.6.0 (бета)';
+  const PLUGIN_VERSION = '0.6.1 (бета)';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
   const PLUGIN_UPSTREAM = 'Llowmikee/AppleTVAGNativeNG';
 
@@ -1401,6 +1401,58 @@
       if (url !== null) Lampa.Background.change(url);
     }
 
+    // Mount the loaded artwork in the viewport background, not the scroll box.
+    var cinemaLayerRoot = null;
+    function clearCinemaLayer() {
+      if(cinemaLayerRoot){
+        [cinemaLayerRoot.__glassCinemaArt,cinemaLayerRoot.__glassCinemaShade].forEach(function(node){
+          if(node&&node.parentNode)node.parentNode.removeChild(node);
+        });
+        cinemaLayerRoot=null;
+      }
+      if(document.body)document.body.classList.remove('glass-cinema-active');
+    }
+    function cinemaAvailableHeight(viewportHeight, scrollTop, scrollBottom, initialInset, bottomReserve) {
+      var top=Math.max(0,scrollTop)+Math.max(0,initialInset);
+      var bottom=Math.min(viewportHeight,scrollBottom)-Math.max(0,bottomReserve);
+      return Math.max(0,Math.floor(bottom-top));
+    }
+    function syncCinemaLayer(resize) {
+      if(!document.body||!pluginEnabled()||!Lampa.Storage||typeof Lampa.Storage.field!=='function'||
+         !Lampa.Storage.field('background')||Lampa.Storage.field('light_version')||
+         window.innerWidth<791||window.innerWidth<=window.innerHeight){clearCinemaLayer();return;}
+      var root=qs('.activity--active .full-start-new.glass-cinematic');
+      var layer=qs('.background');
+      if(!root||!layer||!root.__glassCinemaArt||!root.__glassCinemaShade){clearCinemaLayer();return;}
+      var changed=cinemaLayerRoot!==root;
+      if(changed){
+        clearCinemaLayer();
+        layer.appendChild(root.__glassCinemaArt);
+        layer.appendChild(root.__glassCinemaShade);
+        cinemaLayerRoot=root;
+        document.body.classList.add('glass-cinema-active');
+      }
+      if(changed||resize||!root.__glassCinemaMeasured){
+        var scroll=root.closest&&root.closest('.scroll');
+        var sr=scroll?scroll.getBoundingClientRect():{top:0,bottom:window.innerHeight};
+        var rect=root.getBoundingClientRect();
+        // Keep the initial inset if the native scroll has moved.
+        if(!root.__glassCinemaMeasured||rect.top>=sr.top-1)
+          root.__glassCinemaInset=Math.max(0,rect.top-Math.max(0,sr.top));
+        var reserve=0,nav=qs('.navigation-bar');
+        if(nav&&nav.offsetHeight){
+          var nr=nav.getBoundingClientRect();
+          if(nr.top>=window.innerHeight*.6&&nr.bottom<=window.innerHeight+2)
+            reserve=Math.max(0,window.innerHeight-nr.top+8);
+        }
+        var height=cinemaAvailableHeight(window.innerHeight,sr.top,sr.bottom,root.__glassCinemaInset||0,reserve);
+        if(height>0){
+          root.style.setProperty('--glass-cinema-height',height+'px');
+          root.__glassCinemaMeasured=true;
+        }
+      }
+    }
+
     // Cinematic full card, inspired by Tvigl / Applecation. Native actions and
     // data are retained; only a successfully loaded backdrop activates the layout.
     function decorateCinematicFull(e) {
@@ -1424,12 +1476,14 @@
       catch(err){root.__glassCinematic=null;return;}
       if(!url){root.__glassCinematic=null;return;}
       var shade=document.createElement('div');shade.className='glass-cinema-shade';shade.style.display='none';
-      root.insertBefore(bg,root.firstChild);root.insertBefore(shade,bg.nextSibling);
-      bg.onerror=function(){bg.onload=bg.onerror=null;root.__glassCinematic=null;if(bg.parentNode)bg.parentNode.removeChild(bg);if(shade.parentNode)shade.parentNode.removeChild(shade);};
+      root.__glassCinemaArt=bg;root.__glassCinemaShade=shade;
+      bg.onerror=function(){bg.onload=bg.onerror=null;root.__glassCinematic=null;root.__glassCinemaArt=null;root.__glassCinemaShade=null;};
       bg.onload=function(){
         bg.onload=bg.onerror=null;
         if(!current())return;
         root.classList.add('glass-cinematic');
+        if(host.classList)host.classList.add('glass-cinema-host');
+        syncCinemaLayer(true);
         var overview=document.createElement('div');overview.className='glass-cinema-overview';overview.style.display='none';
         overview.textContent=movie.overview||'';
         var details=root.querySelector('.full-start-new__details');
@@ -1841,6 +1895,7 @@
     function removePluginUi() {
       try {
         syncDiscussionPolicy(false);
+        clearCinemaLayer();
         if (document.body) {
           document.body.classList.remove(BODY_CLASS);
           document.body.classList.remove(GLARE_CLASS);
@@ -4570,6 +4625,7 @@
         Lampa.Listener.follow('activity', function (e) {
           if (!pluginEnabled()) return;
           if (e.type === 'start' || e.type === 'activity') {
+            syncCinemaLayer(false);
             if (perfModeDirty) {
               perfModeDirty = false;
               resetCardSwitches();
@@ -6331,26 +6387,27 @@
         ,// Cinematic detail page and independent experimental effects
         'body.' + BODY_CLASS + ' .glass-cinema-art, body.' + BODY_CLASS + ' .glass-cinema-shade, body.' + BODY_CLASS + ' .glass-cinema-overview, body.' + BODY_CLASS + ' .glass-cinema-logo { display:none !important; }',
         '@media (min-width: 791px) and (orientation: landscape) {',
-        'body.' + BODY_CLASS + ' .full-start-new.glass-cinematic { position:relative !important; min-height:calc(100vh - var(--glass-header-reserve, 3.8em)) !important; box-sizing:border-box !important; padding:0 2.8vw 4vh !important; overflow:hidden !important; isolation:isolate; }',
-        'body.' + BODY_CLASS + ' .full-start-new.glass-cinematic .glass-cinema-art { display:block !important; position:absolute; top:0; left:0; width:100%; height:100%; object-fit:cover; object-position:center; z-index:0; pointer-events:none; }',
-        'body.' + BODY_CLASS + ' .full-start-new.glass-cinematic .glass-cinema-shade { display:block !important; position:absolute; top:0; left:0; right:0; bottom:0; z-index:1; pointer-events:none; background:linear-gradient(90deg,rgba(0,0,0,.92),rgba(0,0,0,.58) 35%,transparent 78%),linear-gradient(0deg,rgba(0,0,0,.86),rgba(0,0,0,0) 58%); }',
-        'body.' + BODY_CLASS + ' .full-start-new.glass-cinematic .full-start-new__body { position:relative !important; z-index:2; min-height:calc(96vh - var(--glass-header-reserve, 3.8em)) !important; align-items:flex-end !important; display:flex !important; }',
-        'body.' + BODY_CLASS + ' .full-start-new.glass-cinematic .full-start-new__left { display:none !important; }',
-        'body.' + BODY_CLASS + ' .full-start-new.glass-cinematic .full-start-new__right { display:flex !important; flex-direction:column; align-items:flex-start; flex:0 1 43%; width:43%; max-width:48em; min-width:0 !important; overflow:visible !important; background:transparent !important; padding:0 !important; margin:0 !important; }',
-        'body.' + BODY_CLASS + ' .full-start-new.glass-cinematic .full-start-new__title { order:0; font-size:2.9em !important; text-shadow:0 2px 10px rgba(0,0,0,.8); max-height:3.3em !important; -webkit-line-clamp:3 !important; }',
-        'body.' + BODY_CLASS + ' .full-start-new.glass-cinematic.glass-cinema-has-logo .full-start-new__title { display:none !important; }',
-        'body.' + BODY_CLASS + ' .full-start-new.glass-cinematic.glass-cinema-has-logo .glass-cinema-logo { display:block !important; order:0; width:auto; height:auto; max-width:72%; max-height:14vh; object-fit:contain; object-position:left bottom; margin:0 0 .7em; }',
-        'body.' + BODY_CLASS + ' .full-start-new.glass-cinematic .full-start-new__head { order:1; margin:0 0 .3em !important; }',
-        'body.' + BODY_CLASS + ' .full-start-new.glass-cinematic .full-start-new__rate-line { order:2; margin:0 0 .55em !important; }',
-        'body.' + BODY_CLASS + ' .full-start-new.glass-cinematic .full-start-new__tagline { order:3; display:none !important; }',
-        'body.' + BODY_CLASS + ' .full-start-new.glass-cinematic .glass-cinema-overview { order:4; display:-webkit-box !important; -webkit-box-orient:vertical; -webkit-line-clamp:4; overflow:hidden; font-size:1.04em; line-height:1.45; color:rgba(255,255,255,.82); margin:0 0 .65em; max-height:5.8em; }',
-        'body.' + BODY_CLASS + ' .full-start-new.glass-cinematic .full-start-new__details { order:5; margin:0 0 .65em !important; line-height:1.3 !important; }',
-        'body.' + BODY_CLASS + ' .full-start-new.glass-cinematic .full-start-new__reactions { order:6; min-height:0 !important; margin:0 0 .3em !important; font-size:.8em; }',
-        'body.' + BODY_CLASS + ' .full-start-new.glass-cinematic .full-start-new__buttons { order:7; margin:0 !important; max-width:100%; }',
-        'body.' + BODY_CLASS + ' .full-start-new.glass-cinematic .full-start-new__buttons > .full-start__button { background:rgba(0,0,0,.18) !important; border:0 !important; box-shadow:none !important; padding:.75em !important; min-height:3em !important; min-width:3em !important; border-radius:50px !important; }',
-        'body.' + BODY_CLASS + ' .full-start-new.glass-cinematic .full-start-new__buttons > .full-start__button > svg { width:1.55em !important; height:1.55em !important; }',
-        'body.' + BODY_CLASS + ' .full-start-new.glass-cinematic .full-start-new__buttons > .full-start__button:not(.focus):not(.hover) > svg + span { display:none !important; }',
-        'body.' + BODY_CLASS + ' .full-start-new.glass-cinematic .full-start-new__buttons > .full-start__button.focus, body.' + BODY_CLASS + ' .full-start-new.glass-cinematic .full-start-new__buttons > .full-start__button.hover { background:#fff !important; color:#161616 !important; box-shadow:none !important; }',
+        'body.' + BODY_CLASS + '.glass-cinema-active .full-start-new.glass-cinematic { position:relative !important; min-height:var(--glass-cinema-height, calc(80vh - var(--glass-header-reserve, 3.8em))) !important; box-sizing:border-box !important; padding:0 2.8vw 6vh !important; overflow:visible !important; display:flex !important; flex-direction:column !important; }',
+        'body.' + BODY_CLASS + '.glass-cinema-active .background > .glass-cinema-art { display:block !important; position:absolute; top:0; left:0; width:100%; height:100%; object-fit:cover; object-position:center; z-index:1; pointer-events:none; }',
+        'body.' + BODY_CLASS + '.glass-cinema-active .background > .glass-cinema-shade { display:block !important; position:absolute; top:0; left:0; right:0; bottom:0; z-index:2; pointer-events:none; background:linear-gradient(90deg,rgba(0,0,0,.92),rgba(0,0,0,.58) 35%,transparent 78%),linear-gradient(0deg,rgba(0,0,0,.86),rgba(0,0,0,0) 58%) !important; }',
+        'body.' + BODY_CLASS + '.glass-cinema-active .activity--active .glass-cinema-host .full-start__background { display:none !important; }',
+        'body.' + BODY_CLASS + '.glass-cinema-active .full-start-new.glass-cinematic .full-start-new__body { position:relative !important; z-index:2; min-height:0 !important; flex:1 0 auto !important; align-items:flex-end !important; display:flex !important; }',
+        'body.' + BODY_CLASS + '.glass-cinema-active .full-start-new.glass-cinematic .full-start-new__left { display:none !important; }',
+        'body.' + BODY_CLASS + '.glass-cinema-active .full-start-new.glass-cinematic .full-start-new__right { display:flex !important; flex-direction:column; align-items:flex-start; flex:0 1 43%; width:43%; max-width:48em; min-width:0 !important; overflow:visible !important; background:transparent !important; padding:0 !important; margin:0 !important; }',
+        'body.' + BODY_CLASS + '.glass-cinema-active .full-start-new.glass-cinematic .full-start-new__title { order:0; font-size:2.9em !important; text-shadow:0 2px 10px rgba(0,0,0,.8); max-height:3.3em !important; -webkit-line-clamp:3 !important; }',
+        'body.' + BODY_CLASS + '.glass-cinema-active .full-start-new.glass-cinematic.glass-cinema-has-logo .full-start-new__title { display:none !important; }',
+        'body.' + BODY_CLASS + '.glass-cinema-active .full-start-new.glass-cinematic.glass-cinema-has-logo .glass-cinema-logo { display:block !important; order:0; width:auto; height:auto; max-width:72%; max-height:14vh; object-fit:contain; object-position:left bottom; margin:0 0 .7em; }',
+        'body.' + BODY_CLASS + '.glass-cinema-active .full-start-new.glass-cinematic .full-start-new__head { order:1; margin:0 0 .3em !important; }',
+        'body.' + BODY_CLASS + '.glass-cinema-active .full-start-new.glass-cinematic .full-start-new__rate-line { order:2; margin:0 0 .55em !important; }',
+        'body.' + BODY_CLASS + '.glass-cinema-active .full-start-new.glass-cinematic .full-start-new__tagline { order:3; display:none !important; }',
+        'body.' + BODY_CLASS + '.glass-cinema-active .full-start-new.glass-cinematic .glass-cinema-overview { order:4; display:-webkit-box !important; -webkit-box-orient:vertical; -webkit-line-clamp:4; overflow:hidden; font-size:1.04em; line-height:1.45; color:rgba(255,255,255,.82); margin:0 0 .65em; max-height:5.8em; }',
+        'body.' + BODY_CLASS + '.glass-cinema-active .full-start-new.glass-cinematic .full-start-new__details { order:5; margin:0 0 .65em !important; line-height:1.3 !important; }',
+        'body.' + BODY_CLASS + '.glass-cinema-active .full-start-new.glass-cinematic .full-start-new__reactions { order:6; min-height:0 !important; margin:0 0 .3em !important; font-size:.8em; }',
+        'body.' + BODY_CLASS + '.glass-cinema-active .full-start-new.glass-cinematic .full-start-new__buttons { order:7; margin:0 !important; max-width:100%; }',
+        'body.' + BODY_CLASS + '.glass-cinema-active .full-start-new.glass-cinematic .full-start-new__buttons > .full-start__button { background:rgba(0,0,0,.18) !important; border:0 !important; box-shadow:none !important; padding:.75em !important; min-height:3em !important; min-width:3em !important; border-radius:50px !important; }',
+        'body.' + BODY_CLASS + '.glass-cinema-active .full-start-new.glass-cinematic .full-start-new__buttons > .full-start__button > svg { width:1.55em !important; height:1.55em !important; }',
+        'body.' + BODY_CLASS + '.glass-cinema-active .full-start-new.glass-cinematic .full-start-new__buttons > .full-start__button:not(.focus):not(.hover) > svg + span { display:none !important; }',
+        'body.' + BODY_CLASS + '.glass-cinema-active .full-start-new.glass-cinematic .full-start-new__buttons > .full-start__button.focus, body.' + BODY_CLASS + '.glass-cinema-active .full-start-new.glass-cinematic .full-start-new__buttons > .full-start__button.hover { background:#fff !important; color:#161616 !important; box-shadow:none !important; }',
         '}',
         'body.' + BODY_CLASS + '[data-glass-exp-panel-blur="off"][data-glass-exp-panel-blur="off"] .agnative-topnav-shell__inner, body.' + BODY_CLASS + '[data-glass-exp-panel-blur="off"][data-glass-exp-panel-blur="off"] .agnative-topnav-rightdock, body.' + BODY_CLASS + '[data-glass-exp-panel-blur="off"][data-glass-exp-panel-blur="off"] .agnative-topnav-clock, body.' + BODY_CLASS + '[data-glass-exp-panel-blur="off"][data-glass-exp-panel-blur="off"] .agnative-control-panel, body.' + BODY_CLASS + '[data-glass-exp-panel-blur="off"][data-glass-exp-panel-blur="off"] .agnative-control-panel__tile, body.' + BODY_CLASS + '[data-glass-exp-panel-blur="off"][data-glass-exp-panel-blur="off"] .navigation-bar__body, body.' + BODY_CLASS + '[data-glass-exp-panel-blur="off"][data-glass-exp-panel-blur="off"] .head__navigator, body.' + BODY_CLASS + '[data-glass-exp-panel-blur="off"][data-glass-exp-panel-blur="off"] .head__menu-icon, body.' + BODY_CLASS + '[data-glass-exp-panel-blur="off"][data-glass-exp-panel-blur="off"] .settings__content.layer--height, body.' + BODY_CLASS + '[data-glass-exp-panel-blur="off"][data-glass-exp-panel-blur="off"] .selectbox__content.layer--height { backdrop-filter:none !important; -webkit-backdrop-filter:none !important; }',
         'body.' + BODY_CLASS + '[data-glass-exp-badge-blur="off"][data-glass-exp-badge-blur="off"] .nfx-card-logo, body.' + BODY_CLASS + '[data-glass-exp-badge-blur="off"][data-glass-exp-badge-blur="off"] .nfx-card-rating, body.' + BODY_CLASS + '[data-glass-exp-badge-blur="off"][data-glass-exp-badge-blur="off"] .card-episode .full-episode__num { backdrop-filter:none !important; -webkit-backdrop-filter:none !important; }',
@@ -7500,6 +7557,7 @@
       var px = Math.ceil(reserve) + 'px';
       var changed = style.getPropertyValue('--glass-header-reserve') !== px;
       if (changed) style.setProperty('--glass-header-reserve', px);
+      syncCinemaLayer(true);
       if (changed || layoutChanged) {
         try { if (Lampa.Layer && Lampa.Layer.update) Lampa.Layer.update(); } catch (e) {}
       }
@@ -8857,6 +8915,7 @@
       syncFontSize();
       syncCardFlags();
       syncPerfMode();
+      syncCinemaLayer(false);
 
       var content = qs('.activity--active .scroll__content') || qs('.scroll__content');
       patchTopnav();
