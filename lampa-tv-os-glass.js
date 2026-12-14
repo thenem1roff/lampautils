@@ -81,7 +81,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.5.4 (бета)';
+  const PLUGIN_VERSION = '0.5.5 (бета)';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
   const PLUGIN_UPSTREAM = 'Llowmikee/AppleTVAGNativeNG';
 
@@ -4602,8 +4602,8 @@
         '  filter: none !important;',
         '}',
         'body.' + BODY_CLASS + ' .activity__slides { padding-top:3.5em !important; }',
-        'body.' + BODY_CLASS + ' .full-start__body, body.' + BODY_CLASS + ' .full-start-new__body { transform: translateY(3em) !important; }',
-        'body.' + BODY_CLASS + ' .full-start-new ~ .items-line, body.' + BODY_CLASS + ' .full-start ~ .items-line, body.' + BODY_CLASS + ' .full-start-new + *, body.' + BODY_CLASS + ' .full-start + * { transform: translateY(3em) !important; }',
+        // Full-card header offset participates in layout, not a visual translation.
+        'body.' + BODY_CLASS + ' .full-start, body.' + BODY_CLASS + ' .full-start-new { padding-top:3em !important; }',
         'body.' + BODY_CLASS + ' .activity.layer--width.activity--active,',
         'body.' + BODY_CLASS + ' .activity.layer--width.activity--active.application,',
         'body.' + BODY_CLASS + ' .activity.layer--width.activity--active.applecation {',
@@ -5279,6 +5279,64 @@
         '  letter-spacing: .01em !important;',
         '  margin: 0 !important;',
         '}',
+
+        // BEGIN FULL CARD GLASS — native layouts, native visibility, no additional images.
+        'body.' + BODY_CLASS + ' .full-start-new { padding-bottom:2.5em !important; }',
+        'body.' + BODY_CLASS + ' .full-start-new__right { min-width:0 !important; }',
+        'body.' + BODY_CLASS + ' .full-start-new__poster, body.' + BODY_CLASS + ' .full-start__poster { border-radius:1.55em !important; }',
+        'body.' + BODY_CLASS + ' .full-start-new__img, body.' + BODY_CLASS + ' .full-start__img { border-radius:1.55em !important; }',
+        'body.' + BODY_CLASS + ' .full-start-new__poster, body.' + BODY_CLASS + ' .full-start__img { box-shadow:inset 0 1px 0 rgba(255,255,255,.22), 0 0 0 1px rgba(255,255,255,.10), 0 6px 14px rgba(0,0,0,.14), 0 12px 28px rgba(0,0,0,.16) !important; }',
+        'body.' + BODY_CLASS + ' .full-start-new__title, body.' + BODY_CLASS + ' .full-start__title { font-size:3em !important; font-size:calc(3em * var(--agnative-scale, 1)) !important; font-weight:800 !important; letter-spacing:-.025em !important; line-height:1.1 !important; margin:0 0 .28em !important; color:rgba(255,255,255,.98) !important; -webkit-line-clamp:2 !important; line-clamp:2 !important; max-height:2.2em !important; }',
+        'body.' + BODY_CLASS + ' .full-start-new__head, body.' + BODY_CLASS + ' .full-start-new__details, body.' + BODY_CLASS + ' .full-start__title-original { color:rgba(255,255,255,.76) !important; font-size:1.05em !important; font-weight:500 !important; line-height:1.35 !important; }',
+        'body.' + BODY_CLASS + ' .full-start-new__head { margin-bottom:.55em !important; }',
+        'body.' + BODY_CLASS + ' .full-start-new__tagline { color:rgba(255,255,255,.78) !important; font-size:1.18em !important; font-weight:500 !important; line-height:1.35 !important; margin:0 0 .8em !important; }',
+        'body.' + BODY_CLASS + ' .full-start-new__details { min-height:0 !important; margin-bottom:1.1em !important; }',
+        'body.' + BODY_CLASS + ' .full-start-new__details > * { margin:.25em .45em !important; }',
+        'body.' + BODY_CLASS + ' .full-start-new__rate-line { flex-wrap:wrap !important; margin-bottom:1.15em !important; }',
+        'body.' + BODY_CLASS + ' .full-start-new__rate-line > * { margin:0 .55em .4em 0 !important; }',
+        'body.' + BODY_CLASS + ' .full-start-new .full-start__rate, body.' + BODY_CLASS + ' .full-start .full-start__rate { border-radius:999px !important; background:rgba(12,14,20,.68) !important; border:1px solid rgba(255,255,255,.14) !important; color:rgba(255,255,255,.96) !important; font-size:1.1em !important; font-weight:700 !important; padding:.22em .55em !important; box-sizing:border-box !important; }',
+        'body.' + BODY_CLASS + ' .full-start-new .full-start__rate > div:first-child, body.' + BODY_CLASS + ' .full-start .full-start__rate > div:first-child { background:transparent !important; width:auto !important; min-width:1.7em !important; height:auto !important; font-weight:800 !important; font-variant-numeric:tabular-nums; }',
+        'body.' + BODY_CLASS + ' .full-start-new .full-start__rate > div:last-child, body.' + BODY_CLASS + ' .full-start .full-start__rate > div:last-child { padding:0 0 0 .4em !important; color:rgba(255,255,255,.65) !important; font-size:.72em !important; font-weight:600 !important; }',
+        'body.' + BODY_CLASS + ' .full-start-new .full-start__pg, body.' + BODY_CLASS + ' .full-start .full-start__pg { border-radius:999px !important; border:1px solid rgba(255,255,255,.16) !important; background:rgba(12,14,20,.5) !important; color:rgba(255,255,255,.86) !important; font-size:.9em !important; padding:.35em .6em !important; }',
+
+        // Style the actual action row only; do not reveal hidden source nodes.
+        'body.' + BODY_CLASS + ' .full-start-new__buttons, body.' + BODY_CLASS + ' .full-start__buttons { flex-wrap:wrap !important; overflow:visible !important; align-items:center !important; padding:.12em !important; margin:-.12em !important; }',
+        'body.' + BODY_CLASS + ' .full-start-new__buttons > .full-start__button, body.' + BODY_CLASS + ' .full-start__buttons > .full-start__button { flex:0 0 auto !important; max-width:100% !important; height:auto !important; min-height:2.8em !important; box-sizing:border-box !important; margin:0 .4em .4em 0 !important; padding:.55em .85em !important; border-radius:999px !important; border:1px solid rgba(255,255,255,.10) !important; background:rgba(22,24,30,.28) !important; color:rgba(255,255,255,.92) !important; font-size:1em !important; font-weight:700 !important; line-height:1.2 !important; box-shadow:inset 0 1px 0 rgba(255,255,255,.10) !important; transition:background .18s ease, box-shadow .18s ease !important; }',
+        'body.' + BODY_CLASS + ' .full-start-new__buttons > .full-start__button > svg, body.' + BODY_CLASS + ' .full-start__buttons > .full-start__button > svg { width:1.18em !important; height:1.18em !important; flex-shrink:0 !important; }',
+        'body.' + BODY_CLASS + ' .full-start-new__buttons > .full-start__button > svg + span, body.' + BODY_CLASS + ' .full-start__buttons > .full-start__button > svg + span { margin:.0em 0 0 .5em !important; }',
+        'body.' + BODY_CLASS + ' .full-start-new__buttons > .full-start__button > span:not(.hide), body.' + BODY_CLASS + ' .full-start__buttons > .full-start__button > span:not(.hide) { display:block !important; min-width:0 !important; white-space:normal !important; overflow-wrap:break-word; }',
+        'body.' + BODY_CLASS + ' .full-start-new__buttons > .glass-direct-source, body.' + BODY_CLASS + ' .full-start-new__buttons > .button--play, body.' + BODY_CLASS + ' .full-start__buttons > .view--torrent, body.' + BODY_CLASS + ' .full-start__buttons > .button--play { background:rgba(255,255,255,.14) !important; border-color:rgba(255,255,255,.18) !important; color:#fff !important; }',
+        'body.' + BODY_CLASS + ' .full-start-new__buttons > .full-start__button.focus, body.' + BODY_CLASS + ' .full-start-new__buttons > .full-start__button.hover, body.' + BODY_CLASS + ' .full-start__buttons > .full-start__button.focus, body.' + BODY_CLASS + ' .full-start__buttons > .full-start__button.hover { background:rgba(255,255,255,.23) !important; color:#fff !important; box-shadow:inset 0 0 0 2px rgba(86,141,255,.92), inset 0 1px 0 rgba(255,255,255,.12) !important; transform:none !important; }',
+        'body.' + BODY_CLASS + ' .full-start-new__buttons > .full-start__button:active, body.' + BODY_CLASS + ' .full-start__buttons > .full-start__button:active { background:rgba(255,255,255,.22) !important; }',
+        'body.' + BODY_CLASS + ' .full-start-new__buttons > .full-start__button.loading:before, body.' + BODY_CLASS + ' .full-start__buttons > .full-start__button.loading:before { top:50% !important; left:.85em !important; width:1.18em !important; height:1.18em !important; transform:translateY(-50%) !important; filter:none !important; }',
+        'body.' + BODY_CLASS + '.true--mobile .full-start-new__buttons > .full-start__button, body.' + BODY_CLASS + '.true--mobile .full-start__buttons > .full-start__button { min-height:44px !important; min-width:44px !important; }',
+
+        // Description and native metadata/tags get the same restrained surfaces.
+        'body.' + BODY_CLASS + ' .full-descr__left { min-width:0 !important; border-radius:1.35em !important; padding:1.15em !important; box-sizing:border-box !important; background:rgba(22,24,30,.24) !important; border:1px solid rgba(255,255,255,.10) !important; }',
+        'body.' + BODY_CLASS + ' .full-descr__text { font-size:1.12em !important; font-weight:400 !important; line-height:1.5 !important; color:rgba(255,255,255,.92) !important; border-radius:.85em !important; }',
+        'body.' + BODY_CLASS + ' .full-descr__text.focus, body.' + BODY_CLASS + ' .full-descr__text.hover { color:#fff !important; background:rgba(255,255,255,.08) !important; outline:2px solid rgba(86,141,255,.92) !important; outline-offset:2px !important; }',
+        'body.' + BODY_CLASS + ' .full-descr__info-name { font-size:.85em !important; color:rgba(255,255,255,.60) !important; font-weight:600 !important; margin-bottom:.35em !important; }',
+        'body.' + BODY_CLASS + ' .full-descr__info-body { font-size:1.05em !important; color:rgba(255,255,255,.94) !important; font-weight:600 !important; }',
+        'body.' + BODY_CLASS + ' .full-descr__tags .tag-count, body.' + BODY_CLASS + ' .full-descr__tag { border-radius:999px !important; background:rgba(255,255,255,.08) !important; color:rgba(255,255,255,.92) !important; border:1px solid rgba(255,255,255,.12) !important; }',
+        'body.' + BODY_CLASS + ' .full-descr__tags .tag-count.focus, body.' + BODY_CLASS + ' .full-descr__tags .tag-count.hover, body.' + BODY_CLASS + ' .full-descr__tag.focus, body.' + BODY_CLASS + ' .full-descr__tag.hover { background:rgba(255,255,255,.18) !important; color:#fff !important; box-shadow:inset 0 0 0 2px rgba(86,141,255,.92) !important; }',
+        '@media (min-width:481px) {',
+        '  body.' + BODY_CLASS + ' .full-start-new__left { margin-right:1.6em !important; }',
+        '}',
+        '@media (max-width:900px) {',
+        '  body.' + BODY_CLASS + ' .full-start-new__title, body.' + BODY_CLASS + ' .full-start__title { font-size:2.2em !important; font-size:calc(2.2em * var(--agnative-scale, 1)) !important; }',
+        '}',
+        '@media (max-width:480px) {',
+        '  body.' + BODY_CLASS + ' .full-start-new__title, body.' + BODY_CLASS + ' .full-start__title { font-size:1.9em !important; font-size:calc(1.9em * var(--agnative-scale, 1)) !important; max-height:3.3em !important; -webkit-line-clamp:3 !important; line-clamp:3 !important; }',
+        '  body.' + BODY_CLASS + ' .full-start-new__right { background:linear-gradient(to bottom, rgba(22,24,30,.94), rgba(22,24,30,.12)) !important; border-radius:1.55em 1.55em 0 0 !important; }',
+        '  body.' + BODY_CLASS + ' .full-descr__left { padding:.85em !important; }',
+        '}',
+        // Static tints instead of per-button backdrop filters. Keep focus in all profiles.
+        'body.' + BODY_CLASS + '[' + PERF_ATTR + '="low"] .full-start-new__buttons > .full-start__button, body.' + BODY_CLASS + '[' + PERF_ATTR + '="low"] .full-start__buttons > .full-start__button { transition-duration:.12s !important; }',
+        'body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .full-start-new__buttons > .full-start__button, body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .full-start__buttons > .full-start__button { transition:none !important; }',
+        'body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .full-start-new__poster, body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .full-start__img { box-shadow:none !important; }',
+        'body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .full-start-new__buttons > .full-start__button:not(.focus):not(.hover), body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .full-start__buttons > .full-start__button:not(.focus):not(.hover) { box-shadow:none !important; }',
+        // END FULL CARD GLASS
+
         // Compact native touch navigation: same glass treatment as the top bar.
         // Leave native visibility and click handlers untouched.
         'body.' + BODY_CLASS + ' .navigation-bar { position:fixed !important; left:50% !important; right:auto !important; top:auto !important; bottom:.8em !important; bottom:calc(.8em + env(safe-area-inset-bottom, 0px)) !important; transform:translateX(-50%) !important; width:17em !important; max-width:calc(100vw - 2em) !important; height:auto !important; padding:0 !important; box-sizing:border-box !important; font-size:1em !important; }',
