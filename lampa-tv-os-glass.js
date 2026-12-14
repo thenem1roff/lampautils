@@ -82,7 +82,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.8.7 (бета)';
+  const PLUGIN_VERSION = '0.8.8 (бета)';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
   const PLUGIN_UPSTREAM = 'Llowmikee/AppleTVAGNativeNG';
 
@@ -3146,8 +3146,24 @@
       function add(selectors,decl){
         rules.push(selectors.split(',').map(function(sel){return p+' '+sel.trim();}).join(',')+'{'+decl+'}');
       }
+      // Size player chrome independently of Lampa's catalogue font scale.
+      // Set font sizes on native UI containers, not the player or video root:
+      // subtitles and native video sizing must retain their own settings.
+      var chrome='.player-panel,.player-info,.player-footer,.player-skip,.player-video__paused,.player-video__loader,.playback-info';
+      add(chrome,'font-size:1.7vh !important; font-size:clamp(12px,min(1.7vh,1.1vw),38px) !important;');
+      // Equivalent minimum/maximum for TV WebViews without CSS clamp/min.
+      rules.push('@media (max-height: 705px){');
+      add(chrome,'font-size:12px !important;');
+      rules.push('}');
+      rules.push('@media (min-height: 2236px){');
+      add(chrome,'font-size:38px !important; font-size:clamp(12px,min(1.7vh,1.1vw),38px) !important;');
+      rules.push('}');
+      rules.push('@media (orientation: portrait){');
+      add(chrome,'font-size:14px !important; font-size:clamp(14px,1.7vw,22px) !important;');
+      rules.push('}');
       add('.player-video__overlay','background:transparent !important; background-image:none !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important;');
-      add('.player-panel__body','padding:1.35em 3.2vw 1.65em !important;');
+      add('.player-panel__body','padding:1.1em 3.2vw 1.4em !important; padding:1.1em min(3.2vw,4.2em) 1.4em !important;');
+      add('.player-panel__apex','transform:translateY(-1.25em);');
       add('.player-panel__line-one','margin-bottom:.55em !important; font-weight:600; font-variant-numeric:tabular-nums; color:#fff;');
       add('.player-panel__timenow,.player-panel__timeend','background:rgba(12,14,20,.78); border-radius:999px; padding:.28em .72em; line-height:1.2;');
       add('.player-panel__timeline','height:.42em !important; border-radius:999px !important; background:rgba(26,28,34,.86) !important; margin-bottom:.8em !important;');
@@ -3167,10 +3183,12 @@
       add('.player-panel .button .tooltip','top:auto !important; bottom:calc(100% + .55em); background:rgba(22,24,30,.94); border-radius:.6em; padding:.35em .65em; color:#fff !important; font-size:.78em; z-index:2;');
       add('.player-panel__volume-drop','background:rgba(22,24,30,.96) !important; border:1px solid rgba(255,255,255,.2);');
       add('.player-panel__filename','font-weight:600;');
-      add('.player-info__title','font-weight:700; letter-spacing:-.025em; color:#fff; text-shadow:0 1px 5px rgba(0,0,0,.8),0 2px 12px rgba(0,0,0,.58);');
-      add('.player-info__values','font-variant-numeric:tabular-nums; line-height:1.45; color:#fff;');
+      add('.player-info__title','font-size:2.15em !important; line-height:1.2 !important; font-weight:700; letter-spacing:-.025em; color:#fff; text-shadow:0 1px 5px rgba(0,0,0,.8),0 2px 12px rgba(0,0,0,.58);');
+      add('.player-info__values','font-variant-numeric:tabular-nums; line-height:1.45; color:#fff; margin-top:.85em;');
       add('.player-info__values > div:not(.value--pieces)','background:rgba(12,14,20,.72); border-radius:.7em; padding:.2em .55em; margin-bottom:.25em;');
       add('.player-info__values .value--size span','background:transparent !important; padding:0 !important;');
+      add('.player-info__time','top:1.65em;');
+      add('.player-info__time-end','top:4.45em;');
       add('.player-info__time span,.player-info__time-end span','background:rgba(12,14,20,.72); border-radius:999px; padding:.22em .55em; font-variant-numeric:tabular-nums;');
       add('.player-info__values .value--pieces:not([data-glass-cache])','display:none !important;');
       add('.player-info__values .value--pieces > span','display:none !important;');
@@ -3222,6 +3240,9 @@
       add('.player-panel__playpause.button','width:2.7em; height:2.7em;');
       add('.player-panel .button .tooltip','font-size:.72em;');
       rules.push('}');
+      // Keep comfortable tap targets in the native mobile layout only.
+      rules.push(root+'.true--mobile .player .player-panel .button:not(.player-panel__quality){min-width:44px;min-height:44px;}');
+      rules.push(root+'.true--mobile .player .player-info__title{font-size:1.8em !important;}');
       rules.push(root+'[data-glass-opt-ui-motion="ultra"] .player .player-panel .button,'+root+'[data-glass-opt-ui-motion="ultra"] .player .player-panel,'+root+'[data-glass-opt-ui-motion="ultra"] .player .player-info,'+root+'[data-glass-opt-ui-motion="ultra"] .player .player-footer{transition:none !important;}');
       rules.push(root+'[data-glass-opt-shadows="off"] .player .player-info__title{text-shadow:none !important;}');
       return rules.join('\n');

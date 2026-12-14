@@ -55,3 +55,17 @@ test('scoped CSS removes full-screen filter, preserves native state and fallback
  assert.doesNotMatch(css,/\.panel--visible\{|\.panel--paused\{|\.player-panel__timeline\{[^}]*display:/);
  assert.doesNotMatch(css,/https?:\/\/(?!www\.w3\.org)/);
 });
+
+test('player chrome scales with viewport height, not catalogue or video font',()=>{
+ const css=harness().api.playerGlassCSS();
+ const chrome=['player-panel','player-info','player-footer','player-skip','player-video__paused','player-video__loader','playback-info'];
+ const main=css.split('\n').find(line=>line.includes('font-size:1.7vh !important;'));
+ for(const name of chrome)assert.ok(main.includes('body.glass .player .'+name),name);
+ assert.match(main,/font-size:clamp\(12px,min\(1\.7vh,1\.1vw\),38px\) !important/);
+ assert.doesNotMatch(main,/subtitles|\.player-video__video|body\.glass \.player[,{]/);
+ assert.match(css,/@media \(max-height: 705px\)\{\n[^{}]+\{font-size:12px !important;/);
+ assert.match(css,/@media \(orientation: portrait\)\{\n[^{}]+\{font-size:14px !important; font-size:clamp\(14px,1\.7vw,22px\)/);
+ assert.match(css,/body\.glass\.true--mobile \.player \.player-panel \.button:not\(\.player-panel__quality\)\{min-width:44px;min-height:44px;/);
+ assert.match(css,/\.player-panel__body\{padding:1\.1em/);
+ assert.doesNotMatch(css,/\.player\{[^}]*font-size:/);
+});
