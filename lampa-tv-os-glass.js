@@ -81,7 +81,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.5.3 (бета)';
+  const PLUGIN_VERSION = '0.5.4 (бета)';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
   const PLUGIN_UPSTREAM = 'Llowmikee/AppleTVAGNativeNG';
 
@@ -5279,15 +5279,21 @@
         '  letter-spacing: .01em !important;',
         '  margin: 0 !important;',
         '}',
-        'body.' + BODY_CLASS + ' .navigation-bar { position: fixed !important; left: 50% !important; bottom: .8em !important; transform: translateX(-50%) !important; z-index: 10 !important; width: 100% !important; max-width: calc(100vw - 2em) !important; font-size: 1.15em !important; padding: 0 1.2em .7em 1.2em !important; }',
-        'body.' + BODY_CLASS + '.orientation--landscape .navigation-bar { width: auto !important; left: auto !important; transform: translateX(0) !important; height: 85% !important; top: 15% !important; }',
-        'body.' + BODY_CLASS + ' .navigation-bar__body { width: 100% !important; height: 2.8em !important; box-sizing: border-box !important; display: flex !important; align-items: center !important; justify-content: space-around !important; padding: .18em .32em !important; border-radius: 999px !important; background: rgba(22,24,30,.82) !important; border: 1px solid rgba(255,255,255,.12) !important; box-shadow: inset 0 1px 0 rgba(255,255,255,.12), 0 8px 24px rgba(0,0,0,.28) !important; backdrop-filter: blur(22px) saturate(145%) !important; -webkit-backdrop-filter: blur(22px) saturate(145%) !important; font-size: 1.4em !important; }',
-        'body.' + BODY_CLASS + '.orientation--landscape .navigation-bar__body { width: auto !important; height: auto !important; min-width: 3em !important;}',
-        'body.' + BODY_CLASS + ' .navigation-bar__item { width: 100% !important; height: 100% !important; appearance: none !important; -webkit-appearance: none !important; border: 0 !important; background: none !important; color: rgba(255,255,255,.88) !important; flex: 1 !important; display: inline-flex !important; flex-direction: column !important; align-items: center !important; justify-content: center !important; text-align: center !important; padding: 0 !important; border-radius: 999px !important; font-size: 1em !important; font-weight: 700 !important; line-height: 1 !important; white-space: nowrap !important; transition: background .2s ease, transform .2s ease, box-shadow .2s ease, color .2s ease !important; cursor: pointer !important; }',
-        'body.' + BODY_CLASS + ' .navigation-bar__icon { width: 1.2em !important; height: 1.2em !important; display: inline-flex !important; align-items: center !important; justify-content: center !important; color: inherit !important; }',
-        'body.' + BODY_CLASS + ' .navigation-bar__icon svg { width: 1.2em !important; height: 1.2em !important; stroke-width: 2 !important; }',
-        'body.' + BODY_CLASS + ' .navigation-bar__label { display: none !important; }',
-        'body.' + BODY_CLASS + ' .navigation-bar__item.is-active, body.' + BODY_CLASS + ' .navigation-bar__item.hover, body.' + BODY_CLASS + ' .navigation-bar__item.focus, body.' + BODY_CLASS + ' .navigation-bar__item:hover, body.' + BODY_CLASS + ' .navigation-bar__item:focus { background: rgba(255,255,255,.16) !important; box-shadow: inset 0 1px 0 rgba(255,255,255,.14) !important; color: rgba(255,255,255,.98) !important; transform: translateY(-.04em) !important; }',
+        // Compact native touch navigation: same glass treatment as the top bar.
+        // Leave native visibility and click handlers untouched.
+        'body.' + BODY_CLASS + ' .navigation-bar { position:fixed !important; left:50% !important; right:auto !important; top:auto !important; bottom:.8em !important; bottom:calc(.8em + env(safe-area-inset-bottom, 0px)) !important; transform:translateX(-50%) !important; width:17em !important; max-width:calc(100vw - 2em) !important; height:auto !important; padding:0 !important; box-sizing:border-box !important; font-size:1em !important; }',
+        'body.' + BODY_CLASS + ' .navigation-bar__body { width:100% !important; height:auto !important; min-width:0 !important; box-sizing:border-box !important; display:flex !important; flex-direction:row !important; align-items:center !important; justify-content:space-between !important; padding:.21em .32em !important; border-radius:999px !important; background:rgba(22,24,30,.28) !important; border:1px solid rgba(255,255,255,.10) !important; box-shadow:inset 0 1px 0 rgba(255,255,255,.10), 0 8px 18px rgba(0,0,0,.12) !important; backdrop-filter:blur(18px) saturate(140%) !important; -webkit-backdrop-filter:blur(18px) saturate(140%) !important; font-size:1em !important; }',
+        'body.' + BODY_CLASS + ' .navigation-bar__item { flex:1 1 0 !important; width:auto !important; min-width:44px !important; height:2.6em !important; min-height:44px !important; appearance:none !important; -webkit-appearance:none !important; border:0 !important; background:none !important; color:rgba(255,255,255,.92) !important; display:inline-flex !important; align-items:center !important; justify-content:center !important; text-align:center !important; padding:0 !important; border-radius:999px !important; line-height:1 !important; transition:background .2s ease, box-shadow .2s ease !important; cursor:pointer !important; }',
+        'body.' + BODY_CLASS + ' .navigation-bar__icon { width:1.22em !important; height:1.22em !important; display:inline-flex !important; align-items:center !important; justify-content:center !important; margin:0 !important; color:inherit !important; }',
+        'body.' + BODY_CLASS + ' .navigation-bar__icon svg { width:100% !important; height:100% !important; stroke-width:2 !important; }',
+        'body.' + BODY_CLASS + ' .navigation-bar__label { display:none !important; }',
+        'body.' + BODY_CLASS + ' .navigation-bar__item.is-active, body.' + BODY_CLASS + ' .navigation-bar__item.hover, body.' + BODY_CLASS + ' .navigation-bar__item.focus, body.' + BODY_CLASS + ' .navigation-bar__item:active, body.' + BODY_CLASS + ' .navigation-bar__item:focus { background:rgba(255,255,255,.14) !important; box-shadow:inset 0 1px 0 rgba(255,255,255,.10) !important; color:rgba(255,255,255,.98) !important; }',
+        // Keep the side layout on short landscape phones; tablets stay horizontal.
+        '@media (orientation: landscape) and (max-height: 500px) {',
+        '  body.' + BODY_CLASS + '.orientation--landscape .navigation-bar { left:auto !important; right:.8em !important; right:calc(.8em + env(safe-area-inset-right, 0px)) !important; top:50% !important; bottom:auto !important; width:auto !important; max-width:none !important; transform:translateY(-50%) !important; }',
+        '  body.' + BODY_CLASS + '.orientation--landscape .navigation-bar__body { width:auto !important; flex-direction:column !important; padding:.32em .21em !important; }',
+        '  body.' + BODY_CLASS + '.orientation--landscape .navigation-bar__item { flex:0 0 auto !important; width:2.6em !important; }',
+        '}',
 
         'body.' + BODY_CLASS + '[' + FLEX_GAP_ATTR + '="no"] .agnative-topnav-shell__inner { gap: 0 !important; }',
         'body.' + BODY_CLASS + '[' + FLEX_GAP_ATTR + '="no"] .agnative-topnav-shell__inner > * + * { margin-left: .18em !important; }',
@@ -5323,7 +5329,7 @@
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="low"] .agnative-topnav-rightdock,',
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="low"] .agnative-topnav-clock { background: rgba(22,24,30,.86) !important; }',
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="low"] .agnative-control-panel { background: rgba(40,48,62,.95) !important; }',
-        'body.' + BODY_CLASS + '[' + PERF_ATTR + '="low"] .navigation-bar__body { background: rgba(22,24,30,.94) !important; }',
+        'body.' + BODY_CLASS + '[' + PERF_ATTR + '="low"] .navigation-bar__body { background: rgba(22,24,30,.86) !important; }',
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="low"] .settings__content.layer--height { background: rgba(28,30,34,.96) !important; }',
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="low"] .selectbox__content.layer--height { background: rgba(26,29,34,.97) !important; }',
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="low"] .nfx-card-logo,',
@@ -5365,7 +5371,7 @@
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .agnative-topnav-rightdock,',
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .agnative-topnav-clock { background: rgba(22,24,30,.96) !important; box-shadow: none !important; }',
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .agnative-control-panel { background: rgba(28,30,34,.98) !important; box-shadow: 0 4px 10px rgba(0,0,0,.4) !important; }',
-        'body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .navigation-bar__body { background: rgba(22,24,30,.98) !important; box-shadow: 0 4px 10px rgba(0,0,0,.35) !important; }',
+        'body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .navigation-bar__body { background: rgba(22,24,30,.96) !important; box-shadow: none !important; }',
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .settings__content.layer--height { background: rgb(22,24,30) !important; box-shadow: 0 4px 12px rgba(0,0,0,.4) !important; }',
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .selectbox__content.layer--height { background: rgb(22,24,30) !important; box-shadow: 0 4px 12px rgba(0,0,0,.4) !important; }',
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .nfx-card-logo,',
