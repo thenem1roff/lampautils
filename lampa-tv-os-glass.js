@@ -82,7 +82,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.8.9 (бета)';
+  const PLUGIN_VERSION = '0.8.10 (бета)';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
   const PLUGIN_UPSTREAM = 'Llowmikee/AppleTVAGNativeNG';
 
@@ -3270,6 +3270,17 @@
       add('.player-panel__volume:hover > .tooltip','bottom:calc(100% + 14em) !important;');
       add('.player-panel.glass-player-time-row .player-panel__timeend','max-width:38%; white-space:normal; line-height:1.15;');
       rules.push('}');
+      // One transport capsule on the left; native play/pause lives inside it.
+      add('.glass-player-transport','display:flex; align-items:center; flex:0 0 auto;');
+      add('.glass-player-transport .button','flex-shrink:0;');
+      add('.glass-player-transport .player-panel__playpause.button','font-size:1em !important; width:3.05em; height:3.05em; margin:0 .12em;');
+      add('.glass-player-transport .glass-player-seek svg','width:1.55em !important; height:1.55em !important; overflow:visible;');
+      add('.glass-player-transport .glass-player-disabled','opacity:.32; cursor:default;');
+      add('.player-panel.glass-player-transport-ready .player-panel__center,.player-panel.glass-player-transport-ready .player-panel__left .player-panel__next','display:none !important;');
+      add('.player-panel.glass-player-transport-ready .player-panel__left','width:auto; flex:0 0 auto; min-width:0;');
+      add('.player-panel.glass-player-transport-ready .player-panel__right','width:auto; flex:1 1 auto; min-width:0; margin-left:.6em;');
+      add('.player-panel.glass-player-transport-ready .player-panel__line-two','flex-wrap:wrap; justify-content:space-between;');
+      add('.player-panel.panel--norewind .glass-player-seek,.player-panel.panel--norewind .glass-player-restart','display:none !important;');
       // Keep comfortable tap targets in the native mobile layout only.
       rules.push(root+'.true--mobile .player .player-panel .button:not(.player-panel__quality){min-width:44px;min-height:44px;}');
       rules.push(root+'.true--mobile .player .player-info__title{font-size:1.8em !important;}');
@@ -3283,12 +3294,86 @@
     // Move only existing native nodes. The original controller references and
     // click/touch handlers remain intact; restore their positions on disable.
     var playerLayout=null, playerLayoutBound=false;
+
+    // Exact 15-second seek, independent of the native accelerating rewind
+    // preference. Setting currentTime preserves pause/play state and native
+    // timeupdate drives the original timeline and subtitle synchronization.
+    function playerTransportAction(action,video,playlist){
+      if(action==='next'){
+        if(playlist&&playlist.canNext&&playlist.next&&playlist.canNext())playlist.next();
+        return;
+      }
+      if(!video||typeof video.currentTime!=='number'||!isFinite(video.currentTime)||
+        typeof video.duration!=='number'||!isFinite(video.duration)||video.duration<=0)return;
+      if(action==='previous'&&video.currentTime<=3&&playlist&&playlist.prev&&playlist.position){
+        if(playlist.active)playlist.active();
+        if(playlist.position()>0){playlist.prev();return;}
+      }
+      var target=action==='previous'?0:video.currentTime+(action==='back15'?-15:15);
+      if(action!=='previous'&&action!=='back15'&&action!=='forward15')return;
+      try{video.currentTime=Math.max(0,Math.min(video.duration,target));}catch(e){}
+    }
+    function syncPlayerTransport(){
+      var l=playerLayout;
+      if(!l||!l.transportNext)return;
+      var available=false;
+      try{available=!!Lampa.PlayerPlaylist.canNext();}catch(e){}
+      l.transportNext.classList.toggle('glass-player-disabled',!available);
+      l.transportNext.classList.toggle('selector',available);
+      l.transportNext.setAttribute('aria-disabled',available?'false':'true');
+    }
+    function installPlayerTransport(l,data){
+      if(l.transport||data.iptv||data.iptv_player||!l.playlist||!Lampa.PlayerVideo||
+        typeof Lampa.PlayerVideo.video!=='function'||!Lampa.PlayerPlaylist||
+        typeof Lampa.PlayerPlaylist.canNext!=='function'||typeof Lampa.PlayerPlaylist.next!=='function'||
+        typeof Lampa.PlayerPlaylist.prev!=='function'||typeof Lampa.PlayerPlaylist.position!=='function'||
+        typeof $!=='function')return;
+      var panel=l.panel,left=panel.querySelector('.player-panel__left');
+      var play=panel.querySelector('.player-panel__playpause');
+      if(!left||!play||!play.parentNode||!panel.ownerDocument)return;
+      var doc=panel.ownerDocument,group=doc.createElement('div');
+      group.className='player-panel__box-buttons glass-player-transport';
+      var iconPrev='<path d="M5 5v14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="m19 5-11 7 11 7Z" fill="currentColor"/>';
+      var iconNext='<path d="M19 5v14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="m5 5 11 7-11 7Z" fill="currentColor"/>';
+      function seekIcon(back){
+        return '<path d="'+(back?'M5 8a9 9 0 1 1-1 9M5 3v5h5':'M19 8a9 9 0 1 0 1 9M19 3v5h-5')+'" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><text x="12" y="16" text-anchor="middle" font-family="Arial,sans-serif" font-size="8.5" font-weight="700" fill="currentColor">15</text>';
+      }
+      function make(action,label,svg,extra){
+        var b=doc.createElement('div'),tip=doc.createElement('div');
+        b.className='button selector glass-player-'+action+' '+extra;
+        b.setAttribute('aria-label',label);
+        b.innerHTML='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true">'+svg+'</svg>';
+        tip.className='tooltip';tip.textContent=label;b.appendChild(tip);
+        $(b).on('hover:enter.glassPlayerTransport',function(){
+          if(!pluginEnabled()||playerLayout!==l||b.classList.contains('glass-player-disabled'))return;
+          if((action==='previous'||action==='back15'||action==='forward15')&&panel.classList.contains('panel--norewind'))return;
+          try{playerTransportAction(action,Lampa.PlayerVideo.video(),Lampa.PlayerPlaylist);}catch(e){}
+        });
+        group.appendChild(b);
+        return b;
+      }
+      l.transport=group;l.playpause=play;l.playpauseParent=play.parentNode;l.playpauseNext=play.nextSibling;
+      make('previous','В начало / предыдущая серия',iconPrev,'glass-player-restart');
+      make('back15','Назад 15 сек',seekIcon(true),'glass-player-seek');
+      group.appendChild(play);
+      make('forward15','Вперёд 15 сек',seekIcon(false),'glass-player-seek');
+      l.transportNext=make('next','Следующая серия',iconNext,'');
+      left.insertBefore(group,left.firstChild);
+      panel.classList.add('glass-player-transport-ready');
+      syncPlayerTransport();
+    }
+
     function restorePlayerLayout(){
       var l=playerLayout;
       if(!l)return;
       playerLayout=null;
       function put(node,parent,anchor){
         if(node&&parent)parent.insertBefore(node,anchor&&anchor.parentNode===parent?anchor:null);
+      }
+      if(l.transport){
+        if(l.playpause)put(l.playpause,l.playpauseParent,l.playpauseNext);
+        if(l.transport.parentNode)$(l.transport).remove();
+        l.panel.classList.remove('glass-player-transport-ready');
       }
       if(l.playlist){
         put(l.playlist,l.playlistParent,l.playlistNext);
@@ -3306,7 +3391,8 @@
       var parent=l.playlistParent;
       l.playlist.classList.toggle('hide',l.playlistHidden||parent.classList.contains('hide'));
       var any=Array.prototype.some.call(parent.children,function(child){return !child.classList.contains('hide');});
-      parent.classList.toggle('glass-player-next-empty',!any);
+      parent.classList.toggle('glass-player-next-empty',!any||!!l.transport);
+      syncPlayerTransport();
     }
     function syncPlayerLayout(data){
       if(!pluginEnabled()||!data){restorePlayerLayout();return;}
@@ -3343,6 +3429,7 @@
         }
       }
       panel.classList.toggle('glass-player-torrent',!!data.torrent_hash);
+      installPlayerTransport(playerLayout,data);
       syncPlayerPlaylistVisibility();
     }
     function bindPlayerLayout(){

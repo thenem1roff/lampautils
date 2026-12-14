@@ -145,3 +145,31 @@ test('legacy build without playlist events retains native playlist; destroy rest
  assert.equal(h.timeline.parentNode,h.body);
  assert.ok(!h.panel.classList.contains('glass-player-torrent'));
 });
+
+test('transport seeks exactly 15 seconds and clamps without changing pause state',()=>{
+ const f=new Function('BODY_CLASS','Lampa','pluginEnabled',block+';return playerTransportAction;')('glass',{},()=>true);
+ const v={currentTime:42,duration:100,paused:true};
+ f('back15',v);assert.equal(v.currentTime,27);
+ f('forward15',v);assert.equal(v.currentTime,42);
+ assert.equal(v.paused,true);
+ v.currentTime=5;f('back15',v);assert.equal(v.currentTime,0);
+ v.currentTime=95;f('forward15',v);assert.equal(v.currentTime,100);
+ v.duration=Infinity;f('back15',v);assert.equal(v.currentTime,100);
+});
+test('previous restarts before stepping back; next uses the native playlist',()=>{
+ const f=new Function('BODY_CLASS','Lampa','pluginEnabled',block+';return playerTransportAction;')('glass',{},()=>true);
+ let previous=0,next=0,pos=1,available=true;
+ const p={active:()=>{},position:()=>pos,prev:()=>previous++,canNext:()=>available,next:()=>next++};
+ const v={currentTime:54,duration:100};
+ f('previous',v,p);assert.equal(v.currentTime,0);assert.equal(previous,0);
+ f('previous',v,p);assert.equal(previous,1);
+ pos=0;v.currentTime=2;f('previous',v,p);assert.equal(v.currentTime,0);assert.equal(previous,1);
+ f('next',v,p);assert.equal(next,1);available=false;f('next',v,p);assert.equal(next,1);
+});
+test('transport capsule preserves native play/pause and hides duplicate next only when installed',()=>{
+ const css=harness().api.playerGlassCSS();
+ assert.match(css,/\.glass-player-transport\{display:flex/);
+ assert.match(css,/\.glass-player-transport-ready \.player-panel__center/);
+ assert.match(css,/\.glass-player-transport-ready \.player-panel__left \.player-panel__next\{display:none !important;/);
+ assert.match(css,/\.panel--norewind \.glass-player-seek/);
+});
