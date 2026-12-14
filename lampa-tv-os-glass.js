@@ -35,7 +35,7 @@
     CATEGORY_SIZE_KEY: 'appletv_agnative_category_size',
     CARD_SIZE_KEY: 'appletv_agnative_card_size',
     CLOCK_SECONDS_KEY: 'appletv_agnative_clock_seconds',
-    CONTROL_PANEL_KEY: 'appletv_agnative_control_panel',
+
     PERF_MODE_KEY: 'appletv_agnative_perf_mode',
     FOCUS_BG_QUALITY_KEY: 'appletv_agnative_focus_bg_quality',
     FOCUS_BG_PROFILE_KEY: 'appletv_agnative_focus_bg_profile',
@@ -60,28 +60,28 @@
     CARD_IMAGE_MODE_KEY: 'appletv_agnative_card_image_mode',
     CARD_IMAGE_MODE_ATTR: 'data-agnative-card-image-mode',
     LOGO_TITLE_KEY: 'appletv_agnative_logo_title_fallback',
-    HERO_KEY: 'appletv_agnative_hero_enabled',
-    HERO_SETTINGS_COMPONENT: 'agnative_hero',
-    HERO_ALIGN_KEY: 'appletv_agnative_hero_align',
-    HERO_ALIGN_ATTR: 'data-agnative-hero-align',
-    HERO_INDICATORS_KEY: 'appletv_agnative_hero_indicators',
-    HERO_ANIMATION_KEY: 'appletv_agnative_hero_animation',
-    HERO_ANIMATION_ATTR: 'data-agnative-hero-anim',
-    HERO_INTERVAL_KEY: 'appletv_agnative_hero_interval',
-    HERO_PAN_KEY: 'appletv_agnative_hero_pan',
-    HERO_BG_ANIM_KEY: 'appletv_agnative_hero_bg_anim',
-    HERO_QUALITY_KEY: 'appletv_agnative_hero_quality',
-    HERO_TRAILER_KEY: 'appletv_agnative_hero_trailer',
-    HERO_TRAILER_MODE_KEY: 'appletv_agnative_hero_trailer_mode',
-    HERO_TRAILER_DELAY_KEY: 'appletv_agnative_hero_trailer_delay',
-    HERO_TRAILER_QUALITY_KEY: 'appletv_agnative_hero_trailer_quality',
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
     TOPNAV_SIZE_KEY: 'appletv_agnative_topnav_size',
     TOPNAV_SIZE_ATTR: 'data-agnative-topnav-size',
     SETTINGS_HIDE_KEY: 'appletv_agnative_settings_hide',
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.7.1 (бета)';
+  const PLUGIN_VERSION = '0.8.0 (бета)';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
   const PLUGIN_UPSTREAM = 'Llowmikee/AppleTVAGNativeNG';
 
@@ -137,13 +137,13 @@
     val_density_4: '4 ряда — компактно',
     val_density_manual: 'Ручной:',
     set_card_rows_name: 'Строк на экране',
-    set_card_rows_desc: 'В режиме «Авто»: целевое число обычных рядов без Hero. Ширина определяет число карточек.',
+    set_card_rows_desc: 'В режиме «Авто»: целевое число обычных рядов. Ширина определяет число карточек.',
     set_logo_size_name: 'Размер логотипа фильма',
     set_logo_size_desc: 'Максимальная ширина логотипа на карточке относительно карточки медиаконтента',
     set_clock_seconds_name: 'Секунды в часах',
     set_clock_seconds_desc: 'Показывать секунды рядом с часами в шапке',
-    set_control_panel_name: 'Панель по клику на часы',
-    set_control_panel_desc: 'Settings, Synchronization, Player, Cache & Data',
+
+
     set_perf_mode_name: 'Режим производительности',
     set_perf_mode_desc: 'Снижает нагрузку на слабых устройствах: отключает блюр, блики и тяжёлую анимацию',
     val_unlimited: 'Без ограничений',
@@ -178,45 +178,45 @@
     val_card_image_poster: 'Постер',
     set_logo_title_name: 'Название на локальном языке',
     set_logo_title_desc: 'Показывать название на локальном языке, если логотип или постер не на локальном',
-    set_hero_name: 'Hero баннер',
-    set_hero_desc: 'Большой баннер вверху главного экрана',
-    set_hero_title: 'Настройки Hero баннера',
-    set_hero_enable_name: 'Hero баннер',
-    set_hero_enable_desc: 'Большой баннер вверху главного экрана',
-    set_hero_align_name: 'Положение текста',
-    set_hero_align_desc: 'Где расположен блок с названием и описанием',
-    val_hero_align_top: 'Сверху',
-    val_hero_align_center: 'По центру',
-    val_hero_align_bottom: 'Снизу',
-    set_hero_indicators_name: 'Полоски карточек',
-    set_hero_indicators_desc: 'Показывать индикаторы, по нажатию открывают соответствующую карточку',
-    set_hero_animation_name: 'Плавная анимация',
-    set_hero_animation_desc: 'Плавная смена контента баннера при ротации',
-    set_hero_interval_name: 'Интервал смены',
-    set_hero_interval_desc: 'Как часто баннер переключается на следующую карточку',
-    set_hero_bg_anim_name: 'Анимация фона',
-    set_hero_bg_anim_desc: 'Плавное движение фоновой картинки за время одного слайда',
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
     val_anim_pan_down: 'Панорама ↓', val_anim_pan_up: 'Панорама ↑',
     val_anim_zoom_in: 'Приближение', val_anim_zoom_out: 'Отдаление',
     val_anim_drift: 'Дрейф', val_anim_breathe: 'Дыхание',
-    set_hero_quality_name: 'Качество фона',
-    set_hero_quality_desc: 'Разрешение фоновой картинки баннера',
-    set_hero_trailer_name: 'Трейлер при простое',
-    set_hero_trailer_desc: 'Через паузу без действий в баннере проигрывается трейлер (без звука)',
-    set_hero_trailer_mode_name: 'Режим баннера',
-    set_hero_trailer_mode_desc: 'Показывать ли трейлер поверх постера после простоя',
+
+
+
+
+
+
     val_trailer_mode_posters: 'Только постеры',
     val_trailer_mode_mixed: 'Постеры + трейлер после простоя',
     val_trailer_mode_trailers: 'Только трейлеры',
-    set_hero_trailer_delay_name: 'Задержка трейлера',
-    set_hero_trailer_delay_desc: 'Сколько ждать бездействия перед запуском трейлера',
-    set_hero_trailer_quality_name: 'Качество трейлера',
-    set_hero_trailer_quality_desc: 'Разрешение трейлеров в баннере',
+
+
+
+
     val_sec_short: 'сек',
-    hero_btn_watch: 'Смотреть',
+
     set_section_beta: 'Beta - функции',
     set_section_topnav: 'Верхняя панель',
-    set_section_hero_banner: 'Hero-баннер',
+
     set_section_logos: 'Логотипы и постеры',
     set_topnav_size_name: 'Размер верхней панели',
     set_topnav_size_desc: 'Масштаб панели сверху (пункты меню, иконки, часы)',
@@ -281,13 +281,13 @@
     val_density_4: '4 rows — compact',
     val_density_manual: 'Manual:',
     set_card_rows_name: 'Rows on screen',
-    set_card_rows_desc: 'Auto mode: target number of ordinary rows without Hero. Width determines the number of cards.',
+    set_card_rows_desc: 'Auto mode: target number of ordinary rows. Width determines the number of cards.',
     set_logo_size_name: 'Movie logo size',
     set_logo_size_desc: 'Maximum logo width relative to the media card',
     set_clock_seconds_name: 'Seconds in clock',
     set_clock_seconds_desc: 'Show seconds next to the header clock',
-    set_control_panel_name: 'Clock click panel',
-    set_control_panel_desc: 'Settings, Synchronization, Player, Cache & Data',
+
+
     set_perf_mode_name: 'Performance mode',
     set_perf_mode_desc: 'Reduces load on weak devices: disables blur, glare and heavy animations',
     val_unlimited: 'Unlimited',
@@ -322,45 +322,45 @@
     val_card_image_poster: 'Poster',
     set_logo_title_name: 'Local language title',
     set_logo_title_desc: 'Show title in local language when the logo or poster is not in local',
-    set_hero_name: 'Hero banner',
-    set_hero_desc: 'Large banner at the top of the main screen',
-    set_hero_title: 'Hero banner settings',
-    set_hero_enable_name: 'Hero banner',
-    set_hero_enable_desc: 'Large banner at the top of the main screen',
-    set_hero_align_name: 'Text position',
-    set_hero_align_desc: 'Where the title and description block sits',
-    val_hero_align_top: 'Top',
-    val_hero_align_center: 'Center',
-    val_hero_align_bottom: 'Bottom',
-    set_hero_indicators_name: 'Card strips',
-    set_hero_indicators_desc: 'Show indicator strips, pressing opens the matching card',
-    set_hero_animation_name: 'Smooth animation',
-    set_hero_animation_desc: 'Smooth content transition when the banner rotates',
-    set_hero_interval_name: 'Slide interval',
-    set_hero_interval_desc: 'How often the banner rotates to the next card',
-    set_hero_bg_anim_name: 'Background animation',
-    set_hero_bg_anim_desc: 'Ambient motion applied to the backdrop image during each slide',
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
     val_anim_pan_down: 'Pan ↓', val_anim_pan_up: 'Pan ↑',
     val_anim_zoom_in: 'Zoom in', val_anim_zoom_out: 'Zoom out',
     val_anim_drift: 'Drift', val_anim_breathe: 'Breathe',
-    set_hero_quality_name: 'Background quality',
-    set_hero_quality_desc: 'Banner backdrop image resolution',
-    set_hero_trailer_name: 'Trailer on idle',
-    set_hero_trailer_desc: 'After a pause with no input, the banner plays the trailer (muted)',
-    set_hero_trailer_mode_name: 'Banner mode',
-    set_hero_trailer_mode_desc: 'Whether to play a trailer over the poster after idle',
+
+
+
+
+
+
     val_trailer_mode_posters: 'Posters only',
     val_trailer_mode_mixed: 'Posters + trailer after idle',
     val_trailer_mode_trailers: 'Trailers only',
-    set_hero_trailer_delay_name: 'Trailer delay',
-    set_hero_trailer_delay_desc: 'How long to wait while idle before starting the trailer',
-    set_hero_trailer_quality_name: 'Trailer quality',
-    set_hero_trailer_quality_desc: 'Resolution of trailers played in the banner',
+
+
+
+
     val_sec_short: 'sec',
-    hero_btn_watch: 'Watch',
+
     set_section_beta: 'Beta features',
     set_section_topnav: 'Top navigation',
-    set_section_hero_banner: 'Hero banner',
+
     set_section_logos: 'Logos and posters',
     set_topnav_size_name: 'Top navigation size',
     set_topnav_size_desc: 'Scale of the top navigation bar (menu items, icons, clock)',
@@ -425,13 +425,13 @@
     val_density_4: '4 ряди — компактні',
     val_density_manual: 'Ручний:',
     set_card_rows_name: 'Рядів на екрані',
-    set_card_rows_desc: 'В авторежимі: кількість звичайних рядів без Hero. Ширина визначає число карток.',
+    set_card_rows_desc: 'В авторежимі: кількість звичайних рядів. Ширина визначає число карток.',
     set_logo_size_name: 'Розмір логотипу фільму',
     set_logo_size_desc: 'Максимальна ширина логотипу на картці відносно картки медіаконтенту',
     set_clock_seconds_name: 'Секунди в годиннику',
     set_clock_seconds_desc: 'Показувати секунди поруч із годинником у шапці',
-    set_control_panel_name: 'Панель за кліком на годинник',
-    set_control_panel_desc: 'Settings, Synchronization, Player, Cache & Data',
+
+
     set_perf_mode_name: 'Режим продуктивності',
     set_perf_mode_desc: 'Зменшує навантаження на слабких пристроях: вимикає блюр, відблиски й важку анімацію',
     val_unlimited: 'Без обмежень',
@@ -466,45 +466,45 @@
     val_card_image_poster: 'Постер',
     set_logo_title_name: 'Назва на локальній мові',
     set_logo_title_desc: 'Показувати назву локальною мовою, якщо логотип або постер не на локальній',
-    set_hero_name: 'Hero банер',
-    set_hero_desc: 'Великий банер вгорі головного екрану',
-    set_hero_title: 'Налаштування Hero банера',
-    set_hero_enable_name: 'Hero банер',
-    set_hero_enable_desc: 'Великий банер вгорі головного екрану',
-    set_hero_align_name: 'Положення тексту',
-    set_hero_align_desc: 'Де розташований блок з назвою та описом',
-    val_hero_align_top: 'Зверху',
-    val_hero_align_center: 'По центру',
-    val_hero_align_bottom: 'Знизу',
-    set_hero_indicators_name: 'Смужки карток',
-    set_hero_indicators_desc: 'Показувати індикатори, по натисканню відкривають відповідну картку',
-    set_hero_animation_name: 'Плавна анімація',
-    set_hero_animation_desc: 'Плавна зміна контенту банера при ротації',
-    set_hero_interval_name: 'Інтервал зміни',
-    set_hero_interval_desc: 'Як часто банер перемикається на наступну картку',
-    set_hero_bg_anim_name: 'Анімація фону',
-    set_hero_bg_anim_desc: 'Плавний рух фонової картинки за час одного слайда',
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
     val_anim_pan_down: 'Панорама ↓', val_anim_pan_up: 'Панорама ↑',
     val_anim_zoom_in: 'Наближення', val_anim_zoom_out: 'Віддалення',
     val_anim_drift: 'Дрейф', val_anim_breathe: 'Дихання',
-    set_hero_quality_name: 'Якість фону',
-    set_hero_quality_desc: 'Роздільна здатність фонової картинки банера',
-    set_hero_trailer_name: 'Трейлер при простої',
-    set_hero_trailer_desc: 'Після паузи без дій у банері відтворюється трейлер (без звуку)',
-    set_hero_trailer_mode_name: 'Режим банера',
-    set_hero_trailer_mode_desc: 'Чи показувати трейлер поверх постера після простою',
+
+
+
+
+
+
     val_trailer_mode_posters: 'Лише постери',
     val_trailer_mode_mixed: 'Постери + трейлер після простою',
     val_trailer_mode_trailers: 'Тільки трейлери',
-    set_hero_trailer_delay_name: 'Затримка трейлера',
-    set_hero_trailer_delay_desc: 'Скільки чекати бездіяльності перед запуском трейлера',
-    set_hero_trailer_quality_name: 'Якість трейлера',
-    set_hero_trailer_quality_desc: 'Роздільна здатність трейлерів у банері',
+
+
+
+
     val_sec_short: 'сек',
-    hero_btn_watch: 'Дивитися',
+
     set_section_beta: 'Beta - функції',
     set_section_topnav: 'Верхня панель',
-    set_section_hero_banner: 'Hero-банер',
+
     set_section_logos: 'Логотипи та постери',
     set_topnav_size_name: 'Розмір верхньої панелі',
     set_topnav_size_desc: 'Масштаб панелі вгорі (пункти меню, іконки, годинник)',
@@ -569,13 +569,13 @@
     val_density_4: '4 рады — кампактна',
     val_density_manual: 'Ручны:',
     set_card_rows_name: 'Радкоў на экране',
-    set_card_rows_desc: 'У аўтарэжыме: колькасць звычайных радкоў без Hero. Шырыня вызначае колькасць картак.',
+    set_card_rows_desc: 'У аўтарэжыме: колькасць звычайных радкоў. Шырыня вызначае колькасць картак.',
     set_logo_size_name: 'Памер лагатыпа фільма',
     set_logo_size_desc: 'Максімальная шырыня лагатыпа на картцы адносна карткі медыякантэнту',
     set_clock_seconds_name: 'Секунды ў гадзінніку',
     set_clock_seconds_desc: 'Паказваць секунды побач з гадзіннікам у шапцы',
-    set_control_panel_name: 'Панэль па кліку на гадзіннік',
-    set_control_panel_desc: 'Налады, Сінхранізацыя, Плэер, Кэш і Даныя',
+
+
     set_perf_mode_name: 'Рэжым прадукцыйнасці',
     set_perf_mode_desc: 'Зніжае нагрузку на слабых прыладах: адключае блюр, блікі і цяжкую анімацыю',
     val_unlimited: 'Без абмежаванняў',
@@ -610,45 +610,45 @@
     val_card_image_poster: 'Постэр',
     set_logo_title_name: 'Назва на мясцовай мове',
     set_logo_title_desc: 'Паказваць назву на мясцовай мове, калі лагатып або плакат не на мясцовай',
-    set_hero_name: 'Hero банер',
-    set_hero_desc: 'Вялікі банер угары галоўнага экрана',
-    set_hero_title: 'Налады Hero банера',
-    set_hero_enable_name: 'Hero банер',
-    set_hero_enable_desc: 'Вялікі банер угары галоўнага экрана',
-    set_hero_align_name: 'Размяшчэнне тэксту',
-    set_hero_align_desc: 'Дзе размешчаны блок з назвай і апісаннем',
-    val_hero_align_top: 'Зверху',
-    val_hero_align_center: 'Па цэнтры',
-    val_hero_align_bottom: 'Знізу',
-    set_hero_indicators_name: 'Палоскі картак',
-    set_hero_indicators_desc: 'Паказваць індыкатары, націсканне адкрывае адпаведную картку',
-    set_hero_animation_name: 'Плыўная анімацыя',
-    set_hero_animation_desc: 'Плыўная змена кантэнту банера пры ратацыі',
-    set_hero_interval_name: 'Інтэрвал змены',
-    set_hero_interval_desc: 'Як часта банер пераключаецца на наступную картку',
-    set_hero_bg_anim_name: 'Анімацыя фону',
-    set_hero_bg_anim_desc: 'Плыўны рух фонавай карцінкі за час аднаго слайда',
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
     val_anim_pan_down: 'Панарама ↓', val_anim_pan_up: 'Панарама ↑',
     val_anim_zoom_in: 'Набліжэнне', val_anim_zoom_out: 'Аддаленне',
     val_anim_drift: 'Дрэйф', val_anim_breathe: 'Дыханне',
-    set_hero_quality_name: 'Якасць фону',
-    set_hero_quality_desc: 'Раздзяляльная здольнасць фонавай карцінкі банера',
-    set_hero_trailer_name: 'Трэйлер пры прастоі',
-    set_hero_trailer_desc: 'Пасля паўзы без дзеянняў у банеры прайграецца трэйлер (без гуку)',
-    set_hero_trailer_mode_name: 'Рэжым банера',
-    set_hero_trailer_mode_desc: 'Ці паказваць трэйлер па-над постэрам пасля прастою',
+
+
+
+
+
+
     val_trailer_mode_posters: 'Толькі постэры',
     val_trailer_mode_mixed: 'Постэры + трэйлер пасля прастою',
     val_trailer_mode_trailers: 'Толькі трэйлеры',
-    set_hero_trailer_delay_name: 'Затрымка трэйлера',
-    set_hero_trailer_delay_desc: 'Колькі чакаць бяздзейнасці перад запускам трэйлера',
-    set_hero_trailer_quality_name: 'Якасць трэйлера',
-    set_hero_trailer_quality_desc: 'Раздзяляльная здольнасць трэйлераў у банеры',
+
+
+
+
     val_sec_short: 'сек',
-    hero_btn_watch: 'Глядзець',
+
     set_section_beta: 'Beta - функцыі',
     set_section_topnav: 'Верхняя панэль',
-    set_section_hero_banner: 'Hero-банер',
+
     set_section_logos: 'Лагатыпы і постэры',
     set_topnav_size_name: 'Памер верхняй панэлі',
     set_topnav_size_desc: 'Маштаб верхняй панэлі (пункты меню, значкі, гадзіннік)',
@@ -718,12 +718,12 @@
   }
 
   var DB_NAME = 'agnative-cache';
-  var DB_VERSION = 2;
+  var DB_VERSION = 3;
   var STORE_META = 'meta';
   var STORE_IMG = 'img';
   var STORE_VIDEO = 'video';
   var FAILED_TTL = 24 * 60 * 60 * 1000;
-  var VIDEO_FAILED_TTL = 6 * 60 * 60 * 1000;
+
 
   var _db = null;
   var _dbQueue = [];
@@ -741,7 +741,7 @@
         var db = e.target.result;
         if (!db.objectStoreNames.contains(STORE_META)) db.createObjectStore(STORE_META, { keyPath: 'key' });
         if (!db.objectStoreNames.contains(STORE_IMG)) db.createObjectStore(STORE_IMG, { keyPath: 'key' });
-        if (!db.objectStoreNames.contains(STORE_VIDEO)) db.createObjectStore(STORE_VIDEO, { keyPath: 'key' });
+        if (db.objectStoreNames.contains(STORE_VIDEO)) db.deleteObjectStore(STORE_VIDEO);
       };
       req.onsuccess = function (e) {
         _db = e.target.result;
@@ -776,9 +776,11 @@
     });
   }
 
+  var imageCacheClearing=false;
   function idbSet(store, key, value, extra) {
+    if(imageCacheClearing)return;
     openDB(function (db) {
-      if (!db) return;
+      if (!db || imageCacheClearing) return;
       try {
         var record = { key: key, v: value, t: Date.now() };
         if (extra) Object.keys(extra).forEach(function (k) { record[k] = extra[k]; });
@@ -851,6 +853,33 @@
     });
   }
 
+  function clearImageStores(db,names,done) {
+    if(!db)return done(false);
+    try {
+      var stores=names.filter(function(name){return db.objectStoreNames.contains(name);});
+      if(!stores.length)return done(true);
+      var tx=db.transaction(stores,'readwrite'),finished=false;
+      function finish(ok){if(!finished){finished=true;done(ok);}}
+      tx.oncomplete=function(){finish(true);};
+      tx.onabort=tx.onerror=function(){finish(false);};
+      stores.forEach(function(name){tx.objectStore(name).clear();});
+    }catch(e){done(false);}
+  }
+  function clearNativeImageCache(done){
+    try{
+      var base=window.indexedDB||window.webkitIndexedDB||window.mozIndexedDB;
+      if(!base)return done(true);
+      var req=base.open('lampa_cache'),missing=false;
+      req.onupgradeneeded=function(e){missing=e.oldVersion===0;e.target.transaction.abort();};
+      req.onerror=function(){done(missing);};
+      req.onblocked=function(){done(false);};
+      req.onsuccess=function(e){
+        var db=e.target.result;
+        clearImageStores(db,['images','backgrounds','screensavers'],function(ok){db.close();done(ok);});
+      };
+    }catch(e){done(false);}
+  }
+
   var _fetchTried = {};
 
   function imgKey(url) {
@@ -880,7 +909,7 @@
   }
 
   function attemptStore(url, key) {
-    if (_fetchTried[key]) return;
+    if (imageCacheClearing || _fetchTried[key]) return;
     _fetchTried[key] = true;
     fetch(url).then(function (r) {
       if (!r.ok) { idbSet(STORE_IMG, key, null, { s: 0, failed: true }); return; }
@@ -916,94 +945,6 @@
     });
   }
 
-  var _videoTried = {};
-  var _videoUrlMap = {};
-
-  function getVideoEntry(key, callback) {
-    openDB(function (db) {
-      if (!db || !db.objectStoreNames.contains(STORE_VIDEO)) { callback(null); return; }
-      try {
-        var req = db.transaction(STORE_VIDEO, 'readonly').objectStore(STORE_VIDEO).get(key);
-        req.onsuccess = function () {
-          var entry = req.result;
-          if (!entry) { callback(null); return; }
-          if (entry.failed && Date.now() - entry.t > VIDEO_FAILED_TTL) { callback(null); return; }
-          callback(entry);
-        };
-        req.onerror = function () { callback(null); };
-      } catch (e) { callback(null); }
-    });
-  }
-
-  function attemptStoreVideo(url, key, onDone) {
-    if (_videoTried[key]) { if (onDone) onDone(false); return; }
-    _videoTried[key] = true;
-    try {
-      if (typeof fetch !== 'function') { if (onDone) onDone(false); return; }
-      fetch(url, { mode: 'cors', credentials: 'omit' }).then(function (r) {
-        try {
-          if (!r.ok) {
-            idbSet(STORE_VIDEO, key, null, { s: 0, failed: true });
-            if (onDone) onDone(false);
-            return;
-          }
-          r.blob().then(function (b) {
-            try { idbSet(STORE_VIDEO, key, b, { s: b.size }); } catch (e) {}
-            if (onDone) onDone(true);
-          }, function () {
-            if (onDone) onDone(false);
-          });
-        } catch (e) {
-          if (onDone) onDone(false);
-        }
-      }, function () {
-        try { idbSet(STORE_VIDEO, key, null, { s: 0, failed: true }); } catch (e) {}
-        if (onDone) onDone(false);
-      });
-    } catch (e) {
-      if (onDone) onDone(false);
-    }
-  }
-
-  function videoLoad(url, callback) {
-    var key = url;
-    getVideoEntry(key, function (entry) {
-      if (entry && entry.v) {
-        try {
-          var obj = URL.createObjectURL(entry.v);
-          _videoUrlMap[key] = obj;
-          callback(obj, true);
-          return;
-        } catch (e) {}
-      }
-      callback(url, false);
-      if (entry && entry.failed) {
-        _videoTried[key] = true;
-        return;
-      }
-      attemptStoreVideo(url, key);
-    });
-  }
-
-  function videoPreload(url, onDone) {
-    var key = url;
-    getVideoEntry(key, function (entry) {
-      if (entry && entry.v) { if (onDone) onDone(true); return; }
-      if (entry && entry.failed) { if (onDone) onDone(false); return; }
-      attemptStoreVideo(url, key, onDone);
-    });
-  }
-
-  function videoMarkFailed(url) {
-    idbSet(STORE_VIDEO, url, null, { s: 0, failed: true });
-    _videoTried[url] = true;
-  }
-
-  function videoRevoke(objUrl) {
-    if (typeof objUrl === 'string' && objUrl.indexOf('blob:') === 0) {
-      try { URL.revokeObjectURL(objUrl); } catch (e) {}
-    }
-  }
 
   (function () {
     'use strict';
@@ -1035,7 +976,7 @@
       CACHE_SIZE_KEY,
       POSTER_QUALITY_KEY,
       CLOCK_SECONDS_KEY,
-      CONTROL_PANEL_KEY,
+
       PERF_MODE_KEY,
       FOCUS_BG_QUALITY_KEY,
       FOCUS_BG_PROFILE_KEY,
@@ -1057,21 +998,21 @@
       CARD_IMAGE_MODE_KEY,
       CARD_IMAGE_MODE_ATTR,
       LOGO_TITLE_KEY,
-      HERO_KEY,
-      HERO_SETTINGS_COMPONENT,
-      HERO_ALIGN_KEY,
-      HERO_ALIGN_ATTR,
-      HERO_INDICATORS_KEY,
-      HERO_ANIMATION_KEY,
-      HERO_ANIMATION_ATTR,
-      HERO_INTERVAL_KEY,
-      HERO_PAN_KEY,
-      HERO_BG_ANIM_KEY,
-      HERO_QUALITY_KEY,
-      HERO_TRAILER_KEY,
-      HERO_TRAILER_MODE_KEY,
-      HERO_TRAILER_DELAY_KEY,
-      HERO_TRAILER_QUALITY_KEY,
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
       TOPNAV_SIZE_KEY,
       TOPNAV_SIZE_ATTR,
       SETTINGS_HIDE_KEY,
@@ -1088,56 +1029,16 @@
     var posterPending = {};
     var titledBackdropCache = {};
     var titledBackdropPending = {};
-    var heroRotationTimer = null;
-    var heroExitDirection = null;
-    var heroCurrentIndex = 0;
-    var heroItems = [];
-    var heroCurrentItem = null;
-    var heroIdleTimer = null;
-    var heroTrailerActive = false;
-    var heroTrailerCache = {};
-    var heroTrailerPending = {};
-    var heroVideoEl = null;
-    var heroVideoCurrentSrc = '';
-    var heroVideoObjUrl = '';
-    var heroVideoReadyTimer = null;
-    var heroVideoRevealTimer = null;
-    var heroVideoDurationTimer = null;
-    var HERO_TRAILER_START_SEC = 5;
-    var HERO_TRAILER_FAIL_LIMIT = 10;
-    var HERO_COOLDOWN_RESET_MS = 5 * 60 * 1000;
-    var heroCooldownTimer = null;
-    var heroTrailerAttempt = 0;
-    var heroUnplayable = {};
-    var heroImdbIdCache = {};
-    var heroImdbIdPending = {};
-    var heroResolvedTrailer = {};
-    var heroVideoNetFailures = 0;
-    var heroVideoCooldown = false;
-    var heroPrefetchQueue = [];
-    var heroPrefetchActive = false;
-    var heroBlobCached = {};
-    var heroRevealAfterTs = 0;
-    var HERO_PROXY_BASE = 'https://kp.pris.cam/';
-    var HERO_IMDB_API_BASE = 'https://api.imdbapi.dev';
-    var HERO_VIDEO_BASE = 'https://imdb-video.media-imdb.com/mc';
-    var HERO_TRAILER_RESOLVED_LS = 'agnative_hero_trailer_resolved';
-
-    function heroProxyUrl(url) {
-      if (!url) return url;
-      if (url.indexOf(HERO_PROXY_BASE) === 0) return url;
-      return HERO_PROXY_BASE + url;
-    }
     var storageListenerBound = false;
     var activityListenerBound = false;
     var fullListenerBound = false;
     var topnavSettingsOpen = false;
     var perfModeDirty = false;
-    var controlPanelOpen = false;
-    var controlPanelPrevController = '';
-    var controlPanelControllerReady = false;
-    var controlPanelOutsideHandler = null;
-    var controlPanelSwallowHandler = null;
+
+
+
+
+
     var topnavControllerReady = false;
     var leftdockAuthorized = false;
     var leftdockReturnHead = false;
@@ -1153,14 +1054,14 @@
     var menuRebuildTimer = 0;
     var settingsOutsideHandler = null;
     var settingsLifecycleObserver = null;
-    var swallowClickUntil = 0;
+
     var styleSignature = '';
-    var detectedPerfLevel = null;
-    var perfBenchmarkResult = null;
-    var perfBenchmarkRunning = false;
-    var perfModeValues = null;
-    var PERF_BENCH_KEY = 'lampaglass_test_perf_benchmark_v1';
-    var PERF_BENCH_VERSION = 2;
+
+
+
+
+
+
     var flexGapSupport = null;
     var cardPatchTimer = 0;
 
@@ -1313,6 +1214,7 @@
 
     function getFocusBackgroundQuality() {
       var def = focusBackgroundProfileQuality(resolvePerfLevel());
+      if(getPerfMode()!=='custom')return def;
       try {
         var value = Lampa.Storage.get(FOCUS_BG_QUALITY_KEY, def);
         return ['original', 'medium', 'low'].indexOf(value) >= 0 ? value : def;
@@ -1320,7 +1222,7 @@
     }
 
     function syncFocusBackgroundProfile(level) {
-      if (!pluginEnabled() || getPerfMode() === 'manual') return;
+      if (!pluginEnabled() || getPerfMode() === 'custom') return;
       try {
         var profile = getPerfMode() + ':' + level;
         if (Lampa.Storage.get(FOCUS_BG_PROFILE_KEY, '') === profile) return;
@@ -1576,7 +1478,7 @@
     function badgeEnabled() { return storageFlagOn(BADGE_KEY, 'on'); }
     function ratingEnabled() { return storageFlagOn(RATING_KEY, 'on'); }
     function clockSecondsEnabled() { return storageFlagOn(CLOCK_SECONDS_KEY, 'off'); }
-    function controlPanelEnabled() { return storageFlagOn(CONTROL_PANEL_KEY, 'off'); }
+
 
     var EXPERIMENTAL_COMPONENT = 'agnative_performance';
     var ADVANCED_COMPONENT = 'agnative_advanced';
@@ -1592,8 +1494,8 @@
       {id:'ui_motion',name:'Переходы меню и списков',desc:'Анимации окон, кнопок, бокового меню, торрентов и источников.',values:{high:'Плавные',low:'Упрощённые',ultra:'Минимальные'}},
       {id:'layers',name:'Подготовка слоёв карточек',desc:'Подсказки GPU will-change. Могут повышать расход памяти.',values:{high:'Включена',ultra:'Выключена'},lowAs:'high'},
       {id:'overlay',name:'Фон метаданных карточек',desc:'Дополнительный фон текстового блока; основной градиент остаётся.',values:{high:'Обычный',ultra:'Прозрачный'},lowAs:'high'},
-      {id:'hero',name:'Разрешить Hero',desc:'Работает, если главный баннер включён в оформлении.',values:{high:'Да',ultra:'Нет'},lowAs:'high'},
-      {id:'trailers',name:'Разрешить трейлеры Hero',desc:'Работает, если в оформлении Hero выбран режим с видео.',values:{high:'Да',ultra:'Нет'},lowAs:'high'},
+
+
       {id:'logo_quality',name:'Разрешение логотипов',desc:'Размер запрашиваемых PNG логотипов; исходник остаётся fallback.',values:{high:'w300',ultra:'w185'},lowAs:'ultra'},
       {id:'logo_queue',name:'Параллельная загрузка логотипов',desc:'Количество одновременно выполняемых запросов.',values:{high:'4',low:'2',ultra:'1'}},
       {id:'art_queue',name:'Проверка изображений',desc:'Количество параллельных проверок метаданных изображений.',values:{high:'2',ultra:'1'},lowAs:'ultra'},
@@ -1609,22 +1511,24 @@
       if(level==='low'&&def.lowAs)return def.lowAs;
       return Object.prototype.hasOwnProperty.call(def.values,level)?level:'high';
     }
+    var COMMON_GRAPHICS={panel_blur:'high',badge_blur:'low',shadows:'low',clip:'high',filters:'ultra',
+      focus:'high',card_motion:'high',ui_motion:'high',layers:'ultra',overlay:'ultra',
+      logo_quality:'high',logo_queue:'high',art_queue:'high',poster_logos:'high',episodes:'high',patch_delay:'ultra'};
+    function presetGraphics(id,mode){
+      return mode==='max' ? (id==='badge_blur'?'low':'high') : COMMON_GRAPHICS[id]||'high';
+    }
     function graphicsLevel(id,mode,level){
       var def=graphicsDef(id);
       if(!def)return 'high';
-      mode=mode||getPerfMode();level=level||resolvePerfLevel();
-      if(mode==='manual'){
+      mode=mode||getPerfMode();
+      if(mode==='custom'){
         try{
           var saved=Lampa.Storage.get(graphicsKey(id),'');
           if(Object.prototype.hasOwnProperty.call(def.values,saved))return saved;
-          var base=Lampa.Storage.get(graphicsKey('base'),'high');
-          level=/^(high|low|ultra)$/.test(base)?base:'high';
-          // Migrate explicit disabled switches from 0.6.x without changing other preferences.
-          var old=Lampa.Storage.get('appletv_agnative_exp_'+id,'on');
-          if(old==='off'||old===false||old==='false')return normalizedGraphicsLevel(def,id==='shadows'?'off':'ultra');
+          return presetGraphics(id,Lampa.Storage.get(graphicsKey('base'),'common'));
         }catch(e){}
       }
-      return normalizedGraphicsLevel(def,level);
+      return presetGraphics(id,mode);
     }
     function graphicsRuntimeLevel(id){
       return graphicsRuntimeValues&&graphicsRuntimeValues[id]||graphicsLevel(id);
@@ -1648,18 +1552,19 @@
       if(!enabled)invalidateGraphicsSnapshot();
     }
     function enterManualGraphics(){
-      if(getPerfMode()==='manual')return;
-      var level=resolvePerfLevel();
+      if(getPerfMode()==='custom')return;
+      var base=getPerfMode(),quality=getFocusBackgroundQuality();
+      Lampa.Storage.set(FOCUS_BG_QUALITY_KEY,quality);
       GRAPHICS.forEach(function(def){Lampa.Storage.set(graphicsKey(def.id),graphicsLevel(def.id));});
-      Lampa.Storage.set(graphicsKey('base'),level);
-      Lampa.Storage.set(PERF_MODE_KEY,'manual');
+      Lampa.Storage.set(graphicsKey('base'),base);
+      Lampa.Storage.set(PERF_MODE_KEY,'custom');
     }
     function applyGraphicsChanges(){
       invalidateGraphicsSnapshot();
       syncPerfMode();
-      if(graphicsLevel('hero')==='ultra')removeHeroBanner();
-      else if(heroBannerEnabled()&&!document.querySelector('.agnative-hero'))schedulePatch();
-      if(graphicsLevel('trailers')==='ultra')stopHeroTrailer();
+
+
+
       perfModeDirty=true;
       schedulePatch();
     }
@@ -1721,9 +1626,7 @@
     }
     function currentGraphicsProfileLabel(){
       var mode=getPerfMode();
-      if(mode==='auto')return autoPerfLabel();
-      if(mode==='manual')return 'Ручной — свои настройки';
-      return {high:'Максимум',low:'Сбалансированный',ultra:'Минимум'}[mode]||mode;
+      return {common:'Общий',max:'Максимальный',custom:'Ручные настройки'}[mode]||'Общий';
     }
     function refreshGraphicsLabels(){
       try{
@@ -1731,9 +1634,6 @@
         qsa('[data-name="agnative_graphics_background_quality"] .glass-graphics-value').forEach(function(n){n.textContent=backgroundQualityLabels()[getFocusBackgroundQuality()];});
         GRAPHICS.forEach(function(def){
           qsa('[data-name="'+graphicsKey(def.id)+'"] .glass-graphics-value').forEach(function(n){n.textContent=def.values[graphicsLevel(def.id)];});
-        });
-        NATIVE_GRAPHICS.forEach(function(def){
-          qsa('[data-name="agnative_native_'+def.id+'"] .glass-graphics-value').forEach(function(n){n.textContent=def.values[nativeGraphicsValue(def)]||'Недоступно';});
         });
       }catch(e){}
     }
@@ -1758,24 +1658,12 @@
         onChange:function(){graphicsSelect(title,values(),read(),write);}});
     }
     function backgroundQualityLabels(){return {original:'Оригинал',medium:'w1280',low:'w780'};}
-    var NATIVE_GRAPHICS=[
-      {id:'background',name:'Фоновое изображение Lampa',desc:'Отключение также выключает кинематографический фон.',values:{true:'Включено',false:'Выключено'}},
-      {id:'background_type',name:'Тип фона Lampa',desc:'Штатный способ отрисовки фонового изображения.',values:{simple:'Простой',complex:'Сложный (эффекты)',poster:'Изображение'}},
-      {id:'animation',name:'Анимация Lampa',desc:'Штатные переходы интерфейса.',values:{true:'Включена',false:'Выключена'}},
-      {id:'advanced_animation',name:'Расширенная анимация Lampa',desc:'Дополнительные штатные анимации.',values:{true:'Включена',false:'Выключена'}},
-      {id:'mask',name:'Затухание краёв Lampa',desc:'Штатная маска прокручиваемых областей.',values:{true:'Включено',false:'Выключено'}},
-      {id:'scroll_type',name:'Прокрутка Lampa',desc:'Штатный выбор типа прокрутки; не переопределяет алгоритм темы.',values:{true:'Включено',false:'Выключено'}},
-      {id:'glass_style',name:'Штатное стекло Lampa',desc:'Отдельное оформление самого приложения; тема имеет собственное стекло.',values:{true:'Включено',false:'Выключено'}}
-    ];
-    function nativeGraphicsValue(def){
-      try{return String(Lampa.Storage.field(def.id));}catch(e){return '';}
-    }
     function registerGraphicsSettings(){
       var title=function(name){Lampa.SettingsApi.addParam({component:EXPERIMENTAL_COMPONENT,param:{type:'title'},field:{name:name}});};
       graphicsButton('agnative_graphics_profile','Профиль','Готовая комбинация параметров ниже. Любое ручное изменение эффектов переключает профиль на ручной.',
-        getPerfMode,function(){return {auto:autoPerfLabel(),high:'Максимум',low:'Сбалансированный',ultra:'Минимум',manual:'Ручной — свои настройки'};},
+        getPerfMode,function(){var v={common:'Общий',max:'Максимальный'};if(getPerfMode()==='custom')v.custom='Ручные настройки';return v;},
         function(value){
-          if(value==='manual')enterManualGraphics();
+          if(value==='custom')enterManualGraphics();
           else {
             Lampa.Storage.set(FOCUS_BG_PROFILE_KEY,'');
             Lampa.Storage.set(PERF_MODE_KEY,value);
@@ -1786,254 +1674,18 @@
         getFocusBackgroundQuality,backgroundQualityLabels,function(value){enterManualGraphics();Lampa.Storage.set(FOCUS_BG_QUALITY_KEY,value);applyGraphicsChanges();});
       title('Графика темы');
       GRAPHICS.slice(0,10).forEach(function(def){graphicsButton(graphicsKey(def.id),def.name,def.desc,function(){return graphicsLevel(def.id);},function(){return def.values;},function(v){chooseGraphicsValue(def.id,v);});});
-      title('Hero и обработка изображений');
+      title('Обработка изображений');
       GRAPHICS.slice(10).forEach(function(def){graphicsButton(graphicsKey(def.id),def.name,def.desc,function(){return graphicsLevel(def.id);},function(){return def.values;},function(v){chooseGraphicsValue(def.id,v);});});
-      title('Штатные настройки Lampa');
-      NATIVE_GRAPHICS.forEach(function(def){
-        if(!Object.prototype.hasOwnProperty.call(def.values,nativeGraphicsValue(def)))return;
-        graphicsButton('agnative_native_'+def.id,def.name,def.desc+' Меняется непосредственно штатный параметр; может требовать перезапуск.',
-          function(){return nativeGraphicsValue(def);},function(){return def.values;},function(v){Lampa.Storage.set(def.id,v);schedulePatch();});
-      });
-      title('Проверка');
-      Lampa.SettingsApi.addParam({component:EXPERIMENTAL_COMPONENT,param:{name:'lampaglass_test_perf_repeat',type:'button'},
-        field:{name:'Повторить автоматический тест',description:'Замеряет базовую отрисовку и применяет автоматический профиль.'},onChange:repeatPerfBenchmark});
     }
     function getPerfMode() {
       try {
-        if (!window.Lampa || !Lampa.Storage) return 'auto';
-        var v = Lampa.Storage.get(PERF_MODE_KEY, 'auto') || 'auto';
-        if (v === 'high' || v === 'low' || v === 'ultra' || v === 'manual' || v === 'auto') return v;
-        return 'auto';
-      } catch (e) { return 'auto'; }
-    }
-
-    // Device-local result: never sync one television's benchmark to another.
-    function perfFingerprint() {
-      var nav = window.navigator || {}, sc = window.screen || {};
-      return JSON.stringify([nav.userAgent || '', nav.hardwareConcurrency || 0,
-        nav.deviceMemory || 0, sc.width || 0, sc.height || 0, window.devicePixelRatio || 1]);
-    }
-
-    function validPerfResult(result) {
-      return !!result && result.version === PERF_BENCH_VERSION &&
-        result.device === perfFingerprint() &&
-        ['high', 'low', 'ultra'].indexOf(result.level) >= 0 &&
-        [result.baseline, result.heavy, result.light].every(function (x) {
-          return x && typeof x.fps === 'number' && isFinite(x.fps) && x.fps > 0 &&
-            isFinite(x.median) && x.median > 0 && isFinite(x.p90) && x.p90 > 0;
-        });
-    }
-
-    function readPerfBenchmark() {
-      if (validPerfResult(perfBenchmarkResult)) return perfBenchmarkResult;
-      try {
-        var result = JSON.parse(window.localStorage.getItem(PERF_BENCH_KEY) || 'null');
-        if (validPerfResult(result)) return (perfBenchmarkResult = result);
-      } catch (e) { }
-      return null;
-    }
-
-    function perfFrameStats(samples) {
-      if (samples.length < 3) return null;
-      var total = samples.reduce(function (a, b) { return a + b; }, 0);
-      if (!(total > 0)) return null;
-      var sorted = samples.slice().sort(function (a, b) { return a - b; });
-      return {fps: Math.round(samples.length * 1000 / total * 10) / 10,
-        median: sorted[Math.floor(sorted.length / 2)],
-        p90: sorted[Math.ceil(sorted.length * 0.9) - 1]};
-    }
-
-    function chooseMeasuredPerf(baseline, heavy, light, blurSupported) {
-      function passes(stats, minimum, ratio, maxP90) {
-        return stats.fps >= minimum && stats.fps >= Math.min(60, baseline.fps) * ratio &&
-          stats.p90 <= Math.max(maxP90, baseline.median * 1.7);
-      }
-      if (blurSupported && passes(heavy, 45, 0.85, 32)) return 'high';
-      if (passes(light, 27, 0.72, 55)) return 'low';
-      return 'ultra';
-    }
-
-    // Render visible UI-like cards, not an offscreen canvas. Do not block Lampa's
-    // startup task queue; only defer this theme's own initialization.
-    function runPerfBenchmark(done, manual) {
-      if (perfBenchmarkRunning) return;
-      var initialMode = getPerfMode();
-      var root, timer, raf, ended = false, startedAt = Date.now(), phase = 0;
-      var cards = [], backdrop, label, phaseStarted = null, last = null, samples = [], results = [];
-      var phases = [1200, 2200, 1800], blurSupported = false;
-      function finish(result) {
-        if (ended) return;
-        ended = true;
-        perfBenchmarkRunning = false;
-        clearTimeout(timer);
-        if (raf != null && window.cancelAnimationFrame) window.cancelAnimationFrame(raf);
-        document.removeEventListener('visibilitychange', visibility);
-        if (root && root.parentNode) root.parentNode.removeChild(root);
-        if (result) {
-          perfBenchmarkResult = result;
-          try { window.localStorage.setItem(PERF_BENCH_KEY, JSON.stringify(result)); } catch (e) { }
-        }
-        done(result);
-      }
-      function visibility() { if (document.hidden) finish(null); }
-      function node(tag, parent, css) {
-        var el = document.createElement(tag);
-        el.style.cssText = css;
-        parent.appendChild(el);
-        return el;
-      }
-      function configure() {
-        var heavy = phase === 1, light = phase === 2;
-        label.textContent = t('perf_test_running') + ' ' + (phase + 1) + '/3';
-        cards.forEach(function (card, i) {
-          card.style.boxShadow = heavy ? '0 12px 34px rgba(0,0,0,.65),0 0 22px rgba(108,150,255,.55)' :
-            light ? '0 5px 12px rgba(0,0,0,.4)' : 'none';
-          card.style.background = heavy ? 'linear-gradient(145deg,rgba(255,255,255,.30),rgba(40,52,80,.22))' :
-            'linear-gradient(145deg,#566987,#29364b)';
-          card.style.backdropFilter = heavy ? 'blur(14px)' : 'none';
-          card.style.webkitBackdropFilter = heavy ? 'blur(14px)' : 'none';
-          card.style.filter = heavy && i % 4 === 0 ? 'brightness(1.1) saturate(1.2)' : 'none';
-        });
-        phaseStarted = null;
-        last = null;
-        samples = [];
-      }
-      function frame(ts) {
-        if (ended) return;
-        try {
-          if (document.hidden || !pluginEnabled() || getPerfMode() !== initialMode || (!manual && initialMode !== 'auto')) return finish(null);
-          if (Date.now() - startedAt > 15000) return finish(null);
-          if (phaseStarted === null) phaseStarted = ts;
-          var elapsed = ts - phaseStarted;
-          if (elapsed >= 350 && last !== null && last >= phaseStarted + 350 && ts > last) samples.push(ts - last);
-          last = ts;
-          if (elapsed >= phases[phase] + 350) {
-            var stats = perfFrameStats(samples);
-            if (!stats) return finish(null);
-            results.push(stats);
-            phase++;
-            if (phase === phases.length) {
-              var result = {version:PERF_BENCH_VERSION, device:perfFingerprint(), time:Date.now(),
-                baseline:results[0], heavy:results[1], light:results[2], blur:blurSupported};
-              result.level = chooseMeasuredPerf(result.baseline, result.heavy, result.light, blurSupported);
-              return finish(result);
-            }
-            configure();
-          }
-          backdrop.style.transform = 'translate3d(' + (Math.sin(ts / 420) * 32) + 'px,' + (Math.cos(ts / 570) * 24) + 'px,0)';
-          cards.forEach(function (card, i) {
-            var wave = Math.sin(ts / 240 + i * 0.7);
-            var scale = phase === 1 ? 1 + wave * 0.055 : 1 + wave * 0.025;
-            card.style.transform = 'translate3d(0,' + (wave * (phase === 1 ? 5 : 2)) + 'px,0) scale(' + scale + ')';
-          });
-          raf = window.requestAnimationFrame(frame);
-        } catch (e) { finish(null); }
-      }
-      perfBenchmarkRunning = true;
-      timer = setTimeout(function () { finish(null); }, 15000);
-      try {
-        if (!document.body || document.hidden || !window.requestAnimationFrame || !pluginEnabled() || (!manual && initialMode !== 'auto')) return finish(null);
-        root = node('div', document.body, 'position:fixed;top:0;left:0;right:0;bottom:0;z-index:2147483647;overflow:hidden;background:#141923;color:#fff;pointer-events:none;font:20px sans-serif;');
-        root.setAttribute('aria-hidden', 'true');
-        if (manual) root.style.pointerEvents = 'auto';
-        backdrop = node('div', root, 'position:absolute;top:-8%;left:-8%;width:116%;height:116%;background:repeating-linear-gradient(115deg,#273853 0px,#486281 55px,#18223a 120px,#695578 180px);will-change:transform;');
-        var grid = node('div', root, 'position:absolute;left:5%;top:12%;width:90%;height:72%;display:flex;flex-wrap:wrap;justify-content:space-between;align-content:space-between;');
-        for (var i=0;i<12;i++) {
-          var card = node('div', grid, 'position:relative;width:23%;height:29%;border-radius:12px;border:1px solid rgba(255,255,255,.22);box-sizing:border-box;overflow:hidden;');
-          node('div',card,'position:absolute;left:8%;bottom:14%;width:64%;height:8%;border-radius:6px;background:rgba(255,255,255,.72);');
-          node('div',card,'position:absolute;left:8%;bottom:29%;width:42%;height:5%;border-radius:4px;background:rgba(255,255,255,.42);');
-          cards.push(card);
-        }
-        label = node('div',root,'position:absolute;bottom:3%;left:0;width:100%;text-align:center;text-shadow:0 2px 6px #000;');
-        blurSupported = !!(window.CSS && window.CSS.supports &&
-          (window.CSS.supports('backdrop-filter','blur(14px)') || window.CSS.supports('-webkit-backdrop-filter','blur(14px)')));
-        document.addEventListener('visibilitychange', visibility);
-        configure();
-        raf = window.requestAnimationFrame(frame);
-      } catch (e) { finish(null); }
-    }
-
-    function autoPerfLabel() {
-      var measured = readPerfBenchmark(), level = measured ? measured.level : detectPerfLevel();
-      return t('val_perf_auto') + ' (' + t('val_perf_' + level) +
-        (measured ? ', ' + (level === 'high' ? measured.heavy.fps : measured.light.fps) + ' FPS' : ', ' + t('perf_test_estimate')) + ')';
-    }
-
-    function refreshPerfLabel() {
-      var label = autoPerfLabel();
-      if (perfModeValues) perfModeValues.auto = label;
-      if (getPerfMode() === 'auto') {
-        qsa('[data-name="' + PERF_MODE_KEY + '"] .settings-param__value').forEach(function (el) {
-          el.textContent = label;
-        });
-      }
-    }
-
-    function perfTestNotify(message) {
-      try { if (Lampa.Noty && Lampa.Noty.show) Lampa.Noty.show(message); } catch (e) { }
-    }
-
-    function repeatPerfBenchmark() {
-      if (perfBenchmarkRunning) return perfTestNotify(t('perf_test_busy'));
-      if (!pluginEnabled()) return perfTestNotify(t('perf_test_disabled'));
-      var previousLevel = resolvePerfLevel();
-      // Keep the previous setting and cached result until a complete new test exists.
-      runPerfBenchmark(function (result) {
-        if (!result) return perfTestNotify(t('perf_test_failed'));
-        Lampa.Storage.set(FOCUS_BG_PROFILE_KEY, '');
-        Lampa.Storage.set(PERF_MODE_KEY, 'auto');
-        invalidateGraphicsSnapshot();
-        syncGlareClass();
-        syncPerfMode();
-        refreshPerfLabel();
-        refreshGraphicsLabels();
-
-        if (result.level !== previousLevel) {
-          perfModeDirty = true;
-          if (graphicsLevel('hero') === 'ultra') removeHeroBanner();
-          schedulePatch();
-        }
-        perfTestNotify(t('perf_test_result') + ': ' + autoPerfLabel());
-        // CSS is applied now. The existing reload dialog is offered only for a
-        // changed profile, to rebuild already rendered cards and runtime features.
-        if (result.level !== previousLevel) {
-          showReloadConfirm(function () {
-            try { Lampa.Controller.toggle('settings_component'); } catch (e) { }
-          });
-        }
-      }, true);
-    }
-
-    function detectPerfLevel() {
-      var measured = readPerfBenchmark();
-      if (measured) return measured.level;
-      if (detectedPerfLevel) return detectedPerfLevel;
-      try {
-        var nav = window.navigator || {};
-        var dm = typeof nav.deviceMemory === 'number' ? nav.deviceMemory : 0;
-        var hc = typeof nav.hardwareConcurrency === 'number' ? nav.hardwareConcurrency : 0;
-        var ua = (nav.userAgent || '').toLowerCase();
-        var chromeVer = 999;
-        var m = ua.match(/chrome\/(\d+)/);
-        if (m) chromeVer = parseInt(m[1], 10) || 999;
-        var isAndroid = ua.indexOf('android') > -1;
-        var isTV = ua.indexOf('tv') > -1 || ua.indexOf('webos') > -1 || ua.indexOf('tizen') > -1;
-
-        if ((dm > 0 && dm <= 1) || chromeVer < 80 || (hc > 0 && hc <= 2)) {
-          detectedPerfLevel = 'ultra';
-        } else if ((dm > 0 && dm <= 2) || chromeVer < 88 || (isAndroid && hc > 0 && hc <= 4) || isTV) {
-          detectedPerfLevel = 'low';
-        } else {
-          detectedPerfLevel = 'high';
-        }
-      } catch (e) { detectedPerfLevel = 'high'; }
-      return detectedPerfLevel;
+        var v = Lampa.Storage.get(PERF_MODE_KEY, 'common');
+        return v==='max'||v==='custom' ? v : 'common';
+      } catch(e){return 'common';}
     }
 
     function resolvePerfLevel() {
-      var mode = getPerfMode();
-      if (mode === 'auto') return detectPerfLevel();
-      return mode === 'manual' ? 'high' : mode;
+      return getPerfMode()==='common' ? 'low' : 'high';
     }
 
     function detectFlexGapSupport() {
@@ -2099,18 +1751,17 @@
         if (dock) dock.remove();
         var clock = document.getElementById(CLOCK_ID);
         if (clock) clock.remove();
-        var panel = document.querySelector('.agnative-control-panel');
-        if (panel) panel.remove();
+
         leftdockAuthorized = false;
         leftdockReturnHead = false;
         topnavFocusMenu = false;
         var leftdock = document.querySelector('.agnative-leftdock');
         if (leftdock) leftdock.remove();
-        removeHeroBanner();
+
         disconnectMenuObserver();
         disconnectSettingsLifecycle();
-        controlPanelOpen = false;
-        unbindControlPanelOutsideClose();
+
+
         var headEl = document.querySelector('.head');
         if (headEl && headEl.__agnativeWheelBound) {
           headEl.removeEventListener('wheel', forwardWheelBelowTopnav, { passive: false });
@@ -2189,10 +1840,6 @@
         topnavSettingsOpen = false;
         schedulePatch();
       }, ADVANCED_COMPONENT);
-    }
-
-    function openHeroSettingsSection() {
-      openSettingsSection(HERO_SETTINGS_COMPONENT, 'agnative_open_hero_settings',null,null,ADVANCED_COMPONENT);
     }
 
     function openSettingsHideSection() {
@@ -2435,6 +2082,30 @@
       });
     }
 
+    function clearImagesAndReload(){
+      if(imageCacheClearing||!Lampa.Select||!Lampa.Controller)return;
+      var prev=Lampa.Controller.enabled().name;
+      Lampa.Select.show({title:'Очистить кэш изображений?',items:[{title:'Очистить и перезагрузить',value:true},{title:'Отмена',value:false}],
+        onBack:function(){Lampa.Controller.toggle(prev);},onSelect:function(item){Lampa.Controller.toggle(prev);if(item&&item.value)performImageCacheClear();}});
+    }
+    function performImageCacheClear(){
+      if(imageCacheClearing)return;
+      imageCacheClearing=true;
+      var ended=false,timer=setTimeout(function(){finish(false);},10000);
+      function finish(ok){
+        if(ended)return;ended=true;clearTimeout(timer);
+        if(ok){window.location.reload();return;}
+        imageCacheClearing=false;
+        if(Lampa.Noty&&Lampa.Noty.show)Lampa.Noty.show('Не удалось полностью очистить кэш изображений. Попробуйте ещё раз.');
+      }
+      openDB(function(db){
+        if(ended)return;
+        clearImageStores(db,[STORE_IMG,STORE_META],function(ok){
+          if(!ok||ended)return finish(false);
+          clearNativeImageCache(finish);
+        });
+      });
+    }
     function resetSettings() {
       try {
         if (!window.Lampa || !Lampa.Storage) return;
@@ -2457,22 +2128,22 @@
         Lampa.Storage.set(RATING_KEY, 'on');
         Lampa.Storage.set(RATING_STYLE_KEY, 'color');
         Lampa.Storage.set(CLOCK_SECONDS_KEY, 'off');
-        Lampa.Storage.set(CONTROL_PANEL_KEY, 'off');
-        Lampa.Storage.set(PERF_MODE_KEY, 'auto');
+
+        Lampa.Storage.set(PERF_MODE_KEY, 'common');
         GRAPHICS.forEach(function(def){Lampa.Storage.set(graphicsKey(def.id),'');Lampa.Storage.set('appletv_agnative_exp_'+def.id,'on');});
-        Lampa.Storage.set(graphicsKey('base'),'high');
+        Lampa.Storage.set(graphicsKey('base'),'common');
         Lampa.Storage.set(FOCUS_BG_QUALITY_KEY, focusBackgroundProfileQuality(resolvePerfLevel()));
         Lampa.Storage.set(LOGO_SIZE_KEY, 'md');
         Lampa.Storage.set(POSTER_QUALITY_KEY, 'w500');
         Lampa.Storage.set(OVERLAY_ALIGN_KEY, 'start');
         Lampa.Storage.set(CARD_IMAGE_MODE_KEY, 'backdrop');
         Lampa.Storage.set(LOGO_TITLE_KEY, 'false');
-        Lampa.Storage.set(HERO_ALIGN_KEY, 'top');
-        Lampa.Storage.set(HERO_INDICATORS_KEY, 'false');
-        Lampa.Storage.set(HERO_ANIMATION_KEY, 'true');
-        Lampa.Storage.set(HERO_INTERVAL_KEY, '40');
-        Lampa.Storage.set(HERO_BG_ANIM_KEY, 'off');
-        Lampa.Storage.set(HERO_QUALITY_KEY, 'w1280');
+
+
+
+
+
+
         setStoredTopnavActions(['main', 'movie', 'cartoon', 'tv']);
         logoCache = {};
         titledBackdropCache = {};
@@ -2539,1178 +2210,6 @@
       }).filter(Boolean);
     }
 
-    function isOnMainPage() {
-      try {
-        if (window.Lampa && Lampa.Activity && typeof Lampa.Activity.active === 'function') {
-          var active = Lampa.Activity.active();
-          if (active && active.component) return active.component === 'main';
-        }
-      } catch (e) {}
-      return false;
-    }
-
-    function heroBannerEnabled() {
-      try {
-        if (!window.Lampa || !Lampa.Storage) return false;
-        var v = Lampa.Storage.get(HERO_KEY, 'false');
-        return v === true || v === 'true' || v === 'on';
-      } catch (e) { return false; }
-    }
-
-    function getHeroAlign() {
-      try {
-        if (!window.Lampa || !Lampa.Storage) return 'top';
-        var v = Lampa.Storage.get(HERO_ALIGN_KEY, 'top') || 'top';
-        return (v === 'center' || v === 'bottom') ? v : 'top';
-      } catch (e) { return 'top'; }
-    }
-
-    function heroIndicatorsEnabled() {
-      try {
-        if (!window.Lampa || !Lampa.Storage) return false;
-        var v = Lampa.Storage.get(HERO_INDICATORS_KEY, 'false');
-        return v === true || v === 'true' || v === 'on';
-      } catch (e) { return false; }
-    }
-
-    function heroAnimationEnabled() {
-      try {
-        if (!window.Lampa || !Lampa.Storage) return true;
-        var v = Lampa.Storage.get(HERO_ANIMATION_KEY, 'true');
-        return !(v === false || v === 'false' || v === 'off');
-      } catch (e) { return true; }
-    }
-
-    function getHeroIntervalMs() {
-      try {
-        if (!window.Lampa || !Lampa.Storage) return 40000;
-        var v = parseInt(Lampa.Storage.get(HERO_INTERVAL_KEY, '40'), 10);
-        if (!v || v < 2) v = 40;
-        if (v > 60) v = 60;
-        return v * 1000;
-      } catch (e) { return 40000; }
-    }
-
-    function getHeroTrailerMode() {
-      try {
-        if (!window.Lampa || !Lampa.Storage) return 'mixed';
-        var v = Lampa.Storage.get(HERO_TRAILER_MODE_KEY, '');
-        if (v === 'posters') return 'posters';
-        if (v === 'trailers') return 'trailers';
-        if (v === 'mixed' || v === 'video') return 'mixed';
-        var legacy = Lampa.Storage.get(HERO_TRAILER_KEY, 'true');
-        if (legacy === false || legacy === 'false' || legacy === 'off') return 'posters';
-        return 'mixed';
-      } catch (e) { return 'mixed'; }
-    }
-
-    function heroTrailerEnabled() {
-      return getHeroTrailerMode() !== 'posters';
-    }
-
-    function getHeroTrailerQuality() {
-      try {
-        if (!window.Lampa || !Lampa.Storage) return '720p';
-        var v = Lampa.Storage.get(HERO_TRAILER_QUALITY_KEY, '720p') || '720p';
-        if (v === '1080p' || v === '720p' || v === '480p') return v;
-        return '720p';
-      } catch (e) { return '720p'; }
-    }
-
-    function getHeroTrailerDelayMs() {
-      try {
-        if (!window.Lampa || !Lampa.Storage) return 8000;
-        var v = parseInt(Lampa.Storage.get(HERO_TRAILER_DELAY_KEY, '8'), 10);
-        if (!v || v < 2) v = 8;
-        if (v > 60) v = 60;
-        return v * 1000;
-      } catch (e) { return 8000; }
-    }
-
-    var HERO_BG_ANIM_VALUES = ['off', 'pan-down', 'pan-up', 'zoom-in', 'zoom-out', 'drift', 'breathe'];
-
-    function getHeroBgAnim() {
-      try {
-        if (!window.Lampa || !Lampa.Storage) return 'off';
-        // backward compat: old pan toggle on → treat as pan-down if new key not set
-        var legacy = Lampa.Storage.get(HERO_PAN_KEY, 'false');
-        var v = Lampa.Storage.get(HERO_BG_ANIM_KEY, '');
-        if (!v && (legacy === true || legacy === 'true' || legacy === 'on')) return 'pan-down';
-        return HERO_BG_ANIM_VALUES.indexOf(v) >= 0 ? v : 'off';
-      } catch (e) { return 'off'; }
-    }
-
-    function getHeroQuality() {
-      try {
-        if (!window.Lampa || !Lampa.Storage) return 'w1280';
-        var v = Lampa.Storage.get(HERO_QUALITY_KEY, 'w1280') || 'w1280';
-        if (v === 'w780' || v === 'w1280' || v === 'original') return v;
-        return 'w1280';
-      } catch (e) { return 'w1280'; }
-    }
-
-    function measureHeroPan(bg) {
-      if (!bg) bg = document.querySelector('.agnative-hero__bg');
-      if (!bg) return;
-      var hero = bg.parentNode;
-      if (!hero) return;
-      var overflow = bg.offsetHeight - hero.offsetHeight;
-      bg.style.setProperty('--hero-pan-y', Math.max(0, overflow) + 'px');
-    }
-
-    function applyHeroBgAnim() {
-      var bg = document.querySelector('.agnative-hero__bg');
-      if (!bg) return;
-      bg.style.animation = 'none';
-      var anim = getHeroBgAnim();
-      if (anim === 'off') return;
-      measureHeroPan(bg);
-      void bg.offsetWidth;
-      var dur = (getHeroIntervalMs() / 1000) + 's';
-      if      (anim === 'pan-down') bg.style.animation = 'agnative-hero-pan-down '  + dur + ' linear forwards';
-      else if (anim === 'pan-up')   bg.style.animation = 'agnative-hero-pan-up '    + dur + ' linear forwards';
-      else if (anim === 'zoom-in')  bg.style.animation = 'agnative-hero-zoom-in '   + dur + ' ease-in-out forwards';
-      else if (anim === 'zoom-out') bg.style.animation = 'agnative-hero-zoom-out '  + dur + ' ease-in-out forwards';
-      else if (anim === 'drift')    bg.style.animation = 'agnative-hero-drift '     + dur + ' ease-in-out forwards';
-      else if (anim === 'breathe')  bg.style.animation = 'agnative-hero-breathe ' + dur + ' ease-in-out infinite';
-    }
-
-    function syncHeroAttrs(hero) {
-      if (!hero) hero = document.querySelector('.agnative-hero');
-      if (!hero) return;
-      hero.setAttribute(HERO_ALIGN_ATTR, getHeroAlign());
-      hero.setAttribute(HERO_ANIMATION_ATTR, heroAnimationEnabled() ? 'on' : 'off');
-    }
-
-    function stopHeroRotation() {
-      if (heroRotationTimer) { clearInterval(heroRotationTimer); heroRotationTimer = null; }
-    }
-
-    function removeHeroBanner() {
-      stopHeroRotation();
-      if (heroIdleTimer) { clearTimeout(heroIdleTimer); heroIdleTimer = null; }
-      heroTrailerActive = false;
-      var hero = document.querySelector('.agnative-hero');
-      if (hero) hero.remove();
-      heroItems = [];
-      heroCurrentIndex = 0;
-      heroCurrentItem = null;
-      applyHeroAccent(null);
-      if (document.body) {
-        document.body.classList.remove('agnative-has-hero');
-        document.body.classList.remove('agnative-hero-collapsed');
-      }
-    }
-
-    function extractDominantColor(url, callback) {
-      if (!url) return callback(null);
-      var img = new Image();
-      img.crossOrigin = 'anonymous';
-      img.onload = function () {
-        try {
-          var canvas = document.createElement('canvas');
-          var w = 32, h = 32;
-          canvas.width = w; canvas.height = h;
-          var ctx = canvas.getContext('2d');
-          ctx.drawImage(img, 0, 0, w, h);
-          var data = ctx.getImageData(0, 0, w, h).data;
-          var r = 0, g = 0, b = 0, count = 0;
-          for (var i = 0; i < data.length; i += 4) {
-            var pr = data[i], pg = data[i + 1], pb = data[i + 2];
-            var lum = (pr + pg + pb) / 3;
-            if (lum < 25 || lum > 230) continue;
-            r += pr; g += pg; b += pb; count++;
-          }
-          if (count === 0) return callback(null);
-          callback({ r: Math.round(r / count), g: Math.round(g / count), b: Math.round(b / count) });
-        } catch (e) { callback(null); }
-      };
-      img.onerror = function () { callback(null); };
-      img.src = url;
-    }
-
-    function applyHeroAccent(rgb) {
-      // Reverted: accent gradient on body was creating a dark band at top of screen.
-      // Keeping function as no-op to preserve API for other callers.
-      return;
-    }
-
-    function detectHeroItemType(item) {
-      if (!item) return 'movie';
-      if (item.media_type === 'tv' || item.media_type === 'movie') return item.media_type;
-      if (item.number_of_seasons || item.seasons || item.episode_run_time) return 'tv';
-      if (item.runtime) return 'movie';
-      if (item.first_air_date && !item.release_date) return 'tv';
-      if (item.release_date && !item.first_air_date) return 'movie';
-      if (item.name && !item.title) return 'tv';
-      return 'movie';
-    }
-
-    function renderHeroSlide(item) {
-      var hero = document.querySelector('.agnative-hero');
-      if (!hero || !item) return;
-      heroCurrentItem = item;
-      updateHeroIndicators();
-      applyHeroInstantClass(item);
-      try {
-        var id = item.id;
-        var type = detectHeroItemType(item);
-
-        var bg = hero.querySelector('.agnative-hero__bg');
-        if (bg) {
-          var newSrc = item.backdrop_path ? Lampa.TMDB.image('t/p/' + getHeroQuality() + item.backdrop_path) : (item._heroFallbackImg || '');
-          if (bg.src !== newSrc) {
-            bg.src = newSrc;
-            extractDominantColor(newSrc, applyHeroAccent);
-          } else {
-            applyHeroBgAnim();
-          }
-        }
-
-        var badgeEl = hero.querySelector('.agnative-hero__badge');
-        if (badgeEl) badgeEl.textContent = type === 'tv' ? t('badge_tv') : t('badge_movie');
-
-        var year = (item.release_date || item.first_air_date || '').slice(0, 4);
-        var genres = getGenreNames(item).slice(0, 3).join(' · ');
-        var yearEl = hero.querySelector('.agnative-hero__year');
-        if (yearEl) yearEl.textContent = year || '';
-        var metaEl = hero.querySelector('.agnative-hero__meta');
-        if (metaEl) metaEl.textContent = genres;
-
-        var overviewEl = hero.querySelector('.agnative-hero__overview');
-        if (overviewEl) overviewEl.textContent = item.overview || '';
-
-        var titleEl = hero.querySelector('.agnative-hero__title');
-        var logoEl = hero.querySelector('.agnative-hero__logo');
-        if (titleEl) { titleEl.textContent = item.title || item.name || ''; titleEl.style.display = ''; }
-        if (logoEl) { logoEl.src = ''; logoEl.style.display = 'none'; }
-
-        if (id) {
-          var requestedId = id;
-          var logoType = logoTypeOf(item);
-          fetchLogo(logoIdOf(item), logoType, function (logos) {
-            if (!heroCurrentItem || heroCurrentItem.id !== requestedId) return;
-            var h = document.querySelector('.agnative-hero');
-            if (!h) return;
-            var lEl = h.querySelector('.agnative-hero__logo');
-            var tEl = h.querySelector('.agnative-hero__title');
-            if (!logos.length || !lEl) return;
-            function current() {
-              return heroCurrentItem === item && document.body.contains(lEl);
-            }
-            // Use a separate image to prevent stale slide callbacks from overwriting the next slide.
-            var candidate = document.createElement('img');
-            candidate.className = lEl.className;
-            candidate.alt = item.title || item.name || '';
-            renderLogo(candidate, logos, current, function () {
-              if (!current()) return;
-              lEl.parentNode.replaceChild(candidate, lEl);
-              candidate.style.display = '';
-              if (tEl) tEl.style.display = 'none';
-            });
-          }, null, item.original_language);
-        }
-
-      } catch (e) { }
-    }
-
-    function openHeroCurrentItem() {
-      try {
-        var item = heroCurrentItem;
-        if (!item || !window.Lampa || !Lampa.Activity) return;
-        var type = detectHeroItemType(item);
-        var src = (Lampa.Storage && Lampa.Storage.field) ? Lampa.Storage.field('source') : 'tmdb';
-        Lampa.Activity.push({ url: '', title: item.title || item.name || '', component: 'full', id: item.id, method: type, source: src, card: item });
-      } catch (e) { }
-    }
-
-    function scrollActivityToHero(hero) {
-      try {
-        if (!hero) hero = document.querySelector('.agnative-hero');
-        if (!hero) return;
-        var scrollBody = hero.closest ? hero.closest('.scroll__body') : null;
-        if (!scrollBody) {
-          scrollBody = document.querySelector('.activity--active .scroll__body') ||
-                       document.querySelector('.scroll__body');
-        }
-        if (scrollBody) {
-          scrollBody.style.transform = 'translate3d(0px, 0px, 0px)';
-          scrollBody.style.webkitTransform = 'translate3d(0px, 0px, 0px)';
-        }
-        var scrollHost = hero.closest ? hero.closest('.scroll') : null;
-        if (scrollHost) scrollHost.scrollTop = 0;
-      } catch (e) { }
-    }
-
-    function ensureHeroController() {
-      if (window.__AGNATIVE_HERO_CONTROLLER__) return;
-      if (!window.Lampa || !Lampa.Controller || !Lampa.Controller.add || !window.$) return;
-      window.__AGNATIVE_HERO_CONTROLLER__ = true;
-      Lampa.Controller.add('agnative_hero', {
-        toggle: function () {
-          var btn = document.querySelector('.agnative-hero__play');
-          var hero = document.querySelector('.agnative-hero');
-          if (!btn || !hero) {
-            try { Lampa.Controller.toggle('content'); } catch (e) { }
-            return;
-          }
-          heroExitDirection = null;
-          hero.classList.remove('agnative-hero--hidden');
-          if (document.body) document.body.classList.remove('agnative-hero-collapsed');
-          scrollActivityToHero(hero);
-          try {
-            Lampa.Controller.collectionSet($(hero));
-            Lampa.Controller.collectionFocus(btn, $(hero));
-          } catch (e) { }
-        },
-        up: function () {
-          heroClearIdle();
-          if (window.Navigator && Navigator.canmove && Navigator.canmove('up')) {
-            Navigator.move('up');
-            return;
-          }
-          heroExitDirection = 'up';
-          try { Lampa.Controller.toggle('head'); } catch (e) { }
-        },
-        down: function () {
-          heroClearIdle();
-          if (window.Navigator && Navigator.canmove && Navigator.canmove('down')) {
-            Navigator.move('down');
-            return;
-          }
-          heroExitDirection = 'down';
-          try { Lampa.Controller.toggle('content'); } catch (e) { }
-        },
-        left: function () {
-          // Browse hero items leftwards; stop at the first item.
-          if (heroItems.length > 1 && heroCurrentIndex > 0) {
-            transitionHeroToIndex(heroCurrentIndex - 1);
-            startHeroRotation();
-            return;
-          }
-        },
-        right: function () {
-          // Browse hero items rightwards; stop at the last item.
-          if (heroItems.length > 1 && heroCurrentIndex < heroItems.length - 1) {
-            transitionHeroToIndex(heroCurrentIndex + 1);
-            startHeroRotation();
-          }
-        },
-        back: function () {
-          try { if (Lampa.Activity && Lampa.Activity.backward) Lampa.Activity.backward(); } catch (e) { }
-        }
-      });
-    }
-
-    function focusHeroPlayButton() {
-      try {
-        var btn = document.querySelector('.agnative-hero__play');
-        if (!btn || !window.Lampa || !Lampa.Controller) return;
-        ensureHeroController();
-        Lampa.Controller.toggle('agnative_hero');
-      } catch (e) { }
-    }
-
-    var heroTransitionTimer = null;
-
-    function transitionHeroToIndex(idx, force) {
-      if (idx < 0 || idx >= heroItems.length || !heroItems[idx]) return;
-      if (idx === heroCurrentIndex) return;
-      var hero = document.querySelector('.agnative-hero');
-      if (!hero) return;
-      if (heroTrailerActive) stopHeroTrailer();
-      if (heroTransitionTimer) { clearTimeout(heroTransitionTimer); heroTransitionTimer = null; }
-      heroCurrentIndex = idx;
-      var nextItem = heroItems[idx];
-      heroCurrentItem = nextItem;
-      updateHeroIndicators();
-      if (heroItems.length > 1) {
-        var nextIdx = (idx + 1) % heroItems.length;
-        bumpHeroPrefetchPriority(heroItems[nextIdx]);
-      }
-      applyHeroInstantClass(nextItem);
-
-      var earlyTrailer = heroTrailerEnabled() && !heroVideoCooldown && (heroPlayFocused() || force) && !isUiLayerOpen();
-      if (graphicsRuntimeLevel('trailers') === 'ultra') earlyTrailer = false;
-      if (earlyTrailer) heroStartTrailer(true);
-
-      var instantTransition = hero.classList.contains('agnative-hero--instant-trailer');
-
-      if (heroAnimationEnabled() && !instantTransition) {
-        hero.classList.add('agnative-hero--switching');
-        heroTransitionTimer = setTimeout(function () {
-          heroTransitionTimer = null;
-          renderHeroSlide(nextItem);
-          if (!earlyTrailer && (force || heroPlayFocused())) heroResetIdle(force);
-          setTimeout(function () {
-            var hh = document.querySelector('.agnative-hero.agnative-hero--switching');
-            if (hh) hh.classList.remove('agnative-hero--switching');
-          }, 2000);
-        }, 320);
-      } else {
-        renderHeroSlide(nextItem);
-        if (!earlyTrailer) heroResetIdle(force);
-      }
-    }
-
-    function startHeroRotation() {
-      stopHeroRotation();
-      if (heroItems.length < 2) return;
-      heroRotationTimer = setInterval(function () {
-        var hero = document.querySelector('.agnative-hero');
-        if (!hero) { stopHeroRotation(); return; }
-        var nextIdx = (heroCurrentIndex + 1) % heroItems.length;
-        transitionHeroToIndex(nextIdx);
-      }, getHeroIntervalMs());
-    }
-
-    function heroPlayFocused() {
-      var btn = document.querySelector('.agnative-hero__play');
-      if (btn && (btn.classList.contains('focus') || btn.classList.contains('hover'))) return true;
-      var hero = document.querySelector('.agnative-hero');
-      if (hero && !hero.classList.contains('agnative-hero--unfocused') && !hero.classList.contains('agnative-hero--hidden')) {
-        try {
-          if (window.Lampa && Lampa.Controller && Lampa.Controller.enabled) {
-            var en = Lampa.Controller.enabled();
-            if (en && en.name === 'agnative_hero') return true;
-          }
-        } catch (e) { }
-      }
-      return false;
-    }
-
-    function cleanupHeroVideoOnly() {
-      if (heroVideoReadyTimer)    { clearTimeout(heroVideoReadyTimer);    heroVideoReadyTimer = null; }
-      if (heroVideoRevealTimer)   { clearTimeout(heroVideoRevealTimer);   heroVideoRevealTimer = null; }
-      if (heroVideoDurationTimer) { clearTimeout(heroVideoDurationTimer); heroVideoDurationTimer = null; }
-      if (heroVideoEl) {
-        try {
-          heroVideoEl.pause();
-          heroVideoEl.removeAttribute('src');
-          heroVideoEl.load();
-        } catch (e) { }
-        if (heroVideoEl.parentNode) {
-          try { heroVideoEl.parentNode.removeChild(heroVideoEl); } catch (e) { }
-        }
-        heroVideoEl = null;
-      }
-      if (heroVideoObjUrl) { videoRevoke(heroVideoObjUrl); heroVideoObjUrl = ''; }
-      heroVideoCurrentSrc = '';
-    }
-
-    function heroVideoUrlsForKey(key, preferredQuality) {
-      var quals = ['1080p', '720p', '480p'];
-      var pref = (preferredQuality === '1080p' || preferredQuality === '720p' || preferredQuality === '480p') ? preferredQuality : '720p';
-      var ordered = [pref];
-      for (var i = 0; i < quals.length; i++) if (quals[i] !== pref) ordered.push(quals[i]);
-      return ordered.map(function (q) { return heroProxyUrl(HERO_VIDEO_BASE + '/' + key + '/' + key + '_' + q + '.mp4'); });
-    }
-
-    function heroReadResolvedTrailer(imdbId) {
-      if (!imdbId) return null;
-      if (heroResolvedTrailer[imdbId]) return heroResolvedTrailer[imdbId];
-      try {
-        var raw = localStorage.getItem(HERO_TRAILER_RESOLVED_LS);
-        if (!raw) return null;
-        var obj = JSON.parse(raw);
-        if (obj && obj[imdbId]) {
-          heroResolvedTrailer[imdbId] = obj[imdbId];
-          return obj[imdbId];
-        }
-      } catch (e) { }
-      return null;
-    }
-
-    function heroWriteResolvedTrailer(imdbId, payload) {
-      if (!imdbId) return;
-      heroResolvedTrailer[imdbId] = payload;
-      try {
-        var raw = localStorage.getItem(HERO_TRAILER_RESOLVED_LS);
-        var obj = raw ? JSON.parse(raw) : {};
-        if (!obj || typeof obj !== 'object') obj = {};
-        obj[imdbId] = payload;
-        localStorage.setItem(HERO_TRAILER_RESOLVED_LS, JSON.stringify(obj));
-      } catch (e) { }
-    }
-
-    function heroForgetResolvedTrailer(imdbId) {
-      if (!imdbId) return;
-      delete heroResolvedTrailer[imdbId];
-      try {
-        var raw = localStorage.getItem(HERO_TRAILER_RESOLVED_LS);
-        if (!raw) return;
-        var obj = JSON.parse(raw);
-        if (obj && obj[imdbId]) {
-          delete obj[imdbId];
-          localStorage.setItem(HERO_TRAILER_RESOLVED_LS, JSON.stringify(obj));
-        }
-      } catch (e) { }
-    }
-
-    function heroNoteNetFailure() {
-      heroVideoNetFailures++;
-      if (heroVideoNetFailures >= HERO_TRAILER_FAIL_LIMIT) {
-        heroVideoCooldown = true;
-        if (heroCooldownTimer) clearTimeout(heroCooldownTimer);
-        heroCooldownTimer = setTimeout(function () {
-          heroVideoCooldown = false;
-          heroVideoNetFailures = 0;
-          heroCooldownTimer = null;
-        }, HERO_COOLDOWN_RESET_MS);
-      }
-    }
-
-    function heroNoteNetSuccess() {
-      heroVideoNetFailures = 0;
-      if (heroVideoCooldown) {
-        heroVideoCooldown = false;
-        if (heroCooldownTimer) { clearTimeout(heroCooldownTimer); heroCooldownTimer = null; }
-      }
-    }
-
-    function heroResolveImdbIdSync(item) {
-      if (!item || !item.id) return '';
-      if (typeof item.imdb_id === 'string' && item.imdb_id.indexOf('tt') === 0) return item.imdb_id;
-      var type = detectHeroItemType(item);
-      var key = 'imdb_id/' + type + '/' + item.id;
-      var v = heroImdbIdCache[key];
-      return (typeof v === 'string' && v.indexOf('tt') === 0) ? v : '';
-    }
-
-    function heroIsTrailerInstant(item) {
-      var imdbId = heroResolveImdbIdSync(item);
-      if (!imdbId) return false;
-      var resolved = heroReadResolvedTrailer(imdbId);
-      if (!resolved || !resolved.key) return false;
-      var url = heroVideoUrlsForKey(resolved.key, getHeroTrailerQuality())[0];
-      return !!heroBlobCached[url];
-    }
-
-    function heroClearInstant() {
-      var hero = document.querySelector('.agnative-hero');
-      if (hero) hero.classList.remove('agnative-hero--instant-trailer');
-    }
-
-    function applyHeroInstantClass(item) {
-      var hero = document.querySelector('.agnative-hero');
-      if (!hero) return;
-      var instant = getHeroTrailerMode() === 'trailers' && heroIsTrailerInstant(item);
-      hero.classList.toggle('agnative-hero--instant-trailer', instant);
-    }
-
-    function resolveImdbId(tmdbId, type, callback, sourceItem) {
-      if (!tmdbId) return callback('');
-      if (sourceItem && typeof sourceItem.imdb_id === 'string' && sourceItem.imdb_id.indexOf('tt') === 0) {
-        return callback(sourceItem.imdb_id);
-      }
-      var cacheKey = 'imdb_id_v2/' + type + '/' + tmdbId;
-      if (heroImdbIdCache[cacheKey] !== undefined) return callback(heroImdbIdCache[cacheKey]);
-      if (heroImdbIdPending[cacheKey]) { heroImdbIdPending[cacheKey].push(callback); return; }
-      heroImdbIdPending[cacheKey] = [callback];
-
-      function finish(value, persist) {
-        heroImdbIdCache[cacheKey] = value || '';
-        if (persist) { try { metaSet(cacheKey, value || ''); } catch (e) {} }
-        var cbs = heroImdbIdPending[cacheKey] || [];
-        delete heroImdbIdPending[cacheKey];
-        for (var i = 0; i < cbs.length; i++) {
-          try { cbs[i](value || ''); } catch (e) {}
-        }
-      }
-
-      metaGet(cacheKey, function (persisted) {
-        if (persisted !== undefined && persisted !== null) {
-          heroImdbIdCache[cacheKey] = persisted || '';
-          var cbs = heroImdbIdPending[cacheKey] || [];
-          delete heroImdbIdPending[cacheKey];
-          for (var i = 0; i < cbs.length; i++) {
-            try { cbs[i](persisted || ''); } catch (e) {}
-          }
-          return;
-        }
-        var url = 'https://api.themoviedb.org/3/' + type + '/' + tmdbId + '/external_ids?api_key=' + TMDB_KEY;
-        fetchJsonWithTimeout(url, 8000).then(function (data) {
-          finish((data && data.imdb_id) || '', !!(data && data.imdb_id));
-        }, function () {
-          finish('', false);
-        });
-      });
-    }
-
-    function stopHeroTrailer() {
-      var hero = document.querySelector('.agnative-hero');
-      var wasActive = heroTrailerActive;
-      heroTrailerActive = false;
-      heroTrailerAttempt++;
-
-      cleanupHeroVideoOnly();
-
-      if (hero) {
-        hero.classList.remove('agnative-hero--trailer');
-        var wrap = hero.querySelector('.agnative-hero__trailer');
-        if (wrap) { wrap.innerHTML = ''; wrap.remove(); }
-      }
-      if (wasActive && hero && heroItems.length > 1) startHeroRotation();
-    }
-
-    function heroClearIdle() {
-      if (heroIdleTimer) { clearTimeout(heroIdleTimer); heroIdleTimer = null; }
-      stopHeroTrailer();
-    }
-
-    function updateHeroTrailerDelayVisibility() {
-      try {
-        var rows = document.querySelectorAll('[data-agnative-hero-trailer-delay]');
-        var show = getHeroTrailerMode() === 'mixed';
-        for (var i = 0; i < rows.length; i++) {
-          rows[i].style.display = show ? '' : 'none';
-        }
-      } catch (e) { }
-    }
-
-    function heroResetIdle(force) {
-      if (heroIdleTimer) { clearTimeout(heroIdleTimer); heroIdleTimer = null; }
-      var mode = getHeroTrailerMode();
-      if (mode === 'posters') return;
-      if (graphicsRuntimeLevel('trailers') === 'ultra') return;
-      if (!force && !heroPlayFocused()) return;
-      if (isUiLayerOpen()) return;
-      if (heroVideoCooldown) return;
-      var delay = mode === 'trailers' ? 0 : getHeroTrailerDelayMs();
-      heroRevealAfterTs = delay > 0 ? Date.now() + delay : 0;
-      heroStartTrailer(force);
-    }
-
-    // Validity check after any async step: trailer still wanted, same item, hero present.
-    function heroValid(reqId, force) {
-      if (!heroTrailerActive) return false;
-      if (!force && !heroPlayFocused()) return false;
-      if (!heroCurrentItem || heroCurrentItem.id !== reqId) return false;
-      return !!document.querySelector('.agnative-hero');
-    }
-
-    function heroEnsureTrailerWrap() {
-      var hero = document.querySelector('.agnative-hero');
-      if (!hero) return null;
-      var wrap = hero.querySelector('.agnative-hero__trailer');
-      if (!wrap) {
-        wrap = document.createElement('div');
-        wrap.className = 'agnative-hero__trailer';
-        var bgEl = hero.querySelector('.agnative-hero__bg');
-        if (bgEl && bgEl.nextSibling) hero.insertBefore(wrap, bgEl.nextSibling);
-        else hero.appendChild(wrap);
-      }
-      wrap.innerHTML = '';
-      return wrap;
-    }
-
-    function heroRevealTrailer() {
-      var h = document.querySelector('.agnative-hero');
-      if (h && heroTrailerActive) h.classList.add('agnative-hero--trailer');
-    }
-
-    function heroStartTrailer(force) {
-      if (graphicsRuntimeLevel('trailers') === 'ultra' || !heroTrailerEnabled()) return;
-      if (heroTrailerActive) return;
-      if (!force && !heroPlayFocused()) return;
-      if (heroVideoCooldown) return;
-      var item = heroCurrentItem;
-      if (!item || !item.id) return;
-      if (!document.querySelector('.agnative-hero')) return;
-
-      var reqId = item.id;
-      var type = detectHeroItemType(item);
-
-      heroTrailerActive = true;
-      stopHeroRotation();
-
-      fetchHeroTrailer(item.id, type, function (keys) {
-        if (!heroCurrentItem || heroCurrentItem.id !== reqId) return;
-        if (!heroTrailerActive) return;
-        if (!force && !heroPlayFocused()) { stopHeroTrailer(); return; }
-        if (!document.querySelector('.agnative-hero')) return;
-        if (!keys || !keys.length) { heroClearInstant(); stopHeroTrailer(); return; }
-        attemptHeroTrailerKey(reqId, keys, 0, force);
-      }, item);
-    }
-
-    function heroTrailerDurationElapsed(reqId, myAttempt) {
-      if (myAttempt !== heroTrailerAttempt) return;
-      if (!heroValid(reqId, true)) { stopHeroTrailer(); return; }
-      if (heroItems.length > 1) {
-        var nextIdx = (heroCurrentIndex + 1) % heroItems.length;
-        transitionHeroToIndex(nextIdx, true);
-        return;
-      }
-      try {
-        if (heroVideoEl) {
-          heroVideoEl.currentTime = HERO_TRAILER_START_SEC;
-          var p = heroVideoEl.play();
-          if (p && typeof p.catch === 'function') p.catch(function () { });
-        }
-      } catch (e) { }
-      heroVideoDurationTimer = setTimeout(function () {
-        heroTrailerDurationElapsed(reqId, myAttempt);
-      }, getHeroIntervalMs());
-    }
-
-    function attemptHeroTrailerKey(reqId, queue, index, force) {
-      if (!heroCurrentItem || heroCurrentItem.id !== reqId) return;
-      if (!heroTrailerActive) return;
-      if (!force && !heroPlayFocused()) { stopHeroTrailer(); return; }
-      if (!document.querySelector('.agnative-hero')) return;
-      if (heroVideoCooldown) { heroClearInstant(); stopHeroTrailer(); return; }
-
-      while (index < queue.length && heroUnplayable[queue[index]]) index++;
-      if (index >= queue.length) { heroClearInstant(); stopHeroTrailer(); return; }
-
-      cleanupHeroVideoOnly();
-
-      var key = queue[index];
-      var myAttempt = ++heroTrailerAttempt;
-      var quality = getHeroTrailerQuality();
-      var urls = heroVideoUrlsForKey(key, quality);
-
-      var wrap = heroEnsureTrailerWrap();
-      if (!wrap) { stopHeroTrailer(); return; }
-
-      function isStale() { return myAttempt !== heroTrailerAttempt; }
-
-      var revealed = false;
-      var urlIdx = 0;
-
-      function abandonKey() {
-        if (isStale()) return;
-        heroUnplayable[key] = true;
-        var item = heroCurrentItem;
-        if (item && item.id) {
-          var type = detectHeroItemType(item);
-          resolveImdbId(item.id, type, function (imdbId) {
-            var resolved = imdbId ? heroReadResolvedTrailer(imdbId) : null;
-            if (resolved && resolved.key === key) heroForgetResolvedTrailer(imdbId);
-          });
-        }
-        cleanupHeroVideoOnly();
-        attemptHeroTrailerKey(reqId, queue, index + 1, force);
-      }
-
-      var fromCacheFlag = false;
-      function tryNextUrl() {
-        if (isStale()) return;
-        while (urlIdx < urls.length && heroUnplayable[urls[urlIdx]]) urlIdx++;
-        if (urlIdx >= urls.length) { abandonKey(); return; }
-        var url = urls[urlIdx++];
-        heroVideoCurrentSrc = url;
-        videoLoad(url, function (resolvedSrc, fromCache) {
-          if (isStale()) {
-            if (resolvedSrc !== url) videoRevoke(resolvedSrc);
-            return;
-          }
-          if (heroVideoObjUrl && heroVideoObjUrl !== resolvedSrc) {
-            videoRevoke(heroVideoObjUrl);
-          }
-          heroVideoObjUrl = resolvedSrc !== url ? resolvedSrc : '';
-          fromCacheFlag = !!fromCache;
-          if (fromCache) heroBlobCached[url] = true;
-          if (!heroVideoEl) { abandonKey(); return; }
-          heroVideoEl.muted = true;
-          heroVideoEl.volume = 0;
-          heroVideoEl.setAttribute('muted', '');
-          heroVideoEl.src = resolvedSrc;
-          try { heroVideoEl.load(); } catch (e) { }
-          var attemptPlay = function () {
-            if (isStale() || !heroVideoEl) return;
-            try {
-              heroVideoEl.muted = true;
-              var pp = heroVideoEl.play();
-              if (pp && typeof pp.catch === 'function') pp.catch(function () { });
-            } catch (e) { }
-          };
-          attemptPlay();
-          setTimeout(attemptPlay, 80);
-        });
-      }
-
-      var video = document.createElement('video');
-      video.className = 'agnative-hero__video';
-      video.setAttribute('muted', '');
-      video.setAttribute('autoplay', '');
-      video.setAttribute('playsinline', '');
-      video.setAttribute('webkit-playsinline', '');
-      video.setAttribute('disablepictureinpicture', '');
-      video.setAttribute('disableremoteplayback', '');
-      video.setAttribute('tabindex', '-1');
-      video.setAttribute('aria-hidden', 'true');
-      video.muted = true;
-      video.defaultMuted = true;
-      video.playsInline = true;
-      video.autoplay = true;
-      video.controls = false;
-      video.preload = 'auto';
-      video.volume = 0;
-      wrap.appendChild(video);
-      heroVideoEl = video;
-
-      function revealAndStartDuration() {
-        if (isStale()) return;
-        if (!heroTrailerActive || !heroValid(reqId, force)) return;
-        var nowMs = Date.now();
-        if (heroRevealAfterTs && nowMs < heroRevealAfterTs) {
-          if (heroVideoRevealTimer) clearTimeout(heroVideoRevealTimer);
-          heroVideoRevealTimer = setTimeout(revealAndStartDuration, Math.max(50, heroRevealAfterTs - nowMs));
-          return;
-        }
-        if (heroVideoRevealTimer) { clearTimeout(heroVideoRevealTimer); heroVideoRevealTimer = null; }
-        if (heroVideoReadyTimer)  { clearTimeout(heroVideoReadyTimer);  heroVideoReadyTimer = null; }
-        heroRevealTrailer();
-        heroNoteNetSuccess();
-        var item = heroCurrentItem;
-        if (item && item.id) {
-          var type = detectHeroItemType(item);
-          resolveImdbId(item.id, type, function (imdbId) {
-            if (imdbId) heroWriteResolvedTrailer(imdbId, { key: key });
-          });
-        }
-        if (heroVideoDurationTimer) clearTimeout(heroVideoDurationTimer);
-        heroVideoDurationTimer = setTimeout(function () {
-          heroTrailerDurationElapsed(reqId, myAttempt);
-        }, getHeroIntervalMs());
-      }
-
-      var startSec = HERO_TRAILER_START_SEC;
-      var seekFallbackTimer = null;
-      video.addEventListener('loadedmetadata', function () {
-        if (isStale()) return;
-        var dur = isFinite(video.duration) ? video.duration : 0;
-        if (dur > 0 && dur < HERO_TRAILER_START_SEC + 4) startSec = 0;
-        try { video.currentTime = startSec; } catch (e) { }
-        if (startSec > 0) {
-          if (seekFallbackTimer) clearTimeout(seekFallbackTimer);
-          seekFallbackTimer = setTimeout(function () {
-            if (isStale() || revealed) return;
-            startSec = 0;
-            revealed = true;
-            revealAndStartDuration();
-          }, 3500);
-        }
-      });
-
-      video.addEventListener('seeked', function () {
-        if (isStale() || revealed) return;
-        if (video.currentTime + 0.5 >= startSec) {
-          revealed = true;
-          revealAndStartDuration();
-        }
-      });
-
-      video.addEventListener('playing', function () {
-        if (isStale() || revealed) return;
-        if (fromCacheFlag && video.currentTime + 0.5 >= startSec) {
-          revealed = true;
-          revealAndStartDuration();
-          return;
-        }
-        if (video.currentTime + 0.5 < startSec) return;
-        revealed = true;
-        revealAndStartDuration();
-      });
-
-      video.addEventListener('timeupdate', function () {
-        if (isStale() || revealed) return;
-        if (video.currentTime + 0.3 >= startSec && video.currentTime > 0.1) {
-          revealed = true;
-          revealAndStartDuration();
-        }
-      });
-
-      video.addEventListener('ended', function () {
-        if (isStale() || !revealed) return;
-        heroTrailerDurationElapsed(reqId, myAttempt);
-      });
-
-      video.addEventListener('error', function () {
-        if (isStale()) return;
-        heroUnplayable[heroVideoCurrentSrc] = true;
-        if (urlIdx < urls.length) {
-          tryNextUrl();
-        } else {
-          heroNoteNetFailure();
-          if (heroVideoCooldown) { abandonKey(); return; }
-          abandonKey();
-        }
-      });
-
-      heroVideoReadyTimer = setTimeout(function () {
-        if (isStale() || revealed) return;
-        abandonKey();
-      }, 10000);
-
-      tryNextUrl();
-    }
-
-    function buildHeroIndicators(container) {
-      if (!container) return;
-      container.innerHTML = '';
-      if (!heroIndicatorsEnabled()) {
-        container.style.display = 'none';
-        return;
-      }
-      container.style.display = '';
-      for (var i = 0; i < heroItems.length; i++) {
-        (function (idx) {
-          var dot = document.createElement('div');
-          dot.className = 'agnative-hero__indicator';
-          dot.setAttribute('data-hero-index', String(idx));
-          container.appendChild(dot);
-          dot.addEventListener('mouseenter', function () {
-            focusHeroPlayButton();
-            transitionHeroToIndex(idx);
-            startHeroRotation();
-          });
-          dot.addEventListener('click', function () {
-            focusHeroPlayButton();
-            transitionHeroToIndex(idx);
-            startHeroRotation();
-          });
-        })(i);
-      }
-      updateHeroIndicators();
-    }
-
-    function updateHeroIndicators() {
-      var dots = document.querySelectorAll('.agnative-hero__indicator');
-      for (var i = 0; i < dots.length; i++) {
-        if (i === heroCurrentIndex) dots[i].classList.add('agnative-hero__indicator--active');
-        else dots[i].classList.remove('agnative-hero__indicator--active');
-      }
-    }
-
-    function openHeroItemAt(idx) {
-      try {
-        var item = heroItems[idx];
-        if (!item || !window.Lampa || !Lampa.Activity) return;
-        var type = detectHeroItemType(item);
-        var src = (Lampa.Storage && Lampa.Storage.field) ? Lampa.Storage.field('source') : 'tmdb';
-        Lampa.Activity.push({ url: '', title: item.title || item.name || '', component: 'full', id: item.id, method: type, source: src, card: item });
-      } catch (e) { }
-    }
-
-    function buildHeroBanner() {
-      try {
-        if (graphicsRuntimeLevel('hero') === 'ultra') return;
-        if (!heroBannerEnabled()) return;
-        if (!isOnMainPage()) return;
-        if (document.querySelector('.agnative-hero')) return;
-
-        var scrollContent = document.querySelector('.activity--active .scroll__content') || document.querySelector('.scroll__content');
-        if (!scrollContent) return;
-        var firstLine = scrollContent.querySelector('.items-line');
-        if (!firstLine) return;
-
-        var lineCount = scrollContent.querySelectorAll('.items-line').length;
-        if (lineCount < 2) return;
-        if (document.querySelector('.full-start, .info-start, .player__maket')) return;
-
-        var cards = scrollContent.querySelectorAll('.items-line .card');
-        heroItems = [];
-        for (var i = 0; i < cards.length && heroItems.length < 5; i++) {
-          var data = extractCardData(cards[i]);
-          if (!data || !data.id) continue;
-          if (data.backdrop_path) {
-            heroItems.push(data);
-          } else {
-            var imgEl = cards[i].querySelector('.card__img');
-            var src = imgEl && (imgEl.tagName === 'IMG' ? imgEl.src : '') || imgEl && imgEl.getAttribute('data-nfx-original-src') || '';
-            if (src && src.indexOf('tmdb') !== -1) { data._heroFallbackImg = src; heroItems.push(data); }
-          }
-        }
-        if (!heroItems.length) return;
-
-        var hero = document.createElement('div');
-        hero.className = 'agnative-hero agnative-hero--visible';
-
-        var bg = document.createElement('img');
-        bg.className = 'agnative-hero__bg';
-        bg.alt = '';
-        var clearHeroSwitching = function () {
-          var h = bg.parentNode;
-          if (h && h.classList && h.classList.contains('agnative-hero--switching')) {
-            requestAnimationFrame(function () {
-              h.classList.remove('agnative-hero--switching');
-            });
-          }
-        };
-        bg.addEventListener('load', function () {
-          measureHeroPan(bg);
-          applyHeroBgAnim();
-          clearHeroSwitching();
-        });
-        bg.addEventListener('error', clearHeroSwitching);
-
-        var content = document.createElement('div');
-        content.className = 'agnative-hero__content';
-
-        var badgeEl = document.createElement('div');
-        badgeEl.className = 'agnative-hero__badge';
-
-        var logoEl = document.createElement('img');
-        logoEl.className = 'agnative-hero__logo';
-        logoEl.alt = '';
-
-        var titleEl = document.createElement('div');
-        titleEl.className = 'agnative-hero__title';
-
-        var yearEl = document.createElement('div');
-        yearEl.className = 'agnative-hero__year';
-
-        var metaEl = document.createElement('div');
-        metaEl.className = 'agnative-hero__meta';
-
-        var overviewEl = document.createElement('div');
-        overviewEl.className = 'agnative-hero__overview';
-
-        var playBtn = document.createElement('div');
-        playBtn.className = 'agnative-hero__play selector';
-        playBtn.setAttribute('tabindex', '0');
-        playBtn.setAttribute('data-selector', 'true');
-        playBtn.textContent = t('hero_btn_watch');
-
-        content.appendChild(badgeEl);
-        content.appendChild(logoEl);
-        content.appendChild(titleEl);
-        content.appendChild(yearEl);
-        content.appendChild(metaEl);
-        content.appendChild(overviewEl);
-
-        var indicatorsEl = document.createElement('div');
-        indicatorsEl.className = 'agnative-hero__indicators';
-
-        hero.appendChild(bg);
-        hero.appendChild(content);
-        hero.appendChild(playBtn);
-        hero.appendChild(indicatorsEl);
-        syncHeroAttrs(hero);
-
-        var insertParent = firstLine.parentNode;
-        try { insertParent.insertBefore(hero, firstLine); }
-        catch (e) { scrollContent.insertBefore(hero, scrollContent.firstChild); }
-
-        bindAction(playBtn, openHeroCurrentItem);
-        buildHeroIndicators(indicatorsEl);
-
-        // Track hero focus state:
-        // - hero gets --unfocused class when focus leaves (used for margin animation)
-        // - hero gets --hidden class only when focus moves DOWN to cards
-        //   (when moving UP to topnav, hero stays visible)
-        try {
-          var $$ = window.$ || window.jQuery;
-          if ($$) {
-            $$(playBtn).on('hover:focus.agnativeHeroState hover:hover.agnativeHeroState', function () {
-              hero.classList.remove('agnative-hero--unfocused');
-              hero.classList.remove('agnative-hero--hidden');
-              if (document.body) document.body.classList.remove('agnative-hero-collapsed');
-              heroExitDirection = null;
-              heroResetIdle(true);
-            });
-            $$(playBtn).on('hover:blur.agnativeHeroState hover:out.agnativeHeroState', function () {
-              hero.classList.add('agnative-hero--unfocused');
-              heroClearIdle();
-              if (heroExitDirection === 'down' && getHeroTrailerMode() !== 'trailers') {
-                hero.classList.add('agnative-hero--hidden');
-                if (document.body) document.body.classList.add('agnative-hero-collapsed');
-              }
-            });
-          }
-        } catch (e) { }
-
-        if (document.body) document.body.classList.add('agnative-has-hero');
-
-        heroCurrentIndex = 0;
-        renderHeroSlide(heroItems[0]);
-        startHeroRotation();
-        ensureHeroController();
-        if (!isUiLayerOpen()) setTimeout(focusHeroPlayButton, 100);
-        if (heroTrailerEnabled() && !heroVideoCooldown) {
-          scheduleHeroPrefetch(heroItems.slice());
-        }
-      } catch (e) { }
-    }
-
-    function scheduleHeroPrefetch(items) {
-      if (!items || !items.length) return;
-      for (var i = 0; i < items.length; i++) heroPrefetchQueue.push(items[i]);
-      if (heroPrefetchActive) return;
-      heroPrefetchActive = true;
-      setTimeout(runHeroPrefetchStep, 600);
-    }
-
-    function bumpHeroPrefetchPriority(item) {
-      if (!item) return;
-      for (var i = 0; i < heroPrefetchQueue.length; i++) {
-        if (heroPrefetchQueue[i] === item) heroPrefetchQueue.splice(i--, 1);
-      }
-      heroPrefetchQueue.unshift(item);
-      if (!heroPrefetchActive && heroTrailerEnabled() && !heroVideoCooldown) {
-        heroPrefetchActive = true;
-        setTimeout(runHeroPrefetchStep, 0);
-      }
-    }
-
-    function runHeroPrefetchStep() {
-      if (heroVideoCooldown) { heroPrefetchQueue = []; heroPrefetchActive = false; return; }
-      if (!heroTrailerEnabled()) { heroPrefetchQueue = []; heroPrefetchActive = false; return; }
-      var item = heroPrefetchQueue.shift();
-      if (!item) { heroPrefetchActive = false; return; }
-      if (!item.id) { setTimeout(runHeroPrefetchStep, 50); return; }
-
-      var stepDone = false;
-      var stepWatchdog = setTimeout(function () {
-        if (stepDone) return;
-        stepDone = true;
-        setTimeout(runHeroPrefetchStep, 100);
-      }, 20000);
-      function finishStep(delay) {
-        if (stepDone) return;
-        stepDone = true;
-        clearTimeout(stepWatchdog);
-        setTimeout(runHeroPrefetchStep, delay || 250);
-      }
-
-      var type = detectHeroItemType(item);
-      resolveImdbId(item.id, type, function (imdbId) {
-        if (!imdbId) { finishStep(250); return; }
-        var resolved = heroReadResolvedTrailer(imdbId);
-        if (resolved && resolved.key) {
-          var url = heroVideoUrlsForKey(resolved.key, getHeroTrailerQuality())[0];
-          videoPreload(url, function (ok) {
-            if (ok) heroBlobCached[url] = true;
-            finishStep(250);
-          });
-          return;
-        }
-        fetchImdbVideos(imdbId, function (keys) {
-          if (!keys || !keys.length) { finishStep(250); return; }
-          var firstKey = keys[0];
-          var prefetchUrl = heroVideoUrlsForKey(firstKey, getHeroTrailerQuality())[0];
-          heroWriteResolvedTrailer(imdbId, { key: firstKey });
-          videoPreload(prefetchUrl, function (ok) {
-            if (ok) heroBlobCached[prefetchUrl] = true;
-            finishStep(400);
-          });
-        });
-      }, item);
-    }
-
-    function isUiLayerOpen() {
-      try {
-        if (!document.body) return false;
-        if (document.body.classList.contains('settings--open')) return true;
-        if (document.body.classList.contains('selectbox--open')) return true;
-        if (document.body.classList.contains('search--open')) return true;
-        if (document.querySelector('.modal, .player, .youtube-player, .search-box')) return true;
-        return false;
-      } catch (e) { return false; }
-    }
 
     function registerSettings() {
       try {
@@ -3726,7 +2225,7 @@
         if (Lampa.Template && Lampa.Template.add) {
           Lampa.Template.add('settings_' + SETTINGS_COMPONENT, '<div></div>');
           Lampa.Template.add('settings_' + TOPNAV_SETTINGS_COMPONENT, '<div></div>');
-          Lampa.Template.add('settings_' + HERO_SETTINGS_COMPONENT, '<div></div>');
+
           Lampa.Template.add('settings_' + SETTINGS_HIDE_COMPONENT, '<div></div>');
           Lampa.Template.add('settings_' + EXPERIMENTAL_COMPONENT, '<div></div>');
           Lampa.Template.add('settings_' + ADVANCED_COMPONENT, '<div></div>');
@@ -3826,19 +2325,20 @@
         Lampa.SettingsApi.addParam({
           component: SETTINGS_COMPONENT,
           param: { name: 'agnative_open_performance', type: 'button' },
-          field: { name: 'Производительность', description: 'Все параметры профилей, ручные эффекты и штатная графика Lampa.' },
+          field: { name: 'Производительность', description: 'Два готовых профиля и ручные настройки для тестов.' },
           onChange: function(){openSettingsSection(EXPERIMENTAL_COMPONENT,'agnative_open_performance');}
         });
         Lampa.SettingsApi.addParam({
           component: SETTINGS_COMPONENT,
           param: { name: 'agnative_open_advanced', type: 'button' },
-          field: { name: 'Оформление', description: 'Карточки, логотипы, верхняя панель, часы и Hero.' },
+          field: { name: 'Оформление', description: 'Карточки, логотипы, верхняя панель и часы.' },
           onChange: function(){openSettingsSection(ADVANCED_COMPONENT,'agnative_open_advanced');}
         });
         // ═══════════════════════════════════════════════════════════
         // 2. Верхняя панель
         // ═══════════════════════════════════════════════════════════
 
+        Lampa.SettingsApi.addParam({component:ADVANCED_COMPONENT,param:{type:'title'},field:{name:'Верхняя панель'}});
         Lampa.SettingsApi.addParam({
           component: ADVANCED_COMPONENT,
           param: {
@@ -3876,25 +2376,14 @@
         });
 
         // ═══════════════════════════════════════════════════════════
-        // 3. Hero-баннер (BETA)
-        // ═══════════════════════════════════════════════════════════
 
-        Lampa.SettingsApi.addParam({
-          component: ADVANCED_COMPONENT,
-          param: { name: 'agnative_open_hero_settings', type: 'button' },
-          field: {
-            name: t('set_hero_name'),
-            description: t('set_hero_desc')
-          },
-          onChange: function () {
-            openHeroSettingsSection();
-          }
-        });
+        // ═══════════════════════════════════════════════════════════
 
         // ═══════════════════════════════════════════════════════════
         // 4. Карточки
         // ═══════════════════════════════════════════════════════════
 
+        Lampa.SettingsApi.addParam({component:ADVANCED_COMPONENT,param:{type:'title'},field:{name:'Карточки каталога'}});
         Lampa.SettingsApi.addParam({
           component: ADVANCED_COMPONENT,
           param: {
@@ -3988,6 +2477,7 @@
           }
         });
 
+        Lampa.SettingsApi.addParam({component:ADVANCED_COMPONENT,param:{type:'title'},field:{name:'Плашки и рейтинг'}});
         Lampa.SettingsApi.addParam({
           component: ADVANCED_COMPONENT,
           param: {
@@ -4053,6 +2543,7 @@
         // 5. Логотипы и постеры
         // ═══════════════════════════════════════════════════════════
 
+        Lampa.SettingsApi.addParam({component:ADVANCED_COMPONENT,param:{type:'title'},field:{name:'Логотипы'}});
         Lampa.SettingsApi.addParam({
           component: ADVANCED_COMPONENT,
           param: {
@@ -4130,6 +2621,7 @@
           }
         });
 
+        Lampa.SettingsApi.addParam({component:ADVANCED_COMPONENT,param:{type:'title'},field:{name:'Качество изображений'}});
         Lampa.SettingsApi.addParam({
           component: ADVANCED_COMPONENT,
           param: {
@@ -4160,6 +2652,7 @@
         // 7. Часы и панель
         // ═══════════════════════════════════════════════════════════
 
+        Lampa.SettingsApi.addParam({component:ADVANCED_COMPONENT,param:{type:'title'},field:{name:'Часы'}});
         Lampa.SettingsApi.addParam({
           component: ADVANCED_COMPONENT,
           param: {
@@ -4174,24 +2667,6 @@
           },
           onChange: function () {
             restartClock();
-          }
-        });
-
-        Lampa.SettingsApi.addParam({
-          component: ADVANCED_COMPONENT,
-          param: {
-            name: CONTROL_PANEL_KEY,
-            type: 'select',
-            values: { on: t('val_on'), off: t('val_off') },
-            default: 'off'
-          },
-          field: {
-            name: t('set_control_panel_name'),
-            description: t('set_control_panel_desc')
-          },
-          onChange: function (value) {
-            if (value === 'off') closeControlPanel(true);
-            setTimeout(function () { schedulePatch(); }, 80);
           }
         });
 
@@ -4234,257 +2709,6 @@
           }
         });
 
-        Lampa.SettingsApi.addParam({
-          component: HERO_SETTINGS_COMPONENT,
-          param: { type: 'title' },
-          field: { name: t('set_hero_title') }
-        });
-
-        Lampa.SettingsApi.addParam({
-          component: HERO_SETTINGS_COMPONENT,
-          param: {
-            name: HERO_KEY,
-            type: 'trigger',
-            default: 'false'
-          },
-          field: {
-            name: t('set_hero_enable_name'),
-            description: t('set_hero_enable_desc')
-          },
-          onChange: function () {
-            if (heroBannerEnabled()) buildHeroBanner();
-            else removeHeroBanner();
-          }
-        });
-
-        Lampa.SettingsApi.addParam({
-          component: HERO_SETTINGS_COMPONENT,
-          param: {
-            name: HERO_ALIGN_KEY,
-            type: 'select',
-            values: {
-              top: t('val_hero_align_top'),
-              center: t('val_hero_align_center'),
-              bottom: t('val_hero_align_bottom')
-            },
-            default: 'top'
-          },
-          field: {
-            name: t('set_hero_align_name'),
-            description: t('set_hero_align_desc')
-          },
-          onChange: function () {
-            syncHeroAttrs();
-          }
-        });
-
-        Lampa.SettingsApi.addParam({
-          component: HERO_SETTINGS_COMPONENT,
-          param: {
-            name: HERO_INDICATORS_KEY,
-            type: 'trigger',
-            default: 'false'
-          },
-          field: {
-            name: t('set_hero_indicators_name'),
-            description: t('set_hero_indicators_desc')
-          },
-          onChange: function () {
-            var hero = document.querySelector('.agnative-hero');
-            if (!hero) return;
-            var indicators = hero.querySelector('.agnative-hero__indicators');
-            if (indicators) buildHeroIndicators(indicators);
-          }
-        });
-
-        Lampa.SettingsApi.addParam({
-          component: HERO_SETTINGS_COMPONENT,
-          param: {
-            name: HERO_ANIMATION_KEY,
-            type: 'trigger',
-            default: 'true'
-          },
-          field: {
-            name: t('set_hero_animation_name'),
-            description: t('set_hero_animation_desc')
-          },
-          onChange: function () {
-            syncHeroAttrs();
-          }
-        });
-
-        var heroIntervalSec = t('val_sec_short');
-        Lampa.SettingsApi.addParam({
-          component: HERO_SETTINGS_COMPONENT,
-          param: {
-            name: HERO_INTERVAL_KEY,
-            type: 'select',
-            values: {
-              '5': '5 ' + heroIntervalSec,
-              '10': '10 ' + heroIntervalSec,
-              '15': '15 ' + heroIntervalSec,
-              '20': '20 ' + heroIntervalSec,
-              '25': '25 ' + heroIntervalSec,
-              '30': '30 ' + heroIntervalSec,
-              '35': '35 ' + heroIntervalSec,
-              '40': '40 ' + heroIntervalSec,
-              '50': '50 ' + heroIntervalSec,
-              '60': '60 ' + heroIntervalSec
-            },
-            default: '40'
-          },
-          field: {
-            name: t('set_hero_interval_name'),
-            description: t('set_hero_interval_desc')
-          },
-          onChange: function () {
-            if (document.querySelector('.agnative-hero')) {
-              startHeroRotation();
-              applyHeroBgAnim();
-            }
-          }
-        });
-
-        Lampa.SettingsApi.addParam({
-          component: HERO_SETTINGS_COMPONENT,
-          param: {
-            name: HERO_BG_ANIM_KEY,
-            type: 'select',
-            values: {
-              'off':      t('val_off'),
-              'pan-down': t('val_anim_pan_down'),
-              'pan-up':   t('val_anim_pan_up'),
-              'zoom-in':  t('val_anim_zoom_in'),
-              'zoom-out': t('val_anim_zoom_out'),
-              'drift':    t('val_anim_drift'),
-              'breathe':  t('val_anim_breathe')
-            },
-            default: 'off'
-          },
-          field: {
-            name: t('set_hero_bg_anim_name'),
-            description: t('set_hero_bg_anim_desc')
-          },
-          onChange: function () {
-            applyHeroBgAnim();
-          }
-        });
-
-        Lampa.SettingsApi.addParam({
-          component: HERO_SETTINGS_COMPONENT,
-          param: {
-            name: HERO_QUALITY_KEY,
-            type: 'select',
-            values: {
-              w780: t('val_size_md'),
-              w1280: t('val_size_lg'),
-              original: t('val_size_xl')
-            },
-            default: 'w1280'
-          },
-          field: {
-            name: t('set_hero_quality_name'),
-            description: t('set_hero_quality_desc')
-          },
-          onChange: function () {
-            if (heroCurrentItem) {
-              var bg = document.querySelector('.agnative-hero__bg');
-              if (bg) bg.src = '';
-              renderHeroSlide(heroCurrentItem);
-            }
-          }
-        });
-
-        try {
-          if (window.Lampa && Lampa.Storage) {
-            var currentMode = Lampa.Storage.get(HERO_TRAILER_MODE_KEY, '');
-            if (currentMode === 'video') {
-              Lampa.Storage.set(HERO_TRAILER_MODE_KEY, 'mixed');
-            } else if (currentMode !== 'posters' && currentMode !== 'mixed' && currentMode !== 'trailers') {
-              var legacy = Lampa.Storage.get(HERO_TRAILER_KEY, 'true');
-              var migrated = (legacy === false || legacy === 'false' || legacy === 'off') ? 'posters' : 'mixed';
-              Lampa.Storage.set(HERO_TRAILER_MODE_KEY, migrated);
-            }
-          }
-        } catch (e) { }
-
-        Lampa.SettingsApi.addParam({
-          component: HERO_SETTINGS_COMPONENT,
-          param: {
-            name: HERO_TRAILER_MODE_KEY,
-            type: 'select',
-            values: {
-              posters:  t('val_trailer_mode_posters'),
-              mixed:    t('val_trailer_mode_mixed'),
-              trailers: t('val_trailer_mode_trailers')
-            },
-            default: 'mixed'
-          },
-          field: {
-            name: t('set_hero_trailer_mode_name'),
-            description: t('set_hero_trailer_mode_desc')
-          },
-          onChange: function () {
-            updateHeroTrailerDelayVisibility();
-            showReloadConfirm(function () {
-              try { Lampa.Controller.toggle('settings_component'); } catch (e) { }
-            });
-          }
-        });
-
-        Lampa.SettingsApi.addParam({
-          component: HERO_SETTINGS_COMPONENT,
-          param: {
-            name: HERO_TRAILER_QUALITY_KEY,
-            type: 'select',
-            values: {
-              '480p':  '480p',
-              '720p':  '720p',
-              '1080p': '1080p'
-            },
-            default: '720p'
-          },
-          field: {
-            name: t('set_hero_trailer_quality_name'),
-            description: t('set_hero_trailer_quality_desc')
-          },
-          onChange: function () {
-            showReloadConfirm(function () {
-              try { Lampa.Controller.toggle('settings_component'); } catch (e) { }
-            });
-          }
-        });
-
-        var heroTrailerSec = t('val_sec_short');
-        Lampa.SettingsApi.addParam({
-          component: HERO_SETTINGS_COMPONENT,
-          param: {
-            name: HERO_TRAILER_DELAY_KEY,
-            type: 'select',
-            values: {
-              '4': '4 ' + heroTrailerSec,
-              '6': '6 ' + heroTrailerSec,
-              '8': '8 ' + heroTrailerSec,
-              '12': '12 ' + heroTrailerSec,
-              '15': '15 ' + heroTrailerSec,
-              '20': '20 ' + heroTrailerSec
-            },
-            default: '8'
-          },
-          field: {
-            name: t('set_hero_trailer_delay_name'),
-            description: t('set_hero_trailer_delay_desc')
-          },
-          onRender: function (item) {
-            try { item.attr('data-agnative-hero-trailer-delay', '1'); } catch (e) { }
-            if (getHeroTrailerMode() !== 'mixed') {
-              try { item.hide(); } catch (e) { }
-            }
-          },
-          onChange: function () {
-            heroResetIdle();
-          }
-        });
 
         Lampa.SettingsApi.addParam({
           component: TOPNAV_SETTINGS_COMPONENT,
@@ -4562,6 +2786,8 @@
         Lampa.SettingsApi.addParam({component: SETTINGS_COMPONENT,param:{name:'agnative_open_service',type:'button'},
           field:{name:'Дополнительно',description:'Язык, кэш, скрытие разделов и сброс настроек.'},
           onChange:function(){openSettingsSection(SERVICE_COMPONENT,'agnative_open_service');}});
+        Lampa.SettingsApi.addParam({component:SERVICE_COMPONENT,param:{name:'agnative_clear_image_cache',type:'button'},
+          field:{name:'Очистить кэш изображений',description:'Удалить кэш изображений темы и Lampa, затем перезапустить приложение. Настройки и история сохраняются.'},onChange:clearImagesAndReload});
         registerGraphicsSettings();
       } catch (e) { }
     }
@@ -4723,18 +2949,6 @@
             }, 500);
             setTimeout(triggerExtraRowRender, 900);
             schedulePatch();
-            try {
-              var comp = e.object && e.object.component;
-              if (comp === 'main') {
-                if (document.body) document.body.classList.add('agnative-has-hero');
-                if (!document.querySelector('.agnative-hero')) {
-                  setTimeout(buildHeroBanner, 900);
-                }
-              } else {
-                if (document.body) document.body.classList.remove('agnative-has-hero');
-                removeHeroBanner();
-              }
-            } catch (err) { }
           }
         });
       }
@@ -4962,9 +3176,6 @@
         '  background-color: transparent !important;',
         '  background-image: none !important;',
         '  box-shadow: none !important;',
-        '}',
-        'body.' + BODY_CLASS + '.agnative-has-hero .activity.layer--width.activity--active {',
-        '  padding: 0 !important;',
         '}',
         'body.' + BODY_CLASS + ' .activity.layer--width.activity--active::before,',
         'body.' + BODY_CLASS + ' .activity.layer--width.activity--active::after,',
@@ -5378,18 +3589,9 @@
         'body.' + BODY_CLASS + ' .agnative-topnav-shell__item.is-active, body.' + BODY_CLASS + ' .agnative-topnav-shell__item.hover, body.' + BODY_CLASS + ' .agnative-topnav-shell__item.focus { background:rgba(255,255,255,.14); box-shadow:inset 0 1px 0 rgba(255,255,255,.10); }',
         'body.' + BODY_CLASS + ' .agnative-topnav-rightdock { position:absolute; right:1.15em; top:.46em; z-index:20; height:2.6em; box-sizing:border-box; display:inline-flex; align-items:center; gap:.08em; padding:.21em .32em; border-radius:999px; background:rgba(22,24,30,.28); border:1px solid rgba(255,255,255,.10); box-shadow:inset 0 1px 0 rgba(255,255,255,.10), 0 8px 18px rgba(0,0,0,.12); backdrop-filter:blur(18px) saturate(140%); -webkit-backdrop-filter:blur(18px) saturate(140%); }',
         'body.' + BODY_CLASS + ' .agnative-topnav-rightdock .agnative-topnav-clock { position:static !important; right:auto !important; top:auto !important; z-index:auto !important; height:2.16em !important; min-width:4.2em !important; font-size:.92em !important; padding:0 .75em !important; background:transparent !important; border:0 !important; box-shadow:none !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important; transition:background .2s ease, transform .2s ease, box-shadow .2s ease; }',
-        'body.' + BODY_CLASS + ' .agnative-topnav-rightdock .agnative-topnav-clock.hover, body.' + BODY_CLASS + ' .agnative-topnav-rightdock .agnative-topnav-clock.focus { background:rgba(255,255,255,.14) !important; box-shadow:inset 0 1px 0 rgba(255,255,255,.10) !important; transform:translateY(-.02em); }',
+
         'body.' + BODY_CLASS + ' .agnative-topnav-clock { position:absolute; right:1.15em; top:.46em; z-index:20; display:inline-flex; align-items:center; justify-content:center; min-width:4.2em; height:2.6em; padding:0 .95em; border-radius:999px; background:rgba(22,24,30,.26); border:1px solid rgba(255,255,255,.10); box-shadow:inset 0 1px 0 rgba(255,255,255,.10), 0 8px 18px rgba(0,0,0,.12); backdrop-filter:blur(18px) saturate(140%); -webkit-backdrop-filter:blur(18px) saturate(140%); color:rgba(255,255,255,.95); font-size:.92em; font-weight:700; letter-spacing:.01em; }',
-        'body.' + BODY_CLASS + ' .agnative-topnav-clock.selector { cursor:pointer; }',
-        'body.' + BODY_CLASS + ' .agnative-control-panel { position:absolute; right:1.15em; top:var(--glass-header-reserve, 3.8em); z-index:26; width:18.8em; padding:.72em; border-radius:1.18em; background:rgba(40,48,62,.76); border:1px solid rgba(255,255,255,.13); box-shadow:0 18px 48px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.09); backdrop-filter:blur(22px) saturate(136%); -webkit-backdrop-filter:blur(22px) saturate(136%); opacity:0; transform:translateY(-.35em) scale(.98); pointer-events:none; transition:opacity .2s ease, transform .2s ease; }',
-        'body.' + BODY_CLASS + ' .agnative-control-panel.is-open { opacity:1; transform:translateY(0) scale(1); pointer-events:auto; }',
-        'body.' + BODY_CLASS + ' .agnative-control-panel__title { font-size:1.28em; font-weight:600; color:rgba(255,255,255,.94); padding:.18em .15em .52em; }',
-        'body.' + BODY_CLASS + ' .agnative-control-panel__grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.48em; }',
-        'body.' + BODY_CLASS + ' .agnative-control-panel__tile.selector { min-height:5.2em; border-radius:.95em; background:rgba(16,20,28,.82); border:1px solid rgba(255,255,255,.10); display:flex; flex-direction:column; align-items:flex-start; justify-content:center; gap:.34em; padding:.65em .72em; color:rgba(255,255,255,.95); transition:background .2s ease, box-shadow .2s ease, transform .2s ease; }',
-        'body.' + BODY_CLASS + ' .agnative-control-panel__tile.selector .agnative-control-panel__icon { width:1.3em; height:1.3em; display:inline-flex; align-items:center; justify-content:center; color:rgba(214,230,255,.97); }',
-        'body.' + BODY_CLASS + ' .agnative-control-panel__tile.selector .agnative-control-panel__icon svg { width:1.3em; height:1.3em; }',
-        'body.' + BODY_CLASS + ' .agnative-control-panel__tile.selector .agnative-control-panel__label { font-size:.95em; font-weight:700; line-height:1.15; text-align:left; }',
-        'body.' + BODY_CLASS + ' .agnative-control-panel__tile.selector.hover, body.' + BODY_CLASS + ' .agnative-control-panel__tile.selector.focus { background:rgba(255,255,255,.18); box-shadow:inset 0 1px 0 rgba(255,255,255,.18), 0 0 0 1px rgba(255,255,255,.12); transform:translateY(-.02em); }',
+
         'body.' + BODY_CLASS + ' .items-line--type-default { min-height:auto !important; padding-top:0 !important; padding-bottom:.12em !important; margin-bottom:.32em !important; transition:transform .35s cubic-bezier(.22,.61,.36,1) !important; }',
         'body.' + BODY_CLASS + ' .items-line.layer--visible.layer--render.items-line--type-default { padding-top:0 !important; }',
         'body.' + BODY_CLASS + ' .items-line--type-default .items-line__head { margin-bottom:.65em !important; min-height:auto !important; padding-top:0 !important; padding-bottom:.3em !important; padding-left:2.5em !important; padding-right:2.5em !important; font-size:1em !important; }',
@@ -5738,8 +3940,6 @@
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="low"] .agnative-topnav-shell__inner,',
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="low"] .agnative-topnav-rightdock,',
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="low"] .agnative-topnav-clock,',
-        'body.' + BODY_CLASS + '[' + PERF_ATTR + '="low"] .agnative-control-panel,',
-        'body.' + BODY_CLASS + '[' + PERF_ATTR + '="low"] .agnative-control-panel__tile,',
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="low"] .navigation-bar__body,',
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="low"] .settings__content.layer--height,',
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="low"] .selectbox__content.layer--height,',
@@ -5751,7 +3951,6 @@
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="low"] .agnative-topnav-shell__inner,',
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="low"] .agnative-topnav-rightdock,',
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="low"] .agnative-topnav-clock { background: rgba(22,24,30,.86) !important; }',
-        'body.' + BODY_CLASS + '[' + PERF_ATTR + '="low"] .agnative-control-panel { background: rgba(40,48,62,.95) !important; }',
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="low"] .navigation-bar__body { background: rgba(22,24,30,.86) !important; }',
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="low"] .settings__content.layer--height { background: rgba(28,30,34,.96) !important; }',
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="low"] .selectbox__content.layer--height { background: rgba(26,29,34,.97) !important; }',
@@ -5787,7 +3986,6 @@
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .agnative-topnav-shell__inner,',
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .agnative-topnav-rightdock,',
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .agnative-topnav-clock { background: rgba(22,24,30,.96) !important; box-shadow: none !important; }',
-        'body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .agnative-control-panel { background: rgba(28,30,34,.98) !important; box-shadow: 0 4px 10px rgba(0,0,0,.4) !important; }',
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .navigation-bar__body { background: rgba(22,24,30,.96) !important; box-shadow: none !important; }',
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .settings__content.layer--height { background: rgb(22,24,30) !important; box-shadow: 0 4px 12px rgba(0,0,0,.4) !important; }',
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .selectbox__content.layer--height { background: rgb(22,24,30) !important; box-shadow: 0 4px 12px rgba(0,0,0,.4) !important; }',
@@ -6359,60 +4557,7 @@
         '  body.' + BODY_CLASS + ' .settings__body { font-size: 1.1em !important; }',
         '}',
         'body.' + BODY_CLASS + ' .agnative-beta-badge { display:inline-block; margin-left:.6em; padding:.12em .5em; font-size:.55em; font-weight:800; letter-spacing:.06em; color:#fff; background:linear-gradient(135deg, #ff6b35, #c1272d); border-radius:.4em; vertical-align:middle; line-height:1.2; box-shadow:0 1px 4px rgba(193,39,45,.4); }',
-        'body.' + BODY_CLASS + ' .agnative-hero { position:relative; width:auto; margin:1em 2.5em 1.5em; height:52vh; min-height:380px; overflow:hidden; border-radius:1.5em; opacity:1; transition:opacity .6s ease, transform .3s cubic-bezier(.22,.61,.36,1), box-shadow .3s ease; flex-shrink:0; display:block; z-index:8; box-shadow:0 16px 40px rgba(0,0,0,.32), 0 6px 14px rgba(0,0,0,.18); }',
-        'body.' + BODY_CLASS + ' .agnative-hero__bg { position:absolute; top:0; left:0; right:0; bottom:auto; width:100%; height:auto; min-height:100%; object-fit:cover; object-position:center top; border-radius:1.5em; opacity:1; transition:opacity .4s ease; pointer-events:none; transform-origin:center center; will-change:transform, opacity; backface-visibility:hidden; -webkit-backface-visibility:hidden; transform:translate3d(0,0,0); }',
-        '@keyframes agnative-hero-pan-down { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(0, calc(var(--hero-pan-y, 0px) * -1), 0); } }',
-        '@keyframes agnative-hero-pan-up { from { transform: translate3d(0, calc(var(--hero-pan-y, 0px) * -1), 0); } to { transform: translate3d(0, 0, 0); } }',
-        '@keyframes agnative-hero-zoom-in { from { transform: scale(1) translate3d(0,0,0); } to { transform: scale(1.1) translate3d(0,0,0); } }',
-        '@keyframes agnative-hero-zoom-out { from { transform: scale(1.1) translate3d(0,0,0); } to { transform: scale(1) translate3d(0,0,0); } }',
-        '@keyframes agnative-hero-drift { from { transform: scale(1.08) translate3d(-2%, -1.5%, 0); } to { transform: scale(1.08) translate3d(2%, 1.5%, 0); } }',
-        '@keyframes agnative-hero-breathe { 0% { transform: scale(1) translate3d(0,0,0); } 50% { transform: scale(1.04) translate3d(0,0,0); } 100% { transform: scale(1) translate3d(0,0,0); } }',
-        'body.' + BODY_CLASS + ' .agnative-hero.agnative-hero--hidden .agnative-hero__bg { opacity:0; }',
-        'body.' + BODY_CLASS + ' .agnative-hero__trailer { position:absolute; top:0; left:0; right:0; bottom:0; overflow:hidden; border-radius:1.5em; opacity:0; transition:opacity .6s ease-out; pointer-events:none; background:#000; will-change:opacity; }',
-        'body.' + BODY_CLASS + ' .agnative-hero--trailer .agnative-hero__trailer { opacity:1; }',
-        'body.' + BODY_CLASS + ' .agnative-hero.agnative-hero--instant-trailer .agnative-hero__bg { transition:opacity .6s ease-out !important; }',
-        'body.' + BODY_CLASS + ' .agnative-hero.agnative-hero--instant-trailer.agnative-hero--trailer .agnative-hero__bg { opacity:0 !important; }',
-        'body.' + BODY_CLASS + ' .agnative-hero__trailer .agnative-hero__video { position:absolute; top:0; left:0; width:100%; height:100%; object-fit:cover; object-position:center center; border:0; display:block; pointer-events:none; background:#000; }',
-        'body.' + BODY_CLASS + ' .agnative-hero__video::-webkit-media-controls { display:none !important; -webkit-appearance:none !important; }',
-        'body.' + BODY_CLASS + ' .agnative-hero__video::-webkit-media-controls-panel { display:none !important; -webkit-appearance:none !important; }',
-        'body.' + BODY_CLASS + ' .agnative-hero__video::-webkit-media-controls-play-button { display:none !important; -webkit-appearance:none !important; }',
-        'body.' + BODY_CLASS + ' .agnative-hero__video::-webkit-media-controls-start-playback-button { display:none !important; -webkit-appearance:none !important; opacity:0 !important; }',
-        'body.' + BODY_CLASS + ' .agnative-hero__video::-webkit-media-controls-overlay-play-button { display:none !important; -webkit-appearance:none !important; }',
-        'body.' + BODY_CLASS + ' .agnative-hero.agnative-hero--hidden .agnative-hero__trailer { opacity:0; }',
         'body.' + BODY_CLASS + ' .activity--active .items-line, body.' + BODY_CLASS + ' .activity--active .scroll__content { position:relative; z-index:10; }',
-        'body.' + BODY_CLASS + ' .agnative-hero.agnative-hero--visible { opacity:1; }',
-        'body.' + BODY_CLASS + ' .agnative-hero::before { content:""; position:absolute; inset:0; background:linear-gradient(90deg, rgba(0,0,0,.62) 0%, rgba(0,0,0,.30) 28%, rgba(0,0,0,.05) 55%, transparent 78%); pointer-events:none; z-index:1; border-radius:1.5em; }',
-        'body.' + BODY_CLASS + ' .agnative-hero__content { position:absolute; left:2.4em; right:auto; top:2em; bottom:auto; max-width:40%; display:flex; flex-direction:column; align-items:flex-start; z-index:2; }',
-        'body.' + BODY_CLASS + ' .agnative-hero[' + HERO_ALIGN_ATTR + '="center"] .agnative-hero__content { top:50%; bottom:auto; transform:translateY(-50%); }',
-        'body.' + BODY_CLASS + ' .agnative-hero[' + HERO_ALIGN_ATTR + '="bottom"] .agnative-hero__content { top:auto; bottom:2em; transform:none; }',
-        'body.' + BODY_CLASS + ' .agnative-hero__badge { display:none !important; }',
-        'body.' + BODY_CLASS + ' .agnative-hero__logo { max-height:4.2em; max-width:70%; object-fit:contain; object-position:left center; filter:drop-shadow(0 4px 12px rgba(0,0,0,.7)); margin:.1em 0 .45em; }',
-        'body.' + BODY_CLASS + ' .agnative-hero__title { font-size:2.3em; font-weight:900; color:#fff; text-shadow:0 2px 18px rgba(0,0,0,.85); line-height:1.05; margin:0 0 .25em; letter-spacing:.005em; }',
-        'body.' + BODY_CLASS + ' .agnative-hero__year { font-size:.92em; font-weight:700; color:rgba(255,255,255,.85); margin-bottom:.35em; text-shadow:0 1px 8px rgba(0,0,0,.6); }',
-        'body.' + BODY_CLASS + ' .agnative-hero__meta { display:none !important; }',
-        'body.' + BODY_CLASS + ' .agnative-hero__overview { font-size:.95em; line-height:1.4; color:rgba(255,255,255,.94); margin:0 0 1.1em; text-shadow:0 1px 8px rgba(0,0,0,.6); display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; max-width:100%; font-weight:500; }',
-        'body.' + BODY_CLASS + ' .agnative-hero__play.selector { position:absolute; inset:0; display:block; padding:0; background:transparent !important; border:0 !important; color:transparent !important; font-size:0 !important; cursor:pointer; outline:none; z-index:3; }',
-        'body.' + BODY_CLASS + ' .agnative-hero__play.focus, body.' + BODY_CLASS + ' .agnative-hero__play.hover { background:transparent !important; box-shadow:none !important; transform:none !important; color:transparent !important; outline:none !important; }',
-        'body.' + BODY_CLASS + ' .agnative-hero:has(.agnative-hero__play.focus), body.' + BODY_CLASS + ' .agnative-hero:has(.agnative-hero__play.hover) { transform:scale(1.012); box-shadow:0 0 0 1.5px rgba(255,255,255,.9), 0 24px 60px rgba(0,0,0,.5), 0 8px 24px rgba(0,0,0,.3); }',
-        'body.' + BODY_CLASS + ' .agnative-hero__indicators { position:absolute; left:50%; right:auto; bottom:1.4em; transform:translateX(-50%); display:inline-flex; gap:.42em; align-items:center; z-index:3; padding:.46em .62em; border-radius:999px; background:rgba(18,18,20,.42); box-shadow:0 2px 12px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.08); backdrop-filter:blur(14px) saturate(140%); -webkit-backdrop-filter:blur(14px) saturate(140%); }',
-        'body.' + BODY_CLASS + ' .agnative-hero__indicator { display:inline-block; width:.5em; height:.5em; border-radius:999px; background:rgba(255,255,255,.42); border:0; padding:0; cursor:pointer; outline:none; transition:background .25s ease, width .3s cubic-bezier(.22,.61,.36,1), box-shadow .25s ease; }',
-        'body.' + BODY_CLASS + ' .agnative-hero__indicator.agnative-hero__indicator--active { background:#fff; width:1.25em; box-shadow:0 1px 4px rgba(0,0,0,.4); }',
-        'body.' + BODY_CLASS + ' .agnative-hero__indicator:hover { background:rgba(255,255,255,.85) !important; outline:none !important; }',
-        'body.' + BODY_CLASS + ' .agnative-hero[' + HERO_ANIMATION_ATTR + '="on"] .agnative-hero__title,',
-        'body.' + BODY_CLASS + ' .agnative-hero[' + HERO_ANIMATION_ATTR + '="on"] .agnative-hero__logo,',
-        'body.' + BODY_CLASS + ' .agnative-hero[' + HERO_ANIMATION_ATTR + '="on"] .agnative-hero__year,',
-        'body.' + BODY_CLASS + ' .agnative-hero[' + HERO_ANIMATION_ATTR + '="on"] .agnative-hero__meta,',
-        'body.' + BODY_CLASS + ' .agnative-hero[' + HERO_ANIMATION_ATTR + '="on"] .agnative-hero__overview,',
-        'body.' + BODY_CLASS + ' .agnative-hero[' + HERO_ANIMATION_ATTR + '="on"] .agnative-hero__badge { transition: opacity .45s ease, transform .55s ease; }',
-        'body.' + BODY_CLASS + ' .agnative-hero[' + HERO_ANIMATION_ATTR + '="on"] .agnative-hero__bg { transition: opacity .35s ease; }',
-        'body.' + BODY_CLASS + ' .agnative-hero[' + HERO_ANIMATION_ATTR + '="on"].agnative-hero--switching .agnative-hero__title,',
-        'body.' + BODY_CLASS + ' .agnative-hero[' + HERO_ANIMATION_ATTR + '="on"].agnative-hero--switching .agnative-hero__logo,',
-        'body.' + BODY_CLASS + ' .agnative-hero[' + HERO_ANIMATION_ATTR + '="on"].agnative-hero--switching .agnative-hero__year,',
-        'body.' + BODY_CLASS + ' .agnative-hero[' + HERO_ANIMATION_ATTR + '="on"].agnative-hero--switching .agnative-hero__meta,',
-        'body.' + BODY_CLASS + ' .agnative-hero[' + HERO_ANIMATION_ATTR + '="on"].agnative-hero--switching .agnative-hero__overview,',
-        'body.' + BODY_CLASS + ' .agnative-hero[' + HERO_ANIMATION_ATTR + '="on"].agnative-hero--switching .agnative-hero__badge { opacity:0; transform:translateY(.6em); }',
-        'body.' + BODY_CLASS + ' .agnative-hero[' + HERO_ANIMATION_ATTR + '="on"].agnative-hero--switching .agnative-hero__bg { opacity:0; }',
-        'body.' + BODY_CLASS + ' .agnative-hero__overview:empty, body.' + BODY_CLASS + ' .agnative-hero__year:empty, body.' + BODY_CLASS + ' .agnative-hero__meta:empty, body.' + BODY_CLASS + ' .agnative-hero__badge:empty { display:none; }',
 
         /* ── Explorer (online / torrent source picker) ── */
         // Main layout — hide left info panel, center the files list in a tidy zone
@@ -6484,9 +4629,9 @@
         'body.' + BODY_CLASS + '.glass-cinema-active .full-start-new.glass-cinematic .full-start-new__buttons > .full-start__button:not(.focus):not(.hover) > svg + span { display:none !important; }',
         'body.' + BODY_CLASS + '.glass-cinema-active .full-start-new.glass-cinematic .full-start-new__buttons > .full-start__button.focus, body.' + BODY_CLASS + '.glass-cinema-active .full-start-new.glass-cinematic .full-start-new__buttons > .full-start__button.hover { background:#fff !important; color:#161616 !important; box-shadow:none !important; }',
         '}',
-        'body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .head__navigator, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .head__menu-icon, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .agnative-topnav-shell__inner, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .agnative-topnav-rightdock, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .agnative-topnav-clock, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .agnative-control-panel, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .agnative-control-panel__tile, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .navigation-bar__body, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .agnative-leftdock, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .settings__content, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .settings-input__content, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .settings-input--free, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .selectbox__content, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="ultra"][data-glass-opt-panel-blur="ultra"] .head__navigator, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="ultra"][data-glass-opt-panel-blur="ultra"] .head__menu-icon, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="ultra"][data-glass-opt-panel-blur="ultra"] .agnative-topnav-shell__inner, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="ultra"][data-glass-opt-panel-blur="ultra"] .agnative-topnav-rightdock, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="ultra"][data-glass-opt-panel-blur="ultra"] .agnative-topnav-clock, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="ultra"][data-glass-opt-panel-blur="ultra"] .agnative-control-panel, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="ultra"][data-glass-opt-panel-blur="ultra"] .agnative-control-panel__tile, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="ultra"][data-glass-opt-panel-blur="ultra"] .navigation-bar__body, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="ultra"][data-glass-opt-panel-blur="ultra"] .agnative-leftdock, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="ultra"][data-glass-opt-panel-blur="ultra"] .settings__content, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="ultra"][data-glass-opt-panel-blur="ultra"] .settings-input__content, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="ultra"][data-glass-opt-panel-blur="ultra"] .settings-input--free, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="ultra"][data-glass-opt-panel-blur="ultra"] .selectbox__content { backdrop-filter:none !important; -webkit-backdrop-filter:none !important; }',
+        'body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .head__navigator, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .head__menu-icon, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .agnative-topnav-shell__inner, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .agnative-topnav-rightdock, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .agnative-topnav-clock, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .navigation-bar__body, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .agnative-leftdock, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .settings__content, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .settings-input__content, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .settings-input--free, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .selectbox__content, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="ultra"][data-glass-opt-panel-blur="ultra"] .head__navigator, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="ultra"][data-glass-opt-panel-blur="ultra"] .head__menu-icon, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="ultra"][data-glass-opt-panel-blur="ultra"] .agnative-topnav-shell__inner, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="ultra"][data-glass-opt-panel-blur="ultra"] .agnative-topnav-rightdock, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="ultra"][data-glass-opt-panel-blur="ultra"] .agnative-topnav-clock, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="ultra"][data-glass-opt-panel-blur="ultra"] .navigation-bar__body, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="ultra"][data-glass-opt-panel-blur="ultra"] .agnative-leftdock, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="ultra"][data-glass-opt-panel-blur="ultra"] .settings__content, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="ultra"][data-glass-opt-panel-blur="ultra"] .settings-input__content, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="ultra"][data-glass-opt-panel-blur="ultra"] .settings-input--free, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="ultra"][data-glass-opt-panel-blur="ultra"] .selectbox__content { backdrop-filter:none !important; -webkit-backdrop-filter:none !important; }',
         'body.' + BODY_CLASS + '[data-glass-opt-badge-blur="low"][data-glass-opt-badge-blur="low"] .nfx-card-logo, body.' + BODY_CLASS + '[data-glass-opt-badge-blur="low"][data-glass-opt-badge-blur="low"] .nfx-card-rating, body.' + BODY_CLASS + '[data-glass-opt-badge-blur="low"][data-glass-opt-badge-blur="low"] .card-episode .full-episode__num, body.' + BODY_CLASS + '[data-glass-opt-badge-blur="ultra"][data-glass-opt-badge-blur="ultra"] .nfx-card-logo, body.' + BODY_CLASS + '[data-glass-opt-badge-blur="ultra"][data-glass-opt-badge-blur="ultra"] .nfx-card-rating, body.' + BODY_CLASS + '[data-glass-opt-badge-blur="ultra"][data-glass-opt-badge-blur="ultra"] .card-episode .full-episode__num { backdrop-filter:none !important; -webkit-backdrop-filter:none !important; }',
-        'body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .card, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .card__view, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .card__view *, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .card-episode, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .card-episode *, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .full-person, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .full-start-new__poster, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .full-start-new__buttons > .full-start__button, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .full-start-new__title, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .agnative-topnav-shell__inner, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .agnative-topnav-clock, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .agnative-topnav-rightdock, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .agnative-leftdock, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .agnative-leftdock__item, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .agnative-control-panel, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .navigation-bar__body, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .settings__content, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .selectbox__content, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .settings-param, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .selectbox-item, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .torrent-item, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .torrent-serial, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .online-prestige, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .watched-history { box-shadow:none !important; text-shadow:none !important; }',
+        'body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .card, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .card__view, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .card__view *, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .card-episode, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .card-episode *, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .full-person, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .full-start-new__poster, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .full-start-new__buttons > .full-start__button, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .full-start-new__title, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .agnative-topnav-shell__inner, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .agnative-topnav-clock, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .agnative-topnav-rightdock, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .agnative-leftdock, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .agnative-leftdock__item, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .navigation-bar__body, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .settings__content, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .selectbox__content, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .settings-param, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .selectbox-item, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .torrent-item, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .torrent-serial, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .online-prestige, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .watched-history { box-shadow:none !important; text-shadow:none !important; }',
         'body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .card.focus .card__view, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .card.hover .card__view, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .card-episode.focus .full-episode__img, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .card-episode.hover .full-episode__img { outline:2px solid rgba(255,255,255,.92) !important; outline-offset:-2px; }',
         'body.' + BODY_CLASS + '[data-glass-opt-clip="ultra"][data-glass-opt-clip="ultra"] .card__view, body.' + BODY_CLASS + '[data-glass-opt-clip="ultra"][data-glass-opt-clip="ultra"] .card__view *, body.' + BODY_CLASS + '[data-glass-opt-clip="ultra"][data-glass-opt-clip="ultra"] .full-episode__img { clip-path:none !important; -webkit-clip-path:none !important; }',
         'body.' + BODY_CLASS + '[data-glass-opt-filters="ultra"][data-glass-opt-filters="ultra"] .card.focus .card__view, body.' + BODY_CLASS + '[data-glass-opt-filters="ultra"][data-glass-opt-filters="ultra"] .card.hover .card__view, body.' + BODY_CLASS + '[data-glass-opt-filters="ultra"][data-glass-opt-filters="ultra"] .card-episode.focus .full-episode__img, body.' + BODY_CLASS + '[data-glass-opt-filters="ultra"][data-glass-opt-filters="ultra"] .card-episode.hover .full-episode__img { filter:none !important; }',
@@ -6527,17 +4672,6 @@
       return '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M7 3.5H15.5C17.433 3.5 19 5.067 19 7V21L12 17.1L5 21V7C5 5.067 6.567 3.5 8.5 3.5H7Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"></path></svg>';
     }
 
-    function iconSync() {
-      return '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M20 12a8 8 0 0 0-13.66-5.66" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path><path d="M4 5v4h4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path><path d="M4 12a8 8 0 0 0 13.66 5.66" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path><path d="M20 19v-4h-4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>';
-    }
-
-    function iconPlayer() {
-      return '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="3" y="6" width="18" height="12" rx="2" stroke="currentColor" stroke-width="2"></rect><path d="M10 9.5L15 12L10 14.5V9.5Z" fill="currentColor"></path></svg>';
-    }
-
-    function iconData() {
-      return '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><ellipse cx="12" cy="6" rx="7" ry="3" stroke="currentColor" stroke-width="2"></ellipse><path d="M5 6V18C5 19.66 8.13 21 12 21C15.87 21 19 19.66 19 18V6" stroke="currentColor" stroke-width="2"></path><path d="M5 12C5 13.66 8.13 15 12 15C15.87 15 19 13.66 19 12" stroke="currentColor" stroke-width="2"></path></svg>';
-    }
 
     function iconBackward() {
       return '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M15 18L9 12L15 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>';
@@ -6656,7 +4790,7 @@
     }
 
     function triggerSearch() {
-      closeControlPanel(false);
+
       try {
         var menuItem = getMenuItem('search');
         if (menuItem && triggerSelectorEnter(menuItem)) return true;
@@ -6674,7 +4808,7 @@
     }
 
     function triggerSettings() {
-      closeControlPanel(false);
+
       try {
         var menuItem = getMenuItem('settings');
         if (menuItem) {
@@ -6699,43 +4833,8 @@
       return false;
     }
 
-    function openSettingsComponent(componentName) {
-      try {
-        if (!window.Lampa) return false;
-        if (Lampa.Controller && typeof Lampa.Controller.toggle === 'function') {
-          Lampa.Controller.toggle('settings');
-        }
-        if (Lampa.Settings && typeof Lampa.Settings.create === 'function') {
-          setTimeout(function () {
-            try {
-              Lampa.Settings.create(componentName);
-            } catch (e) {
-              if (componentName !== 'more') Lampa.Settings.create('more');
-            }
-          }, 40);
-          return true;
-        }
-      } catch (e) { }
-      return triggerSettings();
-    }
-
-    function triggerSyncSettings() {
-      closeControlPanel(false);
-      return openSettingsComponent('account');
-    }
-
-    function triggerPlayerSettings() {
-      closeControlPanel(false);
-      return openSettingsComponent('player');
-    }
-
-    function triggerCacheDataSettings() {
-      closeControlPanel(false);
-      return openSettingsComponent('data');
-    }
-
     function triggerFavorite() {
-      closeControlPanel(false);
+
       try {
         var menuItem = getMenuItem('favorite');
         if (menuItem && triggerSelectorEnter(menuItem)) return true;
@@ -6760,156 +4859,6 @@
       return fallback;
     }
 
-    function consumeEvent(e) {
-      if (!e) return false;
-      if (e.preventDefault) e.preventDefault();
-      if (e.stopPropagation) e.stopPropagation();
-      if (e.stopImmediatePropagation) e.stopImmediatePropagation();
-      return false;
-    }
-
-    function markSwallowClick(ms) {
-      swallowClickUntil = Date.now() + (typeof ms === 'number' ? ms : 260);
-    }
-
-    function bindControlPanelOutsideClose() {
-      if (controlPanelOutsideHandler || !document || !document.addEventListener) return;
-
-      controlPanelOutsideHandler = function (e) {
-        if (!controlPanelOpen) return;
-        var target = e && e.target;
-        if (!target) return;
-        if (target.closest && target.closest('.agnative-control-panel')) return;
-        if (target.closest && target.closest('.agnative-topnav-clock')) return;
-        closeControlPanel(true);
-        markSwallowClick(280);
-        consumeEvent(e);
-      };
-
-      controlPanelSwallowHandler = function (e) {
-        if (Date.now() >= swallowClickUntil) return;
-        consumeEvent(e);
-      };
-
-      document.addEventListener('mousedown', controlPanelOutsideHandler, true);
-      document.addEventListener('touchstart', controlPanelOutsideHandler, true);
-      document.addEventListener('click', controlPanelSwallowHandler, true);
-    }
-
-    function unbindControlPanelOutsideClose() {
-      if (!controlPanelOutsideHandler) return;
-      document.removeEventListener('mousedown', controlPanelOutsideHandler, true);
-      document.removeEventListener('touchstart', controlPanelOutsideHandler, true);
-      document.removeEventListener('click', controlPanelSwallowHandler, true);
-      controlPanelOutsideHandler = null;
-      controlPanelSwallowHandler = null;
-    }
-
-    function ensureControlPanelController(panel) {
-      if (controlPanelControllerReady || !window.Lampa || !Lampa.Controller || !Lampa.Controller.add || !window.$) return;
-      controlPanelControllerReady = true;
-
-      Lampa.Controller.add('agnative_control_panel', {
-        toggle: function () {
-          var view = $(panel);
-          var target = qs('.agnative-control-panel__tile.selected', panel) || qs('.agnative-control-panel__tile.selector', panel);
-          Lampa.Controller.collectionSet(view);
-          Lampa.Controller.collectionFocus(target || false, view, true);
-        },
-        up: function () { if (window.Navigator && Navigator.move) Navigator.move('up'); },
-        down: function () { if (window.Navigator && Navigator.move) Navigator.move('down'); },
-        left: function () { if (window.Navigator && Navigator.move) Navigator.move('left'); },
-        right: function () { if (window.Navigator && Navigator.move) Navigator.move('right'); },
-        back: function () { closeControlPanel(true); }
-      });
-    }
-
-    function ensureControlPanel(head) {
-      if (!controlPanelEnabled()) return null;
-      if (!head) return null;
-      var panel = qs('.agnative-control-panel', head);
-      if (!panel) {
-        panel = document.createElement('div');
-        panel.className = 'agnative-control-panel';
-        panel.setAttribute('aria-hidden', 'true');
-        head.appendChild(panel);
-      }
-
-      panel.innerHTML = '<div class="agnative-control-panel__title">' + escapeHtml(langText('settings_cub_account', 'Account')) + '</div><div class="agnative-control-panel__grid"></div>';
-      var grid = qs('.agnative-control-panel__grid', panel);
-      if (!grid) return panel;
-
-      [
-        { role: 'settings', title: langText('title_settings', 'Settings'), icon: iconSettings(), handler: triggerSettings },
-        { role: 'sync', title: langText('settings_cub_sync', 'Synchronization'), icon: iconSync(), handler: triggerSyncSettings },
-        { role: 'player', title: langText('settings_main_player', 'Player'), icon: iconPlayer(), handler: triggerPlayerSettings },
-        { role: 'data', title: langText('settings_rest_cache_all', 'Cache & Data'), icon: iconData(), handler: triggerCacheDataSettings }
-      ].forEach(function (def) {
-        var tile = document.createElement('div');
-        tile.className = 'agnative-control-panel__tile selector';
-        tile.setAttribute('data-role', def.role);
-        tile.setAttribute('data-selector', 'true');
-        tile.setAttribute('tabindex', '0');
-        tile.innerHTML = '<span class="agnative-control-panel__icon">' + def.icon + '</span><span class="agnative-control-panel__label">' + escapeHtml(def.title) + '</span>';
-        bindAction(tile, function () {
-          closeControlPanel(true);
-          def.handler();
-        });
-        grid.appendChild(tile);
-      });
-
-      ensureControlPanelController(panel);
-      return panel;
-    }
-
-    function openControlPanel(head) {
-      var panel = ensureControlPanel(head || qs('.head__body') || qs('.head'));
-      if (!panel) return false;
-      if (controlPanelOpen) return true;
-
-      controlPanelOpen = true;
-      panel.classList.add('is-open');
-      panel.setAttribute('aria-hidden', 'false');
-      bindControlPanelOutsideClose();
-
-      try {
-        if (window.Lampa && Lampa.Controller && typeof Lampa.Controller.enabled === 'function') {
-          var current = Lampa.Controller.enabled();
-          controlPanelPrevController = current && current.name ? current.name : '';
-        }
-        if (window.Lampa && Lampa.Controller && typeof Lampa.Controller.toggle === 'function') {
-          Lampa.Controller.toggle('agnative_control_panel');
-        }
-      } catch (e) { }
-      return true;
-    }
-
-    function closeControlPanel(restoreController) {
-      var panel = qs('.agnative-control-panel');
-      if (!panel || !controlPanelOpen) return false;
-
-      controlPanelOpen = false;
-      panel.classList.remove('is-open');
-      panel.setAttribute('aria-hidden', 'true');
-      unbindControlPanelOutsideClose();
-
-      try {
-        if (restoreController && controlPanelPrevController && window.Lampa && Lampa.Controller && typeof Lampa.Controller.toggle === 'function') {
-          Lampa.Controller.toggle(controlPanelPrevController);
-        }
-      } catch (e) { }
-
-      return true;
-    }
-
-    function triggerClockActions(head) {
-      if (!controlPanelEnabled()) {
-        closeControlPanel(false);
-        return false;
-      }
-      if (controlPanelOpen) return closeControlPanel(true);
-      return openControlPanel(head);
-    }
 
     function bindAction(btn, fn) {
       if (!btn || !fn) return;
@@ -7218,12 +5167,6 @@
       }
     }
 
-    function heroReadyForRouting() {
-      if (!window.__AGNATIVE_HERO_CONTROLLER__) return false;
-      if (!document.body || !document.body.classList.contains('agnative-has-hero')) return false;
-      return !!document.querySelector('.agnative-hero');
-    }
-
     function patchControllerToggleForLeftdock() {
       if (controllerTogglePatched) return;
       if (!window.Lampa || !Lampa.Controller || typeof Lampa.Controller.toggle !== 'function') return;
@@ -7237,17 +5180,6 @@
             leftdockAuthorized = false;
             hideLeftdock(true, true);
           }
-          try {
-            if (name && heroReadyForRouting()) {
-              var enabled = Lampa.Controller.enabled && Lampa.Controller.enabled();
-              var current = enabled && enabled.name;
-              if (name === 'head' && (current === 'items_line' || current === 'content')) {
-                name = 'agnative_hero';
-              } else if (name === 'content' && current === 'head') {
-                name = 'agnative_hero';
-              }
-            }
-          } catch (err) { }
           return controllerToggleOriginal.apply(null, [name].concat(Array.prototype.slice.call(arguments, 1)));
         };
       } catch (e) {
@@ -7482,10 +5414,8 @@
       if (!clock) {
         clock = document.createElement('div');
         clock.id = CLOCK_ID;
-        clock.className = 'agnative-topnav-clock selector';
-        clock.setAttribute('data-selector', 'true');
-        clock.setAttribute('tabindex', '0');
-        bindAction(clock, function () { triggerClockActions(head); });
+        clock.className = 'agnative-topnav-clock';
+
       }
       if (clock.parentNode !== dock) dock.appendChild(clock);
       return clock;
@@ -7708,12 +5638,10 @@
       var searchDef = { role: 'search', svg: iconSearch(), handler: triggerSearch };
       var favoriteDef = { role: 'favorite', svg: iconFavorite(), handler: triggerFavorite };
 
-      // Reload follows settings (or favorites when settings are in the clock panel).
+      // Reload follows settings.
       var menuDef = { role: 'menu', svg: iconMenu(), handler: triggerLeftdock, label: t('nav_menu') };
       var endDefs = [searchDef, menuDef, favoriteDef];
-      if (!controlPanelEnabled()) {
-        endDefs.push({ role: 'settings', svg: iconSettings(), handler: triggerSettings });
-      }
+      endDefs.push({ role: 'settings', svg: iconSettings(), handler: triggerSettings });
       endDefs.push({ role: 'reload', svg: iconReload(), handler: triggerReload, label: t('nav_reload') });
 
       endDefs.forEach(function (def) {
@@ -7734,106 +5662,6 @@
       return true;
     }
 
-    function pickImdbTrailerKeys(videos) {
-      if (!videos || !videos.length) return [];
-      var trailers = [];
-      var promos = [];
-      for (var i = 0; i < videos.length; i++) {
-        var v = videos[i];
-        if (!v || !v.id) continue;
-        var t = (v.type || '').toLowerCase();
-        if (t === 'trailer') trailers.push(v.id);
-        else if (t === 'promotional' || t === 'promo') promos.push(v.id);
-      }
-      var out = [];
-      var seen = {};
-      function add(arr) {
-        for (var j = 0; j < arr.length; j++) {
-          if (!seen[arr[j]]) { seen[arr[j]] = 1; out.push(arr[j]); }
-        }
-      }
-      add(trailers); add(promos);
-      return out;
-    }
-
-    function fetchJsonWithTimeout(url, ms) {
-      try {
-        if (typeof fetch !== 'function') return Promise.reject(new Error('no fetch'));
-        if (typeof AbortController === 'undefined') {
-          return fetch(url).then(function (r) { return r.json(); });
-        }
-        var ctrl = new AbortController();
-        var to = setTimeout(function () { try { ctrl.abort(); } catch (e) { } }, ms);
-        function done() { clearTimeout(to); }
-        return fetch(url, { signal: ctrl.signal })
-          .then(function (r) { return r.json(); })
-          .then(function (data) { done(); return data; }, function (err) { done(); throw err; });
-      } catch (e) {
-        return Promise.reject(e);
-      }
-    }
-
-    function fetchImdbVideos(imdbId, callback) {
-      if (!imdbId) return callback([]);
-      var cacheKey = 'imdb_videos_v2/' + imdbId;
-      if (cacheKey in heroTrailerCache) return callback(heroTrailerCache[cacheKey]);
-      if (heroTrailerPending[cacheKey]) { heroTrailerPending[cacheKey].push(callback); return; }
-      heroTrailerPending[cacheKey] = [callback];
-
-      function finish(keys, persist) {
-        var val = (keys && keys.length) ? keys : [];
-        heroTrailerCache[cacheKey] = val;
-        if (persist) { try { metaSet(cacheKey, val); } catch (e) {} }
-        var cbs = heroTrailerPending[cacheKey] || [];
-        delete heroTrailerPending[cacheKey];
-        for (var i = 0; i < cbs.length; i++) {
-          try { cbs[i](val); } catch (e) {}
-        }
-      }
-
-      metaGet(cacheKey, function (persisted) {
-        if (persisted !== undefined) {
-          var arr = Array.isArray(persisted) ? persisted : [];
-          heroTrailerCache[cacheKey] = arr;
-          var cbs = heroTrailerPending[cacheKey] || [];
-          delete heroTrailerPending[cacheKey];
-          for (var i = 0; i < cbs.length; i++) {
-            try { cbs[i](arr); } catch (e) {}
-          }
-          return;
-        }
-        var url = HERO_IMDB_API_BASE + '/titles/' + encodeURIComponent(imdbId) + '/videos?pageSize=50&types=trailer&types=promotional';
-        fetchJsonWithTimeout(url, 9000).then(function (data) {
-          if (data && data.error) { finish([], false); return; }
-          finish(pickImdbTrailerKeys(data && data.videos), true);
-        }, function () {
-          var fallback = HERO_IMDB_API_BASE + '/titles/' + encodeURIComponent(imdbId) + '/videos?pageSize=50';
-          fetchJsonWithTimeout(fallback, 9000).then(function (d2) {
-            finish(pickImdbTrailerKeys(d2 && d2.videos), true);
-          }, function () { finish([], false); });
-        });
-      });
-    }
-
-    function fetchHeroTrailer(tmdbId, type, callback, sourceItem) {
-      if (!tmdbId) return callback([]);
-      if (heroVideoCooldown) return callback([]);
-
-      resolveImdbId(tmdbId, type, function (imdbId) {
-        if (!imdbId) return callback([]);
-
-        var resolved = heroReadResolvedTrailer(imdbId);
-        if (resolved && resolved.key) {
-          fetchImdbVideos(imdbId, function (all) {
-            var queue = [resolved.key];
-            for (var i = 0; i < all.length; i++) if (all[i] !== resolved.key) queue.push(all[i]);
-            callback(queue);
-          });
-          return;
-        }
-        fetchImdbVideos(imdbId, callback);
-      }, sourceItem);
-    }
 
     // Request through Lampa's own API route, including any installed TMDB proxy.
     function artworkApiUrl(path) {
@@ -8756,7 +6584,7 @@
           }
           injectExplorerBackButton(node);
         }
-        if (!document.querySelector('.agnative-hero')) setTimeout(buildHeroBanner, 200);
+
       }
 
       new MutationObserver(function (mutations) {
@@ -8792,7 +6620,7 @@
       if (!content) return;
       processCards(content);
       injectExplorerBackButton(document.body);
-      if (!document.querySelector('.agnative-hero')) setTimeout(buildHeroBanner, 300);
+
     }
 
     function schedulePatch() {
@@ -8834,45 +6662,22 @@
       watchSettingsLifecycle();
       processCards(document.body);
       schedulePatch();
-      // Polling retry: try build hero every 1s for 30s, until built
-      var heroAttempts = 0;
-      var heroPoll = setInterval(function () {
-        heroAttempts++;
-        if (heroAttempts > 30 || document.querySelector('.agnative-hero') || !pluginEnabled() || !heroBannerEnabled()) {
-          clearInterval(heroPoll);
-          return;
-        }
-        buildHeroBanner();
-      }, 1000);
     }
 
     var startupRequested = false, startupBooted = false;
     function bootPlugin() {
       if (startupBooted) return;
       startupBooted = true;
+      try {var old=Lampa.Storage.get(PERF_MODE_KEY,'');if(old!=='common'&&old!=='max'&&old!=='custom')Lampa.Storage.set(PERF_MODE_KEY,'common');}catch(e){}
       registerSettings();
       startPlugin();
     }
 
-    function needsStartupBenchmark() {
-      return pluginEnabled() && getPerfMode() === 'auto' && !readPerfBenchmark();
-    }
-
     function onStartupReady() {
-      if (startupRequested || startupBooted) return;
-      startupRequested = true;
-      syncDiscussionPolicy(pluginEnabled());
-      if (!needsStartupBenchmark()) return bootPlugin();
-      // Lampa sends app:ready after Plugins.load and synchronous app initialization.
-      // Let the welcome fade-out, initial screen and other ready listeners settle.
-      setTimeout(function () {
-        if (!needsStartupBenchmark()) return bootPlugin();
-        runPerfBenchmark(function () { bootPlugin(); });
-      }, 2500);
+      if(startupRequested||startupBooted)return;
+      startupRequested=true;
+      bootPlugin();
     }
-
-    // Hot installation must not benchmark in the current running session.
-    // The installer's reload will enter the cold-start path below.
     if (window.appready) bootPlugin();
     else {
       try { if (Lampa.Storage.get(ENABLE_KEY, 'on') === 'on') syncDiscussionPolicy(true); } catch (e) { }

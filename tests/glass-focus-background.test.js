@@ -13,7 +13,7 @@ function fixture(){
 }
 test('profile mapping and manual override survive unchanged profile',()=>{
   const f=fixture();f.api.sync('high');assert.equal(f.api.quality(),'original');
-  f.storage.quality='low';f.api.sync('high');assert.equal(f.api.quality(),'low');
+  f.setMode('custom','high');f.storage.quality='low';f.api.sync('high');assert.equal(f.api.quality(),'low');
   f.setMode('low','low');f.api.sync('low');assert.equal(f.api.quality(),'medium');
   f.setMode('ultra','ultra');f.api.sync('ultra');assert.equal(f.api.quality(),'low');
   f.setMode('auto','high');f.api.sync('high');assert.equal(f.api.quality(),'original');
@@ -22,7 +22,7 @@ test('hook keeps native background routing and changes only the matching backdro
   const f=fixture(), path='/abc.jpg', url='https://proxy.example/t/p/w1280//abc.jpg?x=1';
   f.api.install();const hook=f.Lampa.Utils.cardImgBackground;f.api.install();assert.equal(f.Lampa.Utils.cardImgBackground,hook);
   assert.equal(hook({url,backdrop_path:path}),url.replace('w1280','original'));
-  f.storage.quality='medium';assert.equal(hook({url,backdrop_path:path}),url);
+  f.setMode('custom','high');f.storage.quality='medium';assert.equal(hook({url,backdrop_path:path}),url);
   f.storage.quality='low';assert.equal(hook({url,backdrop_path:path}),url.replace('w1280','w780'));
   assert.equal(hook({url:'',backdrop_path:path}),'');
   assert.equal(hook({url,backdrop_path:'/poster.jpg'}),url);
@@ -51,7 +51,7 @@ function sharedFixture(){
   };
   function mockPromise(){}
   mockPromise.resolve=()=>({then:fn=>queued.push(fn)});
-  const api=new Function('Lampa','FOCUS_BG_QUALITY_KEY','FOCUS_BG_PROFILE_KEY','resolvePerfLevel','getPerfMode','pluginEnabled','Promise',code+';return {install:installFocusBackgroundHook,shared:installSharedFullBackgroundHook,prepare:prepareSharedFullBackground,show:showSharedFullBackground};')(Lampa,'quality','profile',()=> 'high',()=> 'auto',()=>enabled,mockPromise);
+  const api=new Function('Lampa','FOCUS_BG_QUALITY_KEY','FOCUS_BG_PROFILE_KEY','resolvePerfLevel','getPerfMode','pluginEnabled','Promise',code+';return {install:installFocusBackgroundHook,shared:installSharedFullBackgroundHook,prepare:prepareSharedFullBackground,show:showSharedFullBackground};')(Lampa,'quality','profile',()=> 'high',()=> 'custom',()=>enabled,mockPromise);
   api.install();api.shared();
   function img(parent=root,name='full-start__background'){return {nodeType:1,parentNode:parent,classList:{contains:c=>c===name}};}
   return {api,Lampa,fields,storage,calls,event,movie,root,img,baseUrl,activate:()=>active=object,inactivate:()=>active={},disable:()=>enabled=false,flush:()=>{while(queued.length)queued.shift()();}};

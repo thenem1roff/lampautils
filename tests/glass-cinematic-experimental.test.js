@@ -2,27 +2,47 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const source=fs.readFileSync(require('node:path').join(__dirname,'..','lampa-tv-os-glass.js'),'utf8');
-test('profile mapping preserves separate effects and fallback selectors',()=>{
-  const block=source.slice(source.indexOf("    var EXPERIMENTAL_COMPONENT ="),source.indexOf("    function getPerfMode()"));
-  let mode='low',stored={},attrs={};
-  const Lampa={Storage:{get:(k,d)=>Object.hasOwn(stored,k)?stored[k]:d,set:(k,v)=>stored[k]=v}};
-  const doc={body:{getAttribute:k=>attrs[k],setAttribute:(k,v)=>attrs[k]=v,removeAttribute:k=>delete attrs[k]}};
-  const api=new Function('Lampa','document','getPerfMode','resolvePerfLevel','pluginEnabled','PERF_MODE_KEY','applyGraphicsChanges',block+';return {level:graphicsLevel,sync:syncGraphicsEffects,split:splitPerformanceCSS,enter:enterManualGraphics,defs:GRAPHICS,invalidate:invalidateGraphicsSnapshot,runtime:graphicsRuntimeLevel};')(Lampa,doc,()=>stored.mode||mode,()=>mode,()=>true,'mode',()=>{});
-  assert.equal(api.level('panel_blur'),'low');assert.equal(api.level('filters'),'ultra');assert.equal(api.level('hero'),'high');
-  api.enter();assert.equal(stored.mode,'manual');assert.equal(api.level('panel_blur'),'low');
-  stored.appletv_agnative_graphics_panel_blur='high';api.invalidate();api.sync();assert.equal(attrs['data-glass-opt-panel-blur'],'high');assert.equal(attrs['data-glass-opt-filters'],'ultra');
-  const css=api.split('body.glass[data-agnative-perf="ultra"] .card.focus .card__view { filter:none; box-shadow:none; transform:none; transition:none; }');
-  for(const id of ['filters','shadows','focus','card-motion'])assert.ok(css.includes('data-glass-opt-'+id+'="ultra"'));
-  assert.ok(css.includes(':not([data-glass-opt-filters])'));
-  assert.equal(api.defs.length,18);
-  assert.equal(api.runtime('panel_blur'),'high');
+test('common preset matches screenshots, max keeps badge blur off',()=>{
+ const block=source.slice(source.indexOf('    var EXPERIMENTAL_COMPONENT ='),source.indexOf('    function detectFlexGapSupport()'));
+ const stored={},writes=[],attrs={};
+ const Lampa={Storage:{get:(k,d)=>Object.hasOwn(stored,k)?stored[k]:d,set:(k,v)=>{writes.push(k);stored[k]=v;}}};
+ const doc={body:{getAttribute:k=>attrs[k],setAttribute:(k,v)=>attrs[k]=v,removeAttribute:k=>delete attrs[k]}};
+ const api=new Function('Lampa','document','pluginEnabled','PERF_MODE_KEY','FOCUS_BG_QUALITY_KEY','getFocusBackgroundQuality',block+';return {mode:getPerfMode,level:graphicsLevel,resolve:resolvePerfLevel,sync:syncGraphicsEffects,enter:enterManualGraphics,defs:GRAPHICS,invalidate:invalidateGraphicsSnapshot};')(Lampa,doc,()=>true,'mode','quality',()=> 'medium');
+ assert.equal(api.mode(),'common');
+ const common={panel_blur:'high',badge_blur:'low',shadows:'low',clip:'high',filters:'ultra',focus:'high',card_motion:'high',ui_motion:'high',layers:'ultra',overlay:'ultra',logo_quality:'high',logo_queue:'high',art_queue:'high',poster_logos:'high',episodes:'high',patch_delay:'ultra'};
+ assert.equal(api.defs.length,16);
+ for(const d of api.defs)assert.equal(api.level(d.id),common[d.id]);
+ for(const old of ['auto','high','low','ultra','manual']){stored.mode=old;assert.equal(api.mode(),'common');}
+ api.enter();assert.equal(stored.mode,'custom');assert.equal(stored.quality,'medium');
+ stored.appletv_agnative_graphics_shadows='off';api.invalidate();api.sync();
+ assert.equal(attrs['data-glass-opt-shadows'],'off');assert.equal(attrs['data-glass-opt-badge-blur'],'low');
+ stored.mode='max';api.invalidate();api.sync();assert.equal(api.resolve(),'high');
+ for(const d of api.defs)assert.equal(api.level(d.id),d.id==='badge_blur'?'low':'high');
+ assert.ok(writes.every(k=>k==='mode'||k==='quality'||k.indexOf('appletv_agnative_graphics_')===0));
 });
-test('mouse parallax and orbit runtime removed, legacy settings no longer applied',()=>{
-  assert.ok(!/function (initGlareRuntime|bindInputModeDetector|stepOrbit|flushGlare)/.test(source));
-  assert.ok(!/var\(--atv-|var\(--rx,|var\(--gx,/.test(source));
-  assert.ok(source.includes("document.body.setAttribute(CARD_ANIM_ATTR, 'off')"));
-  assert.ok(source.includes("function registerGraphicsSettings()"));
-  assert.ok(source.includes("Lampa.Storage.set(def.id,v)"));
+test('retired banner, clock panel, native settings duplicates and automatic test have no runtime',()=>{
+ assert.ok(!/agnative-hero|HERO_[A-Z]|agnative-control-panel|runPerfBenchmark|repeatPerfBenchmark|NATIVE_GRAPHICS/.test(source));
+ assert.ok(source.includes("clock.className = 'agnative-topnav-clock';"));
+ assert.ok(source.includes("endDefs.push({ role: 'settings'"));
+ assert.ok(source.includes("db.deleteObjectStore(STORE_VIDEO)"));
+ assert.ok(!/bindAction\(clock,/.test(source));
+});
+test('clearImageStores waits for commit and limits deletion to named stores',()=>{
+ const block=source.slice(source.indexOf('  function clearImageStores('),source.indexOf('  var _fetchTried'));
+ const api=new Function(block+';return clearImageStores;')();
+ let removed=[],out=[],tx={objectStore:n=>({clear:()=>removed.push(n)})};
+ const db={objectStoreNames:{contains:n=>['images','backgrounds','plugins','storage'].includes(n)},transaction:(names,mode)=>{assert.deepEqual(names,['images','backgrounds']);assert.equal(mode,'readwrite');return tx;}};
+ api(db,['images','backgrounds','missing'],v=>out.push(v));
+ assert.deepEqual(removed,['images','backgrounds']);assert.deepEqual(out,[]);
+ tx.oncomplete();tx.onabort();assert.deepEqual(out,[true]);
+ api(db,['images','backgrounds'],v=>out.push(v));tx.onabort();assert.deepEqual(out,[true,false]);
+});
+test('cache clearing reloads only after both databases succeed, failure preserves app',()=>{
+ const block=source.slice(source.indexOf('    function performImageCacheClear()'),source.indexOf('    function resetSettings()'));
+ let theme,native,reloads=0,notices=[],timer;
+ const api=new Function('window','Lampa','openDB','clearImageStores','clearNativeImageCache','setTimeout','clearTimeout','STORE_IMG','STORE_META','var imageCacheClearing=false;'+block+';return performImageCacheClear;')({location:{reload:()=>reloads++}},{Noty:{show:m=>notices.push(m)}},cb=>cb({}),(_db,_names,cb)=>theme=cb,cb=>native=cb,cb=>{timer=cb;return 1;},()=>{},'img','meta');
+ api();assert.equal(reloads,0);theme(true);assert.equal(reloads,0);native(false);assert.equal(reloads,0);assert.equal(notices.length,1);
+ api();theme(true);native(true);assert.equal(reloads,1);timer();assert.equal(reloads,1);
 });
 test('cinematic style requires successful backdrop and preserves native handlers',()=>{
   assert.ok(source.includes("bg.onload=function(){"));
