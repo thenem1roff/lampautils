@@ -81,7 +81,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.5.11 (бета)';
+  const PLUGIN_VERSION = '0.6.0 (бета)';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
   const PLUGIN_UPSTREAM = 'Llowmikee/AppleTVAGNativeNG';
 
@@ -1320,7 +1320,7 @@
     }
 
     function syncFocusBackgroundProfile(level) {
-      if (!pluginEnabled()) return;
+      if (!pluginEnabled() || getPerfMode() === 'manual') return;
       try {
         var profile = getPerfMode() + ':' + level;
         if (Lampa.Storage.get(FOCUS_BG_PROFILE_KEY, '') === profile) return;
@@ -1401,6 +1401,54 @@
       if (url !== null) Lampa.Background.change(url);
     }
 
+    // Cinematic full card, inspired by Tvigl / Applecation. Native actions and
+    // data are retained; only a successfully loaded backdrop activates the layout.
+    function decorateCinematicFull(e) {
+      var movie=e&&e.data&&e.data.movie;
+      if(!pluginEnabled()||!movie||movie.adult||!/^\/[A-Za-z0-9._-]+$/.test(movie.backdrop_path||'')||
+         !Lampa.Storage||!Lampa.Storage.field('background')||Lampa.Storage.field('light_version'))return;
+      var host=e.body&&(e.body.nodeType===1?e.body:e.body[0]);
+      if(!host&&e.link&&e.link.html)host=e.link.html.nodeType===1?e.link.html:e.link.html[0];
+      if(!host||!host.querySelector)return;
+      var root=host.classList&&host.classList.contains('full-start-new')?host:host.querySelector('.full-start-new');
+      if(!root||root.__glassCinematic)return;
+      var right=root.querySelector('.full-start-new__right'),title=root.querySelector('.full-start-new__title');
+      if(!right||!title)return;
+      var bg=document.createElement('img');
+      bg.className='glass-cinema-art';bg.alt='';bg.style.display='none';
+      var key=logoTypeOf(movie)+'/'+logoIdOf(movie)+'/'+movie.backdrop_path;
+      root.__glassCinematic=key;
+      function current(){return pluginEnabled()&&root.__glassCinematic===key&&document.body.contains(root);}
+      var url;
+      try{url=Lampa.TMDB.image('t/p/'+(getFocusBackgroundQuality()==='low'?'w780':getFocusBackgroundQuality()==='medium'?'w1280':'original')+movie.backdrop_path);}
+      catch(err){root.__glassCinematic=null;return;}
+      if(!url){root.__glassCinematic=null;return;}
+      var shade=document.createElement('div');shade.className='glass-cinema-shade';shade.style.display='none';
+      root.insertBefore(bg,root.firstChild);root.insertBefore(shade,bg.nextSibling);
+      bg.onerror=function(){bg.onload=bg.onerror=null;root.__glassCinematic=null;if(bg.parentNode)bg.parentNode.removeChild(bg);if(shade.parentNode)shade.parentNode.removeChild(shade);};
+      bg.onload=function(){
+        bg.onload=bg.onerror=null;
+        if(!current())return;
+        root.classList.add('glass-cinematic');
+        var overview=document.createElement('div');overview.className='glass-cinema-overview';overview.style.display='none';
+        overview.textContent=movie.overview||'';
+        var details=root.querySelector('.full-start-new__details');
+        if(details&&details.parentNode===right)right.insertBefore(overview,details);
+        else right.appendChild(overview);
+        var logo=document.createElement('img');logo.className='glass-cinema-logo';logo.alt=movie.title||movie.name||'';logo.style.display='none';
+        title.parentNode.insertBefore(logo,title);
+        function received(logos){
+          if(!current()||!logos||!logos.length)return;
+          renderLogo(logo,logos,current,function(){if(current())root.classList.add('glass-cinema-has-logo');},function(){});
+        }
+        var supplied=movie.images&&movie.images.logos;
+        var ranked=Array.isArray(supplied)?rankLogos(supplied,getLogoLang(),movie.original_language):[];
+        if(ranked.length)received(ranked);
+        else fetchLogo(logoIdOf(movie),logoTypeOf(movie),received,root,movie.original_language);
+      };
+      bg.src=url;
+    }
+
     function installSharedFullBackgroundHook() {
       if (sharedFullHook || !focusBackgroundHook || typeof WeakMap !== 'function' ||
           typeof Promise !== 'function') return;
@@ -1476,11 +1524,38 @@
     function clockSecondsEnabled() { return storageFlagOn(CLOCK_SECONDS_KEY, 'off'); }
     function controlPanelEnabled() { return storageFlagOn(CONTROL_PANEL_KEY, 'off'); }
 
+    // Experimental mode uses the complete visual profile as its starting point.
+    // These flags are independent and are ignored by the normal presets.
+    var EXPERIMENTAL_COMPONENT = 'agnative_performance';
+    var ADVANCED_COMPONENT = 'agnative_advanced';
+    var EXPERIMENTAL_EFFECTS = [
+      {id:'panel_blur',name:'Размытие панелей и меню'},
+      {id:'badge_blur',name:'Размытие плашек карточек'},
+      {id:'shadows',name:'Тени и подсветка'},
+      {id:'clip',name:'Обрезка карточек (clip-path)'},
+      {id:'filters',name:'Цветовые фильтры карточек'},
+      {id:'card_motion',name:'Плавность переходов карточек'},
+      {id:'background_motion',name:'Плавная смена фона'}
+    ];
+    function experimentalKey(id) { return 'appletv_agnative_exp_' + id; }
+    function experimentalEnabled(id) {
+      try { var v=Lampa.Storage.get(experimentalKey(id),'on'); return v!=='off'&&v!==false&&v!=='false'; }
+      catch(e){return true;}
+    }
+    function syncExperimentalEffects() {
+      if(!document.body)return;
+      var manual=pluginEnabled()&&getPerfMode()==='manual';
+      EXPERIMENTAL_EFFECTS.forEach(function(effect){
+        var attr='data-glass-exp-'+effect.id.replace(/_/g,'-');
+        if(manual)document.body.setAttribute(attr,experimentalEnabled(effect.id)?'on':'off');
+        else document.body.removeAttribute(attr);
+      });
+    }
     function getPerfMode() {
       try {
         if (!window.Lampa || !Lampa.Storage) return 'auto';
         var v = Lampa.Storage.get(PERF_MODE_KEY, 'auto') || 'auto';
-        if (v === 'high' || v === 'low' || v === 'ultra' || v === 'auto') return v;
+        if (v === 'high' || v === 'low' || v === 'ultra' || v === 'manual' || v === 'auto') return v;
         return 'auto';
       } catch (e) { return 'auto'; }
     }
@@ -1708,7 +1783,7 @@
     function resolvePerfLevel() {
       var mode = getPerfMode();
       if (mode === 'auto') return detectPerfLevel();
-      return mode;
+      return mode === 'manual' ? 'high' : mode;
     }
 
     function detectFlexGapSupport() {
@@ -1769,6 +1844,7 @@
         if (document.body) {
           document.body.classList.remove(BODY_CLASS);
           document.body.classList.remove(GLARE_CLASS);
+          EXPERIMENTAL_EFFECTS.forEach(function(effect){document.body.removeAttribute('data-glass-exp-'+effect.id.replace(/_/g,'-'));});
           document.body.removeAttribute(CARD_ANIM_ATTR);
           document.body.removeAttribute(FONT_SIZE_ATTR);
           document.body.removeAttribute(CATEGORY_SIZE_ATTR);
@@ -1862,14 +1938,14 @@
       return 0;
     }
 
-    function openSettingsSection(name, buttonName, beforeOpen, afterBack) {
+    function openSettingsSection(name, buttonName, beforeOpen, afterBack, parent) {
       if (!name || !window.Lampa || !Lampa.Settings || !Lampa.Settings.create) return;
       var lastIndex = settingsReturnIndex(buttonName);
       if (beforeOpen) beforeOpen();
       setTimeout(function () {
         Lampa.Settings.create(name, {
           onBack: function () {
-            Lampa.Settings.create(SETTINGS_COMPONENT, { last_index: lastIndex });
+            Lampa.Settings.create(parent || SETTINGS_COMPONENT, { last_index: lastIndex });
             if (afterBack) afterBack();
           }
         });
@@ -1883,7 +1959,7 @@
       }, function () {
         topnavSettingsOpen = false;
         schedulePatch();
-      });
+      }, ADVANCED_COMPONENT);
     }
 
     function openHeroSettingsSection() {
@@ -1893,7 +1969,7 @@
     function openSettingsHideSection() {
       openSettingsSection(SETTINGS_HIDE_COMPONENT, 'agnative_open_settings_hide', null, function () {
         schedulePatch();
-      });
+      }, ADVANCED_COMPONENT);
     }
 
     // Standard Lampa top-level settings sections (data-component values in settings/main template).
@@ -2073,6 +2149,7 @@
       var level = resolvePerfLevel();
       syncFocusBackgroundProfile(level);
       document.body.setAttribute(PERF_ATTR, level);
+      syncExperimentalEffects();
       if (level === 'ultra') document.body.classList.remove(GLARE_CLASS);
     }
 
@@ -2156,6 +2233,7 @@
         Lampa.Storage.set(CLOCK_SECONDS_KEY, 'off');
         Lampa.Storage.set(CONTROL_PANEL_KEY, 'off');
         Lampa.Storage.set(PERF_MODE_KEY, 'auto');
+        EXPERIMENTAL_EFFECTS.forEach(function(effect){Lampa.Storage.set(experimentalKey(effect.id),'on');});
         Lampa.Storage.set(FOCUS_BG_QUALITY_KEY, focusBackgroundProfileQuality(resolvePerfLevel()));
         Lampa.Storage.set(LOGO_SIZE_KEY, 'md');
         Lampa.Storage.set(POSTER_QUALITY_KEY, 'w500');
@@ -3425,6 +3503,8 @@
           Lampa.Template.add('settings_' + TOPNAV_SETTINGS_COMPONENT, '<div></div>');
           Lampa.Template.add('settings_' + HERO_SETTINGS_COMPONENT, '<div></div>');
           Lampa.Template.add('settings_' + SETTINGS_HIDE_COMPONENT, '<div></div>');
+          Lampa.Template.add('settings_' + EXPERIMENTAL_COMPONENT, '<div></div>');
+          Lampa.Template.add('settings_' + ADVANCED_COMPONENT, '<div></div>');
         }
 
         Lampa.SettingsApi.addComponent({
@@ -3479,7 +3559,7 @@
         });
 
         Lampa.SettingsApi.addParam({
-          component: SETTINGS_COMPONENT,
+          component: ADVANCED_COMPONENT,
           param: {
             name: UI_LANG_KEY,
             type: 'select',
@@ -3502,7 +3582,7 @@
         });
 
         Lampa.SettingsApi.addParam({
-          component: SETTINGS_COMPONENT,
+          component: EXPERIMENTAL_COMPONENT,
           param: {
             name: PERF_MODE_KEY,
             type: 'select',
@@ -3510,7 +3590,8 @@
               auto: autoPerfLabel(),
               high: t('val_perf_high'),
               low: t('val_perf_low'),
-              ultra: t('val_perf_ultra')
+              ultra: t('val_perf_ultra'),
+              manual: 'Экспериментальный — вручную'
             }),
             default: 'auto'
           },
@@ -3530,7 +3611,7 @@
 
         // Plugin-owned background setting, next to the performance profile.
         Lampa.SettingsApi.addParam({
-          component: SETTINGS_COMPONENT,
+          component: EXPERIMENTAL_COMPONENT,
           param: {
             name: FOCUS_BG_QUALITY_KEY,
             type: 'select',
@@ -3544,7 +3625,7 @@
         });
 
         Lampa.SettingsApi.addParam({
-          component: SETTINGS_COMPONENT,
+          component: EXPERIMENTAL_COMPONENT,
           param: { name: 'lampaglass_test_perf_repeat', type: 'button' },
           field: { name: t('perf_test_repeat'), description: t('perf_test_repeat_desc') },
           onChange: repeatPerfBenchmark
@@ -3562,17 +3643,24 @@
           }
         });
 
+        Lampa.SettingsApi.addParam({
+          component: SETTINGS_COMPONENT,
+          param: { name: 'agnative_open_performance', type: 'button' },
+          field: { name: 'Производительность', description: 'Профиль, графические эффекты и качество изображений.' },
+          onChange: function(){openSettingsSection(EXPERIMENTAL_COMPONENT,'agnative_open_performance');}
+        });
+        Lampa.SettingsApi.addParam({
+          component: SETTINGS_COMPONENT,
+          param: { name: 'agnative_open_advanced', type: 'button' },
+          field: { name: 'Дополнительные настройки', description: 'Панель, логотипы, часы, плашки и оформление.' },
+          onChange: function(){openSettingsSection(ADVANCED_COMPONENT,'agnative_open_advanced');}
+        });
         // ═══════════════════════════════════════════════════════════
         // 2. Верхняя панель
         // ═══════════════════════════════════════════════════════════
-        Lampa.SettingsApi.addParam({
-          component: SETTINGS_COMPONENT,
-          param: { type: 'title' },
-          field: { name: t('set_section_topnav') }
-        });
 
         Lampa.SettingsApi.addParam({
-          component: SETTINGS_COMPONENT,
+          component: ADVANCED_COMPONENT,
           param: {
             name: TOPNAV_SIZE_KEY,
             type: 'select',
@@ -3596,7 +3684,7 @@
         });
 
         Lampa.SettingsApi.addParam({
-          component: SETTINGS_COMPONENT,
+          component: ADVANCED_COMPONENT,
           param: { name: 'agnative_open_topnav_settings', type: 'button' },
           field: {
             name: t('set_topnav_name'),
@@ -3610,11 +3698,6 @@
         // ═══════════════════════════════════════════════════════════
         // 3. Hero-баннер (BETA)
         // ═══════════════════════════════════════════════════════════
-        Lampa.SettingsApi.addParam({
-          component: SETTINGS_COMPONENT,
-          param: { type: 'title' },
-          field: { name: t('set_section_hero_banner') + ' <span class="agnative-beta-badge">BETA</span>' }
-        });
 
         Lampa.SettingsApi.addParam({
           component: SETTINGS_COMPONENT,
@@ -3710,7 +3793,7 @@
         });
 
         Lampa.SettingsApi.addParam({
-          component: SETTINGS_COMPONENT,
+          component: ADVANCED_COMPONENT,
           param: {
             name: OVERLAY_ALIGN_KEY,
             type: 'select',
@@ -3731,7 +3814,7 @@
         });
 
         Lampa.SettingsApi.addParam({
-          component: SETTINGS_COMPONENT,
+          component: ADVANCED_COMPONENT,
           param: {
             name: BADGE_KEY,
             type: 'select',
@@ -3752,7 +3835,7 @@
         });
 
         Lampa.SettingsApi.addParam({
-          component: SETTINGS_COMPONENT,
+          component: ADVANCED_COMPONENT,
           param: {
             name: RATING_KEY,
             type: 'select',
@@ -3773,7 +3856,7 @@
         });
 
         Lampa.SettingsApi.addParam({
-          component: SETTINGS_COMPONENT,
+          component: ADVANCED_COMPONENT,
           param: {
             name: RATING_STYLE_KEY,
             type: 'select',
@@ -3790,7 +3873,7 @@
         });
 
         Lampa.SettingsApi.addParam({
-          component: SETTINGS_COMPONENT,
+          component: EXPERIMENTAL_COMPONENT,
           param: {
             name: CARD_ANIM_KEY,
             type: 'select',
@@ -3811,7 +3894,7 @@
         });
 
         Lampa.SettingsApi.addParam({
-          component: SETTINGS_COMPONENT,
+          component: EXPERIMENTAL_COMPONENT,
           param: {
             name: CARD_ANIM_ORBIT_KEY,
             type: 'trigger',
@@ -3827,14 +3910,9 @@
         // ═══════════════════════════════════════════════════════════
         // 5. Логотипы и постеры
         // ═══════════════════════════════════════════════════════════
-        Lampa.SettingsApi.addParam({
-          component: SETTINGS_COMPONENT,
-          param: { type: 'title' },
-          field: { name: t('set_section_logos') }
-        });
 
         Lampa.SettingsApi.addParam({
-          component: SETTINGS_COMPONENT,
+          component: ADVANCED_COMPONENT,
           param: {
             name: LOGO_LANG_KEY,
             type: 'select',
@@ -3869,7 +3947,7 @@
         } catch (e) { }
 
         Lampa.SettingsApi.addParam({
-          component: SETTINGS_COMPONENT,
+          component: ADVANCED_COMPONENT,
           param: {
             name: LOGO_TITLE_KEY,
             type: 'trigger',
@@ -3888,7 +3966,7 @@
         });
 
         Lampa.SettingsApi.addParam({
-          component: SETTINGS_COMPONENT,
+          component: ADVANCED_COMPONENT,
           param: {
             name: LOGO_SIZE_KEY,
             type: 'select',
@@ -3911,7 +3989,7 @@
         });
 
         Lampa.SettingsApi.addParam({
-          component: SETTINGS_COMPONENT,
+          component: EXPERIMENTAL_COMPONENT,
           param: {
             name: POSTER_QUALITY_KEY,
             type: 'select',
@@ -3939,14 +4017,9 @@
         // ═══════════════════════════════════════════════════════════
         // 7. Часы и панель
         // ═══════════════════════════════════════════════════════════
-        Lampa.SettingsApi.addParam({
-          component: SETTINGS_COMPONENT,
-          param: { type: 'title' },
-          field: { name: t('set_section_clock') }
-        });
 
         Lampa.SettingsApi.addParam({
-          component: SETTINGS_COMPONENT,
+          component: ADVANCED_COMPONENT,
           param: {
             name: CLOCK_SECONDS_KEY,
             type: 'select',
@@ -3963,7 +4036,7 @@
         });
 
         Lampa.SettingsApi.addParam({
-          component: SETTINGS_COMPONENT,
+          component: ADVANCED_COMPONENT,
           param: {
             name: CONTROL_PANEL_KEY,
             type: 'select',
@@ -3981,7 +4054,7 @@
         });
 
         Lampa.SettingsApi.addParam({
-          component: SETTINGS_COMPONENT,
+          component: ADVANCED_COMPONENT,
           param: { name: 'agnative_open_settings_hide', type: 'button' },
           field: {
             name: t('set_settings_hide_name'),
@@ -3995,14 +4068,9 @@
         // ═══════════════════════════════════════════════════════════
         // 8. Данные
         // ═══════════════════════════════════════════════════════════
-        Lampa.SettingsApi.addParam({
-          component: SETTINGS_COMPONENT,
-          param: { type: 'title' },
-          field: { name: t('set_section_data') }
-        });
 
         Lampa.SettingsApi.addParam({
-          component: SETTINGS_COMPONENT,
+          component: EXPERIMENTAL_COMPONENT,
           param: {
             name: CACHE_SIZE_KEY,
             type: 'select',
@@ -4088,7 +4156,7 @@
         });
 
         Lampa.SettingsApi.addParam({
-          component: HERO_SETTINGS_COMPONENT,
+          component: EXPERIMENTAL_COMPONENT,
           param: {
             name: HERO_ANIMATION_KEY,
             type: 'trigger',
@@ -4136,7 +4204,7 @@
         });
 
         Lampa.SettingsApi.addParam({
-          component: HERO_SETTINGS_COMPONENT,
+          component: EXPERIMENTAL_COMPONENT,
           param: {
             name: HERO_BG_ANIM_KEY,
             type: 'select',
@@ -4161,7 +4229,7 @@
         });
 
         Lampa.SettingsApi.addParam({
-          component: HERO_SETTINGS_COMPONENT,
+          component: EXPERIMENTAL_COMPONENT,
           param: {
             name: HERO_QUALITY_KEY,
             type: 'select',
@@ -4223,7 +4291,7 @@
         });
 
         Lampa.SettingsApi.addParam({
-          component: HERO_SETTINGS_COMPONENT,
+          component: EXPERIMENTAL_COMPONENT,
           param: {
             name: HERO_TRAILER_QUALITY_KEY,
             type: 'select',
@@ -4349,6 +4417,16 @@
             }
           });
         });
+        Lampa.SettingsApi.addParam({component: EXPERIMENTAL_COMPONENT,param:{type:'title'},field:{name:'Экспериментальные эффекты — только в ручном профиле'}});
+        EXPERIMENTAL_EFFECTS.forEach(function(effect){
+          Lampa.SettingsApi.addParam({component:EXPERIMENTAL_COMPONENT,
+            param:{name:experimentalKey(effect.id),type:'select',values:{on:t('val_on'),off:t('val_off')},default:'on'},
+            field:{name:effect.name,description:'Действует только в профиле «Экспериментальный — вручную».'},
+            onChange:syncExperimentalEffects});
+        });
+        Lampa.SettingsApi.addParam({component:EXPERIMENTAL_COMPONENT,param:{name:'agnative_exp_reset',type:'button'},
+          field:{name:'Включить все экспериментальные эффекты',description:'Возврат к полной графике без изменения остальных настроек.'},
+          onChange:function(){EXPERIMENTAL_EFFECTS.forEach(function(effect){Lampa.Storage.set(experimentalKey(effect.id),'on');});syncExperimentalEffects();if(Lampa.Settings.update)Lampa.Settings.update();}});
       } catch (e) { }
     }
 
@@ -4536,6 +4614,7 @@
           if (e.type === 'complite') {
             try { installDirectWatchButtons(e); } catch (err) { }
             try { showSharedFullBackground(e); } catch (err) { }
+            try { decorateCinematicFull(e); } catch (err) { }
             try {
               var render = e.object.activity.render();
               if (render && render.length) processCards(render[0]);
@@ -4606,6 +4685,8 @@
             }
             return;
           }
+
+          if (String(e.name||'').indexOf('appletv_agnative_exp_')===0) {syncExperimentalEffects();return;}
 
           if (e.name === PERF_MODE_KEY) {
             syncPerfMode();
@@ -6247,6 +6328,38 @@
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .torrent-item.selector, body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .torrent-serial.selector, body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .online-prestige.selector, body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .watched-history.selector, body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .explorer__files .torrent-filter .simple-button { transition:none !important; will-change:auto !important; }',
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .torrent-item.selector.focus, body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .torrent-item.selector.hover, body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .torrent-serial.selector.focus, body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .torrent-serial.selector.hover, body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .online-prestige.selector.focus, body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .online-prestige.selector.hover, body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .watched-history.selector.focus, body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .watched-history.selector.hover { transform:none !important; box-shadow:none !important; background:rgba(255,255,255,.18) !important; border-color:rgba(255,255,255,.28) !important; }',
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .explorer__files .torrent-filter .simple-button.focus, body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .explorer__files .torrent-filter .simple-button.hover { transform:none !important; box-shadow:none !important; background:rgba(255,255,255,.26) !important; }'
+        ,// Cinematic detail page and independent experimental effects
+        'body.' + BODY_CLASS + ' .glass-cinema-art, body.' + BODY_CLASS + ' .glass-cinema-shade, body.' + BODY_CLASS + ' .glass-cinema-overview, body.' + BODY_CLASS + ' .glass-cinema-logo { display:none !important; }',
+        '@media (min-width: 791px) and (orientation: landscape) {',
+        'body.' + BODY_CLASS + ' .full-start-new.glass-cinematic { position:relative !important; min-height:calc(100vh - var(--glass-header-reserve, 3.8em)) !important; box-sizing:border-box !important; padding:0 2.8vw 4vh !important; overflow:hidden !important; isolation:isolate; }',
+        'body.' + BODY_CLASS + ' .full-start-new.glass-cinematic .glass-cinema-art { display:block !important; position:absolute; top:0; left:0; width:100%; height:100%; object-fit:cover; object-position:center; z-index:0; pointer-events:none; }',
+        'body.' + BODY_CLASS + ' .full-start-new.glass-cinematic .glass-cinema-shade { display:block !important; position:absolute; top:0; left:0; right:0; bottom:0; z-index:1; pointer-events:none; background:linear-gradient(90deg,rgba(0,0,0,.92),rgba(0,0,0,.58) 35%,transparent 78%),linear-gradient(0deg,rgba(0,0,0,.86),rgba(0,0,0,0) 58%); }',
+        'body.' + BODY_CLASS + ' .full-start-new.glass-cinematic .full-start-new__body { position:relative !important; z-index:2; min-height:calc(96vh - var(--glass-header-reserve, 3.8em)) !important; align-items:flex-end !important; display:flex !important; }',
+        'body.' + BODY_CLASS + ' .full-start-new.glass-cinematic .full-start-new__left { display:none !important; }',
+        'body.' + BODY_CLASS + ' .full-start-new.glass-cinematic .full-start-new__right { display:flex !important; flex-direction:column; align-items:flex-start; flex:0 1 43%; width:43%; max-width:48em; min-width:0 !important; overflow:visible !important; background:transparent !important; padding:0 !important; margin:0 !important; }',
+        'body.' + BODY_CLASS + ' .full-start-new.glass-cinematic .full-start-new__title { order:0; font-size:2.9em !important; text-shadow:0 2px 10px rgba(0,0,0,.8); max-height:3.3em !important; -webkit-line-clamp:3 !important; }',
+        'body.' + BODY_CLASS + ' .full-start-new.glass-cinematic.glass-cinema-has-logo .full-start-new__title { display:none !important; }',
+        'body.' + BODY_CLASS + ' .full-start-new.glass-cinematic.glass-cinema-has-logo .glass-cinema-logo { display:block !important; order:0; width:auto; height:auto; max-width:72%; max-height:14vh; object-fit:contain; object-position:left bottom; margin:0 0 .7em; }',
+        'body.' + BODY_CLASS + ' .full-start-new.glass-cinematic .full-start-new__head { order:1; margin:0 0 .3em !important; }',
+        'body.' + BODY_CLASS + ' .full-start-new.glass-cinematic .full-start-new__rate-line { order:2; margin:0 0 .55em !important; }',
+        'body.' + BODY_CLASS + ' .full-start-new.glass-cinematic .full-start-new__tagline { order:3; display:none !important; }',
+        'body.' + BODY_CLASS + ' .full-start-new.glass-cinematic .glass-cinema-overview { order:4; display:-webkit-box !important; -webkit-box-orient:vertical; -webkit-line-clamp:4; overflow:hidden; font-size:1.04em; line-height:1.45; color:rgba(255,255,255,.82); margin:0 0 .65em; max-height:5.8em; }',
+        'body.' + BODY_CLASS + ' .full-start-new.glass-cinematic .full-start-new__details { order:5; margin:0 0 .65em !important; line-height:1.3 !important; }',
+        'body.' + BODY_CLASS + ' .full-start-new.glass-cinematic .full-start-new__reactions { order:6; min-height:0 !important; margin:0 0 .3em !important; font-size:.8em; }',
+        'body.' + BODY_CLASS + ' .full-start-new.glass-cinematic .full-start-new__buttons { order:7; margin:0 !important; max-width:100%; }',
+        'body.' + BODY_CLASS + ' .full-start-new.glass-cinematic .full-start-new__buttons > .full-start__button { background:rgba(0,0,0,.18) !important; border:0 !important; box-shadow:none !important; padding:.75em !important; min-height:3em !important; min-width:3em !important; border-radius:50px !important; }',
+        'body.' + BODY_CLASS + ' .full-start-new.glass-cinematic .full-start-new__buttons > .full-start__button > svg { width:1.55em !important; height:1.55em !important; }',
+        'body.' + BODY_CLASS + ' .full-start-new.glass-cinematic .full-start-new__buttons > .full-start__button:not(.focus):not(.hover) > svg + span { display:none !important; }',
+        'body.' + BODY_CLASS + ' .full-start-new.glass-cinematic .full-start-new__buttons > .full-start__button.focus, body.' + BODY_CLASS + ' .full-start-new.glass-cinematic .full-start-new__buttons > .full-start__button.hover { background:#fff !important; color:#161616 !important; box-shadow:none !important; }',
+        '}',
+        'body.' + BODY_CLASS + '[data-glass-exp-panel-blur="off"][data-glass-exp-panel-blur="off"] .agnative-topnav-shell__inner, body.' + BODY_CLASS + '[data-glass-exp-panel-blur="off"][data-glass-exp-panel-blur="off"] .agnative-topnav-rightdock, body.' + BODY_CLASS + '[data-glass-exp-panel-blur="off"][data-glass-exp-panel-blur="off"] .agnative-topnav-clock, body.' + BODY_CLASS + '[data-glass-exp-panel-blur="off"][data-glass-exp-panel-blur="off"] .agnative-control-panel, body.' + BODY_CLASS + '[data-glass-exp-panel-blur="off"][data-glass-exp-panel-blur="off"] .agnative-control-panel__tile, body.' + BODY_CLASS + '[data-glass-exp-panel-blur="off"][data-glass-exp-panel-blur="off"] .navigation-bar__body, body.' + BODY_CLASS + '[data-glass-exp-panel-blur="off"][data-glass-exp-panel-blur="off"] .head__navigator, body.' + BODY_CLASS + '[data-glass-exp-panel-blur="off"][data-glass-exp-panel-blur="off"] .head__menu-icon, body.' + BODY_CLASS + '[data-glass-exp-panel-blur="off"][data-glass-exp-panel-blur="off"] .settings__content.layer--height, body.' + BODY_CLASS + '[data-glass-exp-panel-blur="off"][data-glass-exp-panel-blur="off"] .selectbox__content.layer--height { backdrop-filter:none !important; -webkit-backdrop-filter:none !important; }',
+        'body.' + BODY_CLASS + '[data-glass-exp-badge-blur="off"][data-glass-exp-badge-blur="off"] .nfx-card-logo, body.' + BODY_CLASS + '[data-glass-exp-badge-blur="off"][data-glass-exp-badge-blur="off"] .nfx-card-rating, body.' + BODY_CLASS + '[data-glass-exp-badge-blur="off"][data-glass-exp-badge-blur="off"] .card-episode .full-episode__num { backdrop-filter:none !important; -webkit-backdrop-filter:none !important; }',
+        'body.' + BODY_CLASS + '[data-glass-exp-shadows="off"][data-glass-exp-shadows="off"] .card__view, body.' + BODY_CLASS + '[data-glass-exp-shadows="off"][data-glass-exp-shadows="off"] .card__view::before, body.' + BODY_CLASS + '[data-glass-exp-shadows="off"][data-glass-exp-shadows="off"] .card__view::after, body.' + BODY_CLASS + '[data-glass-exp-shadows="off"][data-glass-exp-shadows="off"] .nfx-card-logo, body.' + BODY_CLASS + '[data-glass-exp-shadows="off"][data-glass-exp-shadows="off"] .nfx-card-rating, body.' + BODY_CLASS + '[data-glass-exp-shadows="off"][data-glass-exp-shadows="off"] .nfx-card-overlay, body.' + BODY_CLASS + '[data-glass-exp-shadows="off"][data-glass-exp-shadows="off"] .nfx-card-overlay *, body.' + BODY_CLASS + '[data-glass-exp-shadows="off"][data-glass-exp-shadows="off"] .full-episode__img, body.' + BODY_CLASS + '[data-glass-exp-shadows="off"][data-glass-exp-shadows="off"] .full-start-new__poster, body.' + BODY_CLASS + '[data-glass-exp-shadows="off"][data-glass-exp-shadows="off"] .agnative-topnav-shell__inner, body.' + BODY_CLASS + '[data-glass-exp-shadows="off"][data-glass-exp-shadows="off"] .agnative-topnav-rightdock, body.' + BODY_CLASS + '[data-glass-exp-shadows="off"][data-glass-exp-shadows="off"] .agnative-topnav-clock, body.' + BODY_CLASS + '[data-glass-exp-shadows="off"][data-glass-exp-shadows="off"] .glass-cinema-logo, body.' + BODY_CLASS + '[data-glass-exp-shadows="off"][data-glass-exp-shadows="off"] .full-start-new__title { box-shadow:none !important; text-shadow:none !important; }',
+        'body.' + BODY_CLASS + '[data-glass-exp-shadows="off"][data-glass-exp-shadows="off"] .card.focus .card__view, body.' + BODY_CLASS + '[data-glass-exp-shadows="off"][data-glass-exp-shadows="off"] .card.hover .card__view, body.' + BODY_CLASS + '[data-glass-exp-shadows="off"][data-glass-exp-shadows="off"] .card-episode.focus .full-episode__img { outline:2px solid rgba(255,255,255,.9) !important; }',
+        'body.' + BODY_CLASS + '[data-glass-exp-clip="off"][data-glass-exp-clip="off"] .card__view, body.' + BODY_CLASS + '[data-glass-exp-clip="off"][data-glass-exp-clip="off"] .card__view *, body.' + BODY_CLASS + '[data-glass-exp-clip="off"][data-glass-exp-clip="off"] .full-episode__img { clip-path:none !important; -webkit-clip-path:none !important; }',
+        'body.' + BODY_CLASS + '[data-glass-exp-filters="off"][data-glass-exp-filters="off"] .card.focus .card__view, body.' + BODY_CLASS + '[data-glass-exp-filters="off"][data-glass-exp-filters="off"] .card.hover .card__view, body.' + BODY_CLASS + '[data-glass-exp-filters="off"][data-glass-exp-filters="off"] .card-episode.focus .full-episode__img, body.' + BODY_CLASS + '[data-glass-exp-filters="off"][data-glass-exp-filters="off"] .card-episode.hover .full-episode__img { filter:none !important; }',
+        'body.' + BODY_CLASS + '[data-glass-exp-card-motion="off"][data-glass-exp-card-motion="off"] .card, body.' + BODY_CLASS + '[data-glass-exp-card-motion="off"][data-glass-exp-card-motion="off"] .card__view, body.' + BODY_CLASS + '[data-glass-exp-card-motion="off"][data-glass-exp-card-motion="off"] .card__view::before, body.' + BODY_CLASS + '[data-glass-exp-card-motion="off"][data-glass-exp-card-motion="off"] .card__view::after, body.' + BODY_CLASS + '[data-glass-exp-card-motion="off"][data-glass-exp-card-motion="off"] .nfx-card-overlay, body.' + BODY_CLASS + '[data-glass-exp-card-motion="off"][data-glass-exp-card-motion="off"] .card-episode .full-episode, body.' + BODY_CLASS + '[data-glass-exp-card-motion="off"][data-glass-exp-card-motion="off"] .card-episode .full-episode__img { transition:none !important; animation:none !important; }',
+        'body.' + BODY_CLASS + '[data-glass-exp-background-motion="off"][data-glass-exp-background-motion="off"] .background, body.' + BODY_CLASS + '[data-glass-exp-background-motion="off"][data-glass-exp-background-motion="off"] .background__one, body.' + BODY_CLASS + '[data-glass-exp-background-motion="off"][data-glass-exp-background-motion="off"] .background__two, body.' + BODY_CLASS + '[data-glass-exp-background-motion="off"][data-glass-exp-background-motion="off"] .background__fade { transition:none !important; }'
       ].join('\n');
       if (style.textContent !== text) style.textContent = text;
       if (!style.parentNode) {
