@@ -81,7 +81,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.5.7 (бета)';
+  const PLUGIN_VERSION = '0.5.8 (бета)';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
   const PLUGIN_UPSTREAM = 'Llowmikee/AppleTVAGNativeNG';
 
@@ -1331,6 +1331,103 @@
         };
         utils.cardImgBackground = hook;
         focusBackgroundHook = hook;
+      } catch (e) { }
+    }
+
+
+    // Full cards normally load a second masked w1280 IMG and redraw the
+    // global background with cardImgBackgroundBlur. Reuse the main renderer
+    // for eligible cards instead. Weak maps do not retain closed activities.
+    var sharedFullRoots = null;
+    var sharedFullMovies = null;
+    var sharedFullHook = false;
+    var sharedFullImmediate = null;
+
+    function sharedFullUrl(movie) {
+      if (!pluginEnabled() || !movie || movie.adult || !Lampa.Storage ||
+          typeof Lampa.Storage.field !== 'function') return null;
+      try {
+        if (!Lampa.Storage.field('background') || Lampa.Storage.field('light_version')) return '';
+        var url = Lampa.Utils.cardImgBackground(movie);
+        return typeof url === 'string' && url ? url : null;
+      } catch (e) { return null; }
+    }
+
+    function isSharedFullActive(object) {
+      try {
+        var active = Lampa.Activity.active();
+        return !!(object && active && (active === object ||
+          (object.activity && active.activity === object.activity)));
+      } catch (e) { return false; }
+    }
+
+    function prepareSharedFullBackground(e) {
+      if (!sharedFullHook || !e || !e.data || !e.data.movie || !e.object) return;
+      var html = e.link && e.link.html;
+      var root = html && (html.nodeType === 1 ? html : html[0]);
+      if (!root || root.nodeType !== 1 || sharedFullUrl(e.data.movie) === null) return;
+      sharedFullRoots.set(root, e.data.movie);
+      sharedFullMovies.set(e.data.movie, e.object);
+    }
+
+    function showSharedFullBackground(e) {
+      if (!sharedFullHook || !e || !e.data || !e.data.movie ||
+          !isSharedFullActive(e.object) || sharedFullMovies.get(e.data.movie) !== e.object) return;
+      var url = sharedFullUrl(e.data.movie);
+      if (url !== null) Lampa.Background.change(url);
+    }
+
+    function installSharedFullBackgroundHook() {
+      if (sharedFullHook || !focusBackgroundHook || typeof WeakMap !== 'function' ||
+          typeof Promise !== 'function') return;
+      try {
+        var utils = Lampa.Utils, bg = Lampa.Background;
+        if (!utils || !bg || !Lampa.Activity || typeof Lampa.Activity.active !== 'function' ||
+            typeof utils.imgLoad !== 'function' ||
+            typeof utils.cardImgBackgroundBlur !== 'function' ||
+            typeof bg.immediately !== 'function' || typeof bg.change !== 'function') return;
+        var nativeLoad = utils.imgLoad, nativeBlur = utils.cardImgBackgroundBlur;
+        var nativeImmediate = bg.immediately;
+        sharedFullRoots = new WeakMap();
+        sharedFullMovies = new WeakMap();
+
+        utils.imgLoad = function (image) {
+          var el = image && (image.nodeType === 1 ? image : image[0]);
+          if (pluginEnabled() && el && el.classList && el.classList.contains('full-start__background') &&
+              el.parentNode && sharedFullRoots.has(el.parentNode) &&
+              sharedFullUrl(sharedFullRoots.get(el.parentNode)) !== null) {
+            // Skip the separate native image before its src is assigned.
+            el.parentNode.removeChild(el);
+            return;
+          }
+          return nativeLoad.apply(this, arguments);
+        };
+        utils.cardImgBackgroundBlur = function (movie) {
+          if (movie && sharedFullMovies.has(movie) && isSharedFullActive(sharedFullMovies.get(movie))) {
+            var url = sharedFullUrl(movie);
+            if (url !== null) {
+              var token = {url:url};
+              sharedFullImmediate = token;
+              // Native full:onStart immediately calls Background.immediately
+              // with this result. Never redirect a later unrelated invocation.
+              Promise.resolve().then(function () {
+                if (sharedFullImmediate === token) sharedFullImmediate = null;
+              });
+              return url;
+            }
+          }
+          return nativeBlur.apply(this, arguments);
+        };
+        bg.immediately = function (url) {
+          var token = sharedFullImmediate;
+          sharedFullImmediate = null;
+          if (pluginEnabled() && token && token.url === url) {
+            // change() retains the main-screen tint and skips the same URL.
+            return bg.change(url);
+          }
+          return nativeImmediate.apply(this, arguments);
+        };
+        sharedFullHook = true;
       } catch (e) { }
     }
 
@@ -4441,9 +4538,13 @@
         Lampa.Listener.follow('full', function (e) {
           if (!pluginEnabled()) return;
           // A request already in flight before activation can still return comments.
-          if (e.type === 'start' && e.data && e.data.discuss) delete e.data.discuss;
+          if (e.type === 'start') {
+            if (e.data && e.data.discuss) delete e.data.discuss;
+            try { prepareSharedFullBackground(e); } catch (err) { }
+          }
           if (e.type === 'complite') {
             try { installDirectWatchButtons(e); } catch (err) { }
+            try { showSharedFullBackground(e); } catch (err) { }
             try {
               var render = e.object.activity.render();
               if (render && render.length) processCards(render[0]);
@@ -8534,6 +8635,7 @@
       syncCardFlags();
       syncPerfMode();
       installFocusBackgroundHook();
+      installSharedFullBackgroundHook();
       syncFlexGapFlag();
       syncOverlayAlign();
       syncTopnavSize();

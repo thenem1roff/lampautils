@@ -36,5 +36,5 @@ test('theme lifecycle sets flag before startup benchmark, restores on disable an
   assert.match(source,/startupRequested = true;\s*syncDiscussionPolicy\(pluginEnabled\(\)\);\s*if \(!needsStartupBenchmark/);
   assert.match(source,/if \(Lampa.Storage.get\(ENABLE_KEY, 'off'\) === 'on'\) syncDiscussionPolicy\(true\)/);
   assert.match(source,/if \(e.name === ENABLE_KEY\) \{\s*syncDiscussionPolicy\(pluginEnabled\(\)\)/);
-  assert.match(source,/if \(e.type === 'start' && e.data && e.data.discuss\) delete e.data.discuss/);
+  assert.match(source,/if \(e.type === 'start'\) \{\s*if \(e.data && e.data.discuss\) delete e.data.discuss/);
 });
