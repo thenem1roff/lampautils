@@ -33,7 +33,7 @@ test('all three submenus restore their own parent row',()=>{
 });
 test('removed topnav controls and obsolete helpers are absent',()=>{
   assert.equal(/TOPNAV_ENABLE_KEY|TOPNAV_ICONS_ORDER_KEY|topnavEnabled\(|getTopnavIconsOrder\(|removeTopnavUi\(/.test(source),false);
-  assert.equal(source.includes('var endDefs = [searchDef, favoriteDef];'),true);
+  assert.equal(source.includes('var endDefs = [searchDef, menuDef, favoriteDef];'),true);
 });
 
 test('profile icon and its dedicated handlers are removed',()=>{
@@ -44,10 +44,10 @@ test('reload always ends top navigation actions, after settings when present',()
   for(const panel of [false,true]){
     const buttons=[], calls=[];
     const handler=new Function('window',source.slice(source.indexOf('    function triggerReload('),source.indexOf('    function triggerSettings('))+';return triggerReload;')({location:{reload:()=>calls.push('reload')}});
-    new Function('iconSearch','iconFavorite','iconSettings','iconReload','triggerSearch','triggerFavorite','triggerSettings','triggerReload','controlPanelEnabled','t','rightWrap','buildIconButton',code)(
-      ()=>'',()=>'',()=>'',()=>'',()=>{},()=>{},()=>{},handler,()=>panel,x=>x,{appendChild:b=>buttons.push(b)},d=>d);
-    assert.deepEqual(buttons.map(b=>b.role),panel?['search','favorite','reload']:['search','favorite','settings','reload']);
-    buttons[buttons.length-1].handler();assert.deepEqual(calls,['reload']);
+    new Function('iconSearch','iconMenu','iconFavorite','iconSettings','iconReload','triggerSearch','triggerLeftdock','triggerFavorite','triggerSettings','triggerReload','controlPanelEnabled','t','rightWrap','buildIconButton',code)(
+      ()=>'',()=>'',()=>'',()=>'',()=>'',()=>{},()=>calls.push('menu'),()=>{},()=>{},handler,()=>panel,x=>x,{appendChild:b=>buttons.push(b)},d=>d);
+    assert.deepEqual(buttons.map(b=>b.role),panel?['search','menu','favorite','reload']:['search','menu','favorite','settings','reload']);
+    buttons[1].handler();buttons[buttons.length-1].handler();assert.deepEqual(calls,['menu','reload']);
   }
 });
 

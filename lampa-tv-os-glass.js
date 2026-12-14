@@ -81,7 +81,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.5.5 (бета)';
+  const PLUGIN_VERSION = '0.5.6 (бета)';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
   const PLUGIN_UPSTREAM = 'Llowmikee/AppleTVAGNativeNG';
 
@@ -215,6 +215,7 @@
     set_topnav_size_name: 'Размер верхней панели',
     set_topnav_size_desc: 'Масштаб панели сверху (пункты меню, иконки, часы)',
     nav_reload: 'Перезагрузить Lampa',
+    nav_menu: 'Открыть меню',
     set_topnav_position: 'Позиция',
     set_settings_hide_name: 'Скрыть разделы настроек',
     set_settings_hide_desc: 'Выбрать какие разделы верхнего уровня скрыть в настройках Lampa',
@@ -352,6 +353,7 @@
     set_topnav_size_name: 'Top navigation size',
     set_topnav_size_desc: 'Scale of the top navigation bar (menu items, icons, clock)',
     nav_reload: 'Reload Lampa',
+    nav_menu: 'Open menu',
     set_topnav_position: 'Position',
     set_settings_hide_name: 'Hide settings sections',
     set_settings_hide_desc: 'Choose which top-level sections to hide in Lampa settings',
@@ -489,6 +491,7 @@
     set_topnav_size_name: 'Розмір верхньої панелі',
     set_topnav_size_desc: 'Масштаб панелі вгорі (пункти меню, іконки, годинник)',
     nav_reload: 'Перезавантажити Lampa',
+    nav_menu: 'Відкрити меню',
     set_topnav_position: 'Позиція',
     set_settings_hide_name: 'Сховати розділи налаштувань',
     set_settings_hide_desc: 'Вибрати які розділи верхнього рівня сховати в налаштуваннях Lampa',
@@ -626,6 +629,7 @@
     set_topnav_size_name: 'Памер верхняй панэлі',
     set_topnav_size_desc: 'Маштаб верхняй панэлі (пункты меню, значкі, гадзіннік)',
     nav_reload: 'Перазагрузіць Lampa',
+    nav_menu: 'Адкрыць меню',
     set_topnav_position: 'Пазіцыя',
     set_settings_hide_name: 'Схаваць раздзелы налад',
     set_settings_hide_desc: 'Выбраць якія раздзелы верхняга ўзроўню схаваць у наладах Lampa',
@@ -1111,11 +1115,12 @@
     var controlPanelOutsideHandler = null;
     var controlPanelSwallowHandler = null;
     var topnavControllerReady = false;
-    var menuControllerNeutralized = false;
+    var leftdockAuthorized = false;
+    var leftdockReturnHead = false;
+    var topnavFocusMenu = false;
     var activityPushPatched = false;
     var activityPushOriginal = null;
     var leftdockControllerReady = false;
-    var leftdockHoverHandler = null;
     var leftdockHoverHideTimer = 0;
     var controllerTogglePatched = false;
     var controllerToggleOriginal = null;
@@ -1646,6 +1651,9 @@
         if (clock) clock.remove();
         var panel = document.querySelector('.agnative-control-panel');
         if (panel) panel.remove();
+        leftdockAuthorized = false;
+        leftdockReturnHead = false;
+        topnavFocusMenu = false;
         var leftdock = document.querySelector('.agnative-leftdock');
         if (leftdock) leftdock.remove();
         removeHeroBanner();
@@ -2416,15 +2424,12 @@
           try { Lampa.Controller.toggle('content'); } catch (e) { }
         },
         left: function () {
-          // Browse hero items leftwards; at the first item hand off to the left menu.
+          // Browse hero items leftwards; stop at the first item.
           if (heroItems.length > 1 && heroCurrentIndex > 0) {
             transitionHeroToIndex(heroCurrentIndex - 1);
             startHeroRotation();
             return;
           }
-          heroClearIdle();
-          heroExitDirection = 'left';
-          try { Lampa.Controller.toggle('menu'); } catch (e) { }
         },
         right: function () {
           // Browse hero items rightwards; stop at the last item.
@@ -5483,12 +5488,14 @@
         '  -webkit-backdrop-filter: blur(22px) saturate(140%) !important;',
         '  font-size: calc(clamp(0.92rem, 0.5rem + 1.4vmin, 1.7rem) * var(--agnative-scale, 1)) !important;',
         '  opacity: 0 !important;',
+        '  visibility: hidden !important;',
         '  pointer-events: none !important;',
         '  transition: transform .28s cubic-bezier(.22,.61,.36,1), opacity .2s ease !important;',
         '}',
         'body.' + BODY_CLASS + ' .agnative-leftdock.is-visible {',
         '  transform: translateX(0) translateY(-50%) !important;',
         '  opacity: 1 !important;',
+        '  visibility: visible !important;',
         '  pointer-events: auto !important;',
         '}',
         'body.' + BODY_CLASS + ' .agnative-leftdock__inner { display: flex; flex-direction: column; gap: .12em; }',
@@ -5937,6 +5944,9 @@
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .settings-folder.hover { outline: 2px solid rgba(86,141,255,.92) !important; outline-offset: -2px !important; box-shadow: none !important; transform: none !important; }',
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .selectbox-item__checkbox { transition: none !important; }',
 
+        '@media (min-width: 768px) {',
+        '  body.' + BODY_CLASS + ' .head__menu-icon { display:none !important; }',
+        '}',
         '@media (max-width: 767px) {',
         '  body.' + BODY_CLASS + ' .agnative-topnav-shell { display: none !important; }',
         '  body.' + BODY_CLASS + ' .agnative-topnav-rightdock { font-size: 1.3em !important; }',
@@ -6102,6 +6112,10 @@
         else document.head.appendChild(style);
       }
       styleSignature = STYLE_ID;
+    }
+
+    function iconMenu() {
+      return '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>';
     }
 
     function iconSearch() {
@@ -6610,27 +6624,6 @@
       head.addEventListener('wheel', forwardWheelBelowTopnav, { passive: false });
     }
 
-    function neutralizeMenuController() {
-      if (menuControllerNeutralized) return;
-      if (!window.Lampa || !Lampa.Controller || typeof Lampa.Controller.add !== 'function') return;
-      menuControllerNeutralized = true;
-      try {
-        Lampa.Controller.add('menu', {
-          toggle: function () {
-            try { Lampa.Controller.toggle('agnative_leftdock'); } catch (e) { }
-          },
-          update: function () { },
-          left:  function () { try { Lampa.Controller.toggle('agnative_leftdock'); } catch (e) { } },
-          right: function () { try { Lampa.Controller.toggle('content'); }          catch (e) { } },
-          up:    function () { try { Lampa.Controller.toggle('agnative_leftdock'); } catch (e) { } },
-          down:  function () { try { Lampa.Controller.toggle('content'); }          catch (e) { } },
-          back:  function () { try { Lampa.Controller.toggle('content'); }          catch (e) { } }
-        });
-      } catch (e) {
-        menuControllerNeutralized = false;
-      }
-    }
-
     function patchActivityPushForMenu() {
       if (activityPushPatched) return;
       if (!window.Lampa || !Lampa.Activity || typeof Lampa.Activity.push !== 'function') return;
@@ -6638,11 +6631,8 @@
       try {
         activityPushOriginal = Lampa.Activity.push.bind(Lampa.Activity);
         Lampa.Activity.push = function (params) {
-          if (params && params.component === 'menu') {
-            try { Lampa.Controller.toggle('agnative_leftdock'); } catch (e) { }
-            return;
-          }
-          return activityPushOriginal(params);
+          if (pluginEnabled() && params && params.component === 'menu') return;
+          return activityPushOriginal.apply(null, arguments);
         };
       } catch (e) {
         activityPushPatched = false;
@@ -6660,16 +6650,18 @@
             var headEl = qs('.head__body') || qs('.head');
             if (!headEl) return;
             var view = $(headEl);
-            var firstItem = qs('.agnative-topnav-shell__item.selector', headEl)
-              || qs('.agnative-topnav-shell .selector', headEl)
-              || qs('.selector', headEl);
-            Lampa.Controller.collectionSet(view);
+            var firstItem = topnavFocusMenu ? qs('.agnative-topnav-shell__item[data-role="menu"]', headEl) : null;
+            topnavFocusMenu = false;
+            if (!firstItem || firstItem.offsetParent === null) {
+              firstItem = qsa('.selector', headEl).filter(function (item) { return item.offsetParent !== null; })[0];
+            }
+            Lampa.Controller.collectionSet(view, false, true);
             Lampa.Controller.collectionFocus(firstItem || false, view, true);
           },
           update: function () { },
           left: function () {
             if (window.Navigator && Navigator.canmove && !Navigator.canmove('left')) {
-              try { Lampa.Controller.toggle('agnative_leftdock'); } catch (e) { }
+              if (!pluginEnabled()) Lampa.Controller.toggle('menu');
               return;
             }
             if (window.Navigator && Navigator.move) Navigator.move('left');
@@ -6686,7 +6678,8 @@
             try { Lampa.Controller.toggle('content'); } catch (e) { }
           },
           back: function () {
-            try { Lampa.Controller.toggle('agnative_leftdock'); } catch (e) { }
+            if (!pluginEnabled() && Lampa.Activity && Lampa.Activity.backward) Lampa.Activity.backward();
+            else Lampa.Controller.toggle('content');
           }
         });
       } catch (e) {
@@ -6845,7 +6838,12 @@
       try {
         controllerToggleOriginal = Lampa.Controller.toggle.bind(Lampa.Controller);
         Lampa.Controller.toggle = function (name) {
-          if (name && name !== 'agnative_leftdock') hideLeftdock(true, true);
+          // Block implicit edge navigation before the native controller loses focus.
+          if (pluginEnabled() && (name === 'menu' || (name === 'agnative_leftdock' && !leftdockAuthorized))) return;
+          if (name && name !== 'agnative_leftdock') {
+            leftdockAuthorized = false;
+            hideLeftdock(true, true);
+          }
           try {
             if (name && heroReadyForRouting()) {
               var enabled = Lampa.Controller.enabled && Lampa.Controller.enabled();
@@ -6857,11 +6855,37 @@
               }
             }
           } catch (err) { }
-          return controllerToggleOriginal(name);
+          return controllerToggleOriginal.apply(null, [name].concat(Array.prototype.slice.call(arguments, 1)));
         };
       } catch (e) {
         controllerTogglePatched = false;
         controllerToggleOriginal = null;
+      }
+    }
+
+    // The top-bar button (and its narrow-screen fallback) is the only opener.
+    function closeLeftdock() {
+      leftdockAuthorized = false;
+      var toHead = leftdockReturnHead;
+      leftdockReturnHead = false;
+      topnavFocusMenu = toHead;
+      hideLeftdock(true, true);
+      Lampa.Controller.toggle(toHead ? 'head' : 'content');
+    }
+
+    function triggerLeftdock() {
+      if (!pluginEnabled() || !window.Lampa || !Lampa.Controller) return;
+      var enabled = Lampa.Controller.enabled && Lampa.Controller.enabled();
+      if (enabled && enabled.name === 'agnative_leftdock') return closeLeftdock();
+      var dock = qs('.agnative-leftdock') || buildLeftdock();
+      if (!dock || !qs('.agnative-leftdock__item.selector', dock)) return;
+      leftdockReturnHead = !!(enabled && enabled.name === 'head');
+      leftdockAuthorized = true;
+      try {
+        Lampa.Controller.toggle('agnative_leftdock');
+      } finally {
+        var current = Lampa.Controller.enabled && Lampa.Controller.enabled();
+        if (!current || current.name !== 'agnative_leftdock') leftdockAuthorized = false;
       }
     }
 
@@ -6872,6 +6896,7 @@
 
       var lastTrigger = 0;
       var trigger = function (e) {
+        if (!pluginEnabled()) return;
         var now = Date.now();
         if (now - lastTrigger < 250) {
           if (e && e.preventDefault) e.preventDefault();
@@ -6883,17 +6908,11 @@
         if (e && e.preventDefault) e.preventDefault();
         if (e && e.stopPropagation) e.stopPropagation();
         if (e && e.stopImmediatePropagation) e.stopImmediatePropagation();
-        try {
-          var enabled = (Lampa.Controller.enabled && Lampa.Controller.enabled()) || null;
-          if (enabled && enabled.name === 'agnative_leftdock') {
-            Lampa.Controller.toggle('content');
-          } else {
-            Lampa.Controller.toggle('agnative_leftdock');
-          }
-        } catch (err) { }
+        try { triggerLeftdock(); } catch (err) { }
       };
 
       var swallow = function (e) {
+        if (!pluginEnabled()) return;
         if (e && e.stopPropagation) e.stopPropagation();
         if (e && e.stopImmediatePropagation) e.stopImmediatePropagation();
       };
@@ -7015,7 +7034,11 @@
         Lampa.Controller.add('agnative_leftdock', {
           toggle: function () {
             var d = qs('.agnative-leftdock');
-            if (!d) return;
+            if (!leftdockAuthorized || !d) {
+              leftdockAuthorized = false;
+              Lampa.Controller.toggle('content');
+              return;
+            }
             showLeftdock();
             var view = $(d);
             var current = qs('.agnative-leftdock__item.is-active', d)
@@ -7024,7 +7047,9 @@
             Lampa.Controller.collectionFocus(current || false, view, true);
           },
           update: function () { },
-          gone: function () {
+          gone: function (next) {
+            if (next === 'agnative_leftdock' && leftdockAuthorized) return;
+            leftdockAuthorized = false;
             hideLeftdock(true, true);
           },
           up: function () {
@@ -7035,10 +7060,10 @@
           },
           left: function () { },
           right: function () {
-            try { Lampa.Controller.toggle('content'); } catch (e) { }
+            try { closeLeftdock(); } catch (e) { }
           },
           back: function () {
-            try { Lampa.Controller.toggle('content'); } catch (e) { }
+            try { closeLeftdock(); } catch (e) { }
           }
         });
       } catch (e) {
@@ -7162,7 +7187,8 @@
       var favoriteDef = { role: 'favorite', svg: iconFavorite(), handler: triggerFavorite };
 
       // Reload follows settings (or favorites when settings are in the clock panel).
-      var endDefs = [searchDef, favoriteDef];
+      var menuDef = { role: 'menu', svg: iconMenu(), handler: triggerLeftdock, label: t('nav_menu') };
+      var endDefs = [searchDef, menuDef, favoriteDef];
       if (!controlPanelEnabled()) {
         endDefs.push({ role: 'settings', svg: iconSettings(), handler: triggerSettings });
       }
@@ -8490,7 +8516,6 @@
       observeCards();
       bindInputModeDetector();
       initGlareRuntime();
-      neutralizeMenuController();
       patchActivityPushForMenu();
       patchControllerToggleForLeftdock();
       watchSettingsLifecycle();
