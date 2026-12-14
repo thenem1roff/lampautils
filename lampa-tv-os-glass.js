@@ -82,7 +82,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.8.3 (бета)';
+  const PLUGIN_VERSION = '0.8.4 (бета)';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
   const PLUGIN_UPSTREAM = 'Llowmikee/AppleTVAGNativeNG';
 
@@ -6624,7 +6624,7 @@
     // TMDB main loader list before requests are dispatched. Never alter Storage.
     var mainRowsHook = false;
     function allowedMainRow(item) {
-      return !!(item&&['recomend_watch','continue_watch','tmdb_popular_movie','tmdb_popular_tv','tmdb_top_movie','tmdb_top_tv'].indexOf(item.row_name)>=0);
+      return !item||['tmdb_now_watch','tmdb_trend_day','tmdb_trend_week','tmdb_upcoming'].indexOf(item.row_name)<0;
     }
     function installMainRowsHook() {
       if(mainRowsHook||typeof WeakMap!=='function')return;
@@ -6648,10 +6648,13 @@
         };
         api.partNext=function(parts,limit,loaded,empty){
           if(!pluginEnabled()||!parts||!mainLists.has(parts))return nativeNext.apply(this,arguments);
-          // Keep loaded/taken markers so native in-flight callbacks can finish.
-          for(var i=parts.length-1;i>=0;i--){
+          // Keep original positions for the native keyword/person shuffle
+          // offsets and late-row insertion; skip only the four blocked loaders.
+          for(var i=0;i<parts.length;i++){
             var item=parts[i];
-            if(!allowedMainRow(item)&&!(item&&(item.part_taken||item.part_loaded)))parts.splice(i,1);
+            if(typeof item==='function'&&!allowedMainRow(item)&&!item.part_taken&&!item.part_loaded){
+              parts[i]={row_name:item.row_name,row_title:item.row_title,row_late:item.row_late};
+            }
           }
           var args=Array.prototype.slice.call(arguments);
           args[2]=function(data){
