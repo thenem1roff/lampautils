@@ -82,7 +82,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.8.2 (бета)';
+  const PLUGIN_VERSION = '0.8.3 (бета)';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
   const PLUGIN_UPSTREAM = 'Llowmikee/AppleTVAGNativeNG';
 
@@ -6620,6 +6620,67 @@
       setTimeout(safePatch, 120);
     }
 
+    // Main screen only: keep native editor/known rows intact, then filter the
+    // TMDB main loader list before requests are dispatched. Never alter Storage.
+    var mainRowsHook = false;
+    function allowedMainRow(item) {
+      return !!(item&&['recomend_watch','continue_watch','tmdb_popular_movie','tmdb_popular_tv','tmdb_top_movie','tmdb_top_tv'].indexOf(item.row_name)>=0);
+    }
+    function installMainRowsHook() {
+      if(mainRowsHook||typeof WeakMap!=='function')return;
+      try{
+        var rows=Lampa.ContentRows,api=Lampa.Api;
+        if(!rows||!api||typeof rows.call!=='function'||typeof rows.attach!=='function'||typeof api.partNext!=='function')return;
+        var nativeCall=rows.call,nativeAttach=rows.attach,nativeNext=api.partNext;
+        var mainLists=new WeakMap(),mainParams=new WeakMap();
+        rows.call=function(screen,params,calls){
+          // The source's named rows exist before the native editor filters them.
+          // Only enable this policy for the TMDB main layout, not other sources.
+          var supported=screen==='main'&&Array.isArray(calls)&&calls.some(function(item){
+            return item&&['tmdb_now_watch','tmdb_popular_movie','tmdb_top_movie'].indexOf(item.row_name)>=0;
+          });
+          var result=nativeCall.apply(this,arguments);
+          if(supported){
+            mainLists.set(calls,true);
+            if(params&&typeof params==='object')mainParams.set(params,true);
+          }
+          return result;
+        };
+        api.partNext=function(parts,limit,loaded,empty){
+          if(!pluginEnabled()||!parts||!mainLists.has(parts))return nativeNext.apply(this,arguments);
+          // Keep loaded/taken markers so native in-flight callbacks can finish.
+          for(var i=parts.length-1;i>=0;i--){
+            var item=parts[i];
+            if(!allowedMainRow(item)&&!(item&&(item.part_taken||item.part_loaded)))parts.splice(i,1);
+          }
+          var args=Array.prototype.slice.call(arguments);
+          args[2]=function(data){
+            if(!pluginEnabled()||!Array.isArray(data))return loaded.apply(this,arguments);
+            var filtered=data.filter(allowedMainRow);
+            if(!filtered.length)return typeof empty==='function'?empty.call(this):undefined;
+            var forwarded=Array.prototype.slice.call(arguments);
+            forwarded[0]=filtered;
+            return loaded.apply(this,forwarded);
+          };
+          return nativeNext.apply(this,args);
+        };
+        rows.attach=function(params,view){
+          if(!params||!mainParams.has(params)||typeof view!=='function')return nativeAttach.apply(this,arguments);
+          var args=Array.prototype.slice.call(arguments);
+          args[1]=function(data,after){
+            if(!pluginEnabled()||!Array.isArray(data))return view.apply(this,arguments);
+            var filtered=data.filter(allowedMainRow);
+            if(!filtered.length)return;
+            var forwarded=Array.prototype.slice.call(arguments);
+            forwarded[0]=filtered;
+            return view.apply(this,forwarded);
+          };
+          return nativeAttach.apply(this,args);
+        };
+        mainRowsHook=true;
+      }catch(e){}
+    }
+
     function startPlugin() {
       registerSettings();
       bindRuntimeListeners();
@@ -6640,6 +6701,7 @@
       syncPerfMode();
       installFocusBackgroundHook();
       installSharedFullBackgroundHook();
+      installMainRowsHook();
       syncFlexGapFlag();
       syncOverlayAlign();
       syncTopnavSize();
@@ -6672,6 +6734,7 @@
     if (window.appready) bootPlugin();
     else {
       try { if (Lampa.Storage.get(ENABLE_KEY, 'on') === 'on') syncDiscussionPolicy(true); } catch (e) { }
+      if(pluginEnabled())installMainRowsHook();
       try {
         Lampa.Listener.follow('app', function (e) {
           if (e.type === 'ready') onStartupReady();
