@@ -1,4 +1,4 @@
-/* LampaUtils v1.4.1 — personal plugin installer, thenem1roff */
+/* LampaUtils v1.5.0 — personal plugin installer, thenem1roff */
 (function () {
     'use strict';
     if (!window.Lampa || window.lampautils_installer_ready) return;
@@ -6,8 +6,8 @@
     var L = window.Lampa;
     var COMPONENT = 'lampautils_installer';
     var CATALOG = [
-        {id:'parser', restart:false, name:'AutoParser', author:'thenem1roff', url:'https://thenem1roff.github.io/lampautils/autoparser.js', required:true, info:'При ошибке поиска автоматически переходит к следующему парсеру. Можно менять порядок, проверять пинг или выбрать один парсер вручную.'},
-        {id:'glass_test', restart:true, name:'Lampa tv os glass', author:'thenem1roff / Llowmikee et al.', url:'https://thenem1roff.github.io/lampautils/lampa-tv-os-glass.js', required:true, info:'Основная тема оформления в стиле tvOS. Форк Llowmikee/AppleTVAGNativeNG.'},
+        {id:'parser', restart:false, name:'Автопарсер', author:'thenem1roff', url:'https://thenem1roff.github.io/lampautils/autoparser.js', info:'При ошибке поиска автоматически переходит к следующему парсеру. Можно менять порядок, проверять пинг или выбрать один парсер вручную.'},
+        {id:'glass_test', restart:true, name:'Lampa tv os glass', author:'thenem1roff / Llowmikee et al.', url:'https://thenem1roff.github.io/lampautils/lampa-tv-os-glass.js', info:'Основная тема оформления в стиле tvOS. Форк Llowmikee/AppleTVAGNativeNG.'},
         {id:'diagnostics', restart:false, name:'Диагностика', author:'thenem1roff', url:'https://thenem1roff.github.io/lampautils/diagnostics.js', info:'Ручной сбор диагностических отчётов. Не выполняет проверки при запуске.'},
         {id:'ts', restart:false, name:'TorrServer Settings', author:'pavelpikta', url:'https://lampaplugins.github.io/store/pavelpikta/torrserver-settings.js', info:'Позволяет менять настройки TorrServer прямо в Lampa. Например, можно задать размер кэша и сохранить изменения на сервере.'},
     ];
@@ -109,21 +109,7 @@
         var names = CATALOG.filter(function(p){return ids.indexOf(p.id)>=0;}).map(function(p){return p.name;});
         L.Select.show({title:title,items:[{title:'Подтвердить ('+ids.length+')',subtitle:names.join(', '),ok:true},{title:'Отмена'}],onBack:function(){returnTo(controller);},onSelect:function(item){if(item.ok) apply(ids,controller);else returnTo(controller);}});
     }
-    function showCatalog(controller) {
-        var s = snapshot();
-        var items = CATALOG.map(function(p){
-            var st = status(p,s);
-            var selectable = st.code === 'missing' || st.code === 'disabled';
-            return {id:p.id,title:p.name,subtitle:st.label+' · '+p.info,checkbox:selectable,checked:false,noenter:!selectable};
-        });
-        if (remoteNote) items.unshift({title:remoteNote,separator:true});
-        items.push({title:'Установить выбранные',install:true});
-        L.Select.show({title:'LampaUtils — выбор плагинов',items:items,onBack:function(){returnTo(controller);},onSelect:function(item){
-            if(item.install) confirm(items.filter(function(x){return x.checkbox && x.checked;}).map(function(x){return x.id;}),controller,'Установка выбранных');
-            else returnTo(controller);
-        }});
-    }
-    function open(mode) {
+    function open(id) {
         if (busy) return;
         if (!available()) { notify('LampaUtils: API расширений не поддерживается этой версией Lampa'); return; }
         var controller = L.Controller.enabled().name;
@@ -134,11 +120,12 @@
             done = true; busy = false; clearTimeout(timer);
             remote = array(list); remoteNote = note || '';
             if (L.Controller.enabled().name !== controller) return;
-            if (mode === 'choose') { showCatalog(controller); return; }
-            var s = snapshot();
-            var ids = CATALOG.filter(function(p){return p.required && status(p,s).code === 'missing';}).map(function(p){return p.id;});
+            var p = CATALOG.filter(function(x){return x.id===id;})[0];
+            if (!p) return;
+            var st = status(p,snapshot());
             if (remoteNote) notify(remoteNote);
-            confirm(ids,controller,'Установить базовые плагины');
+            if (st.code !== 'missing' && st.code !== 'disabled') { notify(p.name+': '+st.label); return; }
+            confirm([p.id],controller,st.code==='disabled'?'Включить плагин':'Установить плагин');
         }
         var api = L.Account && L.Account.Api;
         if (!api || typeof api.plugins !== 'function') { finish([], 'CUB: проверка по локальному списку и кэшу'); return; }
@@ -146,18 +133,104 @@
         try { api.plugins(function(list){finish(list,Array.isArray(list)?'':'CUB: проверка по локальному списку и кэшу');}); }
         catch(e){finish([], 'CUB недоступен: проверка по локальному списку и кэшу');}
     }
-    function init() {
-        if (started) return;
-        if (!L.SettingsApi || !L.SettingsApi.addComponent || !L.SettingsApi.addParam) {console.warn('[LampaUtils] SettingsApi unavailable');return;}
-        started = true;
+    // Legacy clients without the native extensions catalog keep a single-item fallback.
+    var fallbackRegistered = false;
+    function fallback() {
+        if (fallbackRegistered || !L.SettingsApi || !L.SettingsApi.addComponent || !L.SettingsApi.addParam) return;
+        fallbackRegistered = true;
         L.SettingsApi.addComponent({component:COMPONENT,name:'LampaUtils',after:'plugins',icon:'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v15H4zM8 3v4m8-4v4M8 12h8m-4-4v8"/></svg>'});
-        function button(key,name,description,mode){
-            L.SettingsApi.addParam({component:COMPONENT,param:{name:COMPONENT+'_'+key,type:'button'},field:{name:name,description:description},onChange:function(){open(mode);}});
+        CATALOG.forEach(function(p){
+            L.SettingsApi.addParam({component:COMPONENT,param:{name:COMPONENT+'_'+p.id,type:'button'},
+                field:{name:p.name,description:p.info},onChange:function(){open(p.id);}});
+        });
+    }
+    function addStoreRow(ext, append) {
+        if (ext.__lampautilsRow || !Array.isArray(ext.items) || !ext.items.length) return;
+        var installed=ext.items[0];
+        if (!installed.params || installed.params.type!=='installs') return;
+        var current=ext.items[ext.active], before=ext.items.length;
+        var data=CATALOG.map(function(p){return {link:p.url,name:p.name,author:p.author,descr:p.info,lampautilsId:p.id};});
+        append.call(ext,data,{title:'Плагины LampaUtils',type:'extensions',noedit:true});
+        if(ext.items.length!==before+1)throw Error('catalog row unavailable');
+        var row=ext.items[ext.items.length-1];
+        ext.__lampautilsRow=row;
+        // The native add() uses items[0] for the installed row. Keep it first.
+        if(ext.items.length>2){
+            var first=installed.render(), node=row.render();
+            first.parentNode.insertBefore(node,first.nextSibling);
+            ext.items.pop();ext.items.splice(1,0,row);
+            if(current)ext.active=ext.items.indexOf(current);
         }
-        button('required','Установить базовые','AutoParser и Lampa tv os glass.','required');
-        button('choose','Выбрать плагины','Отметьте нужные расширения и нажмите «Установить выбранные».','choose');
+        // Keep native cards/focus/scroll, but install via our duplicate-aware single-plugin flow.
+        if(typeof row.append==='function'){
+            var nativeAppend=row.append;
+            row.append=function(data){
+                var n=this.items.length;
+                nativeAppend.apply(this,arguments);
+                var item=this.items[n];
+                if(item){
+                    item.menu=function(){open(data.lampautilsId);};
+                    var html=item.render(), marker=html&&html.querySelector&&html.querySelector('.extensions__item-included');
+                    if(marker&&status(CATALOG.filter(function(p){return p.id===data.lampautilsId;})[0],snapshot()).code==='active')marker.classList.remove('hide');
+                }
+            };
+        }
+        return row;
+    }
+    function attachStore(event) {
+        var ext=event&&event.extensions;
+        if(!ext || !Array.isArray(ext.items) || typeof ext.appendLine!=='function'){fallback();return;}
+        if(ext.__lampautilsAttached)return;
+        ext.__lampautilsAttached=true;
+        var append=ext.appendLine;
+        // Depending on Account.Api, the native catalog may already be populated at open.
+        if(ext.items.length){
+            try{
+                var row=addStoreRow(ext,append);
+                if(row&&typeof row.visible==='function')row.visible();
+                else if(!row)fallback();
+            }catch(e){fallback();}
+        }else{
+            ext.appendLine=function(data,params){
+                var result=append.apply(this,arguments);
+                if(params&&params.type==='installs'){
+                    this.appendLine=append;
+                    try{if(!addStoreRow(this,append))fallback();}catch(e){fallback();}
+                }
+                return result;
+            };
+        }
+    }
+    function mountTorrServer() {
+        var api=L.SettingsApi, settings=L.Settings, component='dso_torrserver_settings';
+        if(!api || typeof api.addParam!=='function' || typeof api.getComponent!=='function' ||
+            !settings || typeof settings.create!=='function' || !settings.listener || typeof settings.listener.follow!=='function')return;
+        function exists(){return !!api.getComponent(component);}
+        api.addParam({component:'server',param:{name:'lampautils_torrserver_settings',type:'button'},
+            field:{name:'Настройки TorrServer',description:'Кэш, подключения и другие параметры сервера.'},
+            onRender:function(item){if(!exists())item.removeClass('selector').addClass('hide');},
+            onChange:function(){if(exists())settings.create(component);}});
+        settings.listener.follow('open',function(e){
+            if(!e||!e.body||typeof e.body.find!=='function'||!exists())return;
+            if(e.name==='main'&&e.body.find('[data-component="server"]').length)
+                e.body.find('[data-component="'+component+'"]').remove();
+            if(e.name==='server'){
+                var row=e.body.find('[data-name="lampautils_torrserver_settings"]');
+                if(row.length){
+                    var first=e.body.find('.settings-param.selector').first();
+                    if(first.length&&first[0]!==row[0])first.before(row);
+                }
+            }
+        });
+    }
+    function init() {
+        if(started)return;
+        started=true;
+        mountTorrServer();
+        if(L.Extensions&&L.Extensions.listener&&typeof L.Extensions.listener.follow==='function')
+            L.Extensions.listener.follow('open',attachStore);
+        else fallback();
     }
     window.lampautils_installer_ready = true;
     if(window.appready) init(); else L.Listener.follow('app',function(e){if(e.type==='ready')init();});
 })();
-

@@ -4,9 +4,9 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const source = fs.readFileSync(require('node:path').join(__dirname,'..','autoparser.js'),'utf8');
 const ok = {Results:[]};
-function fixture(db={},fields={}) {
+function fixture(db={},fields={},modern=false) {
     let now=1000, menu, timer, stock=0, cleared=0;
-    const calls=[], checks=[], labels={}, buttons={}, results=[], errors=[], messages=[];
+    const calls=[], checks=[], labels={}, buttons={}, results=[], errors=[], messages=[],params=[],components=[],templates=[],creates=[],hooks={};
     const Parser={
         get(){stock++;}, clear(){cleared++;},
         jackett(params,url,key,rank,done,fail){calls.push({params,url,key,done,fail});}
@@ -17,17 +17,18 @@ function fixture(db={},fields={}) {
         Storage:{get:k=>db[k],set:(k,v)=>db[k]=v,field:k=>({
             parser_torrent_type:'jackett',parser_use:true,jackett_url:'jac.red',...fields
         })[k]},
-        SettingsApi:{addComponent(){},addParam(p){
+        SettingsApi:{addComponent(p){components.push(p);},addParam(p){params.push(p);
             const name=p.param.name.slice('autoparser_'.length);
             buttons[name]=p.onChange;
-            p.onRender({find:()=>({text:v=>labels[name]=v})});
+            if(p.onRender)p.onRender({find:()=>({text:v=>labels[name]=v})});
         }},
         Reguest:class {timeout(){} clear(){} native(url,done,fail){checks.push({url,done,fail});}}
     };
+    if(modern){Lampa.Template={add:(...args)=>templates.push(args)};Lampa.Settings={create:(...args)=>creates.push(args),listener:{follow:(n,fn)=>hooks[n]=fn}};}
     const context=vm.createContext({window:{Lampa,appready:true},Date:{now:()=>now,parse:Date.parse},
         setTimeout:fn=>timer=fn,clearTimeout:()=>timer=null});
     vm.runInContext(source,context);
-    return {calls,checks,buttons,labels,results,errors,Parser,db,context,messages,
+    return {calls,checks,buttons,labels,results,errors,Parser,db,context,messages,params,components,templates,creates,hooks,
         stock:()=>stock,cleared:()=>cleared,advance:t=>now+=t,timeout:()=>timer(),
         menu:()=>menu,pick:i=>menu.onSelect(menu.items[i]),items:()=>Array.from(menu.items,x=>x.host),
         search:(p={search:'test'})=>Parser.get(p,x=>results.push(x),e=>errors.push(e))};
@@ -193,6 +194,14 @@ test('diagnostic and ping begin at selected host, sort keeps explicit choice',()
     assert.equal(f.calls[0].url,'https://lampa.app');
 });
 
-test('AutoParser uses native placement below Parser',()=>{
-    assert.match(source,/component:'autoparser',name:'AutoParser',after:'parser'/);
+test('Автопарсер uses parser submenu and returns to parser, legacy fallback retained',()=>{
+    const f=fixture({}, {},true);
+    assert.equal(f.components.length,0);assert.equal(f.templates[0][0],'settings_autoparser');
+    const p=f.params.find(p=>p.component==='parser');assert.equal(p.field.name,'Автопарсер');
+    p.onChange();assert.equal(f.creates[0][0],'autoparser');f.creates[0][1].onBack();assert.equal(f.creates[1][0],'parser');
+    let placed=0;const row={length:1},parent={is:()=>true,before(r){if(r===row)placed++;}};
+    const target={length:1,parent:()=>parent};
+    f.hooks.open({name:'parser',body:{find:q=>q.includes('autoparser_open')?row:target}});
+    assert.equal(placed,1);
+    const g=fixture();assert.equal(g.components[0].name,'Автопарсер');assert.equal(g.components[0].after,'parser');
 });

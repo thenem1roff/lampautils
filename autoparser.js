@@ -1,4 +1,4 @@
-/* AutoParser 1.3.1 | thenem1roff/lampautils */
+/* AutoParser 1.3.2 | thenem1roff/lampautils */
 (function () {
     'use strict';
     var L = window.Lampa;
@@ -14,7 +14,7 @@
     function apiKey(host) {
         return host === 'jacred.stream' || host === 'ru.jacred.stream' ? 'pp' : '';
     }
-    function notify(s) { L.Noty.show('AutoParser · ' + s); }
+    function notify(s) { L.Noty.show('Автопарсер · ' + s); }
     function save() {
         L.Storage.set(key, {order:order.slice(), active:active, manual:manual, mode:mode, enabled:enabled});
     }
@@ -330,9 +330,9 @@
             'Запустите «Проверить доступность и пинг»';
         var rows = [
             {title:'Тест переключения',subtitle:result || 'Имитация ошибки первого парсера без сети и изменения настроек.',test:true},
-            {title:'Платформа · ' + safe(platform),subtitle:'Lampa ' + safe(L.Manifest && L.Manifest.app_version) + ' · AutoParser 1.3.1'},
+            {title:'Платформа · ' + safe(platform),subtitle:'Lampa ' + safe(L.Manifest && L.Manifest.app_version) + ' · Автопарсер 1.3.2'},
             {title:'Подключение к поиску',subtitle:!compatible ? 'Нет совместимого API Jackett' :
-                !linked ? 'Обработчик поиска изменён' : !enabled ? 'AutoParser выключен' :
+                !linked ? 'Обработчик поиска изменён' : !enabled ? 'Автопарсер выключен' :
                 !jackettMode() ? 'Включите парсер и выберите Jackett' : 'Подключено · ' + (mode === 'order' ? 'По порядку' : 'Вручную')},
             {title:'Следующий для поиска',subtitle:linked && enabled && jackettMode() ? candidates()[0] : 'Штатный поиск Lampa'},
             {title:'Последний успешный ответ',subtitle:current || 'Пока нет успешных ответов'},
@@ -383,17 +383,36 @@
                 }});
         }
         redraw = function () { Object.keys(views).forEach(function (id) { views[id](); }); };
-        api.addComponent({component:'autoparser',name:'AutoParser',after:'parser',
+        // Use the existing parser section; keep the private settings template for the submenu.
+        if(L.Settings && typeof L.Settings.create==='function' && L.Settings.listener &&
+           typeof L.Settings.listener.follow==='function' && L.Template && typeof L.Template.add==='function'){
+            L.Template.add('settings_autoparser','<div></div>');
+            api.addParam({component:'parser',param:{name:'autoparser_open',type:'button'},
+                field:{name:'Автопарсер',description:'Автоматическое переключение и порядок парсеров Jackett.'},
+                onChange:function(){L.Settings.create('autoparser',{onBack:function(){L.Settings.create('parser');}});}});
+            L.Settings.listener.follow('open',function(e){
+                if(!e||e.name!=='parser'||!e.body||typeof e.body.find!=='function')return;
+                var row=e.body.find('[data-name="autoparser_open"]'), target=e.body.find('[data-name="parser_torrent_type"]');
+                if(row.length&&target.length){
+                    // Outside the conditional parser group, so settings remain accessible when disabled.
+                    var parent=target.parent();
+                    if(parent.is('[data-parent="parser"]'))parent.before(row);
+                    else target.before(row);
+                }
+            });
+        }else{
+        api.addComponent({component:'autoparser',name:'Автопарсер',after:'parser',
             icon:'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h17l-4-4m4 4-4 4M21 17H4l4 4m-4-4 4-4"/></svg>'});
+        }
         function deviceButton() {
             button('device','Диагностика устройства',function () {
-                return 'AutoParser 1.3.1 · Версия Lampa, подключение, хранилище и тест переключения.';
+                return 'Автопарсер 1.3.2 · Версия Lampa, подключение, хранилище и тест переключения.';
             },function () { device(); });
         }
         if (!compatible) return deviceButton();
-        button('enabled','Использовать AutoParser',function () {
+        button('enabled','Использовать Автопарсер',function () {
             if (!jackettMode()) return 'В настройках Lampa включите парсер и выберите Jackett.';
-            return enabled ? 'Включено · Для поиска из карточки используются адреса AutoParser.' :
+            return enabled ? 'Включено · Для поиска из карточки используются адреса Автопарсера.' :
                 'Выключено · Используются обычные настройки Lampa.';
         },function () {
             if (!jackettMode()) return notify('Включите Jackett в настройках парсера Lampa');
