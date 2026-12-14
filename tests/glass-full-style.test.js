@@ -18,7 +18,7 @@ test('full card keeps native poster geometry and uses same main-card radius',()=
   assert.match(source,/\.card \.card__view \{[^\n]*border-radius:1\.55em/);
 });
 test('header reserves space in flow without translating adjacent rows',()=>{
-  assert.match(source,/\.full-start, body\.' \+ BODY_CLASS \+ ' \.full-start-new \{ padding-top:3em/);
+  assert.match(source,/\.wrap__content\.layer--height\.layer--width \{ padding-top:var\(--glass-header-reserve/);
   assert.doesNotMatch(source,/\.full-start-new ~ \.items-line[^\n]*translateY/);
 });
 test('action buttons retain native visibility, stable labels and wrap',()=>{
