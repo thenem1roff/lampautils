@@ -1,9 +1,9 @@
-/* LampaUtils — Диагностика 2.0.1. Manual diagnostic runner. */
+/* LampaUtils — Диагностика 2.0.2. Manual diagnostic runner. */
 (function (L, win, doc) {
   'use strict';
   if (!L || !L.SettingsApi || win.__lampautilsDiagnostics) return;
   win.__lampautilsDiagnostics = true;
-  var VERSION = '2.0.1';
+  var VERSION = '2.0.2';
   var component = 'lampautils_diagnostics', running = false, report = null;
 
   // ================================================================
@@ -359,9 +359,26 @@
     if (!openReport(report,false)) notify('Не удалось открыть отчёт');
   }
 
+  // Account can be absent, so use the always-present Interface as a native
+  // insertion anchor, then move the existing folder before the first folder.
+  // The main settings open event precedes Controller.collectionSet.
+  function pinDiagnosticsFirst(event) {
+    if (!event || event.name !== 'main' || !event.body) return;
+    var root = event.body.nodeType === 1 ? event.body : event.body[0];
+    if (!root || !root.querySelector) return;
+    var item = root.querySelector('.settings-folder[data-component="' + component + '"]');
+    var first = root.querySelector('.settings-folder');
+    if (item && first && item !== first && item.parentNode && item.parentNode === first.parentNode) {
+      item.parentNode.insertBefore(item, first);
+    }
+  }
+
   // Register three manual actions; do not run the task at installation/startup.
-  L.SettingsApi.addComponent({component:component,name:'Диагностика',
+  L.SettingsApi.addComponent({component:component,name:'Диагностика',before:'interface',
     icon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/></svg>'});
+  if (L.Settings && L.Settings.listener && typeof L.Settings.listener.follow === 'function') {
+    L.Settings.listener.follow('open', pinDiagnosticsFirst);
+  }
   L.SettingsApi.addParam({component:component,param:{type:'button',name:'diagnostics_capture'},
     field:{name:'Собрать отчёт',description:TASK.title+' · '+TASK.id+' · v'+VERSION},onChange:collectReport});
   L.SettingsApi.addParam({component:component,param:{type:'button',name:'diagnostics_copy'},

@@ -4,15 +4,15 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const source=fs.readFileSync(require('node:path').join(__dirname,'..','diagnostics.js'),'utf8');
 function fixture(run){
-  let tasks=[], notices=[], copied=[], timers=[], cleanups=[], component;
-  const Lampa={SettingsApi:{addComponent:c=>component=c,addParam:p=>tasks.push(p)},Noty:{show:m=>notices.push(m)}};
+  let tasks=[], notices=[], copied=[], timers=[], cleanups=[], component, settingsOpen;
+  const Lampa={Settings:{listener:{follow:(name,fn)=>{if(name==='open')settingsOpen=fn;}}},SettingsApi:{addComponent:c=>component=c,addParam:p=>tasks.push(p)},Noty:{show:m=>notices.push(m)}};
   const window={Lampa,navigator:{clipboard:{writeText:t=>{copied.push(JSON.parse(t));return {then:ok=>ok()};}}},
     setTimeout:fn=>{timers.push(fn);return timers.length;},clearTimeout:()=>{}};
   const document={};
   let code=source;
   if(run) code=code.replace(/    run: function \(ctx\) \{[\s\S]*?\n    \}\n  \};/, '    run: testRun\n  };');
   new Function('window','document','testRun',code)(window,document,run);
-  return {tasks,notices,copied,timers,component,collect:()=>tasks[0].onChange(),copy:()=>tasks[1].onChange(),view:()=>tasks[2].onChange()};
+  return {tasks,notices,copied,timers,component,settingsOpen,collect:()=>tasks[0].onChange(),copy:()=>tasks[1].onChange(),view:()=>tasks[2].onChange()};
 }
 test('exactly three buttons and no task or timer at startup',()=>{
   let count=0;const f=fixture(()=>++count);
@@ -112,4 +112,24 @@ test('TV has remote-focusable scroll buttons that move by nearly one page',()=>{
   buttons.find(b=>b.name==='Ниже').onSelect();assert.equal(area.scrollTop,680);
   buttons.find(b=>b.name==='Выше').onSelect();assert.equal(area.scrollTop,340);
   buttons.find(b=>b.name==='Выше').onSelect();buttons.find(b=>b.name==='Выше').onSelect();assert.equal(area.scrollTop,0);
+});
+
+test('diagnostics is first in main settings with or without account and preserves existing folders',()=>{
+  const f=fixture(()=>({ok:true}));
+  assert.equal(f.component.before,'interface');
+  for(const withAccount of [true,false]){
+    const names=withAccount?['account','interface','lampautils_diagnostics','parser']:['interface','parser','lampautils_diagnostics'];
+    let nodes=names.map(name=>({name}));
+    let moves=0;
+    const parent={insertBefore(item,first){moves++;nodes.splice(nodes.indexOf(item),1);nodes.splice(nodes.indexOf(first),0,item);}};
+    nodes.forEach(n=>n.parentNode=parent);
+    const root={nodeType:1,querySelector(sel){return sel==='.settings-folder'?nodes[0]:nodes.find(n=>n.name==='lampautils_diagnostics');}};
+    const item=nodes.find(n=>n.name==='lampautils_diagnostics');
+    f.settingsOpen({name:'other',body:[root]});assert.equal(moves,0);
+    f.settingsOpen({name:'main',body:[root]});assert.equal(nodes[0],item);
+    f.settingsOpen({name:'main',body:root});assert.equal(moves,1);
+    assert.deepEqual(nodes.slice(1).map(n=>n.name),names.filter(n=>n!=='lampautils_diagnostics'));
+  }
+  f.settingsOpen({name:'main',body:[]});
+  assert.equal(f.timers.length,0);
 });
