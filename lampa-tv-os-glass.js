@@ -81,7 +81,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.5.8 (бета)';
+  const PLUGIN_VERSION = '0.5.9 (бета)';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
   const PLUGIN_UPSTREAM = 'Llowmikee/AppleTVAGNativeNG';
 
@@ -3417,7 +3417,7 @@
             name: ENABLE_KEY,
             type: 'select',
             values: { on: t('val_on'), off: t('val_off') },
-            default: 'off'
+            default: 'on'
           },
           field: {
             name: t('set_enable_name'),
@@ -8689,7 +8689,7 @@
     // The installer's reload will enter the cold-start path below.
     if (window.appready) bootPlugin();
     else {
-      try { if (Lampa.Storage.get(ENABLE_KEY, 'off') === 'on') syncDiscussionPolicy(true); } catch (e) { }
+      try { if (Lampa.Storage.get(ENABLE_KEY, 'on') === 'on') syncDiscussionPolicy(true); } catch (e) { }
       try {
         Lampa.Listener.follow('app', function (e) {
           if (e.type === 'ready') onStartupReady();

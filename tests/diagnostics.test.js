@@ -39,7 +39,8 @@ test('exception becomes copyable error report',()=>{
   const f=fixture(()=>{throw new TypeError('secret URL');});f.collect();f.copy();
   assert.equal(f.copied[0].status,'error');assert.deepEqual(f.copied[0].result,{error:'TypeError'});
 });
-test('default runtime task executes only on request',()=>{
-  const f=fixture();f.collect();f.copy();assert.equal(f.copied[0].status,'ok');
-  assert.equal(f.copied[0].test,'runtime-check-1');
+test('current task is identified without depending on its implementation',()=>{
+  const f=fixture(()=>({ok:true}));f.collect();f.copy();
+  assert.equal(f.copied[0].status,'ok');
+  assert.equal(f.copied[0].test,source.match(/var TASK = \{\s*id: '([^']+)'/)[1]);
 });

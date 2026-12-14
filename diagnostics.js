@@ -15,81 +15,140 @@
   // Do not collect credentials, account data or full authenticated URLs.
   // ================================================================
   var TASK = {
-    id: 'embedded-subtitle-pipeline-1',
-    title: 'Проверка дорожек субтитров',
-    timeoutMs: 48000,
+    id: 'torrserver-preload-1',
+    title: 'Проверка ожидания предзагрузки TorrServer',
+    timeoutMs: 95000,
     run: function (ctx) {
-      var app = ctx.Lampa, w = ctx.window, d = ctx.document;
-      var start = Date.now(), states = [], last = '', probe = null;
-      var controller = typeof w.AbortController === 'function' ? new w.AbortController() : null;
-      if (controller) ctx.onCleanup(function () { controller.abort(); });
-      function snapshot() {
-        var video = d.querySelector('.player:not(.iptv) video');
-        var button = d.querySelector('.player:not(.iptv) .player-panel__subs');
-        if (!video) return null;
-        return {
-          media_ready: video.readyState,
-          media_error: video.error ? video.error.code : null,
-          native_text_tracks: video.textTracks ? video.textTracks.length : null,
-          lampa_custom_tracks: video.customSubs ? video.customSubs.length : 0,
-          button: !button ? 'absent' : button.classList.contains('hide') ? 'hidden' :
-            w.getComputedStyle(button).display === 'none' ? 'hidden_by_style' : 'shown'
-        };
-      }
-      function target() {
-        var data = app.Player && app.Player.playdata && app.Player.playdata();
-        if (!data || !data.torrent_hash || !app.Torserver || typeof app.Torserver.url !== 'function') return null;
-        var index = /[?&]index=(\d+)/.exec(String(data.url || ''));
-        var file = index ? Number(index[1]) : data.id;
-        if (!Number.isInteger(file) || file < 0) return null;
-        var hash = String(data.torrent_hash);
-        if (!/^[0-9a-f]{40}$/i.test(hash)) return null;
+      var app = ctx.Lampa, w = ctx.window, started = Date.now();
+      var requests = [], launches = [], listeners = [], server = {status:'unavailable'};
+      var finished = false, finishAt = 0, net;
+      function field(key) {
         try {
-          var base = new w.URL(app.Torserver.url());
-          var stream = new w.URL(data.url);
-          if (!/^https?:$/.test(base.protocol) || base.origin !== stream.origin) return null;
-          return base.href.replace(/\/$/, '') + '/subs/' + hash + '/' + file;
+          var v = app.Storage.field(key);
+          return typeof v === 'boolean' || typeof v === 'number' || typeof v === 'string' ? v : null;
         } catch (e) { return null; }
       }
-      function server(url) {
-        if (!url || typeof w.fetch !== 'function') return Promise.resolve({status:'unavailable'});
-        return w.fetch(url, {credentials:'omit', cache:'no-store', signal:controller ? controller.signal : undefined})
-          .then(function (response) {
-            if (!response.ok) return {http:response.status};
-            return response.json().then(function (rows) {
-              return {http:response.status, tracks:Array.isArray(rows) ? rows.length : null};
-            }, function () { return {http:response.status, invalid_response:true}; });
-          }, function () { return {status:'request_failed'}; });
+      function safeCall(obj, key) {
+        try { return typeof obj[key] === 'function' ? !!obj[key]() : null; } catch (e) { return null; }
       }
-      ctx.log({hint:'Откройте воспроизведение во встроенном плеере в течение 35 секунд.'});
-      return new Promise(function (resolve) {
-        var firstReady = 0, finished = false, response = null;
-        function done() {
-          if (finished) return;
-          finished = true;
-          resolve({
-            snapshots:states,
-            torrserver_subs:response || {status:probe ? 'pending' : 'unavailable'},
-            subtitle_source:app.Storage && app.Storage.get('subtitles_source', 'torserver') === 'legacy' ? 'legacy' : 'torserver'
-          });
-        }
-        var timer = w.setInterval(function () {
-          var snap = snapshot();
-          var now = Date.now();
-          if (snap) {
-            var key = JSON.stringify(snap);
-            if (key !== last && states.length < 20) {
-              states.push({at_ms:now-start, state:snap});
-              last = key;
+      function number(value) {
+        return typeof value === 'number' && isFinite(value) && value >= 0 ? value : null;
+      }
+      var ts = app.Torserver || {}, base;
+      try { base = typeof ts.url === 'function' ? new w.URL(ts.url()) : null; } catch (e) {}
+      if (base && !/^https?:$/.test(base.protocol)) base = null;
+      function streamKind(raw) {
+        if (!base) return null;
+        try {
+          var u = new w.URL(String(raw), w.location.href);
+          var prefix = base.pathname.replace(/\/$/, '');
+          if (u.origin !== base.origin) return null;
+          if (u.pathname.indexOf(prefix + '/gst/') === 0) return 'gst';
+          if (u.pathname.indexOf(prefix + '/stream/') !== 0) return null;
+          if (u.searchParams.has('preload')) return 'preload';
+          if (u.searchParams.has('stat')) return 'stat';
+          if (u.searchParams.has('play')) return 'play';
+          return 'stream_other';
+        } catch (e) { return null; }
+      }
+      var flags = {wait_preload:field('torrserver_preload'), gstreamer_setting:field('torrserver_gts'),
+        gstreamer_active:safeCall(ts,'gstWork'), server_configured:!!base};
+      var xhr = w.XMLHttpRequest && w.XMLHttpRequest.prototype;
+      var player = app.Player;
+      var open = xhr && xhr.open, play = player && player.play;
+      function result() {
+        return {flags:flags, server_settings:server, observation:{xhr:!!open,player:!!play},
+          requests:requests, player_launches:launches};
+      }
+      // Only observe real requests made by Lampa; no synthetic stream requests.
+      if (typeof open === 'function') {
+        var wrappedOpen = function (method, url) {
+          var out = open.apply(this, arguments);
+          try {
+            var kind = streamKind(url), target = this;
+            if (kind && requests.length < 45 && !ctx.isCancelled() && !finished) {
+              var row = {kind:kind, at_ms:Date.now()-started, response:'pending'};
+              requests.push(row);
+              var end = function () {
+                target.removeEventListener('loadend',end);
+                if (ctx.isCancelled() || finished) return;
+                row.elapsed_ms = Date.now()-started-row.at_ms;
+                row.http = number(target.status);
+                row.response = 'no_stats';
+                if (kind === 'preload' || kind === 'stat') {
+                  try {
+                    var v = target.responseType === 'json' ? target.response : JSON.parse(target.responseText);
+                    if (v && typeof v === 'object') {
+                      row.response = 'json';
+                      row.preloaded_bytes = number(v.preloaded_bytes);
+                      row.preload_size = number(v.preload_size);
+                      row.download_speed = number(v.download_speed);
+                      row.progress_pct = row.preload_size > 0 && row.preloaded_bytes !== null ?
+                        Math.round(1000*row.preloaded_bytes/row.preload_size)/10 : null;
+                    }
+                  } catch (e) {}
+                }
+                ctx.log(row);
+              };
+              target.addEventListener('loadend',end);
+              listeners.push([target,end]);
             }
-            if (snap.media_ready >= 1 && !firstReady) firstReady = now;
-            var url = !probe && target();
-            if (url) probe = server(url).then(function (result) { response = result; });
-            if (firstReady && now-firstReady >= 8000 && (!probe || response || now-firstReady >= 12000)) done();
+          } catch (e) {}
+          return out;
+        };
+        xhr.open = wrappedOpen;
+        ctx.onCleanup(function () {
+          if (xhr.open === wrappedOpen) xhr.open = open;
+          listeners.forEach(function (item) { item[0].removeEventListener('loadend',item[1]); });
+          listeners = [];
+        });
+      }
+      if (typeof play === 'function') {
+        var wrappedPlay = function (data) {
+          try {
+            var kind = streamKind(data && data.url);
+            if (kind && !ctx.isCancelled() && !finished && launches.length < 8) {
+              var row = {kind:kind,at_ms:Date.now()-started,preload_flag:field('torrserver_preload'),
+                gstreamer_active:safeCall(ts,'gstWork')};
+              launches.push(row);ctx.log({player:row});
+              if (!finishAt) finishAt = Date.now()+5000;
+            }
+          } catch (e) {}
+          return play.apply(this,arguments);
+        };
+        player.play = wrappedPlay;
+        ctx.onCleanup(function () { if (player.play === wrappedPlay) player.play = play; });
+      }
+      // Read-only settings call via Lampa's own network/auth handling.
+      if (base && typeof app.Reguest === 'function') {
+        try {
+          server = {status:'pending'};
+          net = new app.Reguest();
+          net.timeout(6000);
+          ctx.onCleanup(function () { if (net && net.clear) net.clear(); });
+          net.silent(ts.url().replace(/\/$/,'')+'/settings',function (data) {
+            if (ctx.isCancelled() || finished) return;
+            try { if (typeof data === 'string') data = JSON.parse(data); } catch (e) { data = null; }
+            var v = data && (data.BTSets || data.btsets || data);
+            server = {status:v && typeof v === 'object' ? 'ok' : 'invalid',
+              cache_bytes:number(v && v.CacheSize), preload_percent:number(v && v.PreloadCache),
+              read_ahead_percent:number(v && v.ReaderReadAHead)};
+            ctx.log({server_settings:server});
+          },function () { if (!ctx.isCancelled() && !finished) server = {status:'request_failed'}; },JSON.stringify({action:'get'}));
+        } catch (e) { server = {status:'request_failed'}; }
+      }
+      ctx.log({hint:'Выйдите из настроек и запустите новый торрент в течение 60 секунд.',flags:flags});
+      return new Promise(function (resolve) {
+        var timer = w.setInterval(function () {
+          if (ctx.isCancelled()) return;
+          var now = Date.now();
+          if ((finishAt && now >= finishAt && server.status !== 'pending') || now-started >= 85000) {
+            finished = true;
+            w.clearInterval(timer);
+            resolve(result());
           }
-          if (now-start >= 43000) done();
-        }, 400);
-        ctx.onCleanup(function () { w.clearInterval(timer); });
+        },250);
+        ctx.onCleanup(function () { finished = true; w.clearInterval(timer); });
       });
     }
   };

@@ -34,7 +34,7 @@ test('missing settings object is a safe no-op; flag applies when available',()=>
 test('theme lifecycle sets flag before startup benchmark, restores on disable and drops already returned data',()=>{
   assert.match(source,/function removePluginUi\(\) \{\s*try \{\s*syncDiscussionPolicy\(false\)/);
   assert.match(source,/startupRequested = true;\s*syncDiscussionPolicy\(pluginEnabled\(\)\);\s*if \(!needsStartupBenchmark/);
-  assert.match(source,/if \(Lampa.Storage.get\(ENABLE_KEY, 'off'\) === 'on'\) syncDiscussionPolicy\(true\)/);
+  assert.match(source,/if \(Lampa.Storage.get\(ENABLE_KEY, 'on'\) === 'on'\) syncDiscussionPolicy\(true\)/);
   assert.match(source,/if \(e.name === ENABLE_KEY\) \{\s*syncDiscussionPolicy\(pluginEnabled\(\)\)/);
   assert.match(source,/if \(e.type === 'start'\) \{\s*if \(e.data && e.data.discuss\) delete e.data.discuss/);
 });
