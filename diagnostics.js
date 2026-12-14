@@ -1,9 +1,9 @@
-/* LampaUtils — Диагностика 2.0.4. Manual diagnostic runner. */
+/* LampaUtils — Диагностика 2.0.5. Manual diagnostic runner. */
 (function (L, win, doc) {
   'use strict';
   if (!L || !L.SettingsApi || win.__lampautilsDiagnostics) return;
   win.__lampautilsDiagnostics = true;
-  var VERSION = '2.0.4';
+  var VERSION = '2.0.5';
   var component = 'lampautils_diagnostics', running = false, report = null;
 
   // ================================================================
@@ -15,7 +15,7 @@
   // Do not collect credentials, account data or full authenticated URLs.
   // ================================================================
   var TASK = {
-    id: 'glass-effects-benchmark-1',
+    id: 'glass-effects-benchmark-2',
     title: 'Производительность графики Lampa tv os glass',
     timeoutMs: 115000,
     run: function (ctx) {
@@ -52,10 +52,10 @@
         blur_supported:!!(w.CSS && w.CSS.supports && (w.CSS.supports('backdrop-filter','blur(10px)') || w.CSS.supports('-webkit-backdrop-filter','blur(10px)')))
       };
       var result = {
-        protocol:1, environment:screen, settings:settings,
+        protocol:2, environment:screen, settings:settings,
         columns:['phase','fps','p50_ms','p95_ms','max_ms','late_pct','over50_pct','frames'],
-        baseline_ms:null, runs:[], fixture_cards:{}, effect_checks:{}, live:null,
-        note:'rAF cadence, not hardware GPU FPS. Fixture uses installed theme CSS, local synthetic JPEGs, no network. Live phase measures current settings only.'
+        baseline_ms:null, runs:[], fixture_cards:{}, fixture_geometry:{}, fixture_valid:null, effect_checks:{}, live:null,
+        note:'rAF cadence, not hardware GPU FPS. Fixture uses installed theme CSS and local synthetic JPEGs; measured geometry and loaded images are checked. Live phase measures current settings only.'
       };
       try {
         var cached = JSON.parse(w.localStorage.getItem('lampaglass_test_perf_benchmark_v1') || 'null');
@@ -103,7 +103,8 @@
       ];
       var iframe, f, fw, root, grid, bgA, bgB, hero, heroImg, label, overrides, cards=[], assets={};
       var raf=null, rafWindow=w, ended=false, phase=0, start=null, previous=null, samples=[], focus=-1, step=-1;
-      var liveStarted=null, livePrevious=null, liveSamples=[], liveFocus=null, focusChanges=0, focusChecks=0, lastCheck=-1;
+      var liveStarted=null, liveMeasure=null, livePrevious=null, liveSamples=[], liveFocus=null, focusChanges=0, focusChecks=0, lastCheck=-1000, liveActive=false, inputPending=false, inputWindows=0, listening=false;
+      var inputEvents=['touchmove','wheel','scroll','keydown','pointerdown','touchstart','mousedown'];
       function dropFrame() {
         if (raf !== null && rafWindow.cancelAnimationFrame) rafWindow.cancelAnimationFrame(raf);
         raf=null;
@@ -115,6 +116,7 @@
       function cleanup() {
         ended=true; dropFrame(); removeFixture();
         d.removeEventListener('visibilitychange', visibility);
+        if(listening)inputEvents.forEach(function(n){d.removeEventListener(n,liveInput,true);});
       }
       ctx.onCleanup(cleanup);
       function element(tag,parent,style,cls) {
@@ -143,19 +145,32 @@
         var h=Math.max(45,(height*.88-unit*3)/rows-unit*1.65);
         var portrait=screen.viewport[0]<screen.viewport[1] || settings.backdrop!=='on'&&settings.backdrop!=='true';
         var ratio=portrait?1.4:.5625;
-        var cw=Math.max(40,Math.min(h/ratio,width*.42));
-        var cols=Math.max(2,Math.min(16,Math.floor((width*.94+unit)/(cw+unit))));
+        var gridWidth=width*.95, gridHeight=height*.88;
+        var cw=Math.max(32,Math.min(h/ratio,(gridWidth-unit*3)/2,width*.42));
+        var ch=cw*ratio;
+        var cols=Math.max(1,Math.min(16,Math.floor((gridWidth+unit)/(cw+unit))));
         var count=Math.min(48,cols*rows);
         grid.style.fontSize=unit+'px';
         root.setAttribute('data-agnative-backdrop',portrait?'off':'on');
         cards.forEach(function(c,i){
-          c.style.display=i<count?'block':'none'; c.style.width=cw+'px';
-          c.style.marginRight=unit+'px'; c.style.marginBottom=unit*1.65+'px';
-          c.firstChild.style.fontSize=Math.min(unit,portrait?cw/9.5:cw/23.65)+'px';
+          var st=c.style,v=c.firstChild.style;
+          // Installed theme resets .card width/margin with !important.
+          // Explicit fixture geometry must win without disabling visual effects.
+          st.setProperty('display',i<count?'block':'none','important');
+          st.setProperty('position','absolute','important');
+          st.setProperty('width',cw+'px','important');
+          st.setProperty('height',ch+'px','important');
+          st.setProperty('margin','0','important');
+          st.setProperty('left',(i%cols)*(cw+unit)+'px','important');
+          st.setProperty('top',Math.floor(i/cols)*(ch+unit*1.65)+'px','important');
+          v.setProperty('height',ch+'px','important');
+          v.setProperty('padding-bottom','0','important');
+          v.setProperty('font-size',Math.min(unit,portrait?cw/9.5:cw/23.65)+'px','important');
         });
+        expectedGeometry={width:cw,height:ch,cols:cols,gridHeight:gridHeight};
         return count;
       }
-      var count=0;
+      var count=0,expectedGeometry=null,geometryChecked=false;
       function configure(p) {
         root.className=bodyClass+(p.anim==='veoveo'?' '+glare:'');
         root.setAttribute('data-agnative-perf',p.profile||'high');
@@ -181,7 +196,26 @@
         bgB.style.opacity='0';
         cards.forEach(function(c){c.className='card';c.style.removeProperty('--atv-rx');c.style.removeProperty('--atv-ry');c.style.removeProperty('--atv-lx');c.style.removeProperty('--atv-ly');});
         label.textContent='Графика '+(phase+1)+'/'+phases.length+' — '+p.id+' · не нажимайте кнопки';
-        start=null;previous=null;samples=[];focus=-1;step=-1;
+        start=null;previous=null;samples=[];focus=-1;step=-1;geometryChecked=false;
+      }
+      function checkGeometry(p) {
+        if(p.idle)return true;
+        var visible=0,loaded=0,first=null,gridRect=grid.getBoundingClientRect();
+        for(var i=0;i<count;i++){
+          var view=cards[i].firstChild, rect=view.getBoundingClientRect(), img=view.firstChild;
+          var iw=Math.min(rect.right,gridRect.right)-Math.max(rect.left,gridRect.left);
+          var ih=Math.min(rect.bottom,gridRect.bottom)-Math.max(rect.top,gridRect.top);
+          if(!first)first=[round(rect.width),round(rect.height)];
+          if(rect.width>=expectedGeometry.width*.8 && rect.height>=expectedGeometry.height*.8 &&
+             iw>=expectedGeometry.width*.7 && ih>=expectedGeometry.height*.7)visible++;
+          if(img.complete&&img.naturalWidth>0)loaded++;
+        }
+        var valid=visible>=Math.ceil(count*.9)&&loaded===count;
+        result.fixture_geometry[p.id]={expected:count,visible:visible,loaded:loaded,first_px:first,
+          target_px:[round(expectedGeometry.width),round(expectedGeometry.height)],valid:valid};
+        if(!valid){result.fixture_valid=false;ctx.log({geometry_failed:p.id,geometry:result.fixture_geometry[p.id]});}
+        else if(result.fixture_valid===null)result.fixture_valid=true;
+        return valid;
       }
       function checkEffects(p) {
         // Read computed styles once after warm-up, outside measured intervals.
@@ -218,27 +252,51 @@
       }
       function visibility(){if(d.hidden)finish('hidden_or_app_switched');}
       function schedule(win,fn){rafWindow=win;raf=win.requestAnimationFrame(fn);}
+      function liveInput(e){
+        if(e.type==='keydown' && [13,32,37,38,39,40].indexOf(e.keyCode)<0)return;
+        inputPending=true;
+      }
+      function catalogVisible(){
+        // Touch navigation need not leave a .focus class on a card.
+        var list=d.querySelectorAll('.card, .card-episode'), width=w.innerWidth||0,height=w.innerHeight||0;
+        for(var i=0;i<Math.min(list.length,100);i++){
+          var card=list[i],rect=card.getBoundingClientRect();
+          if(rect.width<24||rect.height<24||rect.right<24||rect.bottom<24||rect.left>width-24||rect.top>height-24)continue;
+          var x=Math.max(1,Math.min(width-1,(Math.max(0,rect.left)+Math.min(width,rect.right))/2));
+          var y=Math.max(1,Math.min(height-1,(Math.max(0,rect.top)+Math.min(height,rect.bottom))/2));
+          if(!d.elementFromPoint)return true;
+          var hit=d.elementFromPoint(x,y);
+          if(hit&&(hit===card||card.contains(hit)))return true;
+        }
+        return false;
+      }
       function liveFrame(ts){
         raf=null;if(ended||ctx.isCancelled())return;
         try{
           if(liveStarted===null)liveStarted=ts;
           var elapsed=ts-liveStarted;
-          // Five seconds to leave settings, then sample only active catalog focus.
-          if(elapsed>=5000 && elapsed-lastCheck>=250){
+          if(elapsed-lastCheck>=500){
             lastCheck=elapsed;
-            var next=d.querySelector('.card.focus, .card.hover, .card-episode.focus');
             var controller='';
             try{controller=L.Controller.enabled().name||'';}catch(e){}
-            if(/settings|modal|selectbox/i.test(controller))next=null;
-            if(next){focusChecks++;if(liveFocus&&next!==liveFocus)focusChanges++;}
-            liveFocus=next;
+            var blocked=/settings|modal|selectbox/i.test(controller);
+            liveActive=!blocked&&catalogVisible();
+            var next=liveActive?d.querySelector('.card.focus, .card.hover, .card-episode.focus'):null;
+            if(liveActive){
+              if(liveMeasure===null)liveMeasure=ts;
+              focusChecks++;
+              if(inputPending)inputWindows++;
+              if(liveFocus&&next&&next!==liveFocus)focusChanges++;
+            }
+            liveFocus=next;inputPending=false;
           }
-          if(elapsed>=5000&&liveFocus&&livePrevious!==null&&ts>livePrevious)liveSamples.push(ts-livePrevious);
-          livePrevious=liveFocus?ts:null;
-          if(elapsed>=23000){
-            result.live={focus_changes:focusChanges,active_checks:focusChecks,
-              stats:stats(liveSamples,result.baseline_ms||16.7),
-              valid:focusChanges>=5&&focusChecks>=20};
+          if(liveMeasure!==null&&liveActive&&livePrevious!==null&&ts>livePrevious)liveSamples.push(ts-livePrevious);
+          livePrevious=liveMeasure!==null&&liveActive?ts:null;
+          if((liveMeasure===null&&elapsed>=15000)||(liveMeasure!==null&&ts-liveMeasure>=16000)){
+            var measured=stats(liveSamples,result.baseline_ms||16.7);
+            result.live={focus_changes:focusChanges,active_checks:focusChecks,input_windows:inputWindows,
+              stats:measured,valid:!!measured&&focusChecks>=20&&(focusChanges>=5||inputWindows>=5),
+              reason:liveMeasure===null?'catalog_not_visible':null};
             return finish();
           }
           schedule(w,liveFrame);
@@ -246,8 +304,9 @@
       }
       function beginLive(){
         removeFixture();
-        ctx.log({hint:'Выйдите на главную и 15 секунд перемещайтесь по карточкам и строкам. Затем вернитесь к диагностике.'});
-        try{L.Noty.show('Теперь выйдите на главную и перемещайтесь по карточкам и строкам 15 секунд');}catch(e){}
+        listening=true;inputEvents.forEach(function(n){d.addEventListener(n,liveInput,true);});
+        ctx.log({hint:'В течение 15 секунд выйдите на главную. Затем 16 секунд перемещайтесь по карточкам или прокручивайте каталог; дождитесь завершения.'});
+        try{L.Noty.show('Выйдите на главную и 16 секунд перемещайтесь или прокручивайте каталог');}catch(e){}
         schedule(w,liveFrame);
       }
       function frame(ts){
@@ -256,6 +315,10 @@
           var p=phases[phase];
           if(start===null){start=ts;checkEffects(p);}
           var elapsed=ts-start;
+          if(elapsed>=400&&!geometryChecked){
+            geometryChecked=true;
+            if(!checkGeometry(p))return beginLive();
+          }
           if(elapsed>=400&&previous!==null&&previous>=start+400&&ts>previous)samples.push(ts-previous);
           previous=ts;
           if(elapsed>=2800){
@@ -285,7 +348,7 @@
           root=f.body;
           root.id='glass-bench';
           root.style.cssText='margin:0;overflow:hidden;background:#141923;color:white;font:16px sans-serif;';
-          element('style',f.head).textContent='*{box-sizing:border-box}.card{position:relative;display:block;float:left}.card__view{position:relative;width:100%;height:0}.card__img{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover}.bench-bg{position:absolute;inset:0;background-size:cover;background-position:center;transition:opacity .25s ease}.bench-grid{position:absolute;left:3%;right:2%;top:9%;bottom:3%;overflow:hidden}.bench-label{position:absolute;bottom:1%;left:0;right:0;text-align:center;font: bold 16px sans-serif;z-index:100;color:white;background:rgba(0,0,0,.7);padding:6px}';
+          element('style',f.head).textContent='*{box-sizing:border-box}.card{position:relative;display:block;float:left}.card__view{position:relative;width:100%;height:0}.card__img{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover}.bench-bg{position:absolute;top:0;right:0;bottom:0;left:0;z-index:0;background-size:cover;background-position:center;transition:opacity .25s ease}.bench-grid{position:absolute;z-index:1;left:3%;right:2%;top:9%;bottom:3%;overflow:hidden}.bench-label{position:absolute;bottom:1%;left:0;right:0;text-align:center;font: bold 16px sans-serif;z-index:100;color:white;background:rgba(0,0,0,.7);padding:6px}';
           element('style',f.head).textContent=css;
           overrides=element('style',f.head);
           [780,1280,1920].forEach(function(n){assets[n]=[makeImage(n,0),makeImage(n,1)];});
@@ -293,7 +356,7 @@
           grid=element('div',root,'','bench-grid');
           for(var i=0;i<48;i++){
             var c=element('div',grid,'','card'),v=element('div',c,'','card__view');
-            var im=element('img',v,'','card__img');im.src=assets[780][i%2];
+            var im=element('img',v,'','card__img');im.src=assets[780][(i+1)%2];
             element('span',v,'','nfx-card-logo').textContent=i%3?'ФИЛЬМ':'СЕРИАЛ';
             var rating=element('span',v,'','nfx-card-rating');rating.setAttribute('data-score','8');rating.textContent='8.2';
             var overlay=element('div',v,'','nfx-card-overlay');
