@@ -14,11 +14,11 @@ function fixture(run){
   new Function('window','document','testRun',code)(window,document,run);
   return {tasks,notices,copied,timers,component,settingsOpen,collect:()=>tasks[0].onChange(),copy:()=>tasks[1].onChange(),view:()=>tasks[2].onChange()};
 }
-test('exactly three buttons and no task or timer at startup',()=>{
+test('exactly four buttons and no task or timer at startup',()=>{
   let count=0;const f=fixture(()=>++count);
-  assert.equal(f.component.name,'Диагностика');assert.equal(f.tasks.length,3);
+  assert.equal(f.component.name,'Диагностика');assert.equal(f.tasks.length,4);
   assert.equal(count,0);assert.equal(f.timers.length,0);
-  f.copy();f.view();assert.equal(f.copied.length,0);
+  f.copy();f.view();f.tasks[3].onChange();assert.equal(f.copied.length,0);
   f.collect();f.copy();f.copy();assert.equal(count,1);
   assert.equal(f.copied.length,2);assert.equal(f.copied[0].result,1);
 });
