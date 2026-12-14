@@ -31,9 +31,8 @@ test('hook keeps native background routing and changes only the matching backdro
 });
 
 test('background quality is registered only in the plugin settings',()=>{
-  const matches=[...source.matchAll(/component:\s*([^,]+),\s*param:\s*\{\s*name:\s*FOCUS_BG_QUALITY_KEY,/g)];
-  assert.equal(matches.length,1);
-  assert.equal(matches[0][1],'SETTINGS_COMPONENT');
+  assert.equal((source.match(/graphicsButton\('agnative_graphics_background_quality'/g)||[]).length,1);
+  assert.match(source,/function graphicsButton\([\s\S]*?component:EXPERIMENTAL_COMPONENT/);
 });
 
 function sharedFixture(){

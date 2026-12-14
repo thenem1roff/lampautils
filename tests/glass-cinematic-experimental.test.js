@@ -7,14 +7,15 @@ test('profile mapping preserves separate effects and fallback selectors',()=>{
   let mode='low',stored={},attrs={};
   const Lampa={Storage:{get:(k,d)=>Object.hasOwn(stored,k)?stored[k]:d,set:(k,v)=>stored[k]=v}};
   const doc={body:{getAttribute:k=>attrs[k],setAttribute:(k,v)=>attrs[k]=v,removeAttribute:k=>delete attrs[k]}};
-  const api=new Function('Lampa','document','getPerfMode','resolvePerfLevel','pluginEnabled','PERF_MODE_KEY','applyGraphicsChanges',block+';return {level:graphicsLevel,sync:syncGraphicsEffects,split:splitPerformanceCSS,enter:enterManualGraphics,defs:GRAPHICS};')(Lampa,doc,()=>stored.mode||mode,()=>mode,()=>true,'mode',()=>{});
+  const api=new Function('Lampa','document','getPerfMode','resolvePerfLevel','pluginEnabled','PERF_MODE_KEY','applyGraphicsChanges',block+';return {level:graphicsLevel,sync:syncGraphicsEffects,split:splitPerformanceCSS,enter:enterManualGraphics,defs:GRAPHICS,invalidate:invalidateGraphicsSnapshot,runtime:graphicsRuntimeLevel};')(Lampa,doc,()=>stored.mode||mode,()=>mode,()=>true,'mode',()=>{});
   assert.equal(api.level('panel_blur'),'low');assert.equal(api.level('filters'),'ultra');assert.equal(api.level('hero'),'high');
   api.enter();assert.equal(stored.mode,'manual');assert.equal(api.level('panel_blur'),'low');
-  stored.appletv_agnative_graphics_panel_blur='high';api.sync();assert.equal(attrs['data-glass-opt-panel-blur'],'high');assert.equal(attrs['data-glass-opt-filters'],'ultra');
+  stored.appletv_agnative_graphics_panel_blur='high';api.invalidate();api.sync();assert.equal(attrs['data-glass-opt-panel-blur'],'high');assert.equal(attrs['data-glass-opt-filters'],'ultra');
   const css=api.split('body.glass[data-agnative-perf="ultra"] .card.focus .card__view { filter:none; box-shadow:none; transform:none; transition:none; }');
   for(const id of ['filters','shadows','focus','card-motion'])assert.ok(css.includes('data-glass-opt-'+id+'="ultra"'));
   assert.ok(css.includes(':not([data-glass-opt-filters])'));
   assert.equal(api.defs.length,18);
+  assert.equal(api.runtime('panel_blur'),'high');
 });
 test('mouse parallax and orbit runtime removed, legacy settings no longer applied',()=>{
   assert.ok(!/function (initGlareRuntime|bindInputModeDetector|stepOrbit|flushGlare)/.test(source));

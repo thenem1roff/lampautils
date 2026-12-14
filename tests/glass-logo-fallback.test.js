@@ -9,7 +9,7 @@ function fixture(cache){
   let img={};
   Object.defineProperty(img,'src',{set(v){sources.push(v);}});
   const Lampa={TMDB:{image:p=>'https://images/'+p}};
-  const api=new Function('Lampa','resolvePerfLevel','imgLoad','URL','setTimeout','clearTimeout',code+';return {urls:logoImgUrls,render:renderLogo};')(
+  const api=new Function('Lampa','graphicsRuntimeLevel','imgLoad','URL','setTimeout','clearTimeout',code+';return {urls:logoImgUrls,render:renderLogo};')(
     Lampa,()=> 'low',(url,cb)=>cb(cache?'blob:old':url),{revokeObjectURL:s=>events.push('release:'+s)},fn=>{timers.push(fn);return timers.length;},()=>{});
   return {api,img,sources,events};
 }

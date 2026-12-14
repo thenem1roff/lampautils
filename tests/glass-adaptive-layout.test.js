@@ -17,8 +17,8 @@ function fixture(opts={}){
     return {get offsetWidth(){return Math.round(unit()*factor);},get offsetHeight(){return mobile&&window.innerWidth>=768?0:Math.round(unit()*2.6);},getBoundingClientRect(){return {bottom:unit()*3.06}}};
   }
   const shell=rect(opts.shellFactor||29),dock=rect(6),menu=rect(2.6,true);
-  const api=new Function('window','document','Lampa','qs','pluginEnabled','TOPNAV_SIZE_KEY','TOPNAV_SIZE_ATTR','CARD_SIZE_KEY','getCardSize','backdropEnabled','setTimeout','clearTimeout',code+';return {adaptiveCardLayout,topnavUnit,syncTopnavSize,installAdaptiveRowHook,getCardRows};')(
-    window,document,Lampa,sel=>({'.head__body':head,'.agnative-topnav-shell':shell,'.agnative-topnav-rightdock':dock,'.head__menu-icon':menu})[sel],()=>enabled,'size','data-size','card',()=>map.card||'auto',()=>!!opts.backdrop,fn=>{fn();return 1;},()=>{});
+  const api=new Function('window','document','Lampa','qs','pluginEnabled','TOPNAV_SIZE_KEY','TOPNAV_SIZE_ATTR','CARD_SIZE_KEY','getCardSize','backdropEnabled','setTimeout','clearTimeout','syncCinemaLayer',code+';return {adaptiveCardLayout,topnavUnit,syncTopnavSize,installAdaptiveRowHook,getCardRows};')(
+    window,document,Lampa,sel=>({'.head__body':head,'.agnative-topnav-shell':shell,'.agnative-topnav-rightdock':dock,'.head__menu-icon':menu})[sel],()=>enabled,'size','data-size','card',()=>map.card||'auto',()=>!!opts.backdrop,fn=>{fn();return 1;},()=>{},()=>{});
   return {api,Lampa,map,values,attrs,events,calls,window,shell,dock,unit,disable:()=>enabled=false};
 }
 test('more target rows yield smaller cards; landscape and portrait artwork have equal intended height',()=>{

@@ -11,8 +11,8 @@ function fixture(realStorage=false){
   let synced=0, patched=0;
   const Lampa={Settings:{create:(name,params)=>calls.push({name,params})},Storage:{get:(k,d)=>Object.hasOwn(map,k)?map[k]:(realStorage?(d||''):d),set:(k,v)=>map[k]=v}};
   const window={Lampa};
-  const funcs=new Function('window','Lampa','qsa','SETTINGS_COMPONENT','TOPNAV_SETTINGS_COMPONENT','HERO_SETTINGS_COMPONENT','SETTINGS_HIDE_COMPONENT','TOPNAV_ITEMS_KEY','topnavSettingsOpen','schedulePatch','setTimeout','getAvailableTopnavItems','t',focus+order+';return {openTopnavSettingsSection,openHeroSettingsSection,openSettingsHideSection,getStoredTopnavActions,setStoredTopnavActions,syncTopnavPositions};')(
-    window,Lampa,sel=>sel==='.settings__body .selector'?rows:[],'parent','top','hero','hide','items',false,()=>patched++,fn=>tasks.push(fn),
+  const funcs=new Function('window','Lampa','qsa','SETTINGS_COMPONENT','TOPNAV_SETTINGS_COMPONENT','HERO_SETTINGS_COMPONENT','SETTINGS_HIDE_COMPONENT','ADVANCED_COMPONENT','SERVICE_COMPONENT','TOPNAV_ITEMS_KEY','topnavSettingsOpen','schedulePatch','setTimeout','getAvailableTopnavItems','t',focus+order+';return {openTopnavSettingsSection,openHeroSettingsSection,openSettingsHideSection,getStoredTopnavActions,setStoredTopnavActions,syncTopnavPositions};')(
+    window,Lampa,sel=>sel==='.settings__body .selector'?rows:[],'parent','top','hero','hide','appearance','service','items',false,()=>patched++,fn=>tasks.push(fn),
     ()=>['main','movie','cartoon','tv','anime'].map(action=>({action})),x=>x);
   return {calls,map,tasks,funcs,patched:()=>patched};
 }
@@ -28,7 +28,7 @@ test('existing custom order remains and shifted selector values stay in sync',()
 test('all three submenus restore their own parent row',()=>{
   for(const [method,child,index] of [['openTopnavSettingsSection','top',2],['openHeroSettingsSection','hero',4],['openSettingsHideSection','hide',6]]){
     const f=fixture();f.funcs[method]();f.tasks.shift()();assert.equal(f.calls[0].name,child);f.calls[0].params.onBack();
-    assert.deepEqual(f.calls[1],{name:'parent',params:{last_index:index}});
+    assert.deepEqual(f.calls[1],{name:child==='hide'?'service':'appearance',params:{last_index:index}});
   }
 });
 test('removed topnav controls and obsolete helpers are absent',()=>{

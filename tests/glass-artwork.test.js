@@ -8,7 +8,7 @@ const code=source.slice(source.indexOf('    function artworkIdentity('),source.i
 function fixture(){
   const timers=[], requests=[], updates=[];
   const Lampa={Reguest:function(){this.native=(url,success,error)=>requests.push({url,success,error});}};
-  const api=new Function('Lampa','qsa','pluginEnabled','resolvePerfLevel','artworkApiUrl','setTimeout','clearTimeout',
+  const api=new Function('Lampa','qsa','pluginEnabled','graphicsRuntimeLevel','artworkApiUrl','setTimeout','clearTimeout',
     'var artworkRecords=Object.create(null),artworkOrder=[],artworkQueue=[],artworkActive=0,artworkTimer=null;'+identity+code+
     ';return {get:getCardArtwork,choice:cardArtworkChoice,records:artworkRecords,pump:pumpArtworkChecks};')(
       Lampa,sel=>[{__glassApplyArtwork:r=>updates.push({sel,values:JSON.parse(JSON.stringify(r.values))})}],()=>true,()=> 'low',x=>x,fn=>{timers.push(fn);return timers.length;},()=>{});

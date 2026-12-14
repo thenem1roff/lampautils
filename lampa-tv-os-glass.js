@@ -81,7 +81,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.7.0 (бета)';
+  const PLUGIN_VERSION = '0.7.1 (бета)';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
   const PLUGIN_UPSTREAM = 'Llowmikee/AppleTVAGNativeNG';
 
@@ -1601,17 +1601,19 @@
       {id:'episodes',name:'Оформление карточек серий',desc:'Дополнительная обработка карточек серий и их логотипов.',values:{high:'Да',ultra:'Нет'},lowAs:'high'},
       {id:'patch_delay',name:'Обработка новых карточек',desc:'Пауза перед пакетной обработкой добавленного DOM.',values:{high:'60 мс',ultra:'160 мс'},lowAs:'high'}
     ];
+    var graphicsDefs={},graphicsRuntimeValues=null,graphicsSnapshotKey='';
+    GRAPHICS.forEach(function(def){graphicsDefs[def.id]=def;});
     function graphicsKey(id){return 'appletv_agnative_graphics_'+id;}
-    function graphicsDef(id){return GRAPHICS.filter(function(x){return x.id===id;})[0];}
+    function graphicsDef(id){return graphicsDefs[id];}
     function normalizedGraphicsLevel(def,level){
       if(level==='low'&&def.lowAs)return def.lowAs;
       return Object.prototype.hasOwnProperty.call(def.values,level)?level:'high';
     }
-    function graphicsLevel(id){
+    function graphicsLevel(id,mode,level){
       var def=graphicsDef(id);
       if(!def)return 'high';
-      var level=resolvePerfLevel();
-      if(getPerfMode()==='manual'){
+      mode=mode||getPerfMode();level=level||resolvePerfLevel();
+      if(mode==='manual'){
         try{
           var saved=Lampa.Storage.get(graphicsKey(id),'');
           if(Object.prototype.hasOwnProperty.call(def.values,saved))return saved;
@@ -1619,20 +1621,31 @@
           level=/^(high|low|ultra)$/.test(base)?base:'high';
           // Migrate explicit disabled switches from 0.6.x without changing other preferences.
           var old=Lampa.Storage.get('appletv_agnative_exp_'+id,'on');
-          if(old==='off'||old===false||old==='false')return id==='shadows'?'off':'ultra';
+          if(old==='off'||old===false||old==='false')return normalizedGraphicsLevel(def,id==='shadows'?'off':'ultra');
         }catch(e){}
       }
       return normalizedGraphicsLevel(def,level);
     }
+    function graphicsRuntimeLevel(id){
+      return graphicsRuntimeValues&&graphicsRuntimeValues[id]||graphicsLevel(id);
+    }
+    function invalidateGraphicsSnapshot(){graphicsRuntimeValues=null;graphicsSnapshotKey='';}
     function syncGraphicsEffects(){
       if(!document.body)return;
+      var enabled=pluginEnabled(),mode=getPerfMode(),level=resolvePerfLevel(),key=mode+':'+level;
+      if(enabled&&(!graphicsRuntimeValues||graphicsSnapshotKey!==key)){
+        var snapshot={};
+        GRAPHICS.forEach(function(def){snapshot[def.id]=graphicsLevel(def.id,mode,level);});
+        graphicsRuntimeValues=snapshot;graphicsSnapshotKey=key;
+      }
       GRAPHICS.forEach(function(def){
         var attr='data-glass-opt-'+def.id.replace(/_/g,'-');
-        if(pluginEnabled()){
-          var value=graphicsLevel(def.id);
+        if(enabled){
+          var value=graphicsRuntimeValues[def.id];
           if(document.body.getAttribute(attr)!==value)document.body.setAttribute(attr,value);
         }else document.body.removeAttribute(attr);
       });
+      if(!enabled)invalidateGraphicsSnapshot();
     }
     function enterManualGraphics(){
       if(getPerfMode()==='manual')return;
@@ -1642,6 +1655,7 @@
       Lampa.Storage.set(PERF_MODE_KEY,'manual');
     }
     function applyGraphicsChanges(){
+      invalidateGraphicsSnapshot();
       syncPerfMode();
       if(graphicsLevel('hero')==='ultra')removeHeroBanner();
       else if(heroBannerEnabled()&&!document.querySelector('.agnative-hero'))schedulePatch();
@@ -1709,7 +1723,7 @@
       var mode=getPerfMode();
       if(mode==='auto')return autoPerfLabel();
       if(mode==='manual')return 'Ручной — свои настройки';
-      return t('val_perf_'+mode);
+      return {high:'Максимум',low:'Сбалансированный',ultra:'Минимум'}[mode]||mode;
     }
     function refreshGraphicsLabels(){
       try{
@@ -1762,7 +1776,10 @@
         getPerfMode,function(){return {auto:autoPerfLabel(),high:'Максимум',low:'Сбалансированный',ultra:'Минимум',manual:'Ручной — свои настройки'};},
         function(value){
           if(value==='manual')enterManualGraphics();
-          else Lampa.Storage.set(PERF_MODE_KEY,value);
+          else {
+            Lampa.Storage.set(FOCUS_BG_PROFILE_KEY,'');
+            Lampa.Storage.set(PERF_MODE_KEY,value);
+          }
           applyGraphicsChanges();
         });
       graphicsButton('agnative_graphics_background_quality','Качество фонового изображения','Меняется профилем; ручной выбор сохраняется.',
@@ -1963,11 +1980,13 @@
       // Keep the previous setting and cached result until a complete new test exists.
       runPerfBenchmark(function (result) {
         if (!result) return perfTestNotify(t('perf_test_failed'));
+        Lampa.Storage.set(FOCUS_BG_PROFILE_KEY, '');
         Lampa.Storage.set(PERF_MODE_KEY, 'auto');
-        refreshPerfLabel();
-        refreshGraphicsLabels();
+        invalidateGraphicsSnapshot();
         syncGlareClass();
         syncPerfMode();
+        refreshPerfLabel();
+        refreshGraphicsLabels();
 
         if (result.level !== previousLevel) {
           perfModeDirty = true;
@@ -2050,6 +2069,7 @@
       try {
         syncDiscussionPolicy(false);
         clearCinemaLayer();
+        invalidateGraphicsSnapshot();
         if (document.body) {
           document.body.classList.remove(BODY_CLASS);
           document.body.classList.remove(GLARE_CLASS);
@@ -2322,7 +2342,7 @@
     function syncGlareClass() {
       if (!document.body) return;
       document.body.classList.remove(GLARE_CLASS);
-      document.body.setAttribute(CARD_ANIM_ATTR, 'off');
+      if(document.body.getAttribute(CARD_ANIM_ATTR)!=='off')document.body.setAttribute(CARD_ANIM_ATTR, 'off');
     }
 
     function syncFontSize() {
@@ -2354,7 +2374,7 @@
       if (!document.body) return;
       var level = resolvePerfLevel();
       syncFocusBackgroundProfile(level);
-      document.body.setAttribute(PERF_ATTR, level);
+      if(document.body.getAttribute(PERF_ATTR)!==level)document.body.setAttribute(PERF_ATTR, level);
       syncGraphicsEffects();
       syncGlareClass();
     }
@@ -2911,7 +2931,7 @@
       applyHeroInstantClass(nextItem);
 
       var earlyTrailer = heroTrailerEnabled() && !heroVideoCooldown && (heroPlayFocused() || force) && !isUiLayerOpen();
-      if (graphicsLevel('trailers') === 'ultra') earlyTrailer = false;
+      if (graphicsRuntimeLevel('trailers') === 'ultra') earlyTrailer = false;
       if (earlyTrailer) heroStartTrailer(true);
 
       var instantTransition = hero.classList.contains('agnative-hero--instant-trailer');
@@ -3152,7 +3172,7 @@
       if (heroIdleTimer) { clearTimeout(heroIdleTimer); heroIdleTimer = null; }
       var mode = getHeroTrailerMode();
       if (mode === 'posters') return;
-      if (graphicsLevel('trailers') === 'ultra') return;
+      if (graphicsRuntimeLevel('trailers') === 'ultra') return;
       if (!force && !heroPlayFocused()) return;
       if (isUiLayerOpen()) return;
       if (heroVideoCooldown) return;
@@ -3190,7 +3210,7 @@
     }
 
     function heroStartTrailer(force) {
-      if (graphicsLevel('trailers') === 'ultra' || !heroTrailerEnabled()) return;
+      if (graphicsRuntimeLevel('trailers') === 'ultra' || !heroTrailerEnabled()) return;
       if (heroTrailerActive) return;
       if (!force && !heroPlayFocused()) return;
       if (heroVideoCooldown) return;
@@ -3477,7 +3497,7 @@
 
     function buildHeroBanner() {
       try {
-        if (graphicsLevel('hero') === 'ultra') return;
+        if (graphicsRuntimeLevel('hero') === 'ultra') return;
         if (!heroBannerEnabled()) return;
         if (!isOnMainPage()) return;
         if (document.querySelector('.agnative-hero')) return;
@@ -4803,7 +4823,10 @@
             return;
           }
 
+          if (String(e.name||'').indexOf('appletv_agnative_graphics_')===0) {invalidateGraphicsSnapshot();return;}
+
           if (e.name === PERF_MODE_KEY) {
+            invalidateGraphicsSnapshot();
             syncPerfMode();
 
             perfModeDirty = true;
@@ -5554,7 +5577,7 @@
         'body.' + BODY_CLASS + '[' + OVERLAY_ALIGN_ATTR + '="end"] .nfx-card-overlay__title,',
         'body.' + BODY_CLASS + '[' + OVERLAY_ALIGN_ATTR + '="end"] .nfx-card-overlay__local-title,',
         'body.' + BODY_CLASS + '[' + OVERLAY_ALIGN_ATTR + '="end"] .nfx-card-overlay__meta { text-align:right !important; }',
-        'body.' + BODY_CLASS + ' .card.focus .nfx-card-overlay { transform: translateZ(18px) translateY(-.02em); }',
+        'body.' + BODY_CLASS + ' .card.focus .nfx-card-overlay { transform: translateY(-.02em); }',
         'body.' + BODY_CLASS + ' .nfx-card-overlay__logo, body.' + BODY_CLASS + ' img.nfx-card-overlay__logo { display:block !important; opacity:1 !important; visibility:visible !important; max-height:2.55em !important; max-width:82% !important; margin-bottom:.28em !important; border-radius:0 !important; clip-path:none !important; -webkit-clip-path:none !important; mask-image:none !important; -webkit-mask-image:none !important; overflow:visible !important; }',
         'body.' + BODY_CLASS + ' .nfx-card-overlay__title { color:#fff; font-size:1.02em !important; line-height:1.14 !important; font-weight:800 !important; text-shadow:0 1px 2px rgba(0,0,0,.95), 0 2px 8px rgba(0,0,0,.85), 0 4px 16px rgba(0,0,0,.7) !important; white-space:normal !important; display:-webkit-box !important; -webkit-line-clamp:2 !important; -webkit-box-orient:vertical !important; overflow:hidden !important; }',
         'body.' + BODY_CLASS + ' .nfx-card-overlay__local-title { color:rgba(255,255,255,.92) !important; opacity:.85 !important; font-size:.78em !important; line-height:1.2 !important; font-weight:600 !important; letter-spacing:.01em !important; text-shadow:0 1px 2px rgba(0,0,0,.95), 0 2px 6px rgba(0,0,0,.85), 0 3px 12px rgba(0,0,0,.7) !important; white-space:normal !important; display:-webkit-box !important; -webkit-line-clamp:2 !important; -webkit-box-orient:vertical !important; overflow:hidden !important; margin-bottom:.22em !important; }',
@@ -5735,9 +5758,7 @@
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="low"] .nfx-card-logo,',
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="low"] .nfx-card-rating,',
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="low"] .card-episode .full-episode__num { background: rgba(12,14,20,.88) !important; }',
-        'body.' + BODY_CLASS + '[' + PERF_ATTR + '="low"] .card .card__view::after,',
-        'body.' + BODY_CLASS + '[' + PERF_ATTR + '="low"] .card-episode .full-episode__img::after,',
-        'body.' + BODY_CLASS + '[' + PERF_ATTR + '="low"] .full-start-new__poster::after { display: none !important; content: none !important; }',
+
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="low"] .nfx-card-overlay,',
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="low"] .navigation-bar__item,',
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="low"] .agnative-topnav-shell__item { transition-duration: .12s !important; }',
@@ -5746,9 +5767,6 @@
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="low"] .card-episode.focus .full-episode__img { filter: none !important; box-shadow: 0 0 0 2px rgba(86,141,255,.92), 0 6px 14px rgba(0,0,0,.22) !important; }',
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="low"] .card-episode.hover .full-episode__img { filter: none !important; box-shadow: 0 0 0 2px rgba(86,141,255,.60), 0 6px 14px rgba(0,0,0,.18) !important; }',
 
-        'body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .card .card__view::after,',
-        'body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .card-episode .full-episode__img::after,',
-        'body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .full-start-new__poster::after { display: none !important; content: none !important; }',
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .card,',
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .card-episode,',
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .full-start-new__poster { will-change: auto !important; transform-style: flat !important; }',
@@ -7875,7 +7893,7 @@
     }
 
     function logoLimit() {
-      var level = graphicsLevel('logo_queue');
+      var level = graphicsRuntimeLevel('logo_queue');
       return level === 'ultra' ? 1 : level === 'low' ? 2 : 4;
     }
 
@@ -8052,7 +8070,7 @@
     }
 
     function logoImgUrls(path) {
-      var size = graphicsLevel('logo_quality') === 'high' ? 'w300' : 'w185';
+      var size = graphicsRuntimeLevel('logo_quality') === 'high' ? 'w300' : 'w185';
       var paths = /\.svg$/i.test(path) ?
         ['t/p/' + size + path.replace(/\.svg$/i, '.png'), 't/p/original' + path] :
         ['t/p/' + size + path, 't/p/original' + path];
@@ -8252,7 +8270,7 @@
     function pumpArtworkChecks() {
       if (artworkTimer != null) clearTimeout(artworkTimer);
       artworkTimer = null;
-      var limit = graphicsLevel('art_queue') === 'high' ? 2 : 1;
+      var limit = graphicsRuntimeLevel('art_queue') === 'high' ? 2 : 1;
       while (artworkActive < limit && artworkQueue.length) {
         var record = artworkQueue.shift();
         if (artworkRecords[record.key] !== record || !pluginEnabled()) {
@@ -8398,7 +8416,7 @@
       if (!data || !cardEl.querySelector('.card__view')) return;
       cardEl.setAttribute('data-nfx-switched', '1');
 
-      var isUltra = graphicsLevel('poster_logos') === 'ultra';
+      var isUltra = graphicsRuntimeLevel('poster_logos') === 'ultra';
       var cardImageMode = getCardImageMode();
 
       var imgEl = cardEl.querySelector('.card__img');
@@ -8636,7 +8654,7 @@
       if (!cardEl || cardEl.getAttribute('data-nfx-ep-switched')) return;
       cardEl.setAttribute('data-nfx-ep-switched', '1');
       if (isMobile()) return;
-      if (graphicsLevel('episodes') === 'ultra') return;
+      if (graphicsRuntimeLevel('episodes') === 'ultra') return;
 
       var body = cardEl.querySelector('.full-episode__body');
       if (!body) return;
@@ -8748,7 +8766,7 @@
         }
         if (flushing) return;
         flushing = true;
-        var delay = graphicsLevel('patch_delay') === 'ultra' ? 160 : 60;
+        var delay = graphicsRuntimeLevel('patch_delay') === 'ultra' ? 160 : 60;
         cardPatchTimer = setTimeout(flushPending, delay);
       }).observe(document.body, { childList: true, subtree: true });
     }
