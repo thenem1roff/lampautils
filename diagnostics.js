@@ -1,9 +1,9 @@
-/* LampaUtils — Диагностика 2.0.2. Manual diagnostic runner. */
+/* LampaUtils — Диагностика 2.0.3. Manual diagnostic runner. */
 (function (L, win, doc) {
   'use strict';
   if (!L || !L.SettingsApi || win.__lampautilsDiagnostics) return;
   win.__lampautilsDiagnostics = true;
-  var VERSION = '2.0.2';
+  var VERSION = '2.0.3';
   var component = 'lampautils_diagnostics', running = false, report = null;
 
   // ================================================================
@@ -15,140 +15,285 @@
   // Do not collect credentials, account data or full authenticated URLs.
   // ================================================================
   var TASK = {
-    id: 'torrserver-preload-1',
-    title: 'Проверка ожидания предзагрузки TorrServer',
-    timeoutMs: 95000,
+    id: 'glass-effects-benchmark-1',
+    title: 'Производительность графики Lampa tv os glass',
+    timeoutMs: 115000,
     run: function (ctx) {
-      var app = ctx.Lampa, w = ctx.window, started = Date.now();
-      var requests = [], launches = [], listeners = [], server = {status:'unavailable'};
-      var finished = false, finishAt = 0, net;
-      function field(key) {
+      var w = ctx.window, d = ctx.document, L = ctx.Lampa;
+      var theme = d.getElementById('appletv-agnative-topnav-style');
+      var nav = w.navigator || {}, body = d.body;
+      var prefix = 'appletv_agnative_', settings = {};
+      var keys = {
+        perf_mode:['auto','high','low','ultra'], card_anim:['off','veoveo','appletv'],
+        card_anim_orbit:['true','false','on','off'], card_size:['auto','auto2','auto3','auto4','xs','sm','md','lg','xl'],
+        card_size_rows:['2','3','4','5'], backdrop:['on','off','true','false'],
+        card_image_mode:['poster','backdrop'], poster_quality:['w185','w342','w500','w780','original'],
+        focus_bg_quality:['original','medium','low'], hero_enabled:['on','off','true','false'],
+        hero_animation:['on','off','true','false'], hero_bg_anim:['off','pan-down','pan-up','zoom-in','zoom-out','drift','breathe'],
+        hero_quality:['w780','w1280','original'], hero_trailer:['on','off','true','false'],
+        badge:['on','off','true','false'], rating:['on','off','true','false']
+      };
+      Object.keys(keys).forEach(function (key) {
         try {
-          var v = app.Storage.field(key);
-          return typeof v === 'boolean' || typeof v === 'number' || typeof v === 'string' ? v : null;
-        } catch (e) { return null; }
+          var v = String(L.Storage.get(prefix + key, ''));
+          settings[key] = keys[key].indexOf(v) >= 0 ? v : null;
+        } catch (e) { settings[key] = null; }
+      });
+      var css = theme && theme.textContent || '';
+      var bodyClass = 'appletv-agnative-topnav', glare = bodyClass + '-glare';
+      var screen = {
+        viewport:[w.innerWidth || 0,w.innerHeight || 0], dpr:w.devicePixelRatio || 1,
+        cores:nav.hardwareConcurrency || null, memory_gb:nav.deviceMemory || null,
+        platform:/Tizen|Samsung/i.test(nav.userAgent || '') ? 'Samsung/Tizen' :
+          /AppleTV|tvOS/i.test(nav.userAgent || '') ? 'Apple TV' :
+          /iPad/i.test(nav.userAgent || '') || (/Mac/i.test(nav.platform || '') && nav.maxTouchPoints > 1) ? 'iPad' : 'other',
+        profile:body && body.getAttribute('data-agnative-perf'),
+        animation:body && body.getAttribute('data-agnative-card-anim'),
+        blur_supported:!!(w.CSS && w.CSS.supports && (w.CSS.supports('backdrop-filter','blur(10px)') || w.CSS.supports('-webkit-backdrop-filter','blur(10px)')))
+      };
+      var result = {
+        protocol:1, environment:screen, settings:settings,
+        columns:['phase','fps','p50_ms','p95_ms','max_ms','late_pct','over50_pct','frames'],
+        baseline_ms:null, runs:[], live:null,
+        note:'rAF cadence, not hardware GPU FPS. Fixture uses installed theme CSS, local synthetic JPEGs, no network. Live phase measures current settings only.'
+      };
+      try {
+        var cached = JSON.parse(w.localStorage.getItem('lampaglass_test_perf_benchmark_v1') || 'null');
+        if (cached && ['high','low','ultra'].indexOf(cached.level) >= 0) {
+          function safeFps(x) { return x && isFinite(x.fps) && x.fps > 0 ? Math.round(x.fps*10)/10 : null; }
+          result.previous_auto = {level:cached.level,base:safeFps(cached.baseline),heavy:safeFps(cached.heavy),light:safeFps(cached.light)};
+        }
+      } catch (e) {}
+      if (!body || !css || !body.classList.contains(bodyClass) || !w.requestAnimationFrame || !w.Promise) {
+        result.reason = 'theme_disabled_or_frame_api_unavailable';
+        return result;
       }
-      function safeCall(obj, key) {
-        try { return typeof obj[key] === 'function' ? !!obj[key]() : null; } catch (e) { return null; }
+      // Never load URLs from a stylesheet copied into the isolated frame.
+      if (/@import\b|url\s*\(/i.test(css)) { result.reason = 'theme_css_contains_external_resource'; return result; }
+      function round(x) { return Math.round(x*10)/10; }
+      function stats(samples, reference) {
+        if (samples.length < 5) return null;
+        var sorted = samples.slice().sort(function(a,b){return a-b;});
+        var sum=0, late=0, slow=0;
+        samples.forEach(function(n){sum+=n;if(n>reference*1.5)late++;if(n>50)slow++;});
+        function q(p){return sorted[Math.max(0,Math.ceil(sorted.length*p)-1)];}
+        return [round(1000*samples.length/sum),round(q(.5)),round(q(.95)),round(sorted[sorted.length-1]),
+          round(late*100/samples.length),round(slow*100/samples.length),samples.length];
       }
-      function number(value) {
-        return typeof value === 'number' && isFinite(value) && value >= 0 ? value : null;
+      var phases = [
+        {id:'idle_start',idle:true},
+        {id:'high_off',profile:'high'},
+        {id:'high_no_blur',profile:'high',cut:'blur'},
+        {id:'high_no_shadows',profile:'high',cut:'shadow'},
+        {id:'high_no_clip',profile:'high',cut:'clip'},
+        {id:'high_veoveo',profile:'high',anim:'veoveo'},
+        {id:'high_appletv',profile:'high',anim:'appletv'},
+        {id:'high_appletv_orbit',profile:'high',anim:'appletv',orbit:true},
+        {id:'low_off',profile:'low'},
+        {id:'low_appletv_orbit',profile:'low',anim:'appletv',orbit:true},
+        {id:'ultra_off',profile:'ultra'},
+        {id:'high_4_rows',profile:'high',rows:4},
+        {id:'bg_780',profile:'high',bg:780},
+        {id:'bg_1280',profile:'high',bg:1280},
+        {id:'bg_1920',profile:'high',bg:1920},
+        {id:'hero_static',profile:'high',hero:'static'},
+        {id:'hero_motion',profile:'high',hero:'motion'},
+        {id:'high_repeat',profile:'high'},
+        {id:'idle_end',idle:true}
+      ];
+      var iframe, f, fw, root, grid, bgA, bgB, hero, heroImg, label, overrides, cards=[], assets={};
+      var raf=null, rafWindow=w, ended=false, phase=0, start=null, previous=null, samples=[], focus=-1, step=-1;
+      var liveStarted=null, livePrevious=null, liveSamples=[], liveFocus=null, focusChanges=0, focusChecks=0, lastCheck=-1;
+      function dropFrame() {
+        if (raf !== null && rafWindow.cancelAnimationFrame) rafWindow.cancelAnimationFrame(raf);
+        raf=null;
       }
-      var ts = app.Torserver || {}, base;
-      try { base = typeof ts.url === 'function' ? new w.URL(ts.url()) : null; } catch (e) {}
-      if (base && !/^https?:$/.test(base.protocol)) base = null;
-      function streamKind(raw) {
-        if (!base) return null;
-        try {
-          var u = new w.URL(String(raw), w.location.href);
-          var prefix = base.pathname.replace(/\/$/, '');
-          if (u.origin !== base.origin) return null;
-          if (u.pathname.indexOf(prefix + '/gst/') === 0) return 'gst';
-          if (u.pathname.indexOf(prefix + '/stream/') !== 0) return null;
-          if (u.searchParams.has('preload')) return 'preload';
-          if (u.searchParams.has('stat')) return 'stat';
-          if (u.searchParams.has('play')) return 'play';
-          return 'stream_other';
-        } catch (e) { return null; }
+      function removeFixture() {
+        if (iframe && iframe.parentNode) iframe.parentNode.removeChild(iframe);
+        iframe=null; f=null; fw=null; root=null; cards=[]; assets={};
       }
-      var flags = {wait_preload:field('torrserver_preload'), gstreamer_setting:field('torrserver_gts'),
-        gstreamer_active:safeCall(ts,'gstWork'), server_configured:!!base};
-      var xhr = w.XMLHttpRequest && w.XMLHttpRequest.prototype;
-      var player = app.Player;
-      var open = xhr && xhr.open, play = player && player.play;
-      function result() {
-        return {flags:flags, server_settings:server, observation:{xhr:!!open,player:!!play},
-          requests:requests, player_launches:launches};
+      function cleanup() {
+        ended=true; dropFrame(); removeFixture();
+        d.removeEventListener('visibilitychange', visibility);
       }
-      // Only observe real requests made by Lampa; no synthetic stream requests.
-      if (typeof open === 'function') {
-        var wrappedOpen = function (method, url) {
-          var out = open.apply(this, arguments);
-          try {
-            var kind = streamKind(url), target = this;
-            if (kind && requests.length < 45 && !ctx.isCancelled() && !finished) {
-              var row = {kind:kind, at_ms:Date.now()-started, response:'pending'};
-              requests.push(row);
-              var end = function () {
-                target.removeEventListener('loadend',end);
-                if (ctx.isCancelled() || finished) return;
-                row.elapsed_ms = Date.now()-started-row.at_ms;
-                row.http = number(target.status);
-                row.response = 'no_stats';
-                if (kind === 'preload' || kind === 'stat') {
-                  try {
-                    var v = target.responseType === 'json' ? target.response : JSON.parse(target.responseText);
-                    if (v && typeof v === 'object') {
-                      row.response = 'json';
-                      row.preloaded_bytes = number(v.preloaded_bytes);
-                      row.preload_size = number(v.preload_size);
-                      row.download_speed = number(v.download_speed);
-                      row.progress_pct = row.preload_size > 0 && row.preloaded_bytes !== null ?
-                        Math.round(1000*row.preloaded_bytes/row.preload_size)/10 : null;
-                    }
-                  } catch (e) {}
-                }
-                ctx.log(row);
-              };
-              target.addEventListener('loadend',end);
-              listeners.push([target,end]);
-            }
-          } catch (e) {}
-          return out;
-        };
-        xhr.open = wrappedOpen;
-        ctx.onCleanup(function () {
-          if (xhr.open === wrappedOpen) xhr.open = open;
-          listeners.forEach(function (item) { item[0].removeEventListener('loadend',item[1]); });
-          listeners = [];
+      ctx.onCleanup(cleanup);
+      function element(tag,parent,style,cls) {
+        var n=f.createElement(tag); if (cls) n.className=cls;
+        if(style)n.style.cssText=style; parent.appendChild(n);return n;
+      }
+      function makeImage(width,variant) {
+        var canvas=f.createElement('canvas'), height=Math.round(width*9/16);
+        canvas.width=width;canvas.height=height;
+        var g=canvas.getContext('2d'); if(!g) throw new Error('CanvasUnavailable');
+        var gradient=g.createLinearGradient(0,0,width,height);
+        gradient.addColorStop(0,variant?'#243e60':'#673e53');gradient.addColorStop(1,variant?'#954d39':'#183d4b');
+        g.fillStyle=gradient;g.fillRect(0,0,width,height);
+        for(var i=0;i<64;i++){
+          g.fillStyle='rgba('+((i*73+variant*31)%255)+','+((i*41+70)%255)+','+((i*97)%255)+',.23)';
+          g.fillRect((i*137%1000)*width/1000,(i*67%1000)*height/1000,width*.21,height*.18);
+        }
+        var url=canvas.toDataURL('image/jpeg',.78);
+        canvas.width=canvas.height=1;
+        if(!/^data:image\//.test(url))throw new Error('RasterUnavailable');
+        return url;
+      }
+      function geometry(rows) {
+        var width=fw.innerWidth||w.innerWidth||1280, height=fw.innerHeight||w.innerHeight||720;
+        var unit=Math.max(10,Math.min(width/84.17,height/47.35))*(rows===4?.8:1);
+        var h=Math.max(45,(height*.88-unit*3)/rows-unit*1.65);
+        var portrait=screen.viewport[0]<screen.viewport[1] || settings.backdrop!=='on'&&settings.backdrop!=='true';
+        var ratio=portrait?1.4:.5625;
+        var cw=Math.max(40,Math.min(h/ratio,width*.42));
+        var cols=Math.max(2,Math.min(16,Math.floor((width*.94+unit)/(cw+unit))));
+        var count=Math.min(48,cols*rows);
+        grid.style.fontSize=unit+'px';
+        root.setAttribute('data-agnative-backdrop',portrait?'off':'on');
+        cards.forEach(function(c,i){
+          c.style.display=i<count?'block':'none'; c.style.width=cw+'px';
+          c.style.marginRight=unit+'px'; c.style.marginBottom=unit*1.65+'px';
+          c.firstChild.style.fontSize=Math.min(unit,portrait?cw/9.5:cw/23.65)+'px';
         });
+        return count;
       }
-      if (typeof play === 'function') {
-        var wrappedPlay = function (data) {
-          try {
-            var kind = streamKind(data && data.url);
-            if (kind && !ctx.isCancelled() && !finished && launches.length < 8) {
-              var row = {kind:kind,at_ms:Date.now()-started,preload_flag:field('torrserver_preload'),
-                gstreamer_active:safeCall(ts,'gstWork')};
-              launches.push(row);ctx.log({player:row});
-              if (!finishAt) finishAt = Date.now()+5000;
-            }
-          } catch (e) {}
-          return play.apply(this,arguments);
-        };
-        player.play = wrappedPlay;
-        ctx.onCleanup(function () { if (player.play === wrappedPlay) player.play = play; });
+      var count=0;
+      function configure(p) {
+        root.className=bodyClass+(p.anim==='veoveo'?' '+glare:'');
+        root.setAttribute('data-agnative-perf',p.profile||'high');
+        root.setAttribute('data-agnative-card-anim',p.anim||'off');
+        root.setAttribute('data-agnative-badge','on');
+        root.setAttribute('data-agnative-rating','on');
+        root.setAttribute('data-agnative-rating-style','color');
+        root.setAttribute('data-agnative-flex-gap','yes');
+        root.setAttribute('data-agnative-overlay-align','start');
+        overrides.textContent=p.cut==='blur'?'body.appletv-agnative-topnav *{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}':
+          p.cut==='shadow'?'body.appletv-agnative-topnav *{box-shadow:none!important;text-shadow:none!important}':
+          p.cut==='clip'?'body.appletv-agnative-topnav .card__view,body.appletv-agnative-topnav .card__view *{clip-path:none!important;-webkit-clip-path:none!important}':'';
+        count=geometry(p.rows||3);
+        grid.style.visibility=p.idle?'hidden':'visible';
+        hero.style.display=p.hero?'block':'none';
+        heroImg.style.animation=p.hero==='motion'?'agnative-hero-drift 4s ease-in-out infinite alternate':'none';
+        bgA.style.backgroundImage='url("'+assets[p.bg||1920][0]+'")';
+        bgB.style.backgroundImage='url("'+assets[p.bg||1920][1]+'")';
+        bgB.style.opacity='0';
+        cards.forEach(function(c){c.className='card';c.style.removeProperty('--atv-rx');c.style.removeProperty('--atv-ry');c.style.removeProperty('--atv-lx');c.style.removeProperty('--atv-ly');});
+        label.textContent='Графика '+(phase+1)+'/'+phases.length+' — '+p.id+' · не нажимайте кнопки';
+        start=null;previous=null;samples=[];focus=-1;step=-1;
       }
-      // Read-only settings call via Lampa's own network/auth handling.
-      if (base && typeof app.Reguest === 'function') {
-        try {
-          server = {status:'pending'};
-          net = new app.Reguest();
-          net.timeout(6000);
-          ctx.onCleanup(function () { if (net && net.clear) net.clear(); });
-          net.silent(ts.url().replace(/\/$/,'')+'/settings',function (data) {
-            if (ctx.isCancelled() || finished) return;
-            try { if (typeof data === 'string') data = JSON.parse(data); } catch (e) { data = null; }
-            var v = data && (data.BTSets || data.btsets || data);
-            server = {status:v && typeof v === 'object' ? 'ok' : 'invalid',
-              cache_bytes:number(v && v.CacheSize), preload_percent:number(v && v.PreloadCache),
-              read_ahead_percent:number(v && v.ReaderReadAHead)};
-            ctx.log({server_settings:server});
-          },function () { if (!ctx.isCancelled() && !finished) server = {status:'request_failed'}; },JSON.stringify({action:'get'}));
-        } catch (e) { server = {status:'request_failed'}; }
+      function updateScene(p,elapsed) {
+        if(p.idle)return;
+        var n=Math.floor(elapsed/420);
+        if(n!==step){
+          step=n;
+          if(focus>=0)cards[focus].className='card';
+          focus=(n*3+Math.floor(n/3))%count;
+          cards[focus].className='card focus';
+          if(p.bg)bgB.style.opacity=n%2?'1':'0';
+        }
+        if(p.orbit&&focus>=0){
+          var angle=elapsed/4200*Math.PI*2, x=Math.cos(angle)*.9,y=Math.sin(angle)*.9,s=cards[focus].style;
+          s.setProperty('--atv-rx',(-y*4)+'deg');s.setProperty('--atv-ry',(x*4)+'deg');
+          s.setProperty('--atv-lx',(x*.3)+'em');s.setProperty('--atv-ly',(y*.3)+'em');
+        }
       }
-      ctx.log({hint:'Выйдите из настроек и запустите новый торрент в течение 60 секунд.',flags:flags});
-      return new Promise(function (resolve) {
-        var timer = w.setInterval(function () {
-          if (ctx.isCancelled()) return;
-          var now = Date.now();
-          if ((finishAt && now >= finishAt && server.status !== 'pending') || now-started >= 85000) {
-            finished = true;
-            w.clearInterval(timer);
-            resolve(result());
+      var resolveResult;
+      function finish(reason) {
+        if(ended)return;
+        if(reason)result.reason=reason;
+        cleanup();resolveResult(result);
+      }
+      function visibility(){if(d.hidden)finish('hidden_or_app_switched');}
+      function schedule(win,fn){rafWindow=win;raf=win.requestAnimationFrame(fn);}
+      function liveFrame(ts){
+        raf=null;if(ended||ctx.isCancelled())return;
+        try{
+          if(liveStarted===null)liveStarted=ts;
+          var elapsed=ts-liveStarted;
+          // Five seconds to leave settings, then sample only active catalog focus.
+          if(elapsed>=5000 && elapsed-lastCheck>=250){
+            lastCheck=elapsed;
+            var next=d.querySelector('.card.focus, .card.hover, .card-episode.focus');
+            var controller='';
+            try{controller=L.Controller.enabled().name||'';}catch(e){}
+            if(/settings|modal|selectbox/i.test(controller))next=null;
+            if(next){focusChecks++;if(liveFocus&&next!==liveFocus)focusChanges++;}
+            liveFocus=next;
           }
-        },250);
-        ctx.onCleanup(function () { finished = true; w.clearInterval(timer); });
+          if(elapsed>=5000&&liveFocus&&livePrevious!==null&&ts>livePrevious)liveSamples.push(ts-livePrevious);
+          livePrevious=liveFocus?ts:null;
+          if(elapsed>=23000){
+            result.live={focus_changes:focusChanges,active_checks:focusChecks,
+              stats:stats(liveSamples,result.baseline_ms||16.7),
+              valid:focusChanges>=5&&focusChecks>=20};
+            return finish();
+          }
+          schedule(w,liveFrame);
+        }catch(e){finish('live_phase_failed');}
+      }
+      function beginLive(){
+        removeFixture();
+        ctx.log({hint:'Выйдите на главную и 15 секунд перемещайтесь по карточкам и строкам. Затем вернитесь к диагностике.'});
+        try{L.Noty.show('Теперь выйдите на главную и перемещайтесь по карточкам и строкам 15 секунд');}catch(e){}
+        schedule(w,liveFrame);
+      }
+      function frame(ts){
+        raf=null;if(ended||ctx.isCancelled())return;
+        try{
+          var p=phases[phase];
+          if(start===null)start=ts;
+          var elapsed=ts-start;
+          if(elapsed>=400&&previous!==null&&previous>=start+400&&ts>previous)samples.push(ts-previous);
+          previous=ts;
+          if(elapsed>=2800){
+            if(phase===0&&samples.length>=5){
+              var sorted=samples.slice().sort(function(a,b){return a-b;});
+              result.baseline_ms=round(sorted[Math.floor(sorted.length/2)]);
+            }
+            var row=stats(samples,result.baseline_ms||16.7);
+            result.runs.push([p.id].concat(row||[null,null,null,null,null,null,0]));
+            ctx.log([p.id].concat(row||[null,null,null,null,null,null,0]));
+            phase++;
+            if(phase===phases.length)return beginLive();
+            configure(phases[phase]);
+          }else updateScene(p,elapsed);
+          schedule(fw,frame);
+        }catch(e){finish('fixture_frame_failed');}
+      }
+      return new w.Promise(function(resolve){
+        resolveResult=resolve;
+        try{
+          iframe=d.createElement('iframe');
+          iframe.setAttribute('aria-hidden','true');iframe.setAttribute('tabindex','-1');
+          iframe.style.cssText='position:fixed;top:0;left:0;width:100%;height:100%;border:0;z-index:2147483647;background:#141923;pointer-events:none;';
+          body.appendChild(iframe);
+          f=iframe.contentDocument;fw=iframe.contentWindow;
+          if(!f||!f.body||!fw||!fw.requestAnimationFrame)return finish('isolated_frame_unavailable');
+          root=f.body;
+          root.style.cssText='margin:0;overflow:hidden;background:#141923;color:white;font:16px sans-serif;';
+          element('style',f.head).textContent='*{box-sizing:border-box}.card{position:relative;display:block;float:left}.card__view{position:relative;width:100%;height:0}.card__img{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover}.bench-bg{position:absolute;inset:0;background-size:cover;background-position:center;transition:opacity .25s ease}.bench-grid{position:absolute;left:3%;right:2%;top:9%;bottom:3%;overflow:hidden}.bench-label{position:absolute;bottom:1%;left:0;right:0;text-align:center;font: bold 16px sans-serif;z-index:100;color:white;background:rgba(0,0,0,.7);padding:6px}';
+          element('style',f.head).textContent=css;
+          overrides=element('style',f.head);
+          [780,1280,1920].forEach(function(n){assets[n]=[makeImage(n,0),makeImage(n,1)];});
+          bgA=element('div',root,'','bench-bg');bgB=element('div',root,'','bench-bg');
+          grid=element('div',root,'','bench-grid');
+          for(var i=0;i<48;i++){
+            var c=element('div',grid,'','card'),v=element('div',c,'','card__view');
+            var im=element('img',v,'','card__img');im.src=assets[780][i%2];
+            element('span',v,'','nfx-card-logo').textContent=i%3?'ФИЛЬМ':'СЕРИАЛ';
+            var rating=element('span',v,'','nfx-card-rating');rating.setAttribute('data-score','8');rating.textContent='8.2';
+            var overlay=element('div',v,'','nfx-card-overlay');
+            element('div',overlay,'','nfx-card-overlay__title').textContent='Кино '+(i+1);
+            element('div',overlay,'','nfx-card-overlay__meta').textContent='2026 · Драма';
+            cards.push(c);
+          }
+          hero=element('div',root,'position:absolute;left:3%;right:3%;top:3%;height:43%;overflow:hidden;z-index:20;','agnative-hero');
+          heroImg=element('img',hero,'','agnative-hero__bg');heroImg.src=assets[1920][0];
+          element('div',hero,'position:absolute;bottom:8%;left:5%;font:bold 2em sans-serif;color:white;z-index:1;').textContent='Hero';
+          label=element('div',root,'','bench-label');
+          d.addEventListener('visibilitychange',visibility);
+          if(d.hidden)return finish('hidden_or_app_switched');
+          ctx.log({environment:screen,settings:settings,previous_auto:result.previous_auto||null});
+          configure(phases[0]);schedule(fw,frame);
+        }catch(e){finish('fixture_setup_failed');}
       });
     }
   };
