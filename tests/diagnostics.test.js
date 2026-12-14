@@ -12,13 +12,13 @@ function fixture(run){
   let code=source;
   if(run) code=code.replace(/    run: function \(ctx\) \{[\s\S]*?\n    \}\n  \};/, '    run: testRun\n  };');
   new Function('window','document','testRun',code)(window,document,run);
-  return {tasks,notices,copied,timers,component,collect:()=>tasks[0].onChange(),copy:()=>tasks[1].onChange()};
+  return {tasks,notices,copied,timers,component,collect:()=>tasks[0].onChange(),copy:()=>tasks[1].onChange(),view:()=>tasks[2].onChange()};
 }
-test('exactly two buttons and no task or timer at startup',()=>{
+test('exactly three buttons and no task or timer at startup',()=>{
   let count=0;const f=fixture(()=>++count);
-  assert.equal(f.component.name,'Диагностика');assert.equal(f.tasks.length,2);
+  assert.equal(f.component.name,'Диагностика');assert.equal(f.tasks.length,3);
   assert.equal(count,0);assert.equal(f.timers.length,0);
-  f.copy();assert.equal(f.copied.length,0);
+  f.copy();f.view();assert.equal(f.copied.length,0);
   f.collect();f.copy();f.copy();assert.equal(count,1);
   assert.equal(f.copied.length,2);assert.equal(f.copied[0].result,1);
 });
@@ -43,4 +43,73 @@ test('current task is identified without depending on its implementation',()=>{
   const f=fixture(()=>({ok:true}));f.collect();f.copy();
   assert.equal(f.copied[0].status,'ok');
   assert.equal(f.copied[0].test,source.match(/var TASK = \{\s*id: '([^']+)'/)[1]);
+});
+
+function copyFixture(opts={}){
+  const actions=[],notices=[],writes=[],modals=[],areas=[];
+  let runCount=0, controller='settings_component',reject, inGesture=false, execCalls=0;
+  function element(tag){
+    const e={tag,style:{},value:'',scrollTop:0,clientHeight:400,events:{},parentNode:null,setAttribute(){},addEventListener(n,f){this.events[n]=f;},
+      focus(){this.focused=true;},select(){this.selected=true;},setSelectionRange(a,b){this.range=[a,b];}};
+    if(tag==='textarea')areas.push(e);
+    return e;
+  }
+  const doc={createElement:element,body:{appendChild(e){e.parentNode=this;},removeChild(e){e.parentNode=null;}},
+    execCommand(cmd){assert.equal(cmd,'copy');execCalls++;assert.equal(inGesture,true);return !!opts.execOK;}};
+  const Lampa={SettingsApi:{addComponent(){},addParam:p=>actions.push(p)},Noty:{show:m=>notices.push(m)},
+    Platform:{screen:kind=>kind==='tv'&&!!opts.tv},Controller:{enabled:()=>({name:controller}),toggle:n=>controller=n},
+    Modal:{open:p=>{modals.push(p);controller='modal';},close:()=>{controller='settings_component';}}};
+  const nav={userAgent:opts.ua||'Mozilla/5.0 (Macintosh; Intel Mac OS X)',platform:'MacIntel',maxTouchPoints:opts.touch===undefined?5:opts.touch};
+  if(!opts.noClipboard)nav.clipboard={writeText(text){assert.equal(inGesture,true);writes.push(text);return {then(ok,fail){if(opts.reject)reject=fail;else ok();}};}};
+  const win={Lampa,navigator:nav,$:()=>({append(){return this;}}),setTimeout:()=>1,clearTimeout(){}};
+  const code=source.replace(/    run: function \(ctx\) \{[\s\S]*?\n    \}\n  \};/, '    run: testRun\n  };');
+  new Function('window','document','testRun',code)(win,doc,()=>({run:++runCount}));
+  function gesture(fn){inGesture=true;try{fn();}finally{inGesture=false;}}
+  return {actions,notices,writes,modals,areas,collect:()=>actions[0].onChange(),copy:()=>gesture(actions[1].onChange),view:()=>gesture(actions[2].onChange),
+    retry:()=>gesture(modals[0].buttons[0].onSelect),select:()=>gesture(modals[0].buttons[1].onSelect),
+    reject:()=>reject(),execCount:()=>execCalls,runCount:()=>runCount};
+}
+test('iPad desktop user agent always shows complete selectable report even if API succeeds',()=>{
+  const f=copyFixture();f.collect();f.copy();
+  assert.equal(f.modals.length,1);assert.equal(f.areas[0].value,f.writes[0]);assert.equal(f.areas[0].readOnly,true);
+  f.select();assert.deepEqual(f.areas[0].range,[0,f.writes[0].length]);
+  assert.equal(f.runCount(),1);
+});
+test('iPad rejection never executes delayed fallback; retry uses fresh gesture and visible area',()=>{
+  const f=copyFixture({reject:true,execOK:true});f.collect();f.copy();f.reject();
+  assert.equal(f.execCount(),0);assert.equal(f.modals.length,1);
+  f.retry();assert.equal(f.execCount(),1);assert.equal(f.areas.length,1);assert.equal(f.areas[0].selected,true);
+  assert.equal(f.runCount(),1);
+});
+test('iPad without clipboard uses visible textarea in original gesture',()=>{
+  const f=copyFixture({noClipboard:true,execOK:true});f.collect();f.copy();
+  assert.equal(f.execCount(),1);assert.equal(f.modals.length,1);assert.equal(f.areas.length,1);
+});
+test('desktop success does not open modal and rejection offers manual copy',()=>{
+  const f=copyFixture({touch:0});f.collect();f.copy();assert.equal(f.modals.length,0);
+  const g=copyFixture({touch:0,reject:true,execOK:true});g.collect();g.copy();g.reject();
+  assert.equal(g.execCount(),0);assert.equal(g.modals.length,1);g.retry();assert.equal(g.execCount(),1);
+});
+test('desktop stale rejection does not display previous report',()=>{
+  const f=copyFixture({touch:0,reject:true});f.collect();f.copy();f.collect();f.reject();assert.equal(f.modals.length,0);
+});
+
+test('view opens last report without clipboard writes or running diagnostics again',()=>{
+  const f=copyFixture();f.view();assert.equal(f.modals.length,0);
+  f.collect();f.view();assert.equal(f.modals.length,1);assert.equal(f.writes.length,0);
+  assert.equal(f.execCount(),0);assert.equal(f.runCount(),1);
+  assert.equal(JSON.parse(f.areas[0].value).result.run,1);
+  assert.equal(f.areas[0].style.cssText.includes('overflow:auto'),true);
+  assert.equal(f.areas[0].style.cssText.includes('-webkit-overflow-scrolling:touch'),true);
+  let stopped=false;f.areas[0].events.touchmove({stopPropagation(){stopped=true;}});
+  assert.equal(stopped,true);
+  f.view();assert.equal(f.areas[1].value,f.areas[0].value);assert.equal(f.runCount(),1);
+});
+test('TV has remote-focusable scroll buttons that move by nearly one page',()=>{
+  const f=copyFixture({tv:true,touch:0});f.collect();f.view();
+  const buttons=f.modals[0].buttons,area=f.areas[0];
+  buttons.find(b=>b.name==='Ниже').onSelect();assert.equal(area.scrollTop,340);
+  buttons.find(b=>b.name==='Ниже').onSelect();assert.equal(area.scrollTop,680);
+  buttons.find(b=>b.name==='Выше').onSelect();assert.equal(area.scrollTop,340);
+  buttons.find(b=>b.name==='Выше').onSelect();buttons.find(b=>b.name==='Выше').onSelect();assert.equal(area.scrollTop,0);
 });

@@ -1,9 +1,9 @@
-/* LampaUtils — Диагностика 2.0.0. Manual diagnostic runner. */
+/* LampaUtils — Диагностика 2.0.1. Manual diagnostic runner. */
 (function (L, win, doc) {
   'use strict';
   if (!L || !L.SettingsApi || win.__lampautilsDiagnostics) return;
   win.__lampautilsDiagnostics = true;
-  var VERSION = '2.0.0';
+  var VERSION = '2.0.1';
   var component = 'lampautils_diagnostics', running = false, report = null;
 
   // ================================================================
@@ -225,65 +225,147 @@
     } catch (e) { fail(e); }
   }
 
-  function manualCopy(text) {
-    if (!L.Modal || !L.Modal.open || !win.$) {
-      notify('Буфер обмена недоступен на этом устройстве');
+  function appleTouchDevice() {
+    var nav = win.navigator || {};
+    return /iPad|iPhone|iPod/i.test(nav.userAgent || '') ||
+      (/Mac/i.test((nav.platform || '') + ' ' + (nav.userAgent || '')) && Number(nav.maxTouchPoints) > 1);
+  }
+
+  function selectText(area) {
+    try {
+      area.focus();
+      area.select();
+      area.setSelectionRange(0, area.value.length);
+      return true;
+    } catch (e) { return false; }
+  }
+
+  // This fallback must run in the current user gesture, never in a rejected
+  // clipboard promise. Visible text is preferable on iPad/WebKit.
+  function selectionCopy(text, visibleArea) {
+    var area = visibleArea, previous = doc.activeElement, temporary = !area;
+    try {
+      if (!area) {
+        area = doc.createElement('textarea');
+        area.value = text;
+        area.readOnly = true;
+        area.style.cssText = 'position:fixed;left:0;top:0;opacity:.01;width:2px;height:2px;font-size:16px;';
+        doc.body.appendChild(area);
+      }
+      if (!selectText(area)) return false;
+      return !!(doc.execCommand && doc.execCommand('copy'));
+    } catch (e) { return false; }
+    finally {
+      if (temporary) {
+        if (area && area.parentNode) area.parentNode.removeChild(area);
+        try { if (previous && previous.focus) previous.focus(); } catch (e) {}
+      }
+    }
+  }
+
+  function attemptCopy(text, area, preferSelection, failed) {
+    if (preferSelection && selectionCopy(text, area)) {
+      notify('Команда копирования выполнена');
       return;
     }
     try {
-      var area = doc.createElement('textarea');
+      var clipboard = win.navigator && win.navigator.clipboard;
+      if (clipboard && typeof clipboard.writeText === 'function') {
+        // Call synchronously from the press/click, before any async work.
+        clipboard.writeText(text).then(function () {
+          notify('Отчёт скопирован');
+        }, function () {
+          // A fresh user gesture is required for another attempt on WebKit.
+          failed();
+        });
+        return;
+      }
+    } catch (e) {}
+    if (!preferSelection && selectionCopy(text, area)) notify('Команда копирования выполнена');
+    else failed();
+  }
+
+  function openReport(text, autoCopy) {
+    if (!L.Modal || !L.Modal.open || !win.$) return false;
+    try {
+      var area = doc.createElement('textarea'), hint = doc.createElement('div');
+      var previousController;
+      try { previousController = L.Controller && L.Controller.enabled && L.Controller.enabled(); } catch (e) {}
+      var returnName = previousController && previousController.name;
       area.readOnly = true;
       area.value = text;
-      area.style.cssText = 'width:100%;height:45vh;color:inherit;background:transparent;user-select:text;-webkit-user-select:text;';
-      area.addEventListener('focus', function() { area.select(); });
-      var body = win.$('<div></div>').append(area);
+      area.setAttribute('aria-label','Текст диагностического отчёта');
+      area.style.cssText = 'display:block;width:100%;height:50vh;max-height:55vh;overflow:auto;white-space:pre-wrap;overflow-wrap:break-word;resize:none;-webkit-overflow-scrolling:touch;box-sizing:border-box;font-size:16px;color:inherit;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.25);padding:.6em;user-select:text!important;-webkit-user-select:text!important;-webkit-touch-callout:default!important;touch-action:auto;pointer-events:auto;';
+      // Do not let the parent swipe/scroll handler steal text selection.
+      ['touchstart','touchmove','touchend','mousedown','mouseup','wheel'].forEach(function (name) {
+        area.addEventListener(name,function (e) { e.stopPropagation(); });
+      });
+      hint.textContent = 'Прокручивайте текст внутри окна. Для ручного копирования нажмите «Выделить всё» и выберите системное «Копировать».';
+      hint.style.cssText = 'margin-bottom:.6em;font-size:.9em;';
+      var body = win.$('<div></div>').append(hint).append(area);
       function close() {
         L.Modal.close();
-        if (L.Controller && L.Controller.toggle) L.Controller.toggle('settings_component');
+        // Current Lampa restores its previous controller itself. Older builds
+        // may need an explicit return to the settings component.
+        if (L.Controller && L.Controller.toggle && returnName) {
+          var active = L.Controller.enabled && L.Controller.enabled();
+          if (!active || active.name !== returnName) L.Controller.toggle(returnName);
+        }
       }
-      L.Modal.open({title:'Отчёт — скопируйте вручную',html:body,size:'large',
-        buttons:[{name:'Закрыть',onSelect:close}],onBack:close});
-      area.focus();
-      area.select();
-    } catch (e) { notify('Не удалось открыть отчёт для ручного копирования'); }
+      function failed() {
+        notify('Автокопирование недоступно. Выделите текст и скопируйте вручную');
+      }
+      function retry() {
+        // The modal button is a new user gesture (native click on touch).
+        attemptCopy(text,area,true,failed);
+      }
+      var buttons = [{name:'Копировать',onSelect:retry},
+        {name:'Выделить всё',onSelect:function () { selectText(area); }}];
+      // On TVs the remote cannot reliably scroll an ordinary textarea.
+      // Provide focusable page controls using the native modal button API.
+      var tv = false;
+      try { tv = !!(L.Platform && L.Platform.screen && L.Platform.screen('tv')); } catch (e) {}
+      if (tv) {
+        function page(direction) {
+          area.scrollTop = Math.max(0, area.scrollTop + direction * Math.max(40, area.clientHeight * .85));
+        }
+        buttons.push({name:'Выше',onSelect:function () { page(-1); }},
+          {name:'Ниже',onSelect:function () { page(1); }});
+      }
+      buttons.push({name:'Закрыть',onSelect:close});
+      L.Modal.open({title:'Диагностический отчёт',html:body,size:'large',
+        buttons:buttons,onBack:close});
+      if (autoCopy) attemptCopy(text,area,false,failed);
+      return true;
+    } catch (e) { return false; }
   }
 
   function copyReport() {
     if (running) return notify('Диагностика ещё выполняется');
     if (!report) return notify('Сначала нажмите «Собрать отчёт»');
     var text = report;
-    function fallback() {
-      var area, previous = doc.activeElement, ok = false;
-      try {
-        area = doc.createElement('textarea');
-        area.value = text;
-        area.readOnly = true;
-        area.style.cssText = 'position:fixed;left:0;top:0;opacity:0;width:1px;height:1px;';
-        doc.body.appendChild(area);
-        area.select();
-        area.setSelectionRange(0, text.length);
-        ok = !!(doc.execCommand && doc.execCommand('copy'));
-      } catch (e) {}
-      finally {
-        if (area && area.parentNode) area.parentNode.removeChild(area);
-        try { if (previous && previous.focus) previous.focus(); } catch (e) {}
-      }
-      if (ok) notify('Отчёт скопирован');
-      else manualCopy(text);
-    }
-    try {
-      var clipboard = win.navigator && win.navigator.clipboard;
-      if (clipboard && typeof clipboard.writeText === 'function') {
-        clipboard.writeText(text).then(function() { notify('Отчёт скопирован'); }, fallback);
-      } else fallback();
-    } catch (e) { fallback(); }
+    // iPad can expose a desktop Safari user agent. Always keep the report
+    // visible on Apple touch devices, even if the clipboard API reports success.
+    if (appleTouchDevice() && openReport(text,true)) return;
+    attemptCopy(text,null,false,function () {
+      if (running || report !== text) return;
+      if (!openReport(text,false)) notify('Буфер обмена недоступен на этом устройстве');
+    });
   }
 
-  // Register exactly two actions; do not run the task at installation/startup.
+  function viewReport() {
+    if (running) return notify('Диагностика ещё выполняется');
+    if (!report) return notify('Сначала нажмите «Собрать отчёт»');
+    if (!openReport(report,false)) notify('Не удалось открыть отчёт');
+  }
+
+  // Register three manual actions; do not run the task at installation/startup.
   L.SettingsApi.addComponent({component:component,name:'Диагностика',
     icon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/></svg>'});
   L.SettingsApi.addParam({component:component,param:{type:'button',name:'diagnostics_capture'},
     field:{name:'Собрать отчёт',description:TASK.title+' · '+TASK.id+' · v'+VERSION},onChange:collectReport});
   L.SettingsApi.addParam({component:component,param:{type:'button',name:'diagnostics_copy'},
     field:{name:'Скопировать отчёт',description:'Скопировать последний результат без повторного запуска'},onChange:copyReport});
+  L.SettingsApi.addParam({component:component,param:{type:'button',name:'diagnostics_view'},
+    field:{name:'Просмотреть отчёт',description:'Открыть полный текст последнего отчёта с прокруткой'},onChange:viewReport});
 })(window.Lampa, window, document);
