@@ -33,18 +33,18 @@ function selectAll(f) {
 test('base installation comes first, followed only by plugin selection',()=>{
   assert.deepEqual(fixture().buttons,['Установить базовые','Выбрать плагины']);
 });
-test('catalog contains six supported plugins and installs once',()=>{
+test('catalog contains four supported plugins and installs once',()=>{
   const f=fixture();selectAll(f);f.confirm();
-  assert.deepEqual(f.added.map(x=>x.url),[parser,glassUrl,tmdb,proxy,diagnostics,'https://lampaplugins.github.io/store/pavelpikta/torrserver-settings.js']);
-  selectAll(f);assert.equal(f.added.length,6);assert.match(f.messages.at(-1),/нет подходящих/);
+  assert.deepEqual(f.added.map(x=>x.url),[parser,glassUrl,diagnostics,'https://lampaplugins.github.io/store/pavelpikta/torrserver-settings.js']);
+  selectAll(f);assert.equal(f.added.length,4);assert.match(f.messages.at(-1),/нет подходящих/);
 });
-test('base installation contains AutoParser, new theme, original CUB and controller',()=>{
-  const f=fixture();f.open('required');f.confirm();assert.deepEqual(f.added.map(x=>x.url),[parser,glassUrl,tmdb,proxy]);
+test('base installation contains only AutoParser and new theme',()=>{
+  const f=fixture();f.open('required');f.confirm();assert.deepEqual(f.added.map(x=>x.url),[parser,glassUrl]);
 });
-test('selection defaults and duplicate detection for aliases and mirrors',()=>{
+test('selection starts empty and detects installed aliases',()=>{
   const f=fixture({local:[{url:'https://raw.githubusercontent.com/thenem1roff/lampautils/main/autoparser.js?x=1',status:1}],remote:[{url:'https://cub.black/plugin/tmdb-proxy',status:1}]});
-  f.open('choose');assert.deepEqual(Array.from(f.menu.items.filter(x=>x.checked),x=>x.id),['glass_test','tmdb_auto','ts']);
-  selectAll(f);f.confirm();assert.equal(f.added.length,4);
+  f.open('choose');assert.deepEqual(Array.from(f.menu.items.filter(x=>x.checked),x=>x.id),[]);
+  selectAll(f);f.confirm();assert.equal(f.added.length,3);
 });
 test('disabled local Glass needs explicit selection',()=>{
   const f=fixture({local:[{url:glassUrl,status:0}]});
@@ -62,25 +62,25 @@ test('upgrade offers only AutoParser with existing base plugins and preserves le
   for(const url of ['https://lampame.github.io/main/pubtorr.js','http://lampame.github.io/main/pubtorr/pubtorr.js?v=1']){
     const legacy={url,status:1};
     const f=fixture({local:[legacy,{url:glassUrl,status:1}]});
-    f.open('required');assert.equal(f.menu.items[0].subtitle,'AutoParser, TMDB Proxy, TMDB Auto Proxy');f.confirm();
-    assert.deepEqual(f.added.map(p=>p.url),[parser,tmdb,proxy]);assert.equal(legacy.status,1);
+    f.open('required');assert.equal(f.menu.items[0].subtitle,'AutoParser');f.confirm();
+    assert.deepEqual(f.added.map(p=>p.url),[parser]);assert.equal(legacy.status,1);
     assert.ok(f.menu.items.some(p=>p.subtitle?.includes('отключите')));
   }
 });
-test('AutoParser is selected in catalog and not duplicated via CUB or runtime',()=>{
+test('AutoParser starts unchecked and is not duplicated via CUB or runtime',()=>{
   const f=fixture();f.open('choose');
-  assert.ok(f.menu.items.some(p=>p.title==='AutoParser' && p.checked));
+  assert.ok(f.menu.items.some(p=>p.title==='AutoParser' && p.checkbox && !p.checked));
   const synced=fixture({remote:[{url:parser,status:1}]});
   const loaded=fixture();loaded.window.lampautils_autoparser=true;
   for(const g of [synced,loaded]){
-    g.open('required');g.confirm();assert.deepEqual(g.added.map(p=>p.url),[glassUrl,tmdb,proxy]);
+    g.open('required');g.confirm();assert.deepEqual(g.added.map(p=>p.url),[glassUrl]);
   }
 });
 
-test('new theme is selected and can be installed on its own',()=>{
+test('new theme starts unchecked and can be installed on its own',()=>{
   const f=fixture();f.open('choose');
   const glass=f.menu.items.find(x=>x.id==='glass_test');
-  assert.equal(glass.checked,true);
+  assert.equal(glass.checked,false);
   for(const item of f.menu.items) if(item.checkbox) item.checked=item===glass;
   f.select('install');f.confirm();
   assert.deepEqual(f.added.map(x=>x.url),[glassUrl]);
@@ -94,7 +94,7 @@ function installOnly(f,ids){
   f.select('install');f.confirm();
 }
 test('result reloads once only on Done for restart-required installs',()=>{
-  for(const ids of [['glass_test'],['tmdb_auto'],['tmdb'],['parser','glass_test']]){
+  for(const ids of [['glass_test'],['parser','glass_test']]){
     const f=fixture();installOnly(f,ids);
     assert.equal(f.reloads,0);
     assert.equal(f.menu.items.find(x=>x.done).subtitle,'Приложение перезагрузится');
@@ -128,7 +128,7 @@ test('old theme is absent from catalog and only canonical theme URL is installed
   const f=fixture({local:[{url:oldGlassUrl,status:1},{url:retiredUrl,status:1}]});
   f.open('choose');assert.equal(f.menu.items.some(x=>x.title==='Lampa Glass'),false);
   assert.equal(f.menu.items.find(x=>x.id==='glass_test').checkbox,true);
-  f.open('required');f.confirm();assert.deepEqual(f.added.map(x=>x.url),[parser,glassUrl,tmdb,proxy]);
+  f.open('required');f.confirm();assert.deepEqual(f.added.map(x=>x.url),[parser,glassUrl]);
   assert.equal(f.local[0].status,1);
 });
 test('diagnostics is optional and old active theme is not removed automatically',()=>{
@@ -141,10 +141,19 @@ test('installer uses native settings placement after Plugins',()=>{
   assert.match(src,/component:COMPONENT,name:'LampaUtils',after:'plugins'/);
 });
 
-test('base adds original CUB separately before controller and does not duplicate installed mirror',()=>{
-  const f=fixture({local:[{url:'https://cub.black/plugin/tmdb-proxy',status:1}]});
-  f.open('required');f.confirm();assert.deepEqual(f.added.map(x=>x.url),[parser,glassUrl,proxy]);
-  const g=fixture({local:[{url:tmdb,status:0}]});
-  g.open('required');g.confirm();assert.equal(g.local[0].status,0);
-  assert.ok(g.menu.items.some(x=>x.title==='TMDB Proxy (CUB) отключён'));
+test('removed proxy plugins are absent and existing installations are preserved',()=>{
+  const existing=[{url:tmdb,status:1},{url:proxy,status:0}];
+  const f=fixture({local:existing});
+  f.open('choose');assert.equal(f.menu.items.some(x=>/TMDB/i.test(x.title)),false);
+  f.open('required');f.confirm();assert.deepEqual(f.added.map(x=>x.url),[parser,glassUrl]);
+  assert.deepEqual(f.local.slice(0,2),existing);assert.equal(f.local[0].status,1);assert.equal(f.local[1].status,0);
+});
+test('all selectable plugins are unchecked on every open and empty selection changes nothing',()=>{
+  const f=fixture();f.open('choose');
+  assert.equal(f.menu.items.filter(x=>x.checkbox).length,4);
+  assert.ok(f.menu.items.every(x=>!x.checked));
+  f.select('install');assert.equal(f.added.length,0);assert.match(f.messages.at(-1),/нет подходящих/);
+  f.open('choose');f.menu.items.find(x=>x.id==='parser').checked=true;
+  f.menu.onBack();f.open('choose');assert.ok(f.menu.items.every(x=>!x.checked));
+  assert.equal(f.added.length,0);assert.equal(f.pushed.length,0);assert.equal(f.reloads,0);
 });
