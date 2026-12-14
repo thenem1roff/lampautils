@@ -83,3 +83,32 @@ test('cinema content has one height budget and bottom breathing room',()=>{
   assert.ok(source.includes("min-height:0 !important; flex:1 0 auto !important; align-items:flex-end"));
   assert.ok(!source.includes("min-height:calc(96vh - var(--glass-header-reserve"));
 });
+
+test('cinema skips native description before build only for supported landscape cards',()=>{
+  const block=source.slice(source.indexOf('    function cinemaArtworkEligible('),source.indexOf('    // Cinematic full card, inspired by Tvigl'));
+  const win={innerWidth:1920,innerHeight:1080};
+  let enabled=true,background=true,light=false;
+  const Lampa={Storage:{field:k=>k==='background'?background:light}};
+  const run=new Function('window','Lampa','pluginEnabled',block+';return removeCinemaDetailsRow;')(win,Lampa,()=>enabled);
+  const event=(movie={backdrop_path:'/film.jpg'})=>({data:{movie},link:{rows:['start','description',['episodes',{}],['cards',{}]]}});
+  let e=event();run(e);assert.deepEqual(e.link.rows,['start',['episodes',{}],['cards',{}]]);assert.equal(e.link.__glassCinemaDetailsRemoved,true);
+  run(e);assert.equal(e.link.rows.length,3);
+  e=event({adult:true,backdrop_path:'/film.jpg'});run(e);assert.equal(e.link.rows.length,4);
+  e=event({});run(e);assert.equal(e.link.rows.length,4);
+  win.innerWidth=700;e=event();run(e);assert.equal(e.link.rows.length,4);
+  win.innerWidth=1920;light=true;e=event();run(e);assert.equal(e.link.rows.length,4);
+  light=false;background=false;e=event();run(e);assert.equal(e.link.rows.length,4);
+  background=true;enabled=false;e=event();run(e);assert.equal(e.link.rows.length,4);
+  enabled=true;run({data:{movie:{backdrop_path:'/film.jpg'}},link:{}});
+  assert.ok(source.includes('try { removeCinemaDetailsRow(e); }'));
+  assert.ok(source.includes("root.classList.add('glass-cinema-summary')"));
+  assert.ok(source.indexOf("overview.textContent=movie.overview||''")<source.indexOf('bg.onload=function(){'));
+});
+test('cinema has 25 percent larger content, larger high resolution logo and glass focus',()=>{
+  assert.ok(source.includes('flex:0 1 54%; width:54%; max-width:48em; font-size:1.25em !important'));
+  assert.ok(source.includes('width:90%; height:auto; max-width:90%; max-height:20vh'));
+  assert.ok(source.includes("function(){},'w500');"));
+  assert.ok(source.includes('variants = logoImgUrls(logo.path, preferredSize)'));
+  assert.ok(source.includes('.full-start__button:not(.focus):not(.hover) > svg + span { display:none !important; }'));
+  assert.ok(source.includes('background:linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,.13)) !important; color:#fff !important; border-color:rgba(255,255,255,.45)'));
+});

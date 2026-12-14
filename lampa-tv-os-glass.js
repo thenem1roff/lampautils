@@ -81,7 +81,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.8.0 (бета)';
+  const PLUGIN_VERSION = '0.8.1 (бета)';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
   const PLUGIN_UPSTREAM = 'Llowmikee/AppleTVAGNativeNG';
 
@@ -1355,12 +1355,31 @@
       }
     }
 
+    function cinemaArtworkEligible(movie) {
+      return !!(pluginEnabled()&&movie&&!movie.adult&&/^\/[A-Za-z0-9._-]+$/.test(movie.backdrop_path||'')&&
+        Lampa.Storage&&typeof Lampa.Storage.field==='function'&&Lampa.Storage.field('background')&&!Lampa.Storage.field('light_version'));
+    }
+
+    // Remove the native Details row before it is built, not by hiding its DOM:
+    // otherwise the native vertical controller can still enter an invisible row.
+    function removeCinemaDetailsRow(e) {
+      var movie=e&&e.data&&e.data.movie, link=e&&e.link;
+      if(!cinemaArtworkEligible(movie)||window.innerWidth<791||window.innerWidth<=window.innerHeight||
+         !link||!Array.isArray(link.rows)||link.rows.indexOf('start')<0)return;
+      for(var i=link.rows.length-1;i>=0;i--){
+        var row=link.rows[i];
+        if(row==='description'||(Array.isArray(row)&&row[0]==='description')){
+          link.rows.splice(i,1);
+          link.__glassCinemaDetailsRemoved=true;
+        }
+      }
+    }
+
     // Cinematic full card, inspired by Tvigl / Applecation. Native actions and
     // data are retained; only a successfully loaded backdrop activates the layout.
     function decorateCinematicFull(e) {
       var movie=e&&e.data&&e.data.movie;
-      if(!pluginEnabled()||!movie||movie.adult||!/^\/[A-Za-z0-9._-]+$/.test(movie.backdrop_path||'')||
-         !Lampa.Storage||!Lampa.Storage.field('background')||Lampa.Storage.field('light_version'))return;
+      if(!pluginEnabled()||!movie||movie.adult||(!cinemaArtworkEligible(movie)&&!(e.link&&e.link.__glassCinemaDetailsRemoved)))return;
       var host=e.body&&(e.body.nodeType===1?e.body:e.body[0]);
       if(!host&&e.link&&e.link.html)host=e.link.html.nodeType===1?e.link.html:e.link.html[0];
       if(!host||!host.querySelector)return;
@@ -1368,6 +1387,18 @@
       if(!root||root.__glassCinematic)return;
       var right=root.querySelector('.full-start-new__right'),title=root.querySelector('.full-start-new__title');
       if(!right||!title)return;
+      // Preserve the synopsis even if the artwork fails or the display rotates
+      // after the native description row was omitted.
+      var overview=right.querySelector('.glass-cinema-overview');
+      if(!overview){
+        overview=document.createElement('div');overview.className='glass-cinema-overview';overview.style.display='none';
+        overview.textContent=movie.overview||'';
+        var details=root.querySelector('.full-start-new__details');
+        if(details&&details.parentNode===right)right.insertBefore(overview,details);
+        else right.appendChild(overview);
+      }
+      if(e.link&&e.link.__glassCinemaDetailsRemoved)root.classList.add('glass-cinema-summary');
+      if(!cinemaArtworkEligible(movie))return;
       var bg=document.createElement('img');
       bg.className='glass-cinema-art';bg.alt='';bg.style.display='none';
       var key=logoTypeOf(movie)+'/'+logoIdOf(movie)+'/'+movie.backdrop_path;
@@ -1386,16 +1417,11 @@
         root.classList.add('glass-cinematic');
         if(host.classList)host.classList.add('glass-cinema-host');
         syncCinemaLayer(true);
-        var overview=document.createElement('div');overview.className='glass-cinema-overview';overview.style.display='none';
-        overview.textContent=movie.overview||'';
-        var details=root.querySelector('.full-start-new__details');
-        if(details&&details.parentNode===right)right.insertBefore(overview,details);
-        else right.appendChild(overview);
         var logo=document.createElement('img');logo.className='glass-cinema-logo';logo.alt=movie.title||movie.name||'';logo.style.display='none';
         title.parentNode.insertBefore(logo,title);
         function received(logos){
           if(!current()||!logos||!logos.length)return;
-          renderLogo(logo,logos,current,function(){if(current())root.classList.add('glass-cinema-has-logo');},function(){});
+          renderLogo(logo,logos,current,function(){if(current())root.classList.add('glass-cinema-has-logo');},function(){},'w500');
         }
         var supplied=movie.images&&movie.images.logos;
         var ranked=Array.isArray(supplied)?rankLogos(supplied,getLogoLang(),movie.original_language):[];
@@ -2960,6 +2986,7 @@
           // A request already in flight before activation can still return comments.
           if (e.type === 'start') {
             if (e.data && e.data.discuss) delete e.data.discuss;
+            try { removeCinemaDetailsRow(e); } catch (err) { }
             try { prepareSharedFullBackground(e); } catch (err) { }
           }
           if (e.type === 'complite') {
@@ -4606,6 +4633,7 @@
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .explorer__files .torrent-filter .simple-button.focus, body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .explorer__files .torrent-filter .simple-button.hover { transform:none !important; box-shadow:none !important; background:rgba(255,255,255,.26) !important; }'
         ,// Cinematic detail page and independent experimental effects
         'body.' + BODY_CLASS + ' .glass-cinema-art, body.' + BODY_CLASS + ' .glass-cinema-shade, body.' + BODY_CLASS + ' .glass-cinema-overview, body.' + BODY_CLASS + ' .glass-cinema-logo { display:none !important; }',
+        'body.' + BODY_CLASS + ' .full-start-new.glass-cinema-summary .glass-cinema-overview { display:block !important; color:rgba(255,255,255,.86); line-height:1.45; margin:0 0 .65em; }',
         '@media (min-width: 791px) and (orientation: landscape) {',
         'body.' + BODY_CLASS + '.glass-cinema-active .full-start-new.glass-cinematic { position:relative !important; min-height:var(--glass-cinema-height, calc(80vh - var(--glass-header-reserve, 3.8em))) !important; box-sizing:border-box !important; padding:0 2.8vw 6vh !important; overflow:visible !important; display:flex !important; flex-direction:column !important; }',
         'body.' + BODY_CLASS + '.glass-cinema-active .background > .glass-cinema-art { display:block !important; position:absolute; top:0; left:0; width:100%; height:100%; object-fit:cover; object-position:center; z-index:1; pointer-events:none; }',
@@ -4613,10 +4641,10 @@
         'body.' + BODY_CLASS + '.glass-cinema-active .activity--active .glass-cinema-host .full-start__background { display:none !important; }',
         'body.' + BODY_CLASS + '.glass-cinema-active .full-start-new.glass-cinematic .full-start-new__body { position:relative !important; z-index:2; min-height:0 !important; flex:1 0 auto !important; align-items:flex-end !important; display:flex !important; }',
         'body.' + BODY_CLASS + '.glass-cinema-active .full-start-new.glass-cinematic .full-start-new__left { display:none !important; }',
-        'body.' + BODY_CLASS + '.glass-cinema-active .full-start-new.glass-cinematic .full-start-new__right { display:flex !important; flex-direction:column; align-items:flex-start; flex:0 1 43%; width:43%; max-width:48em; min-width:0 !important; overflow:visible !important; background:transparent !important; padding:0 !important; margin:0 !important; }',
+        'body.' + BODY_CLASS + '.glass-cinema-active .full-start-new.glass-cinematic .full-start-new__right { display:flex !important; flex-direction:column; align-items:flex-start; flex:0 1 54%; width:54%; max-width:48em; font-size:1.25em !important; min-width:0 !important; overflow:visible !important; background:transparent !important; padding:0 !important; margin:0 !important; }',
         'body.' + BODY_CLASS + '.glass-cinema-active .full-start-new.glass-cinematic .full-start-new__title { order:0; font-size:2.9em !important; text-shadow:0 2px 10px rgba(0,0,0,.8); max-height:3.3em !important; -webkit-line-clamp:3 !important; }',
         'body.' + BODY_CLASS + '.glass-cinema-active .full-start-new.glass-cinematic.glass-cinema-has-logo .full-start-new__title { display:none !important; }',
-        'body.' + BODY_CLASS + '.glass-cinema-active .full-start-new.glass-cinematic.glass-cinema-has-logo .glass-cinema-logo { display:block !important; order:0; width:auto; height:auto; max-width:72%; max-height:14vh; object-fit:contain; object-position:left bottom; margin:0 0 .7em; }',
+        'body.' + BODY_CLASS + '.glass-cinema-active .full-start-new.glass-cinematic.glass-cinema-has-logo .glass-cinema-logo { display:block !important; order:0; width:90%; height:auto; max-width:90%; max-height:20vh; object-fit:contain; object-position:left bottom; margin:0 0 .7em; }',
         'body.' + BODY_CLASS + '.glass-cinema-active .full-start-new.glass-cinematic .full-start-new__head { order:1; margin:0 0 .3em !important; }',
         'body.' + BODY_CLASS + '.glass-cinema-active .full-start-new.glass-cinematic .full-start-new__rate-line { order:2; margin:0 0 .55em !important; }',
         'body.' + BODY_CLASS + '.glass-cinema-active .full-start-new.glass-cinematic .full-start-new__tagline { order:3; display:none !important; }',
@@ -4624,10 +4652,10 @@
         'body.' + BODY_CLASS + '.glass-cinema-active .full-start-new.glass-cinematic .full-start-new__details { order:5; margin:0 0 .65em !important; line-height:1.3 !important; }',
         'body.' + BODY_CLASS + '.glass-cinema-active .full-start-new.glass-cinematic .full-start-new__reactions { order:6; min-height:0 !important; margin:0 0 .3em !important; font-size:.8em; }',
         'body.' + BODY_CLASS + '.glass-cinema-active .full-start-new.glass-cinematic .full-start-new__buttons { order:7; margin:0 !important; max-width:100%; }',
-        'body.' + BODY_CLASS + '.glass-cinema-active .full-start-new.glass-cinematic .full-start-new__buttons > .full-start__button { background:rgba(0,0,0,.18) !important; border:0 !important; box-shadow:none !important; padding:.75em !important; min-height:3em !important; min-width:3em !important; border-radius:50px !important; }',
+        'body.' + BODY_CLASS + '.glass-cinema-active .full-start-new.glass-cinematic .full-start-new__buttons > .full-start__button { background:rgba(0,0,0,.18) !important; border:1px solid transparent !important; box-shadow:none !important; padding:.75em !important; min-height:3em !important; min-width:3em !important; border-radius:50px !important; }',
         'body.' + BODY_CLASS + '.glass-cinema-active .full-start-new.glass-cinematic .full-start-new__buttons > .full-start__button > svg { width:1.55em !important; height:1.55em !important; }',
         'body.' + BODY_CLASS + '.glass-cinema-active .full-start-new.glass-cinematic .full-start-new__buttons > .full-start__button:not(.focus):not(.hover) > svg + span { display:none !important; }',
-        'body.' + BODY_CLASS + '.glass-cinema-active .full-start-new.glass-cinematic .full-start-new__buttons > .full-start__button.focus, body.' + BODY_CLASS + '.glass-cinema-active .full-start-new.glass-cinematic .full-start-new__buttons > .full-start__button.hover { background:#fff !important; color:#161616 !important; box-shadow:none !important; }',
+        'body.' + BODY_CLASS + '.glass-cinema-active .full-start-new.glass-cinematic .full-start-new__buttons > .full-start__button.focus, body.' + BODY_CLASS + '.glass-cinema-active .full-start-new.glass-cinematic .full-start-new__buttons > .full-start__button.hover { background:linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,.13)) !important; color:#fff !important; border-color:rgba(255,255,255,.45) !important; box-shadow:inset 0 1px 0 rgba(255,255,255,.22) !important; }',
         '}',
         'body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .head__navigator, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .head__menu-icon, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .agnative-topnav-shell__inner, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .agnative-topnav-rightdock, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .agnative-topnav-clock, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .navigation-bar__body, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .agnative-leftdock, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .settings__content, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .settings-input__content, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .settings-input--free, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .selectbox__content, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="ultra"][data-glass-opt-panel-blur="ultra"] .head__navigator, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="ultra"][data-glass-opt-panel-blur="ultra"] .head__menu-icon, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="ultra"][data-glass-opt-panel-blur="ultra"] .agnative-topnav-shell__inner, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="ultra"][data-glass-opt-panel-blur="ultra"] .agnative-topnav-rightdock, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="ultra"][data-glass-opt-panel-blur="ultra"] .agnative-topnav-clock, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="ultra"][data-glass-opt-panel-blur="ultra"] .navigation-bar__body, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="ultra"][data-glass-opt-panel-blur="ultra"] .agnative-leftdock, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="ultra"][data-glass-opt-panel-blur="ultra"] .settings__content, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="ultra"][data-glass-opt-panel-blur="ultra"] .settings-input__content, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="ultra"][data-glass-opt-panel-blur="ultra"] .settings-input--free, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="ultra"][data-glass-opt-panel-blur="ultra"] .selectbox__content { backdrop-filter:none !important; -webkit-backdrop-filter:none !important; }',
         'body.' + BODY_CLASS + '[data-glass-opt-badge-blur="low"][data-glass-opt-badge-blur="low"] .nfx-card-logo, body.' + BODY_CLASS + '[data-glass-opt-badge-blur="low"][data-glass-opt-badge-blur="low"] .nfx-card-rating, body.' + BODY_CLASS + '[data-glass-opt-badge-blur="low"][data-glass-opt-badge-blur="low"] .card-episode .full-episode__num, body.' + BODY_CLASS + '[data-glass-opt-badge-blur="ultra"][data-glass-opt-badge-blur="ultra"] .nfx-card-logo, body.' + BODY_CLASS + '[data-glass-opt-badge-blur="ultra"][data-glass-opt-badge-blur="ultra"] .nfx-card-rating, body.' + BODY_CLASS + '[data-glass-opt-badge-blur="ultra"][data-glass-opt-badge-blur="ultra"] .card-episode .full-episode__num { backdrop-filter:none !important; -webkit-backdrop-filter:none !important; }',
@@ -5897,8 +5925,8 @@
       logoObserver.observe(target);
     }
 
-    function logoImgUrls(path) {
-      var size = graphicsRuntimeLevel('logo_quality') === 'high' ? 'w300' : 'w185';
+    function logoImgUrls(path, preferredSize) {
+      var size = preferredSize || (graphicsRuntimeLevel('logo_quality') === 'high' ? 'w300' : 'w185');
       var paths = /\.svg$/i.test(path) ?
         ['t/p/' + size + path.replace(/\.svg$/i, '.png'), 't/p/original' + path] :
         ['t/p/' + size + path, 't/p/original' + path];
@@ -5907,14 +5935,14 @@
 
     // Only replace text after load. Try a direct image URL after a failed cached
     // Blob, then an alternate size/format before moving to another candidate.
-    function renderLogo(img, logos, isCurrent, ready, failed) {
+    function renderLogo(img, logos, isCurrent, ready, failed, preferredSize) {
       var index = 0, variants = [], logo, url, useCache = true;
       function next() {
         if (!isCurrent()) return;
         if (!variants.length) {
           if (index >= logos.length) { if (failed) failed(); return; }
           logo = logos[index++];
-          try { variants = logoImgUrls(logo.path); } catch (e) { return next(); }
+          try { variants = logoImgUrls(logo.path, preferredSize); } catch (e) { return next(); }
         }
         url = variants.shift();
         useCache = true;
