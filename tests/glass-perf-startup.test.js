@@ -11,9 +11,9 @@ function fixture(opts={}){
   const window={appready:!!opts.hot};
   const Lampa={Listener:{follow(name,fn){if(opts.noListener)throw Error('missing');assert.equal(name,'app');ready=fn;}}};
   const document={readyState:'loading',addEventListener(name,fn){domReady=fn;}};
-  new Function('window','Lampa','document','setTimeout','pluginEnabled','getPerfMode','readPerfBenchmark','runPerfBenchmark','registerSettings','startPlugin',code)(
+  new Function('window','Lampa','document','setTimeout','pluginEnabled','getPerfMode','readPerfBenchmark','runPerfBenchmark','registerSettings','startPlugin','syncDiscussionPolicy','ENABLE_KEY',code)(
     window,Lampa,document,(fn,ms)=>timers.push({fn,ms}),()=>state.enabled,()=>state.mode,()=>state.cache,
-    fn=>{events.push('benchmark');done=fn;},()=>events.push('settings'),()=>events.push('theme'));
+    fn=>{events.push('benchmark');done=fn;},()=>events.push('settings'),()=>events.push('theme'),()=>{},'enabled');
   return {state,timers,events,ready(){ready({type:'ready'});},finish(){done(null);},domReady(){domReady();}};
 }
 test('cold start waits for app ready, then 2.5 seconds, then benchmark before theme',()=>{

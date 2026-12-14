@@ -81,7 +81,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.5.6 (бета)';
+  const PLUGIN_VERSION = '0.5.7 (бета)';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
   const PLUGIN_UPSTREAM = 'Llowmikee/AppleTVAGNativeNG';
 
@@ -1157,6 +1157,26 @@
       }
     }
 
+    // Native CUB and TMDB full-card sources honor disable_features.discuss.
+    // Preserve the host's previous value; do not intercept network transport.
+    var discussionPolicy = null;
+    function syncDiscussionPolicy(active) {
+      var features = window.lampa_settings && window.lampa_settings.disable_features;
+      if (discussionPolicy && (!active || discussionPolicy.features !== features)) {
+        var old = discussionPolicy;
+        discussionPolicy = null;
+        if (old.features.discuss === true) {
+          if (old.hadOwn) old.features.discuss = old.value;
+          else delete old.features.discuss;
+        }
+      }
+      if (!active || !features || typeof features !== 'object') return;
+      if (!discussionPolicy) {
+        discussionPolicy = { features: features, hadOwn: Object.prototype.hasOwnProperty.call(features, 'discuss'), value: features.discuss };
+      }
+      features.discuss = true;
+    }
+
     function detectLampaLang() {
       try {
         if (!window.Lampa) return 'ru';
@@ -1624,6 +1644,7 @@
 
     function removePluginUi() {
       try {
+        syncDiscussionPolicy(false);
         if (document.body) {
           document.body.classList.remove(BODY_CLASS);
           document.body.classList.remove(GLARE_CLASS);
@@ -4419,6 +4440,8 @@
         fullListenerBound = true;
         Lampa.Listener.follow('full', function (e) {
           if (!pluginEnabled()) return;
+          // A request already in flight before activation can still return comments.
+          if (e.type === 'start' && e.data && e.data.discuss) delete e.data.discuss;
           if (e.type === 'complite') {
             try { installDirectWatchButtons(e); } catch (err) { }
             try {
@@ -4433,6 +4456,7 @@
         storageListenerBound = true;
         Lampa.Storage.listener.follow('change', function (e) {
           if (e.name === ENABLE_KEY) {
+            syncDiscussionPolicy(pluginEnabled());
             if (pluginEnabled()) {
               setTimeout(function () { startPlugin(); }, 50);
               setTimeout(function () { schedulePatch(); }, 120);
@@ -5310,9 +5334,8 @@
         'body.' + BODY_CLASS + ' .full-start-new__buttons > .full-start__button > svg, body.' + BODY_CLASS + ' .full-start__buttons > .full-start__button > svg { width:1.18em !important; height:1.18em !important; flex-shrink:0 !important; }',
         'body.' + BODY_CLASS + ' .full-start-new__buttons > .full-start__button > svg + span, body.' + BODY_CLASS + ' .full-start__buttons > .full-start__button > svg + span { margin:.0em 0 0 .5em !important; }',
         'body.' + BODY_CLASS + ' .full-start-new__buttons > .full-start__button > span:not(.hide), body.' + BODY_CLASS + ' .full-start__buttons > .full-start__button > span:not(.hide) { display:block !important; min-width:0 !important; white-space:normal !important; overflow-wrap:break-word; }',
-        'body.' + BODY_CLASS + ' .full-start-new__buttons > .glass-direct-source, body.' + BODY_CLASS + ' .full-start-new__buttons > .button--play, body.' + BODY_CLASS + ' .full-start__buttons > .view--torrent, body.' + BODY_CLASS + ' .full-start__buttons > .button--play { background:rgba(255,255,255,.14) !important; border-color:rgba(255,255,255,.18) !important; color:#fff !important; }',
-        'body.' + BODY_CLASS + ' .full-start-new__buttons > .full-start__button.focus, body.' + BODY_CLASS + ' .full-start-new__buttons > .full-start__button.hover, body.' + BODY_CLASS + ' .full-start__buttons > .full-start__button.focus, body.' + BODY_CLASS + ' .full-start__buttons > .full-start__button.hover { background:rgba(255,255,255,.23) !important; color:#fff !important; box-shadow:inset 0 0 0 2px rgba(86,141,255,.92), inset 0 1px 0 rgba(255,255,255,.12) !important; transform:none !important; }',
-        'body.' + BODY_CLASS + ' .full-start-new__buttons > .full-start__button:active, body.' + BODY_CLASS + ' .full-start__buttons > .full-start__button:active { background:rgba(255,255,255,.22) !important; }',
+        'body.' + BODY_CLASS + ' .full-start-new__buttons > .full-start__button.focus, body.' + BODY_CLASS + ' .full-start-new__buttons > .full-start__button.hover, body.' + BODY_CLASS + ' .full-start__buttons > .full-start__button.focus, body.' + BODY_CLASS + ' .full-start__buttons > .full-start__button.hover { background:rgba(255,255,255,.14) !important; color:rgba(255,255,255,.92) !important; border-color:rgba(255,255,255,.10) !important; box-shadow:inset 0 1px 0 rgba(255,255,255,.10) !important; outline:none !important; transform:none !important; }',
+        'body.' + BODY_CLASS + ' .full-start-new__buttons > .full-start__button:active, body.' + BODY_CLASS + ' .full-start__buttons > .full-start__button:active { background:rgba(255,255,255,.14) !important; }',
         'body.' + BODY_CLASS + ' .full-start-new__buttons > .full-start__button.loading:before, body.' + BODY_CLASS + ' .full-start__buttons > .full-start__button.loading:before { top:50% !important; left:.85em !important; width:1.18em !important; height:1.18em !important; transform:translateY(-50%) !important; filter:none !important; }',
         'body.' + BODY_CLASS + '.true--mobile .full-start-new__buttons > .full-start__button, body.' + BODY_CLASS + '.true--mobile .full-start__buttons > .full-start__button { min-height:44px !important; min-width:44px !important; }',
 
@@ -5322,8 +5345,9 @@
         'body.' + BODY_CLASS + ' .full-descr__text.focus, body.' + BODY_CLASS + ' .full-descr__text.hover { color:#fff !important; background:rgba(255,255,255,.08) !important; outline:2px solid rgba(86,141,255,.92) !important; outline-offset:2px !important; }',
         'body.' + BODY_CLASS + ' .full-descr__info-name { font-size:.85em !important; color:rgba(255,255,255,.60) !important; font-weight:600 !important; margin-bottom:.35em !important; }',
         'body.' + BODY_CLASS + ' .full-descr__info-body { font-size:1.05em !important; color:rgba(255,255,255,.94) !important; font-weight:600 !important; }',
-        'body.' + BODY_CLASS + ' .full-descr__tags .tag-count, body.' + BODY_CLASS + ' .full-descr__tag { border-radius:999px !important; background:rgba(255,255,255,.08) !important; color:rgba(255,255,255,.92) !important; border:1px solid rgba(255,255,255,.12) !important; }',
-        'body.' + BODY_CLASS + ' .full-descr__tags .tag-count.focus, body.' + BODY_CLASS + ' .full-descr__tags .tag-count.hover, body.' + BODY_CLASS + ' .full-descr__tag.focus, body.' + BODY_CLASS + ' .full-descr__tag.hover { background:rgba(255,255,255,.18) !important; color:#fff !important; box-shadow:inset 0 0 0 2px rgba(86,141,255,.92) !important; }',
+        'body.' + BODY_CLASS + ' .full-descr__tags .tag-count, body.' + BODY_CLASS + ' .full-descr__tag { border-radius:999px !important; background:rgba(22,24,30,.28) !important; color:rgba(255,255,255,.92) !important; border:1px solid rgba(255,255,255,.10) !important; }',
+        'body.' + BODY_CLASS + ' .full-descr__tags .tag-count.focus, body.' + BODY_CLASS + ' .full-descr__tags .tag-count.hover, body.' + BODY_CLASS + ' .full-descr__tag.focus, body.' + BODY_CLASS + ' .full-descr__tag.hover { background:rgba(255,255,255,.14) !important; color:rgba(255,255,255,.92) !important; box-shadow:inset 0 1px 0 rgba(255,255,255,.10) !important; outline:none !important; }',
+        'body.' + BODY_CLASS + ' .full-descr__tags .tag-count__count { background:transparent !important; color:inherit !important; border:0 !important; box-shadow:none !important; border-radius:0 !important; padding:.4em .6em .4em .15em !important; }',
         '@media (min-width:481px) {',
         '  body.' + BODY_CLASS + ' .full-start-new__left { margin-right:1.6em !important; }',
         '}',
@@ -8499,6 +8523,7 @@
         return;
       }
 
+      syncDiscussionPolicy(true);
       prune(getCacheMaxBytes());
       injectStyle();
       if (document.body) document.body.classList.add(BODY_CLASS);
@@ -8548,6 +8573,7 @@
     function onStartupReady() {
       if (startupRequested || startupBooted) return;
       startupRequested = true;
+      syncDiscussionPolicy(pluginEnabled());
       if (!needsStartupBenchmark()) return bootPlugin();
       // Lampa sends app:ready after Plugins.load and synchronous app initialization.
       // Let the welcome fade-out, initial screen and other ready listeners settle.
@@ -8561,6 +8587,7 @@
     // The installer's reload will enter the cold-start path below.
     if (window.appready) bootPlugin();
     else {
+      try { if (Lampa.Storage.get(ENABLE_KEY, 'off') === 'on') syncDiscussionPolicy(true); } catch (e) { }
       try {
         Lampa.Listener.follow('app', function (e) {
           if (e.type === 'ready') onStartupReady();

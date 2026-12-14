@@ -32,7 +32,7 @@ test('action buttons retain native visibility, stable labels and wrap',()=>{
 });
 test('focus and loading stay distinct without moving controls',()=>{
   const b=rules('body.glass .full-start-new__buttons > .full-start__button.focus').join(';');
-  assert.match(b,/rgba\(86,141,255,.92\)/);assert.match(b,/transform:none/);
+  assert.match(b,/background:rgba\(255,255,255,.14\)/);assert.match(b,/box-shadow:inset 0 1px 0 rgba\(255,255,255,.10\)/);assert.doesNotMatch(b,/86,141,255/);assert.match(b,/transform:none/);
   assert.match(rules('body.glass .full-start-new__buttons > .full-start__button.loading:before').join(';'),/filter:none/);
   assert.match(css,/\.true--mobile .full-start-new__buttons > \.full-start__button[^{]*\{ min-height:44px !important; min-width:44px/);
 });
@@ -48,4 +48,20 @@ test('responsive typography and low/ultra effects are scoped to active theme',()
   assert.match(css,/body\.glass\[data-perf="low"\][^{]*\.full-start__button[^{]*\{ transition-duration:\.12s/);
   assert.doesNotMatch(css,/backdrop-filter:/);
   assert.doesNotMatch(css,/url\(/);
+});
+
+test('all visible action buttons share the same resting color and topbar focus treatment',()=>{
+  assert.doesNotMatch(css,/\.glass-direct-source|\.button--play|\.view--torrent/);
+  const b=rules('body.glass .full-start-new__buttons > .full-start__button.focus').join(';');
+  const top=source.split('\n').find(l=>l.includes(" .agnative-topnav-shell__item.is-active,"));
+  for(const prop of ['background','box-shadow']){
+    const m=top.match(new RegExp('(?:[;{ ]+)'+prop+':([^;]+);'));
+    assert.ok(m,prop);assert.ok(b.includes(prop+':'+m[1]+' !important;'),prop);
+  }
+});
+test('genre, production and keyword counts have no white background',()=>{
+  const count=rules('body.glass .full-descr__tags .tag-count__count').join(';');
+  assert.match(count,/background:transparent/);assert.match(count,/color:inherit/);
+  assert.match(count,/border:0/);assert.match(count,/box-shadow:none/);
+  assert.match(rules('body.glass .full-descr__tags .tag-count.focus').join(';'),/background:rgba\(255,255,255,.14\)/);
 });
