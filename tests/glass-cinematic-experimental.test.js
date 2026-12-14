@@ -44,12 +44,12 @@ test('cache clearing reloads only after both databases succeed, failure preserve
  api();assert.equal(reloads,0);theme(true);assert.equal(reloads,0);native(false);assert.equal(reloads,0);assert.equal(notices.length,1);
  api();theme(true);native(true);assert.equal(reloads,1);timer();assert.equal(reloads,1);
 });
-test('cinematic style requires successful backdrop and preserves native handlers',()=>{
+test('cinematic layout is prepared before artwork and preserves native handlers',()=>{
   assert.ok(source.includes("bg.onload=function(){"));
   assert.ok(source.includes("root.classList.add('glass-cinematic')"));
   assert.ok(source.includes("movie.adult||"));
   assert.ok(source.includes("try { decorateCinematicFull(e); }"));
-  assert.ok(source.includes("renderLogo(logo,logos,current"));
+  assert.ok(source.includes("renderLogo(logo,logos,logoCurrent"));
   assert.ok(source.includes("@media (min-width: 791px) and (orientation: landscape)"));
   assert.ok(!source.includes('tvigl.github.io/plugins/appleTV.js'));
 });
@@ -107,8 +107,36 @@ test('cinema skips native description before build only for supported landscape 
 test('cinema has 25 percent larger content, larger high resolution logo and glass focus',()=>{
   assert.ok(source.includes('flex:0 1 54%; width:54%; max-width:48em; font-size:1.25em !important'));
   assert.ok(source.includes('width:90%; height:auto; max-width:90%; max-height:20vh'));
-  assert.ok(source.includes("function(){},'w500');"));
+  assert.ok(source.includes("},finishLogo,'w500');"));
   assert.ok(source.includes('variants = logoImgUrls(logo.path, preferredSize)'));
   assert.ok(source.includes('.full-start__button:not(.focus):not(.hover) > svg + span { display:none !important; }'));
   assert.ok(source.includes('background:linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,.13)) !important; color:#fff !important; border-color:rgba(255,255,255,.45)'));
+});
+
+test('native loader and controller wait only until artwork is ready or 900ms deadline',()=>{
+ const block=source.slice(source.indexOf('    function holdCinemaActivity('),source.indexOf('    function decorateCinematicFull('));
+ function fixture(started=true){
+   const calls=[],timers=new Map();let seq=0,deadline;
+   const act={is_started:started,component:{},loader:function(v){calls.push(['loader',v,this===act]);},toggle:function(){calls.push(['toggle',this===act]);}};
+   const original=[act.loader,act.toggle];
+   const hold=new Function('setTimeout','clearTimeout',block+';return holdCinemaActivity;')((fn,ms)=>{deadline=ms;timers.set(++seq,fn);return seq;},id=>timers.delete(id));
+   const release=hold(act,()=>calls.push(['ready']));
+   return {act,original,calls,timers,release,deadline,expire:()=>Array.from(timers.values()).forEach(fn=>fn())};
+ }
+ let f=fixture();f.act.loader(false);f.act.toggle();assert.deepEqual(f.calls,[]);assert.equal(f.deadline,900);
+ f.release();f.release();assert.deepEqual(f.calls,[['ready'],['loader',false,true],['toggle',true]]);assert.equal(f.timers.size,0);
+ assert.equal(f.act.loader,f.original[0]);assert.equal(f.act.toggle,f.original[1]);
+ f=fixture();f.act.loader(false);f.act.toggle();f.expire();assert.deepEqual(f.calls,[['ready'],['loader',false,true],['toggle',true]]);
+ f=fixture(false);f.act.loader(false);f.act.toggle();f.expire();assert.deepEqual(f.calls,[['ready'],['loader',false,true]]);
+ f=fixture();f.act.loader(false);f.act.toggle();f.act.component.destroyed=true;f.expire();assert.deepEqual(f.calls,[['ready']]);
+ f=fixture();f.release();f.act.loader(false);f.act.toggle();assert.deepEqual(f.calls,[['ready'],['loader',false,true],['toggle',true]]);
+});
+test('new geometry does not depend on backdrop and logo loads concurrently',()=>{
+ const block=source.slice(source.indexOf('    function decorateCinematicFull('),source.indexOf('    function installSharedFullBackgroundHook('));
+ assert.ok(block.indexOf("root.classList.add('glass-cinematic')")<block.indexOf('bg.src=url'));
+ assert.ok(block.indexOf('function received(logos)')>block.indexOf('bg.src=url'));
+ assert.ok(!block.slice(block.indexOf('bg.onload=function(){'),block.indexOf('var url=Lampa.TMDB.image')).includes('fetchLogo('));
+ assert.ok(block.includes('(!wide||!revealed)'));
+ assert.ok(!source.includes("'.glass-cinema-active .full-start-new.glass-cinematic"));
+ assert.ok(source.includes("'.glass-cinema-active .activity--active .glass-cinema-host .full-start__background"));
 });
