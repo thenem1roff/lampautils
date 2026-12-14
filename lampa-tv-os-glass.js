@@ -82,7 +82,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.8.4 (бета)';
+  const PLUGIN_VERSION = '0.8.5 (бета)';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
   const PLUGIN_UPSTREAM = 'Llowmikee/AppleTVAGNativeNG';
 
@@ -1668,6 +1668,7 @@
     function removePluginUi() {
       try {
         syncDiscussionPolicy(false);
+        releaseShotsGuard();
         clearCinemaLayer();
         invalidateGraphicsSnapshot();
         if (document.body) {
@@ -4565,6 +4566,7 @@
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .torrent-item.selector.focus, body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .torrent-item.selector.hover, body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .torrent-serial.selector.focus, body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .torrent-serial.selector.hover, body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .online-prestige.selector.focus, body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .online-prestige.selector.hover, body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .watched-history.selector.focus, body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .watched-history.selector.hover { transform:none !important; box-shadow:none !important; background:rgba(255,255,255,.18) !important; border-color:rgba(255,255,255,.28) !important; }',
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .explorer__files .torrent-filter .simple-button.focus, body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .explorer__files .torrent-filter .simple-button.hover { transform:none !important; box-shadow:none !important; background:rgba(255,255,255,.26) !important; }'
         ,// Cinematic detail page and independent experimental effects
+        'body.' + BODY_CLASS + ' .shots-view-button, body.' + BODY_CLASS + ' .shots-player-button, body.' + BODY_CLASS + ' .shots-player-segments, body.' + BODY_CLASS + ' .full-episode__shot-icon, body.' + BODY_CLASS + ' .settings [data-component="shots"], body.' + BODY_CLASS + ' .menu-edit-list__item[data-row="shots_main"] { display:none !important; }',
         'body.' + BODY_CLASS + ' .glass-cinema-art, body.' + BODY_CLASS + ' .glass-cinema-shade, body.' + BODY_CLASS + ' .glass-cinema-overview, body.' + BODY_CLASS + ' .glass-cinema-logo { display:none !important; }',
         'body.' + BODY_CLASS + ' .full-start-new.glass-cinema-summary .glass-cinema-overview { display:block !important; color:rgba(255,255,255,.86); line-height:1.45; margin:0 0 .65em; }',
         '@media (min-width: 791px) and (orientation: landscape) {',
@@ -6623,10 +6625,46 @@
     // Main screen only: keep native editor/known rows intact, then filter the
     // TMDB main loader list before requests are dispatched. Never alter Storage.
     var mainRowsHook = false;
-    function allowedMainRow(item) {
-      return !item||['tmdb_now_watch','tmdb_trend_day','tmdb_trend_week','tmdb_upcoming'].indexOf(item.row_name)<0;
+    var shotsGuardOwned=false,shotsFieldHook=false;
+    function releaseShotsGuard(){
+      if(shotsGuardOwned&&typeof window!=='undefined'&&window.plugin_shots_ready===true)delete window.plugin_shots_ready;
+      shotsGuardOwned=false;
+    }
+    function suppressShots(){
+      // The bundled Shots checks this guard before starting. Never claim an
+      // existing guard: an already started instance uses the fallback below.
+      if(typeof window!=='undefined'&&!('plugin_shots_ready' in window)){
+        window.plugin_shots_ready=true;
+        shotsGuardOwned=true;
+      }
+      try{
+        var storage=Lampa.Storage;
+        if(!shotsFieldHook&&storage&&typeof storage.field==='function'){
+          var native=storage.field;
+          storage.field=function(name){
+            if(pluginEnabled()&&(name==='shots_in_card'||name==='shots_in_player'))return false;
+            return native.apply(this,arguments);
+          };
+          shotsFieldHook=true;
+        }
+      }catch(e){}
+    }
+    function isShotsRow(item){
+      return !!(item&&(item.row_name==='shots_main'||item.row_name==='shots'||
+        item.row_title==='Shots'||item.title==='Shots'||
+        (typeof item.icon_svg==='string'&&item.icon_svg.indexOf('#sprite-shots')>=0)));
+    }
+    function isShotsBookmark(item){
+      if(isShotsRow(item))return true;
+      if(!item||!Lampa.Lang||typeof Lampa.Lang.translate!=='function')return false;
+      return (item.type==='favorite'&&item.title===Lampa.Lang.translate('shots_title_favorite'))||
+        (item.type==='created'&&item.title===Lampa.Lang.translate('shots_title_created'));
+    }
+    function allowedMainRow(item,tmdb) {
+      return !isShotsRow(item)&&(!tmdb||!item||['tmdb_now_watch','tmdb_trend_day','tmdb_trend_week','tmdb_upcoming'].indexOf(item.row_name)<0);
     }
     function installMainRowsHook() {
+      if(pluginEnabled())suppressShots();
       if(mainRowsHook||typeof WeakMap!=='function')return;
       try{
         var rows=Lampa.ContentRows,api=Lampa.Api;
@@ -6640,26 +6678,31 @@
             return item&&['tmdb_now_watch','tmdb_popular_movie','tmdb_top_movie'].indexOf(item.row_name)>=0;
           });
           var result=nativeCall.apply(this,arguments);
-          if(supported){
-            mainLists.set(calls,true);
-            if(params&&typeof params==='object')mainParams.set(params,true);
+          if(screen==='main'&&Array.isArray(calls)){
+            mainLists.set(calls,supported);
+            if(params&&typeof params==='object')mainParams.set(params,supported);
+          }else if(pluginEnabled()&&Array.isArray(calls)){
+            for(var i=calls.length-1;i>=0;i--){
+              if(screen==='bookmarks'?isShotsBookmark(calls[i]):isShotsRow(calls[i]))calls.splice(i,1);
+            }
           }
           return result;
         };
         api.partNext=function(parts,limit,loaded,empty){
           if(!pluginEnabled()||!parts||!mainLists.has(parts))return nativeNext.apply(this,arguments);
+          var tmdb=mainLists.get(parts);
           // Keep original positions for the native keyword/person shuffle
           // offsets and late-row insertion; skip only the four blocked loaders.
           for(var i=0;i<parts.length;i++){
             var item=parts[i];
-            if(typeof item==='function'&&!allowedMainRow(item)&&!item.part_taken&&!item.part_loaded){
+            if(typeof item==='function'&&!allowedMainRow(item,tmdb)&&!item.part_taken&&!item.part_loaded){
               parts[i]={row_name:item.row_name,row_title:item.row_title,row_late:item.row_late};
             }
           }
           var args=Array.prototype.slice.call(arguments);
           args[2]=function(data){
             if(!pluginEnabled()||!Array.isArray(data))return loaded.apply(this,arguments);
-            var filtered=data.filter(allowedMainRow);
+            var filtered=data.filter(function(item){return allowedMainRow(item,tmdb);});
             if(!filtered.length)return typeof empty==='function'?empty.call(this):undefined;
             var forwarded=Array.prototype.slice.call(arguments);
             forwarded[0]=filtered;
@@ -6670,9 +6713,10 @@
         rows.attach=function(params,view){
           if(!params||!mainParams.has(params)||typeof view!=='function')return nativeAttach.apply(this,arguments);
           var args=Array.prototype.slice.call(arguments);
+          var tmdb=mainParams.get(params);
           args[1]=function(data,after){
             if(!pluginEnabled()||!Array.isArray(data))return view.apply(this,arguments);
-            var filtered=data.filter(allowedMainRow);
+            var filtered=data.filter(function(item){return allowedMainRow(item,tmdb);});
             if(!filtered.length)return;
             var forwarded=Array.prototype.slice.call(arguments);
             forwarded[0]=filtered;
