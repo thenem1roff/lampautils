@@ -82,7 +82,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.8.8 (бета)';
+  const PLUGIN_VERSION = '0.8.9 (бета)';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
   const PLUGIN_UPSTREAM = 'Llowmikee/AppleTVAGNativeNG';
 
@@ -1720,6 +1720,7 @@
       try {
         syncDiscussionPolicy(false);
         releaseShotsGuard();
+        restorePlayerLayout();
         try { var playerRender=Lampa.Player&&Lampa.Player.render(); var cacheNode=playerRender&&playerRender.find('.value--pieces')[0]; if(cacheNode)cacheNode.removeAttribute('data-glass-cache'); } catch(e) {}
         clearCinemaLayer();
         invalidateGraphicsSnapshot();
@@ -3138,7 +3139,7 @@
 
 
     // BEGIN PLAYER GLASS
-    // CSS only: keep native player markup, controller, visibility and events.
+    // Reuse native player nodes, controller, visibility and events.
     function playerGlassCSS(){
       var root='body.'+BODY_CLASS;
       var p=root+' .player';
@@ -3146,6 +3147,8 @@
       function add(selectors,decl){
         rules.push(selectors.split(',').map(function(sel){return p+' '+sel.trim();}).join(',')+'{'+decl+'}');
       }
+      var glass='background:linear-gradient(180deg,rgba(255,255,255,.18),rgba(255,255,255,.045)) rgba(18,20,26,.49) !important; border:1px solid rgba(255,255,255,.23); box-shadow:inset 0 1px 0 rgba(255,255,255,.22),inset 0 -1px 0 rgba(255,255,255,.055);';
+      var pillGlass='background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,.035)) rgba(14,16,22,.58) !important; border:1px solid rgba(255,255,255,.15); box-shadow:inset 0 1px 0 rgba(255,255,255,.12);';
       // Size player chrome independently of Lampa's catalogue font scale.
       // Set font sizes on native UI containers, not the player or video root:
       // subtitles and native video sizing must retain their own settings.
@@ -3164,41 +3167,66 @@
       add('.player-video__overlay','background:transparent !important; background-image:none !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important;');
       add('.player-panel__body','padding:1.1em 3.2vw 1.4em !important; padding:1.1em min(3.2vw,4.2em) 1.4em !important;');
       add('.player-panel__apex','transform:translateY(-1.25em);');
+      add('.player-panel__apex .player-next','display:none !important;');
+      add('.player-panel.glass-player-torrent .player-panel__quality,.player-panel.glass-player-torrent .glass-player-quality-group,.player-panel__playlist-buttons.glass-player-next-empty','display:none !important;');
+      add('.player-panel.glass-player-time-row .player-panel__line-one','align-items:center; margin-bottom:1em !important;');
+      add('.player-panel.glass-player-time-row .player-panel__timeline','flex:1 1 0; min-width:0; margin:0 !important;');
+      add('.player-panel.glass-player-time-row .player-panel__timenow','margin-right:.65em; flex:0 0 auto;');
+      add('.player-panel.glass-player-time-row .player-panel__timeend','margin-left:.65em; flex:0 1 auto; min-width:0; text-align:right;');
+      add('.player-panel.glass-player-time-row .player-panel__timenow,.player-panel.glass-player-time-row .player-panel__timeend','font-size:.87em; white-space:nowrap;');
+      add('.player-panel__line-two','position:relative; z-index:3;');
       add('.player-panel__line-one','margin-bottom:.55em !important; font-weight:600; font-variant-numeric:tabular-nums; color:#fff;');
-      add('.player-panel__timenow,.player-panel__timeend','background:rgba(12,14,20,.78); border-radius:999px; padding:.28em .72em; line-height:1.2;');
-      add('.player-panel__timeline','height:.42em !important; border-radius:999px !important; background:rgba(26,28,34,.86) !important; margin-bottom:.8em !important;');
+      add('.player-panel__timenow,.player-panel__timeend',pillGlass+' border-radius:999px; padding:.28em .65em; line-height:1.2;');
+      add('.player-panel__timeline','height:.42em !important; border-radius:999px !important; background:rgba(255,255,255,.25) !important; box-shadow:inset 0 0 0 1px rgba(255,255,255,.15); margin-bottom:.8em !important;');
       add('.player-panel__peding','background:rgba(205,211,224,.53) !important;');
       add('.player-panel__position','background:#fff !important;');
       add('.player-panel__timeline.focus','outline:2px solid rgba(255,255,255,.88); outline-offset:3px; box-shadow:none !important;');
       add('.player-panel__position > div:after','width:.86em; height:.86em; font-size:1em;');
-      add('.player-panel__time','background:rgba(22,24,30,.94) !important; border:1px solid rgba(255,255,255,.18); border-radius:.65em !important; font-weight:600; font-variant-numeric:tabular-nums;');
-      add('.player-panel__box-buttons','background:rgba(22,24,30,.78) !important; border:1px solid rgba(255,255,255,.16); border-radius:999px !important; padding:.12em;');
+      add('.player-panel__time',pillGlass+' border-radius:999px !important; font-weight:600; font-variant-numeric:tabular-nums;');
+      add('.player-panel__box-buttons',glass+' border-radius:999px !important; padding:.12em; position:relative;');
+      add('.player-panel__box-buttons:hover,.player-panel__box-buttons:focus-within','z-index:5;');
       add('.player-panel__box-buttons + .player-panel__box-buttons','margin-left:.32em !important;');
       add('.player-panel .button','box-sizing:border-box; width:2.55em; height:2.55em; padding:.56em; border:1px solid transparent; border-radius:999px !important; color:#fff; transition:background .16s ease,color .16s ease,border-color .16s ease;');
       add('.player-panel .button svg','width:1.3em !important; height:1.3em !important;');
-      add('.player-panel .button.focus,.player-panel .button.hover,.player-panel .button:focus-visible','background:rgba(255,255,255,.22) !important; border-color:rgba(255,255,255,.74) !important; color:#fff !important; outline:none; box-shadow:none !important;');
-      add('.player-panel__playpause.button','font-size:1.3em !important; width:3em; height:3em; background:rgba(22,24,30,.78) !important; border-color:rgba(255,255,255,.22);');
-      add('.player-panel__playpause.button.focus,.player-panel__playpause.button.hover','background:rgba(58,61,68,.96) !important; border-color:rgba(255,255,255,.9) !important;');
+      var buttonFocus='background:linear-gradient(180deg,rgba(255,255,255,.38),rgba(255,255,255,.15)) !important; border-color:rgba(255,255,255,.66) !important; color:#fff !important; outline:none; box-shadow:inset 0 1px 0 rgba(255,255,255,.22) !important;';
+      add('.player-panel .button.focus,.player-panel .button.hover',buttonFocus);
+      add('.player-panel .button:focus-visible',buttonFocus);
+      add('.player-panel__playpause.button',glass+' font-size:1.3em !important; width:3em; height:3em;');
+      add('.player-panel__playpause.button.focus,.player-panel__playpause.button.hover',buttonFocus);
       add('.player-panel__quality.button','font-weight:600; min-width:3em; padding:0 .72em !important;');
-      add('.player-panel .button .tooltip','top:auto !important; bottom:calc(100% + .55em); background:rgba(22,24,30,.94); border-radius:.6em; padding:.35em .65em; color:#fff !important; font-size:.78em; z-index:2;');
-      add('.player-panel__volume-drop','background:rgba(22,24,30,.96) !important; border:1px solid rgba(255,255,255,.2);');
+      add('.player-panel .button .tooltip',pillGlass+' top:auto !important; bottom:calc(100% + .55em); border-radius:999px; padding:.35em .65em; color:#fff !important; font-size:.78em; z-index:2;');
+      add('.player-panel__volume-drop',glass+' border-radius:999px !important; padding:.3em; z-index:3;');
+      add('.player-panel__volume-range','accent-color:#fff;');
+      // Native hover reveals the slider (8em plus padding); tooltip is above it.
+      add('.player-panel__volume:hover > .tooltip','bottom:calc(100% + 12.5em) !important; opacity:1;');
+      add('.player-panel__volume:hover','z-index:6;');
       add('.player-panel__filename','font-weight:600;');
       add('.player-info__title','font-size:2.15em !important; line-height:1.2 !important; font-weight:700; letter-spacing:-.025em; color:#fff; text-shadow:0 1px 5px rgba(0,0,0,.8),0 2px 12px rgba(0,0,0,.58);');
       add('.player-info__values','font-variant-numeric:tabular-nums; line-height:1.45; color:#fff; margin-top:.85em;');
-      add('.player-info__values > div:not(.value--pieces)','background:rgba(12,14,20,.72); border-radius:.7em; padding:.2em .55em; margin-bottom:.25em;');
+      add('.player-info__values > div:not(.value--pieces)',pillGlass+' border-radius:999px; padding:.2em .55em; margin-bottom:.25em;');
       add('.player-info__values .value--size span','background:transparent !important; padding:0 !important;');
       add('.player-info__time','top:1.65em;');
       add('.player-info__time-end','top:4.45em;');
-      add('.player-info__time span,.player-info__time-end span','background:rgba(12,14,20,.72); border-radius:999px; padding:.22em .55em; font-variant-numeric:tabular-nums;');
+      add('.player-info__time span,.player-info__time-end span',pillGlass+' border-radius:999px; padding:.22em .55em; font-variant-numeric:tabular-nums;');
       add('.player-info__values .value--pieces:not([data-glass-cache])','display:none !important;');
       add('.player-info__values .value--pieces > span','display:none !important;');
-      add('.player-info__values .value--pieces[data-glass-cache]','background:rgba(12,14,20,.78); border-radius:.7em; padding:.2em .6em; margin-bottom:.25em; color:#fff; white-space:nowrap;');
+      add('.player-info__values .value--pieces[data-glass-cache]',pillGlass+' border-radius:999px; padding:.2em .6em; margin-bottom:.25em; color:#fff; white-space:nowrap;');
       add('.player-info__values .value--pieces[data-glass-cache]::before','content:attr(data-glass-cache); font-size:1.3em; font-weight:600; font-variant-numeric:tabular-nums;');
-      add('.player-skip,.player-video__paused,.player-video__loader','background-color:rgba(22,24,30,.78) !important; border:1px solid rgba(255,255,255,.17);');
-      add('.player-skip.focus,.player-skip.hover','background-color:rgba(58,61,68,.96) !important; color:#fff !important; border-color:rgba(255,255,255,.8);');
+      add('.player-skip',glass+' border-radius:999px !important;');
+      add('.player-video__paused,.player-video__loader','background-color:rgba(22,24,30,.49) !important; border:1px solid rgba(255,255,255,.23); box-shadow:inset 0 1px 0 rgba(255,255,255,.22);');
+      add('.player-skip.focus,.player-skip.hover',buttonFocus);
       add('.player-next__thumbnail,.player-footer-card__poster img','border-radius:1em !important;');
-      add('.player-footer','background:rgba(22,24,30,.94) !important; border-radius:1.4em 1.4em 0 0 !important;');
-      add('.playback-info','background:rgba(12,14,20,.94) !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important;');
+      add('.player-footer',glass+' border-radius:1.4em 1.4em 0 0 !important; background-color:rgba(18,20,26,.83) !important;');
+      add('.playback-info','background:linear-gradient(180deg,rgba(32,34,41,.93),rgba(12,14,20,.97)) !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important;');
+      // Real local glass follows the existing panel setting. Badges keep the
+      // inexpensive glass gradient; never blur the entire moving video.
+      var surfaces=['.player-panel__box-buttons','.player-panel__playpause.button','.player-panel__volume-drop','.player-skip','.player-footer'];
+      function profileGlass(level,decl){
+        rules.push(surfaces.map(function(sel){return root+'[data-glass-opt-panel-blur="'+level+'"] .player '+sel;}).join(',')+'{'+decl+'}');
+      }
+      profileGlass('high','backdrop-filter:blur(12px) saturate(135%); -webkit-backdrop-filter:blur(12px) saturate(135%);');
+      profileGlass('low','background-color:rgba(22,24,30,.78) !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important;');
+      profileGlass('ultra','background-color:rgb(24,26,32) !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important;');
       // Keep native controls and the two play/pause state wrappers. Icons are
       // local masks on their SVGs; unsupported engines retain native artwork.
       var icons={
@@ -3211,7 +3239,7 @@
         'rnext > svg':'<path d="m4 5 8 7-8 7m9-14 8 7-8 7"/>',
         'flow > svg':'<path d="M4 7h15m-4-4 4 4-4 4M20 17H5m4-4-4 4 4 4"/>',
         'subs > svg':'<rect x="3" y="4" width="18" height="14" rx="3"/><path d="m8 18 2 3 3-3M7 11h4m2 0h4m-10 3h7"/>',
-        'tracks > svg':'<path d="M4 9h4l5-4v14l-5-4H4Z" fill="white" stroke="none"/><path d="M16 8c2 2 2 6 0 8m3-11c4 4 4 10 0 14"/>',
+        'tracks > svg':'<path d="M3 12v-2m4 6V8m5 11V5m5 11V8m4 6v-4"/>',
         'playinfo > svg':'<circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7.5" r=".9" fill="white" stroke="none"/>',
         'settings > svg':'<path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2" fill="white"/><circle cx="15" cy="12" r="2" fill="white"/><circle cx="10" cy="18" r="2" fill="white"/>',
         'pip > svg':'<rect x="3" y="5" width="18" height="14" rx="2"/><rect x="12" y="12" width="6" height="4" rx=".7" fill="white" stroke="none"/>',
@@ -3239,13 +3267,97 @@
       add('.player-panel .button','width:2.35em; height:2.35em;');
       add('.player-panel__playpause.button','width:2.7em; height:2.7em;');
       add('.player-panel .button .tooltip','font-size:.72em;');
+      add('.player-panel__volume:hover > .tooltip','bottom:calc(100% + 14em) !important;');
+      add('.player-panel.glass-player-time-row .player-panel__timeend','max-width:38%; white-space:normal; line-height:1.15;');
       rules.push('}');
       // Keep comfortable tap targets in the native mobile layout only.
       rules.push(root+'.true--mobile .player .player-panel .button:not(.player-panel__quality){min-width:44px;min-height:44px;}');
       rules.push(root+'.true--mobile .player .player-info__title{font-size:1.8em !important;}');
       rules.push(root+'[data-glass-opt-ui-motion="ultra"] .player .player-panel .button,'+root+'[data-glass-opt-ui-motion="ultra"] .player .player-panel,'+root+'[data-glass-opt-ui-motion="ultra"] .player .player-info,'+root+'[data-glass-opt-ui-motion="ultra"] .player .player-footer{transition:none !important;}');
       rules.push(root+'[data-glass-opt-shadows="off"] .player .player-info__title{text-shadow:none !important;}');
+      rules.push(root+'[data-glass-opt-shadows="off"] .player .player-panel *, '+root+'[data-glass-opt-shadows="off"] .player .player-info *, '+root+'[data-glass-opt-shadows="off"] .player .player-skip{box-shadow:none !important;}');
       return rules.join('\n');
+    }
+
+
+    // Move only existing native nodes. The original controller references and
+    // click/touch handlers remain intact; restore their positions on disable.
+    var playerLayout=null, playerLayoutBound=false;
+    function restorePlayerLayout(){
+      var l=playerLayout;
+      if(!l)return;
+      playerLayout=null;
+      function put(node,parent,anchor){
+        if(node&&parent)parent.insertBefore(node,anchor&&anchor.parentNode===parent?anchor:null);
+      }
+      if(l.playlist){
+        put(l.playlist,l.playlistParent,l.playlistNext);
+        l.playlist.classList.toggle('hide',l.playlistHidden);
+        l.playlistParent.classList.remove('glass-player-next-empty');
+      }
+      if(l.timeline)put(l.timeline,l.timelineParent,l.timelineNext);
+      if(l.qualityGroup)l.qualityGroup.classList.remove('glass-player-quality-group');
+      l.panel.classList.remove('glass-player-torrent');
+      l.panel.classList.remove('glass-player-time-row');
+    }
+    function syncPlayerPlaylistVisibility(){
+      var l=playerLayout;
+      if(!l||!l.playlist)return;
+      var parent=l.playlistParent;
+      l.playlist.classList.toggle('hide',l.playlistHidden||parent.classList.contains('hide'));
+      var any=Array.prototype.some.call(parent.children,function(child){return !child.classList.contains('hide');});
+      parent.classList.toggle('glass-player-next-empty',!any);
+    }
+    function syncPlayerLayout(data){
+      if(!pluginEnabled()||!data){restorePlayerLayout();return;}
+      var render=Lampa.Player.render(), root=render&&render[0];
+      var panel=root&&root.querySelector('.player-panel');
+      if(!panel)return;
+      if(playerLayout&&playerLayout.panel!==panel)restorePlayerLayout();
+      if(!playerLayout){
+        var l={panel:panel};
+        playerLayout=l;
+        var line=panel.querySelector('.player-panel__line-one');
+        var timeline=panel.querySelector('.player-panel__timeline');
+        var end=line&&line.querySelector('.player-panel__timeend');
+        if(line&&timeline&&end&&timeline.parentNode!==line){
+          l.timeline=timeline;l.timelineParent=timeline.parentNode;l.timelineNext=timeline.nextSibling;
+          line.insertBefore(timeline,end);
+          panel.classList.add('glass-player-time-row');
+        }
+        var quality=panel.querySelector('.player-panel__quality');
+        if(quality&&quality.parentNode&&quality.parentNode.children.length===1&&quality.parentNode.classList.contains('player-panel__box-buttons')){
+          l.qualityGroup=quality.parentNode;
+          l.qualityGroup.classList.add('glass-player-quality-group');
+        }
+        var playlist=panel.querySelector('.player-panel__playlist');
+        var tracks=panel.querySelector('.player-panel__tracks');
+        // If a legacy build does not expose playlist events, keep its original
+        // placement rather than desynchronising its native availability.
+        if(playlist&&tracks&&playlist.parentNode&&tracks.parentNode&&
+           playlist.parentNode!==tracks.parentNode&&Lampa.PlayerPlaylist&&
+           Lampa.PlayerPlaylist.listener&&Lampa.PlayerPlaylist.listener.follow){
+          l.playlist=playlist;l.playlistParent=playlist.parentNode;l.playlistNext=playlist.nextSibling;
+          l.playlistHidden=playlist.classList.contains('hide');
+          tracks.parentNode.insertBefore(playlist,tracks.nextSibling);
+        }
+      }
+      panel.classList.toggle('glass-player-torrent',!!data.torrent_hash);
+      syncPlayerPlaylistVisibility();
+    }
+    function bindPlayerLayout(){
+      if(!Lampa.Player||!Lampa.Player.listener||!Lampa.Player.render||!Lampa.Player.playdata)return;
+      if(!playerLayoutBound){
+        playerLayoutBound=true;
+        var sync=function(data){try{syncPlayerLayout(data);}catch(e){try{restorePlayerLayout();}catch(err){}}};
+        Lampa.Player.listener.follow('start',sync);
+        Lampa.Player.listener.follow('ready',sync);
+        Lampa.Player.listener.follow('destroy',function(){try{restorePlayerLayout();}catch(e){}});
+        if(Lampa.PlayerPlaylist&&Lampa.PlayerPlaylist.listener&&Lampa.PlayerPlaylist.listener.follow){
+          Lampa.PlayerPlaylist.listener.follow('set',function(){if(pluginEnabled())try{syncPlayerPlaylistVisibility();}catch(e){}});
+        }
+      }
+      try{syncPlayerLayout(Lampa.Player.playdata());}catch(e){try{restorePlayerLayout();}catch(err){}}
     }
 
     // Reuse the native /cache and /gst/.../heartbeat responses. No polling,
@@ -6958,6 +7070,7 @@
       registerSettings();
       bindRuntimeListeners();
       bindPlayerCache();
+      bindPlayerLayout();
       if (!pluginEnabled()) {
         removePluginUi();
         return;

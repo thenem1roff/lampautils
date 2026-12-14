@@ -69,3 +69,79 @@ test('player chrome scales with viewport height, not catalogue or video font',()
  assert.match(css,/\.player-panel__body\{padding:1\.1em/);
  assert.doesNotMatch(css,/\.player\{[^}]*font-size:/);
 });
+
+test('iOS-style chrome hides only next teaser and torrent quality and places time beside the native bar',()=>{
+ const css=harness().api.playerGlassCSS();
+ assert.match(css,/\.player-panel__apex \.player-next\{display:none !important;/);
+ assert.match(css,/\.glass-player-torrent \.player-panel__quality/);
+ assert.match(css,/\.glass-player-torrent \.glass-player-quality-group/);
+ assert.match(css,/\.glass-player-time-row \.player-panel__timeline\{flex:1 1 0; min-width:0; margin:0 !important;/);
+ assert.match(css,/\.player-panel__volume:hover > \.tooltip\{bottom:calc\(100% \+ 12\.5em\) !important;/);
+ assert.match(css,/data-glass-opt-panel-blur="high"[^{]+\.player-panel__box-buttons[^{]*\{backdrop-filter:blur\(12px\)/);
+ assert.match(css,/data-glass-opt-panel-blur="ultra"[^{]+\{background-color:rgb\(24,26,32\) !important; backdrop-filter:none/);
+ assert.doesNotMatch(css,/\.player-panel__next\.button\{display:none/);
+});
+function layoutHarness(withPlaylist=true){
+ function node(name,classes=[]){
+  const n={name,children:[],parentNode:null};
+  const c=new Set(classes);
+  n.classList={contains:k=>c.has(k),add:k=>c.add(k),remove:k=>c.delete(k),toggle:(k,v)=>{if(v)c.add(k);else c.delete(k);}};
+  Object.defineProperty(n,'nextSibling',{get:()=>n.parentNode?n.parentNode.children[n.parentNode.children.indexOf(n)+1]||null:null});
+  n.insertBefore=(child,before)=>{
+   if(child.parentNode){const a=child.parentNode.children;a.splice(a.indexOf(child),1);}
+   const i=before?n.children.indexOf(before):n.children.length;
+   if(i<0)throw Error('invalid anchor');
+   n.children.splice(i,0,child);child.parentNode=n;
+  };
+  n.querySelector=sel=>{
+   const cls=sel.slice(1);
+   for(const child of n.children){if(child.classList.contains(cls))return child;const deep=child.querySelector(sel);if(deep)return deep;}
+   return null;
+  };
+  return n;
+ }
+ const root=node('root'),panel=node('panel',['player-panel']),body=node('body'),line=node('line',['player-panel__line-one']),now=node('now',['player-panel__timenow']),end=node('end',['player-panel__timeend']),timeline=node('timeline',['player-panel__timeline']),after=node('after'),left=node('left'),right=node('right'),pg=node('playlist group',['player-panel__playlist-buttons','hide']),playlist=node('playlist',['player-panel__playlist']),next=node('next',['player-panel__next','hide']),qg=node('quality group',['player-panel__box-buttons']),quality=node('quality',['player-panel__quality']),ag=node('audio group'),tracks=node('tracks',['player-panel__tracks']),info=node('info');
+ function children(p,...items){for(const i of items)p.insertBefore(i,null);}
+ children(root,panel);children(panel,body);children(body,line,timeline,after,left,right);children(line,now,end);children(left,pg);children(pg,playlist,next);children(right,qg,ag);children(qg,quality);children(ag,tracks,info);
+ let enabled=true,work=false;
+ const pe={},pl={};
+ const Lampa={Player:{render:()=>[root],playdata:()=>work,listener:{follow:(n,f)=>pe[n]=f}}};
+ if(withPlaylist)Lampa.PlayerPlaylist={listener:{follow:(n,f)=>pl[n]=f}};
+ const api=new Function('BODY_CLASS','Lampa','pluginEnabled',block+';return {bindPlayerLayout,restorePlayerLayout};')('glass',Lampa,()=>enabled);
+ api.bindPlayerLayout();
+ return {api,pe,pl,panel,body,line,now,end,timeline,after,pg,playlist,next,qg,ag,tracks,info,setWork:w=>work=w,setEnabled:v=>enabled=v};
+}
+test('native timeline and playlist nodes move once, track visibility and restore exactly',()=>{
+ const h=layoutHarness(), data={torrent_hash:'abc'};
+ h.setWork(data);h.pe.start(data);h.pe.ready(data);
+ assert.deepEqual(h.line.children.map(n=>n.name),['now','timeline','end']);
+ assert.deepEqual(h.ag.children.map(n=>n.name),['tracks','playlist','info']);
+ assert.ok(h.panel.classList.contains('glass-player-torrent'));
+ assert.ok(h.qg.classList.contains('glass-player-quality-group'));
+ assert.ok(h.playlist.classList.contains('hide'));
+ assert.ok(h.pg.classList.contains('glass-player-next-empty'));
+ h.pg.classList.remove('hide');h.next.classList.remove('hide');h.pl.set({});
+ assert.ok(!h.playlist.classList.contains('hide'));
+ assert.ok(!h.pg.classList.contains('glass-player-next-empty'));
+ h.next.classList.add('hide');h.pl.set({});
+ assert.ok(!h.playlist.classList.contains('hide'));
+ assert.ok(h.pg.classList.contains('glass-player-next-empty'));
+ h.pe.ready({url:'https://example.test/stream'});
+ assert.ok(!h.panel.classList.contains('glass-player-torrent'));
+ h.setEnabled(false);h.api.restorePlayerLayout();
+ assert.deepEqual(h.line.children.map(n=>n.name),['now','end']);
+ assert.equal(h.timeline.nextSibling,h.after);
+ assert.deepEqual(h.pg.children.map(n=>n.name),['playlist','next']);
+ assert.deepEqual(h.ag.children.map(n=>n.name),['tracks','info']);
+ assert.ok(!h.pg.classList.contains('glass-player-next-empty'));
+ assert.ok(!h.qg.classList.contains('glass-player-quality-group'));
+});
+test('legacy build without playlist events retains native playlist; destroy restores timeline',()=>{
+ const h=layoutHarness(false);
+ h.pe.start({torrent_hash:'abc'});
+ assert.equal(h.playlist.parentNode,h.pg);
+ assert.equal(h.timeline.parentNode,h.line);
+ h.pe.destroy();
+ assert.equal(h.timeline.parentNode,h.body);
+ assert.ok(!h.panel.classList.contains('glass-player-torrent'));
+});
