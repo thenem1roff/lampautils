@@ -81,7 +81,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.5.10 (бета)';
+  const PLUGIN_VERSION = '0.5.11 (бета)';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
   const PLUGIN_UPSTREAM = 'Llowmikee/AppleTVAGNativeNG';
 
@@ -130,8 +130,12 @@
     set_reset_done: 'Настройки Lampa tv os glass сброшены',
     set_category_size_name: 'Размер названий категорий',
     set_category_size_desc: 'Заголовки полок (Популярное, Новинки и т.д.)',
-    set_card_size_name: 'Размер карточек',
-    set_card_size_desc: 'Автоматический размер по числу строк или ручной масштаб',
+    set_card_size_name: 'Плотность каталога',
+    set_card_size_desc: 'Автоматически подстраивает карточки, надписи и заголовки под экран. Рекомендуется 3 ряда.',
+    val_density_2: '2 ряда — крупно',
+    val_density_3: '3 ряда — стандарт',
+    val_density_4: '4 ряда — компактно',
+    val_density_manual: 'Ручной:',
     set_card_rows_name: 'Строк на экране',
     set_card_rows_desc: 'В режиме «Авто»: целевое число обычных рядов без Hero. Ширина определяет число карточек.',
     set_logo_size_name: 'Размер логотипа фильма',
@@ -270,8 +274,12 @@
     set_reset_done: 'Lampa tv os glass settings reset',
     set_category_size_name: 'Category title size',
     set_category_size_desc: 'Section titles (Popular, New, etc.)',
-    set_card_size_name: 'Card size',
-    set_card_size_desc: 'Automatic size by row count or manual scale',
+    set_card_size_name: 'Catalog density',
+    set_card_size_desc: 'Automatically scales cards, labels and headings to the screen. Three rows recommended.',
+    val_density_2: '2 rows — large',
+    val_density_3: '3 rows — standard',
+    val_density_4: '4 rows — compact',
+    val_density_manual: 'Manual:',
     set_card_rows_name: 'Rows on screen',
     set_card_rows_desc: 'Auto mode: target number of ordinary rows without Hero. Width determines the number of cards.',
     set_logo_size_name: 'Movie logo size',
@@ -410,8 +418,12 @@
     set_reset_done: 'Налаштування Lampa tv os glass скинуто',
     set_category_size_name: 'Розмір назв категорій',
     set_category_size_desc: 'Заголовки поличок (Популярне, Новинки тощо)',
-    set_card_size_name: 'Розмір карточок',
-    set_card_size_desc: 'Автоматичний розмір за кількістю рядів або ручний масштаб',
+    set_card_size_name: 'Щільність каталогу',
+    set_card_size_desc: 'Автоматично масштабує картки, написи та заголовки. Рекомендовано 3 ряди.',
+    val_density_2: '2 ряди — великі',
+    val_density_3: '3 ряди — стандарт',
+    val_density_4: '4 ряди — компактні',
+    val_density_manual: 'Ручний:',
     set_card_rows_name: 'Рядів на екрані',
     set_card_rows_desc: 'В авторежимі: кількість звичайних рядів без Hero. Ширина визначає число карток.',
     set_logo_size_name: 'Розмір логотипу фільму',
@@ -550,8 +562,12 @@
     set_reset_done: 'Налады Lampa tv os glass скінуты',
     set_category_size_name: 'Памер назваў катэгорый',
     set_category_size_desc: 'Загалоўкі паліц (Папулярнае, Навінкі і г.д.)',
-    set_card_size_name: 'Памер карткі',
-    set_card_size_desc: 'Аўтаматычны памер паводле колькасці радкоў або ручны маштаб',
+    set_card_size_name: 'Шчыльнасць каталога',
+    set_card_size_desc: 'Аўтаматычна маштабуе карткі, надпісы і загалоўкі. Рэкамендавана 3 рады.',
+    val_density_2: '2 рады — буйна',
+    val_density_3: '3 рады — стандарт',
+    val_density_4: '4 рады — кампактна',
+    val_density_manual: 'Ручны:',
     set_card_rows_name: 'Радкоў на экране',
     set_card_rows_desc: 'У аўтарэжыме: колькасць звычайных радкоў без Hero. Шырыня вызначае колькасць картак.',
     set_logo_size_name: 'Памер лагатыпа фільма',
@@ -1243,8 +1259,8 @@
 
     function getCardSize() {
       try {
-        var size = Lampa.Storage.get(CARD_SIZE_KEY, 'auto');
-        return /^(auto|xs|sm|md|lg|xl)$/.test(size) ? size : 'auto';
+        var size = Lampa.Storage.get(CARD_SIZE_KEY, 'auto3');
+        return /^(xs|sm|md|lg|xl)$/.test(size) ? size : 'auto';
       } catch (e) { return 'auto'; }
     }
 
@@ -1767,7 +1783,7 @@
           document.body.removeAttribute(TOPNAV_SIZE_ATTR);
           document.body.style.removeProperty('--glass-nav-unit');
           document.body.style.removeProperty('--glass-header-reserve');
-          ['--glass-row-unit','--glass-portrait-cols','--glass-landscape-cols','--glass-portrait-width','--glass-landscape-width'].forEach(function (key) { document.body.style.removeProperty(key); });
+          ['--glass-row-unit','--glass-portrait-cols','--glass-landscape-cols','--glass-portrait-width','--glass-landscape-width','--glass-portrait-unit','--glass-landscape-unit'].forEach(function (key) { document.body.style.removeProperty(key); });
         }
         var style = document.getElementById(STYLE_ID);
         if (style) style.remove();
@@ -2127,7 +2143,7 @@
         Lampa.Storage.set(LOGO_LANG_KEY, 'auto');
         Lampa.Storage.set(FONT_SIZE_KEY, 'md');
         Lampa.Storage.set(CATEGORY_SIZE_KEY, 'md');
-        Lampa.Storage.set(CARD_SIZE_KEY, 'auto');
+        Lampa.Storage.set(CARD_SIZE_KEY, 'auto3');
         Lampa.Storage.set(CARD_SIZE_KEY + '_rows', '3');
         Lampa.Storage.set(TOPNAV_SIZE_KEY, 'auto');
         setHiddenSettingsSections(['account']);
@@ -3398,6 +3414,12 @@
         if (!window.Lampa || !Lampa.SettingsApi || window.__APPLETV_AGNATIVE_TOPNAV_SETTINGS__) return;
         window.__APPLETV_AGNATIVE_TOPNAV_SETTINGS__ = true;
 
+        // Preserve the saved manual preset, or migrate the old separate auto-row choice.
+        try {
+          var savedCardSize = Lampa.Storage.get(CARD_SIZE_KEY, 'auto');
+          if (!savedCardSize || savedCardSize === 'auto') Lampa.Storage.set(CARD_SIZE_KEY, 'auto' + getCardRows());
+        } catch (e) {}
+
         if (Lampa.Template && Lampa.Template.add) {
           Lampa.Template.add('settings_' + SETTINGS_COMPONENT, '<div></div>');
           Lampa.Template.add('settings_' + TOPNAV_SETTINGS_COMPONENT, '<div></div>');
@@ -3666,14 +3688,16 @@
             name: CARD_SIZE_KEY,
             type: 'select',
             values: {
-              auto: t('val_auto'),
-              xs: t('val_size_xs'),
-              sm: t('val_size_sm'),
-              md: t('val_size_md'),
-              lg: t('val_size_lg'),
-              xl: t('val_size_xl')
+              auto2: t('val_density_2'),
+              auto3: t('val_density_3'),
+              auto4: t('val_density_4'),
+              xs: t('val_density_manual') + ' ' + t('val_size_xs'),
+              sm: t('val_density_manual') + ' ' + t('val_size_sm'),
+              md: t('val_density_manual') + ' ' + t('val_size_md'),
+              lg: t('val_density_manual') + ' ' + t('val_size_lg'),
+              xl: t('val_density_manual') + ' ' + t('val_size_xl')
             },
-            default: 'auto'
+            default: 'auto3'
           },
           field: {
             name: t('set_card_size_name'),
@@ -3683,14 +3707,6 @@
             syncCardSize();
             syncTopnavSize();
           }
-        });
-
-        Lampa.SettingsApi.addParam({
-          component: SETTINGS_COMPONENT,
-          param: { name: CARD_SIZE_KEY + '_rows', type: 'select',
-            values: {'2':'2','3':'3','4':'4','5':'5'}, default: '3' },
-          field: { name: t('set_card_rows_name'), description: t('set_card_rows_desc') },
-          onChange: function () { syncTopnavSize(); }
         });
 
         Lampa.SettingsApi.addParam({
@@ -3917,61 +3933,6 @@
             clearAll();
             resetCardSwitches();
             setTimeout(function () { schedulePatch(); }, 80);
-          }
-        });
-
-        // ═══════════════════════════════════════════════════════════
-        // 6. Текст и шрифты
-        // ═══════════════════════════════════════════════════════════
-        Lampa.SettingsApi.addParam({
-          component: SETTINGS_COMPONENT,
-          param: { type: 'title' },
-          field: { name: t('set_section_text') }
-        });
-
-        Lampa.SettingsApi.addParam({
-          component: SETTINGS_COMPONENT,
-          param: {
-            name: FONT_SIZE_KEY,
-            type: 'select',
-            values: {
-              xs: t('val_size_xs'),
-              sm: t('val_size_sm'),
-              md: t('val_size_md'),
-              lg: t('val_size_lg'),
-              xl: t('val_size_xl')
-            },
-            default: 'md'
-          },
-          field: {
-            name: t('set_font_size_name'),
-            description: t('set_font_size_desc')
-          },
-          onChange: function () {
-            syncFontSize();
-          }
-        });
-
-        Lampa.SettingsApi.addParam({
-          component: SETTINGS_COMPONENT,
-          param: {
-            name: CATEGORY_SIZE_KEY,
-            type: 'select',
-            values: {
-              xs: t('val_size_xs'),
-              sm: t('val_size_sm'),
-              md: t('val_size_md'),
-              lg: t('val_size_lg'),
-              xl: t('val_size_xl')
-            },
-            default: 'md'
-          },
-          field: {
-            name: t('set_category_size_name'),
-            description: t('set_category_size_desc')
-          },
-          onChange: function () {
-            syncFontSize();
           }
         });
 
@@ -5292,6 +5253,16 @@
         'body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="auto"] .mapping--grid { grid-template-columns:repeat(var(--glass-landscape-cols, 5),minmax(0,1fr)) !important; }',
         'body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="auto"][' + BACKDROP_ATTR + '="off"] .mapping--grid { grid-template-columns:repeat(var(--glass-portrait-cols, 7),minmax(0,1fr)) !important; }',
         'body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="auto"][' + FLEX_GAP_ATTR + '="yes"] .items-line--type-default .scroll__body.mapping--line > * + * { margin-left:0 !important; }',
+        // Catalog typography is local: previously saved global font settings still apply outside it.
+        'body.' + BODY_CLASS + ' .items-line--type-default .items-line__head { --agnative-scale:1; --agnative-category-scale:1; font-size:calc(1em * var(--glass-manual-density, 1)) !important; }',
+        'body.' + BODY_CLASS + ' .items-line--type-default .card:not(.card--button-compact):not(.streaming-card--button-compact):not(.card--genre-compact) .card__view, body.' + BODY_CLASS + ' .mapping--grid .card:not(.card--button-compact):not(.streaming-card--button-compact):not(.card--genre-compact) .card__view { --agnative-scale:1; --agnative-category-scale:1; font-size:calc(1em * var(--glass-manual-density, 1)) !important; }',
+        'body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="xs"] { --glass-manual-density:.8; }',
+        'body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="sm"] { --glass-manual-density:.9; }',
+        'body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="md"] { --glass-manual-density:1; }',
+        'body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="lg"] { --glass-manual-density:1.1; }',
+        'body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="xl"] { --glass-manual-density:1.2; }',
+        'body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="auto"] .items-line--type-default .card:not(.card--button-compact):not(.streaming-card--button-compact):not(.card--genre-compact) .card__view, body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="auto"] .mapping--grid .card:not(.card--button-compact):not(.streaming-card--button-compact):not(.card--genre-compact) .card__view { font-size:var(--glass-landscape-unit, 1em) !important; }',
+        'body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="auto"][' + BACKDROP_ATTR + '="off"] .items-line--type-default .card:not(.card--button-compact):not(.streaming-card--button-compact):not(.card--genre-compact) .card__view, body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="auto"][' + BACKDROP_ATTR + '="off"] .mapping--grid .card:not(.card--button-compact):not(.streaming-card--button-compact):not(.card--genre-compact) .card__view { font-size:var(--glass-portrait-unit, 1em) !important; }',
         // Compact service/genre cards (e.g. from SURS plugin) — half size of regular cards
         'body.' + BODY_CLASS + ' .card.card--button-compact .nfx-card-overlay, body.' + BODY_CLASS + ' .card.card--button-compact .nfx-card-logo, body.' + BODY_CLASS + ' .card.card--button-compact .nfx-card-rating, body.' + BODY_CLASS + ' .card.streaming-card--button-compact .nfx-card-overlay, body.' + BODY_CLASS + ' .card.streaming-card--button-compact .nfx-card-logo, body.' + BODY_CLASS + ' .card.streaming-card--button-compact .nfx-card-rating, body.' + BODY_CLASS + ' .card.card--genre-compact .nfx-card-overlay, body.' + BODY_CLASS + ' .card.card--genre-compact .nfx-card-logo, body.' + BODY_CLASS + ' .card.card--genre-compact .nfx-card-rating { display:none !important; }',
         'body.' + BODY_CLASS + ' .card.card--button-compact .card__view, body.' + BODY_CLASS + ' .card.streaming-card--button-compact .card__view, body.' + BODY_CLASS + ' .card.card--genre-compact .card__view { display:flex !important; align-items:center !important; justify-content:center !important; padding-bottom:56% !important; background-color:rgba(200,200,200,.16) !important; }',
@@ -5413,6 +5384,9 @@
         'body.' + BODY_CLASS + ' .nfx-card-overlay__meta { font-size: calc(.72em * var(--agnative-scale, 1)) !important; }',
         'body.' + BODY_CLASS + ' .nfx-card-logo { font-size: calc(.72em * var(--agnative-scale, 1)) !important; }',
         'body.' + BODY_CLASS + ' .nfx-card-rating { position:absolute; top:.7em; right:.82em; z-index:4; display:inline-flex; align-items:center; justify-content:center; padding:.32em .66em; border-radius:.85em; background:rgba(12,14,20,.68); border:1px solid rgba(255,255,255,.14); color:rgba(255,255,255,.96); font-size: calc(.72em * var(--agnative-scale, 1)); font-weight:800; letter-spacing:.02em; backdrop-filter: blur(10px) saturate(140%); -webkit-backdrop-filter: blur(10px) saturate(140%); pointer-events:none; box-shadow: 0 4px 10px rgba(0,0,0,.24); }',
+        // Keep both pills compact and in distinct horizontal regions.
+        'body.' + BODY_CLASS + ' .card__view .nfx-card-logo { top:.6em; left:.65em; padding:.28em .55em; max-width:56%; box-sizing:border-box; line-height:1.1; white-space:nowrap; overflow:hidden; }',
+        'body.' + BODY_CLASS + ' .card__view .nfx-card-rating { top:.6em; right:.65em; padding:.28em .5em; max-width:32%; box-sizing:border-box; line-height:1.1; white-space:nowrap; overflow:hidden; }',
         'body.' + BODY_CLASS + '[' + RATING_STYLE_ATTR + '="color"] .nfx-card-rating[data-score="1"]  { color:#ff4444 !important; border-color:rgba(255,68,68,.35) !important; }',
         'body.' + BODY_CLASS + '[' + RATING_STYLE_ATTR + '="color"] .nfx-card-rating[data-score="2"]  { color:#ff6633 !important; border-color:rgba(255,102,51,.35) !important; }',
         'body.' + BODY_CLASS + '[' + RATING_STYLE_ATTR + '="color"] .nfx-card-rating[data-score="3"]  { color:#ff8800 !important; border-color:rgba(255,136,0,.35) !important; }',
@@ -7291,10 +7265,12 @@
     }
 
     function adaptiveCardLayout(width, height, base, reserve, bottom, categoryScale, rows) {
-      rows = Math.max(2, Math.min(5, Math.round(Number(rows) || 3)));
+      rows = Math.max(2, Math.min(4, Math.round(Number(rows) || 3)));
       // Native Lampa scales body text by width; use the equivalent 16:9
       // height only for automatic ordinary rows on ultrawide displays.
-      var unit = Math.max(10.6, Math.min(base, height / 47.35));
+      var baseUnit = Math.max(10.6, Math.min(base, height / 47.35));
+      // Row headings, padding and gaps follow density, not independent font settings.
+      var unit = baseUnit * (rows === 2 ? 1.12 : rows === 4 ? .8 : 1);
       var available = Math.max(height * .35, height - reserve - bottom - unit * 3);
       // Known row CSS: title, "more", margins, border and focus clearance.
       var overhead = unit * (1.85 + 1.4 * categoryScale);
@@ -7309,7 +7285,18 @@
       }
       var portrait = shape(1.4, unit * 3.5, width < 480 ? 2 : 3);
       var landscape = shape(.5625, unit * 5, width < 480 ? 1 : 2);
+      // Set the artwork's em independently of its parent's width.
+      portrait.unit = Math.min(unit, portrait.width / 9.5);
+      landscape.unit = Math.min(unit, landscape.width / 23.65);
       return {unit:unit, portrait:portrait, landscape:landscape, rows:rows, artHeight:artHeight};
+    }
+
+    function getCardRows() {
+      try {
+        var size = Lampa.Storage.get(CARD_SIZE_KEY, 'auto');
+        if (/^auto[234]$/.test(size)) return Number(size.slice(-1));
+        return Math.max(2, Math.min(4, Math.round(Number(Lampa.Storage.get(CARD_SIZE_KEY + '_rows','3')) || 3)));
+      } catch (e) { return 3; }
     }
 
     var adaptiveRowHook = false;
@@ -7385,14 +7372,7 @@
       var bottom = 0;
       var navigation = qs('.navigation-bar');
       if (navigation && navigation.offsetHeight && !(width > height && height <= 500)) bottom = navigation.offsetHeight + 16;
-      var categoryScale = 1, rows = '3';
-      try {
-        var computed = window.getComputedStyle(document.body);
-        categoryScale = (parseFloat(computed.getPropertyValue('--agnative-scale')) || 1) *
-          (parseFloat(computed.getPropertyValue('--agnative-category-scale')) || 1);
-      } catch (e) {}
-      try { rows = Lampa.Storage.get(CARD_SIZE_KEY + '_rows','3'); } catch (e) {}
-      var layout = adaptiveCardLayout(width,height,base,reserve,bottom,categoryScale,rows);
+      var layout = adaptiveCardLayout(width,height,base,reserve,bottom,1,getCardRows());
       var layoutChanged = false;
       function setLayoutValue(key,value) {
         if (style.getPropertyValue(key) !== value) { style.setProperty(key,value); layoutChanged = true; }
@@ -7402,6 +7382,8 @@
       setLayoutValue('--glass-landscape-cols',String(layout.landscape.cols));
       setLayoutValue('--glass-portrait-width',layout.portrait.width+'px');
       setLayoutValue('--glass-landscape-width',layout.landscape.width+'px');
+      setLayoutValue('--glass-portrait-unit',layout.portrait.unit.toFixed(2)+'px');
+      setLayoutValue('--glass-landscape-unit',layout.landscape.unit.toFixed(2)+'px');
       var px = Math.ceil(reserve) + 'px';
       var changed = style.getPropertyValue('--glass-header-reserve') !== px;
       if (changed) style.setProperty('--glass-header-reserve', px);

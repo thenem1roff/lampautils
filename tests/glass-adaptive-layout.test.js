@@ -17,14 +17,14 @@ function fixture(opts={}){
     return {get offsetWidth(){return Math.round(unit()*factor);},get offsetHeight(){return mobile&&window.innerWidth>=768?0:Math.round(unit()*2.6);},getBoundingClientRect(){return {bottom:unit()*3.06}}};
   }
   const shell=rect(opts.shellFactor||29),dock=rect(6),menu=rect(2.6,true);
-  const api=new Function('window','document','Lampa','qs','pluginEnabled','TOPNAV_SIZE_KEY','TOPNAV_SIZE_ATTR','CARD_SIZE_KEY','getCardSize','backdropEnabled','setTimeout','clearTimeout',code+';return {adaptiveCardLayout,topnavUnit,syncTopnavSize,installAdaptiveRowHook};')(
+  const api=new Function('window','document','Lampa','qs','pluginEnabled','TOPNAV_SIZE_KEY','TOPNAV_SIZE_ATTR','CARD_SIZE_KEY','getCardSize','backdropEnabled','setTimeout','clearTimeout',code+';return {adaptiveCardLayout,topnavUnit,syncTopnavSize,installAdaptiveRowHook,getCardRows};')(
     window,document,Lampa,sel=>({'.head__body':head,'.agnative-topnav-shell':shell,'.agnative-topnav-rightdock':dock,'.head__menu-icon':menu})[sel],()=>enabled,'size','data-size','card',()=>map.card||'auto',()=>!!opts.backdrop,fn=>{fn();return 1;},()=>{});
   return {api,Lampa,map,values,attrs,events,calls,window,shell,dock,unit,disable:()=>enabled=false};
 }
 test('more target rows yield smaller cards; landscape and portrait artwork have equal intended height',()=>{
   const {adaptiveCardLayout:l}=fixture().api;
   for(const [w,h] of [[1920,1080],[3840,2160],[3440,1440],[1366,1024]]){
-    const sizes=[2,3,4,5].map(n=>l(w,h,w/84.17,h*.07,0,1,n));
+    const sizes=[2,3,4].map(n=>l(w,h,w/84.17,h*.07,0,1,n));
     assert.ok(sizes.every((x,i)=>!i||x.portrait.width<sizes[i-1].portrait.width));
     assert.ok(sizes.every((x,i)=>!i||x.landscape.width<sizes[i-1].landscape.width));
     const a=sizes[1];
@@ -46,7 +46,7 @@ test('portrait devices and extreme row values remain bounded and finite',()=>{
   for(const [w,h] of [[1024,1366],[390,844],[844,390]]){
     const a=l(w,h,w/84.17,50,45,1,'bad');
     assert.equal(a.rows,3);assert.ok(a.portrait.width>0&&a.portrait.width<w);assert.ok(a.landscape.width>0&&a.landscape.width<w);
-    assert.equal(l(w,h,16,50,45,1,99).rows,5);
+    assert.equal(l(w,h,16,50,45,1,99).rows,4);
     assert.equal(l(w,h,16,50,45,1,-1).rows,2);
   }
 });
@@ -78,7 +78,8 @@ test('normal-flow more button and common header reserve; auto widths scoped and 
   assert.match(source,/width:var\(--glass-portrait-width, 13em\)/);
   assert.match(source,/width:var\(--glass-landscape-width, 17.6em\)/);
   assert.match(source,/\.items-line \.card \{ width:21.2em/);
-  assert.match(source,/name: CARD_SIZE_KEY \+ '_rows', type: 'select',\s*values: \{'2':'2','3':'3','4':'4','5':'5'\}, default: '3'/);
+  assert.match(source,/auto2: t\('val_density_2'\),\s*auto3: t\('val_density_3'\),\s*auto4: t\('val_density_4'\)/);
+  assert.doesNotMatch(source,/name: CARD_SIZE_KEY \+ '_rows', type: 'select'/);
   assert.match(source,/Lampa\.Storage\.set\(CARD_SIZE_KEY \+ '_rows', '3'\)/);
 });
 test('fresh install defaults and explicitly saved settings',()=>{
@@ -93,4 +94,38 @@ test('fresh install defaults and explicitly saved settings',()=>{
   assert.equal(api.getCardSize(),'xl');assert.deepEqual(api.getHiddenSettingsSections(),[]);
   assert.equal(api.backdropEnabled(),true);assert.equal(api.ratingEnabled(),false);assert.equal(api.getRatingStyle(),'mono');assert.equal(api.getCardImageMode(),'poster');
   map.hide='';assert.deepEqual(api.getHiddenSettingsSections(),['account']);map.hide='[]';assert.deepEqual(api.getHiddenSettingsSections(),[]);
+});
+
+test('row and artwork typography follow density and preserve resolution proportions',()=>{
+  const {adaptiveCardLayout:l}=fixture().api;
+  for(const [w,h] of [[1280,720],[1920,1080],[3440,1440],[3840,2160]]){
+    const a=l(w,h,w/84.17,h*.07,0,1,2),b=l(w,h,w/84.17,h*.07,0,1,3),c=l(w,h,w/84.17,h*.07,0,1,4);
+    assert.ok(a.unit>b.unit&&b.unit>c.unit);
+    assert.ok(a.portrait.unit>b.portrait.unit&&b.portrait.unit>c.portrait.unit);
+    assert.ok(a.landscape.unit>b.landscape.unit&&b.landscape.unit>c.landscape.unit);
+    for(const z of [a,b,c]) {
+      assert.ok(z.portrait.unit<=z.portrait.width/9.5);
+      assert.ok(z.landscape.unit<=z.landscape.width/23.65);
+    }
+  }
+});
+test('unified density values override legacy row values without overwriting manual sizes',()=>{
+  const f=fixture();
+  f.map.card_rows='5';assert.equal(f.api.getCardRows(),4);
+  f.map.card='auto2';assert.equal(f.api.getCardRows(),2);
+  f.map.card='auto3';assert.equal(f.api.getCardRows(),3);
+  f.map.card='auto4';assert.equal(f.api.getCardRows(),4);
+  f.api.syncTopnavSize();
+  assert.ok(parseFloat(f.values['--glass-portrait-unit'])>0);
+  assert.ok(parseFloat(f.values['--glass-landscape-unit'])>0);
+  assert.match(source,/if \(!savedCardSize \|\| savedCardSize === 'auto'\) Lampa.Storage.set\(CARD_SIZE_KEY, 'auto' \+ getCardRows\(\)\)/);
+  assert.doesNotMatch(source,/name: FONT_SIZE_KEY,\s*type: 'select'/);
+  assert.doesNotMatch(source,/name: CATEGORY_SIZE_KEY,\s*type: 'select'/);
+});
+test('card artwork uses shared computed em; badges use bounded disjoint widths',()=>{
+  assert.match(source,/font-size:var\(--glass-portrait-unit, 1em\) !important/);
+  assert.match(source,/font-size:var\(--glass-landscape-unit, 1em\) !important/);
+  assert.match(source,/\.items-line__head \{ --agnative-scale:1; --agnative-category-scale:1;/);
+  assert.match(source,/\.nfx-card-logo \{ top:\.6em; left:\.65em; padding:\.28em \.55em; max-width:56%/);
+  assert.match(source,/\.nfx-card-rating \{ top:\.6em; right:\.65em; padding:\.28em \.5em; max-width:32%/);
 });
