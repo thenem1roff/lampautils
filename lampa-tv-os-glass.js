@@ -81,7 +81,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.6.1 (бета)';
+  const PLUGIN_VERSION = '0.7.0 (бета)';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
   const PLUGIN_UPSTREAM = 'Llowmikee/AppleTVAGNativeNG';
 
@@ -1578,32 +1578,208 @@
     function clockSecondsEnabled() { return storageFlagOn(CLOCK_SECONDS_KEY, 'off'); }
     function controlPanelEnabled() { return storageFlagOn(CONTROL_PANEL_KEY, 'off'); }
 
-    // Experimental mode uses the complete visual profile as its starting point.
-    // These flags are independent and are ignored by the normal presets.
     var EXPERIMENTAL_COMPONENT = 'agnative_performance';
     var ADVANCED_COMPONENT = 'agnative_advanced';
-    var EXPERIMENTAL_EFFECTS = [
-      {id:'panel_blur',name:'Размытие панелей и меню'},
-      {id:'badge_blur',name:'Размытие плашек карточек'},
-      {id:'shadows',name:'Тени и подсветка'},
-      {id:'clip',name:'Обрезка карточек (clip-path)'},
-      {id:'filters',name:'Цветовые фильтры карточек'},
-      {id:'card_motion',name:'Плавность переходов карточек'},
-      {id:'background_motion',name:'Плавная смена фона'}
+    var SERVICE_COMPONENT = 'agnative_service';
+    var GRAPHICS = [
+      {id:'panel_blur',name:'Стекло панелей и меню',desc:'Размытие и прозрачность верхней панели, бокового меню и окон.',values:{high:'Размытие',low:'Без размытия, плотнее',ultra:'Непрозрачные'}},
+      {id:'badge_blur',name:'Стекло плашек',desc:'Размытие и фон рейтинга, типа фильма и номера серии.',values:{high:'Размытие',low:'Без размытия',ultra:'Плотный фон'}},
+      {id:'shadows',name:'Тени и подсветка',desc:'Тени карточек, текста, кнопок и окон.',values:{high:'Полные',low:'Облегчённые',ultra:'Минимальные',off:'Без теней'}},
+      {id:'clip',name:'Обрезка по форме',desc:'Дополнительный clip-path; обычное скругление сохраняется.',values:{high:'Включена',ultra:'Выключена'},lowAs:'high'},
+      {id:'filters',name:'Цветовые фильтры',desc:'Яркость и насыщенность выбранных карточек.',values:{high:'Включены',ultra:'Выключены'},lowAs:'ultra'},
+      {id:'focus',name:'Увеличение при выборе',desc:'Карточки, серии, актёры и элементы меню; без наклонов.',values:{high:'Обычное',low:'Умеренное',ultra:'Без увеличения'}},
+      {id:'card_motion',name:'Переходы карточек',desc:'Плавность изменения масштаба и оформления.',values:{high:'Плавные',low:'Короткие',ultra:'Мгновенные'}},
+      {id:'ui_motion',name:'Переходы меню и списков',desc:'Анимации окон, кнопок, бокового меню, торрентов и источников.',values:{high:'Плавные',low:'Упрощённые',ultra:'Минимальные'}},
+      {id:'layers',name:'Подготовка слоёв карточек',desc:'Подсказки GPU will-change. Могут повышать расход памяти.',values:{high:'Включена',ultra:'Выключена'},lowAs:'high'},
+      {id:'overlay',name:'Фон метаданных карточек',desc:'Дополнительный фон текстового блока; основной градиент остаётся.',values:{high:'Обычный',ultra:'Прозрачный'},lowAs:'high'},
+      {id:'hero',name:'Разрешить Hero',desc:'Работает, если главный баннер включён в оформлении.',values:{high:'Да',ultra:'Нет'},lowAs:'high'},
+      {id:'trailers',name:'Разрешить трейлеры Hero',desc:'Работает, если в оформлении Hero выбран режим с видео.',values:{high:'Да',ultra:'Нет'},lowAs:'high'},
+      {id:'logo_quality',name:'Разрешение логотипов',desc:'Размер запрашиваемых PNG логотипов; исходник остаётся fallback.',values:{high:'w300',ultra:'w185'},lowAs:'ultra'},
+      {id:'logo_queue',name:'Параллельная загрузка логотипов',desc:'Количество одновременно выполняемых запросов.',values:{high:'4',low:'2',ultra:'1'}},
+      {id:'art_queue',name:'Проверка изображений',desc:'Количество параллельных проверок метаданных изображений.',values:{high:'2',ultra:'1'},lowAs:'ultra'},
+      {id:'poster_logos',name:'Логотипы на горизонтальных постерах',desc:'Дополнительные логотипы в режиме исходных постеров.',values:{high:'Да',ultra:'Нет'},lowAs:'high'},
+      {id:'episodes',name:'Оформление карточек серий',desc:'Дополнительная обработка карточек серий и их логотипов.',values:{high:'Да',ultra:'Нет'},lowAs:'high'},
+      {id:'patch_delay',name:'Обработка новых карточек',desc:'Пауза перед пакетной обработкой добавленного DOM.',values:{high:'60 мс',ultra:'160 мс'},lowAs:'high'}
     ];
-    function experimentalKey(id) { return 'appletv_agnative_exp_' + id; }
-    function experimentalEnabled(id) {
-      try { var v=Lampa.Storage.get(experimentalKey(id),'on'); return v!=='off'&&v!==false&&v!=='false'; }
-      catch(e){return true;}
+    function graphicsKey(id){return 'appletv_agnative_graphics_'+id;}
+    function graphicsDef(id){return GRAPHICS.filter(function(x){return x.id===id;})[0];}
+    function normalizedGraphicsLevel(def,level){
+      if(level==='low'&&def.lowAs)return def.lowAs;
+      return Object.prototype.hasOwnProperty.call(def.values,level)?level:'high';
     }
-    function syncExperimentalEffects() {
+    function graphicsLevel(id){
+      var def=graphicsDef(id);
+      if(!def)return 'high';
+      var level=resolvePerfLevel();
+      if(getPerfMode()==='manual'){
+        try{
+          var saved=Lampa.Storage.get(graphicsKey(id),'');
+          if(Object.prototype.hasOwnProperty.call(def.values,saved))return saved;
+          var base=Lampa.Storage.get(graphicsKey('base'),'high');
+          level=/^(high|low|ultra)$/.test(base)?base:'high';
+          // Migrate explicit disabled switches from 0.6.x without changing other preferences.
+          var old=Lampa.Storage.get('appletv_agnative_exp_'+id,'on');
+          if(old==='off'||old===false||old==='false')return id==='shadows'?'off':'ultra';
+        }catch(e){}
+      }
+      return normalizedGraphicsLevel(def,level);
+    }
+    function syncGraphicsEffects(){
       if(!document.body)return;
-      var manual=pluginEnabled()&&getPerfMode()==='manual';
-      EXPERIMENTAL_EFFECTS.forEach(function(effect){
-        var attr='data-glass-exp-'+effect.id.replace(/_/g,'-');
-        if(manual)document.body.setAttribute(attr,experimentalEnabled(effect.id)?'on':'off');
-        else document.body.removeAttribute(attr);
+      GRAPHICS.forEach(function(def){
+        var attr='data-glass-opt-'+def.id.replace(/_/g,'-');
+        if(pluginEnabled()){
+          var value=graphicsLevel(def.id);
+          if(document.body.getAttribute(attr)!==value)document.body.setAttribute(attr,value);
+        }else document.body.removeAttribute(attr);
       });
+    }
+    function enterManualGraphics(){
+      if(getPerfMode()==='manual')return;
+      var level=resolvePerfLevel();
+      GRAPHICS.forEach(function(def){Lampa.Storage.set(graphicsKey(def.id),graphicsLevel(def.id));});
+      Lampa.Storage.set(graphicsKey('base'),level);
+      Lampa.Storage.set(PERF_MODE_KEY,'manual');
+    }
+    function applyGraphicsChanges(){
+      syncPerfMode();
+      if(graphicsLevel('hero')==='ultra')removeHeroBanner();
+      else if(heroBannerEnabled()&&!document.querySelector('.agnative-hero'))schedulePatch();
+      if(graphicsLevel('trailers')==='ultra')stopHeroTrailer();
+      perfModeDirty=true;
+      schedulePatch();
+    }
+    function chooseGraphicsValue(id,value){
+      var def=graphicsDef(id);
+      if(!def||!Object.prototype.hasOwnProperty.call(def.values,value))return;
+      enterManualGraphics();
+      Lampa.Storage.set(graphicsKey(id),value);
+      applyGraphicsChanges();
+    }
+    // Split inherited low/ultra declarations by effect, not by entire preset.
+    // The fallback profile selector is retained only for old external benchmark
+    // fixtures which do not set the new attributes.
+    function performanceCSSGroup(selector,property){
+      var card=/\.card(?:[.:\s\[]|$)|\.card-episode|\.full-episode|\.nfx-card|\.full-person|\.full-start-new__poster|\.full-start__img/.test(selector);
+      var badge=/\.nfx-card-(?:logo|rating)|\.full-episode__num/.test(selector);
+      if(/backdrop-filter/.test(property)||(/^(background|background-color)$/.test(property)&&!/\.nfx-card-overlay|\.focus|\.hover|\.selector/.test(selector)))return badge?'badge_blur':'panel_blur';
+      if(/^(box-shadow|text-shadow)$/.test(property))return 'shadows';
+      if(/clip-path/.test(property))return 'clip';
+      if(property==='filter')return 'filters';
+      if(/^(will-change|transform-style)$/.test(property))return 'layers';
+      if(/^(transition|animation)/.test(property))return card?'card_motion':'ui_motion';
+      if(/\.nfx-card-overlay/.test(selector)&&/^background/.test(property))return 'overlay';
+      if(/^(transform|outline|outline-offset|border-color|background|background-color|box-sizing)$/.test(property)&&/\.focus|\.hover|\.traverse|\.is-active/.test(selector))return 'focus';
+      return 'ui_motion';
+    }
+    function splitPerformanceCSS(css){
+      return css.replace(/([^{}]+)\{([^{}]*)\}/g,function(rule,selectors,body){
+        if(!/\[data-agnative-perf="(?:low|ultra)"\]/.test(selectors))return rule;
+        var out=[];
+        selectors.split(',').forEach(function(raw){
+          var selector=raw.trim();
+          var match=/\[data-agnative-perf="(low|ultra)"\]/.exec(selector);
+          if(!match){out.push(selector+'{'+body+'}');return;}
+          var grouped={};
+          body.split(';').forEach(function(decl){
+            decl=decl.trim();if(!decl)return;
+            var colon=decl.indexOf(':');if(colon<1)return;
+            var group=performanceCSSGroup(selector,decl.slice(0,colon).trim());
+            (grouped[group]||(grouped[group]=[])).push(decl);
+          });
+          Object.keys(grouped).forEach(function(group){
+            var attr='data-glass-opt-'+group.replace(/_/g,'-');
+            var val=match[1],def=graphicsDef(group);
+            // Collapse equal levels for binary settings without losing either
+            // profile's original declaration. The dedicated overrides below
+            // cover reductions that the old presets did not specify.
+            if(def&&def.lowAs&&val==='low'){
+              if(def.lowAs==='high')return;
+              val=def.lowAs;
+            }
+            var normal=selector.replace(match[0],'['+attr+'="'+val+'"]');
+            var fallback=selector.replace(match[0],match[0]+':not(['+attr+'])');
+            out.push(normal+','+fallback+'{'+grouped[group].join(';')+';}');
+          });
+        });
+        return '\n'+out.join('\n');
+      });
+    }
+    function currentGraphicsProfileLabel(){
+      var mode=getPerfMode();
+      if(mode==='auto')return autoPerfLabel();
+      if(mode==='manual')return 'Ручной — свои настройки';
+      return t('val_perf_'+mode);
+    }
+    function refreshGraphicsLabels(){
+      try{
+        qsa('[data-name="agnative_graphics_profile"] .glass-graphics-value').forEach(function(n){n.textContent=currentGraphicsProfileLabel();});
+        qsa('[data-name="agnative_graphics_background_quality"] .glass-graphics-value').forEach(function(n){n.textContent=backgroundQualityLabels()[getFocusBackgroundQuality()];});
+        GRAPHICS.forEach(function(def){
+          qsa('[data-name="'+graphicsKey(def.id)+'"] .glass-graphics-value').forEach(function(n){n.textContent=def.values[graphicsLevel(def.id)];});
+        });
+        NATIVE_GRAPHICS.forEach(function(def){
+          qsa('[data-name="agnative_native_'+def.id+'"] .glass-graphics-value').forEach(function(n){n.textContent=def.values[nativeGraphicsValue(def)]||'Недоступно';});
+        });
+      }catch(e){}
+    }
+    function graphicsSelect(title,values,current,changed){
+      var prev=Lampa.Controller.enabled().name;
+      Lampa.Select.show({title:title,items:Object.keys(values).map(function(v){return {title:values[v],value:v,selected:v===current};}),
+        onBack:function(){Lampa.Controller.toggle(prev);},
+        onSelect:function(item){
+          if(item&&Object.prototype.hasOwnProperty.call(values,item.value))changed(item.value);
+          refreshGraphicsLabels();Lampa.Controller.toggle(prev);
+        }});
+    }
+    function graphicsButton(id,title,description,read,values,write){
+      Lampa.SettingsApi.addParam({component:EXPERIMENTAL_COMPONENT,param:{name:id,type:'button'},
+        field:{name:title,description:description},
+        onRender:function(item){
+          var el=item&&item[0];if(!el)return;
+          var node=document.createElement('div');node.className='settings-param__value glass-graphics-value';
+          node.textContent=values()[read()]||'Недоступно';
+          el.insertBefore(node,el.querySelector('.settings-param__descr')||null);
+        },
+        onChange:function(){graphicsSelect(title,values(),read(),write);}});
+    }
+    function backgroundQualityLabels(){return {original:'Оригинал',medium:'w1280',low:'w780'};}
+    var NATIVE_GRAPHICS=[
+      {id:'background',name:'Фоновое изображение Lampa',desc:'Отключение также выключает кинематографический фон.',values:{true:'Включено',false:'Выключено'}},
+      {id:'background_type',name:'Тип фона Lampa',desc:'Штатный способ отрисовки фонового изображения.',values:{simple:'Простой',complex:'Сложный (эффекты)',poster:'Изображение'}},
+      {id:'animation',name:'Анимация Lampa',desc:'Штатные переходы интерфейса.',values:{true:'Включена',false:'Выключена'}},
+      {id:'advanced_animation',name:'Расширенная анимация Lampa',desc:'Дополнительные штатные анимации.',values:{true:'Включена',false:'Выключена'}},
+      {id:'mask',name:'Затухание краёв Lampa',desc:'Штатная маска прокручиваемых областей.',values:{true:'Включено',false:'Выключено'}},
+      {id:'scroll_type',name:'Прокрутка Lampa',desc:'Штатный выбор типа прокрутки; не переопределяет алгоритм темы.',values:{true:'Включено',false:'Выключено'}},
+      {id:'glass_style',name:'Штатное стекло Lampa',desc:'Отдельное оформление самого приложения; тема имеет собственное стекло.',values:{true:'Включено',false:'Выключено'}}
+    ];
+    function nativeGraphicsValue(def){
+      try{return String(Lampa.Storage.field(def.id));}catch(e){return '';}
+    }
+    function registerGraphicsSettings(){
+      var title=function(name){Lampa.SettingsApi.addParam({component:EXPERIMENTAL_COMPONENT,param:{type:'title'},field:{name:name}});};
+      graphicsButton('agnative_graphics_profile','Профиль','Готовая комбинация параметров ниже. Любое ручное изменение эффектов переключает профиль на ручной.',
+        getPerfMode,function(){return {auto:autoPerfLabel(),high:'Максимум',low:'Сбалансированный',ultra:'Минимум',manual:'Ручной — свои настройки'};},
+        function(value){
+          if(value==='manual')enterManualGraphics();
+          else Lampa.Storage.set(PERF_MODE_KEY,value);
+          applyGraphicsChanges();
+        });
+      graphicsButton('agnative_graphics_background_quality','Качество фонового изображения','Меняется профилем; ручной выбор сохраняется.',
+        getFocusBackgroundQuality,backgroundQualityLabels,function(value){enterManualGraphics();Lampa.Storage.set(FOCUS_BG_QUALITY_KEY,value);applyGraphicsChanges();});
+      title('Графика темы');
+      GRAPHICS.slice(0,10).forEach(function(def){graphicsButton(graphicsKey(def.id),def.name,def.desc,function(){return graphicsLevel(def.id);},function(){return def.values;},function(v){chooseGraphicsValue(def.id,v);});});
+      title('Hero и обработка изображений');
+      GRAPHICS.slice(10).forEach(function(def){graphicsButton(graphicsKey(def.id),def.name,def.desc,function(){return graphicsLevel(def.id);},function(){return def.values;},function(v){chooseGraphicsValue(def.id,v);});});
+      title('Штатные настройки Lampa');
+      NATIVE_GRAPHICS.forEach(function(def){
+        if(!Object.prototype.hasOwnProperty.call(def.values,nativeGraphicsValue(def)))return;
+        graphicsButton('agnative_native_'+def.id,def.name,def.desc+' Меняется непосредственно штатный параметр; может требовать перезапуск.',
+          function(){return nativeGraphicsValue(def);},function(){return def.values;},function(v){Lampa.Storage.set(def.id,v);schedulePatch();});
+      });
+      title('Проверка');
+      Lampa.SettingsApi.addParam({component:EXPERIMENTAL_COMPONENT,param:{name:'lampaglass_test_perf_repeat',type:'button'},
+        field:{name:'Повторить автоматический тест',description:'Замеряет базовую отрисовку и применяет автоматический профиль.'},onChange:repeatPerfBenchmark});
     }
     function getPerfMode() {
       try {
@@ -1789,12 +1965,13 @@
         if (!result) return perfTestNotify(t('perf_test_failed'));
         Lampa.Storage.set(PERF_MODE_KEY, 'auto');
         refreshPerfLabel();
+        refreshGraphicsLabels();
         syncGlareClass();
         syncPerfMode();
-        initGlareRuntime();
+
         if (result.level !== previousLevel) {
           perfModeDirty = true;
-          if (result.level === 'ultra') removeHeroBanner();
+          if (graphicsLevel('hero') === 'ultra') removeHeroBanner();
           schedulePatch();
         }
         perfTestNotify(t('perf_test_result') + ': ' + autoPerfLabel());
@@ -1865,29 +2042,6 @@
       return key;
     }
 
-    function getCardAnim() {
-      try {
-        if (!window.Lampa || !Lampa.Storage) return 'veoveo';
-        var raw = Lampa.Storage.get(CARD_ANIM_KEY, null);
-        if (raw === 'off' || raw === 'veoveo' || raw === 'appletv') return raw;
-        var legacy = Lampa.Storage.get(GLARE_KEY, 'on');
-        if (legacy === 'off') return 'off';
-        return 'veoveo';
-      } catch (e) { return 'veoveo'; }
-    }
-
-    function glareEnabled() {
-      return getCardAnim() === 'veoveo';
-    }
-
-    function cardAnimOrbitEnabled() {
-      try {
-        if (!window.Lampa || !Lampa.Storage) return false;
-        var v = Lampa.Storage.get(CARD_ANIM_ORBIT_KEY, 'false');
-        return v === true || v === 'true' || v === 'on';
-      } catch (e) { return false; }
-    }
-
     function sceneActive() {
       return true;
     }
@@ -1899,7 +2053,7 @@
         if (document.body) {
           document.body.classList.remove(BODY_CLASS);
           document.body.classList.remove(GLARE_CLASS);
-          EXPERIMENTAL_EFFECTS.forEach(function(effect){document.body.removeAttribute('data-glass-exp-'+effect.id.replace(/_/g,'-'));});
+          GRAPHICS.forEach(function(def){document.body.removeAttribute('data-glass-opt-'+def.id.replace(/_/g,'-'));});
           document.body.removeAttribute(CARD_ANIM_ATTR);
           document.body.removeAttribute(FONT_SIZE_ATTR);
           document.body.removeAttribute(CATEGORY_SIZE_ATTR);
@@ -2018,13 +2172,13 @@
     }
 
     function openHeroSettingsSection() {
-      openSettingsSection(HERO_SETTINGS_COMPONENT, 'agnative_open_hero_settings');
+      openSettingsSection(HERO_SETTINGS_COMPONENT, 'agnative_open_hero_settings',null,null,ADVANCED_COMPONENT);
     }
 
     function openSettingsHideSection() {
       openSettingsSection(SETTINGS_HIDE_COMPONENT, 'agnative_open_settings_hide', null, function () {
         schedulePatch();
-      }, ADVANCED_COMPONENT);
+      }, SERVICE_COMPONENT);
     }
 
     // Standard Lampa top-level settings sections (data-component values in settings/main template).
@@ -2167,11 +2321,8 @@
 
     function syncGlareClass() {
       if (!document.body) return;
-      if (glareEnabled() && pluginEnabled()) document.body.classList.add(GLARE_CLASS);
-      else document.body.classList.remove(GLARE_CLASS);
-      var mode = pluginEnabled() ? getCardAnim() : 'off';
-      if (resolvePerfLevel() === 'ultra') mode = 'off';
-      document.body.setAttribute(CARD_ANIM_ATTR, mode);
+      document.body.classList.remove(GLARE_CLASS);
+      document.body.setAttribute(CARD_ANIM_ATTR, 'off');
     }
 
     function syncFontSize() {
@@ -2204,8 +2355,8 @@
       var level = resolvePerfLevel();
       syncFocusBackgroundProfile(level);
       document.body.setAttribute(PERF_ATTR, level);
-      syncExperimentalEffects();
-      if (level === 'ultra') document.body.classList.remove(GLARE_CLASS);
+      syncGraphicsEffects();
+      syncGlareClass();
     }
 
     function syncFlexGapFlag() {
@@ -2268,8 +2419,8 @@
       try {
         if (!window.Lampa || !Lampa.Storage) return;
         Lampa.Storage.set(ENABLE_KEY, 'on');
-        Lampa.Storage.set(GLARE_KEY, 'on');
-        Lampa.Storage.set(CARD_ANIM_KEY, 'veoveo');
+        Lampa.Storage.set(GLARE_KEY, 'off');
+        Lampa.Storage.set(CARD_ANIM_KEY, 'off');
         Lampa.Storage.set(CARD_ANIM_ORBIT_KEY, 'false');
         Lampa.Storage.set(UI_LANG_KEY, 'auto');
         Lampa.Storage.set(LOGO_LANG_KEY, 'auto');
@@ -2288,7 +2439,8 @@
         Lampa.Storage.set(CLOCK_SECONDS_KEY, 'off');
         Lampa.Storage.set(CONTROL_PANEL_KEY, 'off');
         Lampa.Storage.set(PERF_MODE_KEY, 'auto');
-        EXPERIMENTAL_EFFECTS.forEach(function(effect){Lampa.Storage.set(experimentalKey(effect.id),'on');});
+        GRAPHICS.forEach(function(def){Lampa.Storage.set(graphicsKey(def.id),'');Lampa.Storage.set('appletv_agnative_exp_'+def.id,'on');});
+        Lampa.Storage.set(graphicsKey('base'),'high');
         Lampa.Storage.set(FOCUS_BG_QUALITY_KEY, focusBackgroundProfileQuality(resolvePerfLevel()));
         Lampa.Storage.set(LOGO_SIZE_KEY, 'md');
         Lampa.Storage.set(POSTER_QUALITY_KEY, 'w500');
@@ -2759,8 +2911,7 @@
       applyHeroInstantClass(nextItem);
 
       var earlyTrailer = heroTrailerEnabled() && !heroVideoCooldown && (heroPlayFocused() || force) && !isUiLayerOpen();
-      var lvl = resolvePerfLevel();
-      if (lvl === 'ultra') earlyTrailer = false;
+      if (graphicsLevel('trailers') === 'ultra') earlyTrailer = false;
       if (earlyTrailer) heroStartTrailer(true);
 
       var instantTransition = hero.classList.contains('agnative-hero--instant-trailer');
@@ -3001,8 +3152,7 @@
       if (heroIdleTimer) { clearTimeout(heroIdleTimer); heroIdleTimer = null; }
       var mode = getHeroTrailerMode();
       if (mode === 'posters') return;
-      var lvl = resolvePerfLevel();
-      if (lvl === 'ultra') return;
+      if (graphicsLevel('trailers') === 'ultra') return;
       if (!force && !heroPlayFocused()) return;
       if (isUiLayerOpen()) return;
       if (heroVideoCooldown) return;
@@ -3040,7 +3190,7 @@
     }
 
     function heroStartTrailer(force) {
-      if (!heroTrailerEnabled()) return;
+      if (graphicsLevel('trailers') === 'ultra' || !heroTrailerEnabled()) return;
       if (heroTrailerActive) return;
       if (!force && !heroPlayFocused()) return;
       if (heroVideoCooldown) return;
@@ -3327,7 +3477,7 @@
 
     function buildHeroBanner() {
       try {
-        if (resolvePerfLevel() === 'ultra') return;
+        if (graphicsLevel('hero') === 'ultra') return;
         if (!heroBannerEnabled()) return;
         if (!isOnMainPage()) return;
         if (document.querySelector('.agnative-hero')) return;
@@ -3560,6 +3710,7 @@
           Lampa.Template.add('settings_' + SETTINGS_HIDE_COMPONENT, '<div></div>');
           Lampa.Template.add('settings_' + EXPERIMENTAL_COMPONENT, '<div></div>');
           Lampa.Template.add('settings_' + ADVANCED_COMPONENT, '<div></div>');
+          Lampa.Template.add('settings_' + SERVICE_COMPONENT, '<div></div>');
         }
 
         Lampa.SettingsApi.addComponent({
@@ -3614,7 +3765,7 @@
         });
 
         Lampa.SettingsApi.addParam({
-          component: ADVANCED_COMPONENT,
+          component: SERVICE_COMPONENT,
           param: {
             name: UI_LANG_KEY,
             type: 'select',
@@ -3636,58 +3787,12 @@
           }
         });
 
-        Lampa.SettingsApi.addParam({
-          component: EXPERIMENTAL_COMPONENT,
-          param: {
-            name: PERF_MODE_KEY,
-            type: 'select',
-            values: (perfModeValues = {
-              auto: autoPerfLabel(),
-              high: t('val_perf_high'),
-              low: t('val_perf_low'),
-              ultra: t('val_perf_ultra'),
-              manual: 'Экспериментальный — вручную'
-            }),
-            default: 'auto'
-          },
-          field: {
-            name: t('set_perf_mode_name'),
-            description: t('set_perf_mode_desc')
-          },
-          onChange: function () {
-            syncPerfMode();
-            initGlareRuntime();
-            perfModeDirty = true;
-            showReloadConfirm(function () {
-              try { Lampa.Controller.toggle('settings_component'); } catch (e) { }
-            });
-          }
-        });
 
         // Plugin-owned background setting, next to the performance profile.
-        Lampa.SettingsApi.addParam({
-          component: EXPERIMENTAL_COMPONENT,
-          param: {
-            name: FOCUS_BG_QUALITY_KEY,
-            type: 'select',
-            values: { original: t('val_focus_bg_original'), medium: t('val_focus_bg_medium'), low: t('val_focus_bg_low') },
-            default: focusBackgroundProfileQuality(resolvePerfLevel())
-          },
-          field: {
-            name: t('set_focus_bg_quality'),
-            description: t('set_focus_bg_quality_desc')
-          }
-        });
+
 
         Lampa.SettingsApi.addParam({
-          component: EXPERIMENTAL_COMPONENT,
-          param: { name: 'lampaglass_test_perf_repeat', type: 'button' },
-          field: { name: t('perf_test_repeat'), description: t('perf_test_repeat_desc') },
-          onChange: repeatPerfBenchmark
-        });
-
-        Lampa.SettingsApi.addParam({
-          component: SETTINGS_COMPONENT,
+          component: SERVICE_COMPONENT,
           param: { name: 'agnative_reset_button', type: 'button' },
           field: {
             name: t('set_reset_name'),
@@ -3701,13 +3806,13 @@
         Lampa.SettingsApi.addParam({
           component: SETTINGS_COMPONENT,
           param: { name: 'agnative_open_performance', type: 'button' },
-          field: { name: 'Производительность', description: 'Профиль, графические эффекты и качество изображений.' },
+          field: { name: 'Производительность', description: 'Все параметры профилей, ручные эффекты и штатная графика Lampa.' },
           onChange: function(){openSettingsSection(EXPERIMENTAL_COMPONENT,'agnative_open_performance');}
         });
         Lampa.SettingsApi.addParam({
           component: SETTINGS_COMPONENT,
           param: { name: 'agnative_open_advanced', type: 'button' },
-          field: { name: 'Дополнительные настройки', description: 'Панель, логотипы, часы, плашки и оформление.' },
+          field: { name: 'Оформление', description: 'Карточки, логотипы, верхняя панель, часы и Hero.' },
           onChange: function(){openSettingsSection(ADVANCED_COMPONENT,'agnative_open_advanced');}
         });
         // ═══════════════════════════════════════════════════════════
@@ -3755,7 +3860,7 @@
         // ═══════════════════════════════════════════════════════════
 
         Lampa.SettingsApi.addParam({
-          component: SETTINGS_COMPONENT,
+          component: ADVANCED_COMPONENT,
           param: { name: 'agnative_open_hero_settings', type: 'button' },
           field: {
             name: t('set_hero_name'),
@@ -3769,14 +3874,9 @@
         // ═══════════════════════════════════════════════════════════
         // 4. Карточки
         // ═══════════════════════════════════════════════════════════
-        Lampa.SettingsApi.addParam({
-          component: SETTINGS_COMPONENT,
-          param: { type: 'title' },
-          field: { name: t('set_section_cards') }
-        });
 
         Lampa.SettingsApi.addParam({
-          component: SETTINGS_COMPONENT,
+          component: ADVANCED_COMPONENT,
           param: {
             name: BACKDROP_KEY,
             type: 'select',
@@ -3795,7 +3895,7 @@
         });
 
         Lampa.SettingsApi.addParam({
-          component: SETTINGS_COMPONENT,
+          component: ADVANCED_COMPONENT,
           param: {
             name: CARD_IMAGE_MODE_KEY,
             type: 'select',
@@ -3821,7 +3921,7 @@
         });
 
         Lampa.SettingsApi.addParam({
-          component: SETTINGS_COMPONENT,
+          component: ADVANCED_COMPONENT,
           param: {
             name: CARD_SIZE_KEY,
             type: 'select',
@@ -3927,40 +4027,7 @@
           }
         });
 
-        Lampa.SettingsApi.addParam({
-          component: EXPERIMENTAL_COMPONENT,
-          param: {
-            name: CARD_ANIM_KEY,
-            type: 'select',
-            values: {
-              off: t('val_card_anim_off'),
-              veoveo: t('val_card_anim_veoveo'),
-              appletv: t('val_card_anim_appletv')
-            },
-            default: 'veoveo'
-          },
-          field: {
-            name: t('set_card_anim_name'),
-            description: t('set_card_anim_desc')
-          },
-          onChange: function () {
-            syncGlareClass();
-          }
-        });
 
-        Lampa.SettingsApi.addParam({
-          component: EXPERIMENTAL_COMPONENT,
-          param: {
-            name: CARD_ANIM_ORBIT_KEY,
-            type: 'trigger',
-            default: 'false'
-          },
-          field: {
-            name: t('set_card_anim_orbit_name'),
-            description: t('set_card_anim_orbit_desc')
-          },
-          onChange: function () { }
-        });
 
         // ═══════════════════════════════════════════════════════════
         // 5. Логотипы и постеры
@@ -4044,7 +4111,7 @@
         });
 
         Lampa.SettingsApi.addParam({
-          component: EXPERIMENTAL_COMPONENT,
+          component: ADVANCED_COMPONENT,
           param: {
             name: POSTER_QUALITY_KEY,
             type: 'select',
@@ -4109,7 +4176,7 @@
         });
 
         Lampa.SettingsApi.addParam({
-          component: ADVANCED_COMPONENT,
+          component: SERVICE_COMPONENT,
           param: { name: 'agnative_open_settings_hide', type: 'button' },
           field: {
             name: t('set_settings_hide_name'),
@@ -4125,7 +4192,7 @@
         // ═══════════════════════════════════════════════════════════
 
         Lampa.SettingsApi.addParam({
-          component: EXPERIMENTAL_COMPONENT,
+          component: SERVICE_COMPONENT,
           param: {
             name: CACHE_SIZE_KEY,
             type: 'select',
@@ -4211,7 +4278,7 @@
         });
 
         Lampa.SettingsApi.addParam({
-          component: EXPERIMENTAL_COMPONENT,
+          component: HERO_SETTINGS_COMPONENT,
           param: {
             name: HERO_ANIMATION_KEY,
             type: 'trigger',
@@ -4259,7 +4326,7 @@
         });
 
         Lampa.SettingsApi.addParam({
-          component: EXPERIMENTAL_COMPONENT,
+          component: HERO_SETTINGS_COMPONENT,
           param: {
             name: HERO_BG_ANIM_KEY,
             type: 'select',
@@ -4284,7 +4351,7 @@
         });
 
         Lampa.SettingsApi.addParam({
-          component: EXPERIMENTAL_COMPONENT,
+          component: HERO_SETTINGS_COMPONENT,
           param: {
             name: HERO_QUALITY_KEY,
             type: 'select',
@@ -4346,7 +4413,7 @@
         });
 
         Lampa.SettingsApi.addParam({
-          component: EXPERIMENTAL_COMPONENT,
+          component: HERO_SETTINGS_COMPONENT,
           param: {
             name: HERO_TRAILER_QUALITY_KEY,
             type: 'select',
@@ -4472,16 +4539,10 @@
             }
           });
         });
-        Lampa.SettingsApi.addParam({component: EXPERIMENTAL_COMPONENT,param:{type:'title'},field:{name:'Экспериментальные эффекты — только в ручном профиле'}});
-        EXPERIMENTAL_EFFECTS.forEach(function(effect){
-          Lampa.SettingsApi.addParam({component:EXPERIMENTAL_COMPONENT,
-            param:{name:experimentalKey(effect.id),type:'select',values:{on:t('val_on'),off:t('val_off')},default:'on'},
-            field:{name:effect.name,description:'Действует только в профиле «Экспериментальный — вручную».'},
-            onChange:syncExperimentalEffects});
-        });
-        Lampa.SettingsApi.addParam({component:EXPERIMENTAL_COMPONENT,param:{name:'agnative_exp_reset',type:'button'},
-          field:{name:'Включить все экспериментальные эффекты',description:'Возврат к полной графике без изменения остальных настроек.'},
-          onChange:function(){EXPERIMENTAL_EFFECTS.forEach(function(effect){Lampa.Storage.set(experimentalKey(effect.id),'on');});syncExperimentalEffects();if(Lampa.Settings.update)Lampa.Settings.update();}});
+        Lampa.SettingsApi.addParam({component: SETTINGS_COMPONENT,param:{name:'agnative_open_service',type:'button'},
+          field:{name:'Дополнительно',description:'Язык, кэш, скрытие разделов и сброс настроек.'},
+          onChange:function(){openSettingsSection(SERVICE_COMPONENT,'agnative_open_service');}});
+        registerGraphicsSettings();
       } catch (e) { }
     }
 
@@ -4742,11 +4803,9 @@
             return;
           }
 
-          if (String(e.name||'').indexOf('appletv_agnative_exp_')===0) {syncExperimentalEffects();return;}
-
           if (e.name === PERF_MODE_KEY) {
             syncPerfMode();
-            initGlareRuntime();
+
             perfModeDirty = true;
             return;
           }
@@ -5159,8 +5218,7 @@
         '  content: none !important;',
         '}',
 
-        'body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .settings-param[data-name="' + CARD_ANIM_KEY + '"] { display: none !important; }',
-        'body.' + BODY_CLASS + ':not([' + CARD_ANIM_ATTR + '="appletv"]) .settings-param[data-name="' + CARD_ANIM_ORBIT_KEY + '"] { display: none !important; }',
+
         'body.' + BODY_CLASS + '[' + RATING_ATTR + '="off"] .settings-param[data-name="' + RATING_STYLE_KEY + '"] { display: none !important; }',
         'body.' + BODY_CLASS + '[' + CARD_IMAGE_MODE_ATTR + '="poster"] .settings-param[data-name="' + LOGO_SIZE_KEY + '"] { display: none !important; }',
         'body.' + BODY_CLASS + ' .wrap__content.layer--height.layer--width::after,',
@@ -5409,8 +5467,8 @@
         'body.' + BODY_CLASS + ' .card.card--button-compact .card__svg-icon svg, body.' + BODY_CLASS + ' .card.card--genre-compact .card__svg-icon svg, body.' + BODY_CLASS + ' .card.streaming-card--button-compact .streaming-card__svg-icon svg, body.' + BODY_CLASS + ' .card.streaming-card--button-compact .streaming-card__svg-icon img { width:100% !important; height:100% !important; object-fit:contain !important; }',
         'body.' + BODY_CLASS + ' .card.card--button-compact .card__svg-icon, body.' + BODY_CLASS + ' .card.card--genre-compact .card__svg-icon, body.' + BODY_CLASS + ' .card.streaming-card--button-compact .streaming-card__svg-icon { transform: translate(-50%, -50%) !important; transition: transform .14s ease-out !important; }',
         'body.' + BODY_CLASS + ' .card.card--button-compact .card__button-label, body.' + BODY_CLASS + ' .card.card--genre-compact .card__genre-label { transform: translate(0, 0) !important; transition: transform .14s ease-out !important; }',
-        'body.' + BODY_CLASS + '[' + CARD_ANIM_ATTR + '="appletv"] .card.card--button-compact.focus .card__svg-icon, body.' + BODY_CLASS + '[' + CARD_ANIM_ATTR + '="appletv"] .card.card--button-compact.hover .card__svg-icon, body.' + BODY_CLASS + '[' + CARD_ANIM_ATTR + '="appletv"] .card.card--genre-compact.focus .card__svg-icon, body.' + BODY_CLASS + '[' + CARD_ANIM_ATTR + '="appletv"] .card.card--genre-compact.hover .card__svg-icon, body.' + BODY_CLASS + '[' + CARD_ANIM_ATTR + '="appletv"] .card.streaming-card--button-compact.focus .streaming-card__svg-icon, body.' + BODY_CLASS + '[' + CARD_ANIM_ATTR + '="appletv"] .card.streaming-card--button-compact.hover .streaming-card__svg-icon { transform: translate(calc(-50% + var(--atv-lx, 0em)), calc(-50% + var(--atv-ly, 0em))) !important; }',
-        'body.' + BODY_CLASS + '[' + CARD_ANIM_ATTR + '="appletv"] .card.card--button-compact.focus .card__button-label, body.' + BODY_CLASS + '[' + CARD_ANIM_ATTR + '="appletv"] .card.card--button-compact.hover .card__button-label, body.' + BODY_CLASS + '[' + CARD_ANIM_ATTR + '="appletv"] .card.card--genre-compact.focus .card__genre-label, body.' + BODY_CLASS + '[' + CARD_ANIM_ATTR + '="appletv"] .card.card--genre-compact.hover .card__genre-label { transform: translate(var(--atv-lx, 0em), var(--atv-ly, 0em)) !important; }',
+
+
         'body.' + BODY_CLASS + ' .items-line .card.card--button-compact, body.' + BODY_CLASS + ' .items-line .card.streaming-card--button-compact, body.' + BODY_CLASS + ' .items-line .card.card--genre-compact { width:8.8em !important; flex:0 0 auto !important; }',
         'body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="xs"] .items-line .card.card--button-compact, body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="xs"] .items-line .card.streaming-card--button-compact, body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="xs"] .items-line .card.card--genre-compact { width:7em !important; }',
         'body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="sm"] .items-line .card.card--button-compact, body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="sm"] .items-line .card.streaming-card--button-compact, body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="sm"] .items-line .card.card--genre-compact { width:7.9em !important; }',
@@ -5432,8 +5490,8 @@
         'body.' + BODY_CLASS + ' .card.focus .card__view { transform: translateY(-.08em) scale(1.06) !important; filter: saturate(1.06) brightness(1.02) !important; box-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 0 0 2px rgba(86,141,255,.92), 0 18px 42px rgba(0,0,0,.26), 0 8px 20px rgba(0,0,0,.14) !important; }',
         'body.' + BODY_CLASS + ' .card.hover .card__view { transform: translateY(-.04em) scale(1.03) !important; filter: saturate(1.02) brightness(1.01) !important; box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 10px 24px rgba(0,0,0,.16) !important; }',
         'body.' + BODY_CLASS + ' .card.focus::after, body.' + BODY_CLASS + ' .card.hover::after, body.' + BODY_CLASS + ' .card__view::before, body.' + BODY_CLASS + ' .card__view::after { display:none !important; content:none !important; }',
-        'body.' + BODY_CLASS + ' .card { transition: transform .28s cubic-bezier(.34,1.4,.64,1) !important; will-change: transform !important; transform-style: preserve-3d !important; }',
-        'body.' + BODY_CLASS + ' .card.focus, body.' + BODY_CLASS + ' .card.hover, body.' + BODY_CLASS + ' .card.traverse { transform: scale(1.07) translateY(-6px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) !important; z-index: 10 !important; position: relative !important; }',
+        'body.' + BODY_CLASS + ' .card { transition: transform .28s cubic-bezier(.34,1.4,.64,1) !important; will-change: transform !important; transform-style: flat !important; }',
+        'body.' + BODY_CLASS + ' .card.focus, body.' + BODY_CLASS + ' .card.hover, body.' + BODY_CLASS + ' .card.traverse { transform: scale(1.07) translateY(-6px) !important; z-index: 10 !important; position: relative !important; }',
         'body.' + BODY_CLASS + ' .card.focus ~ .card, body.' + BODY_CLASS + ' .card.hover ~ .card { transform: translateX(4px) !important; transition: transform .22s ease !important; }',
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="low"] .card.focus, body.' + BODY_CLASS + '[' + PERF_ATTR + '="low"] .card.hover, body.' + BODY_CLASS + '[' + PERF_ATTR + '="low"] .card.traverse { transform: scale(1.05) translateY(-3px) !important; }',
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .card { transition: none !important; will-change: auto !important; }',
@@ -5464,22 +5522,22 @@
         'body.' + BODY_CLASS + ' .card-episode::before, body.' + BODY_CLASS + ' .card-episode::after, body.' + BODY_CLASS + ' .card-episode__body::before, body.' + BODY_CLASS + ' .card-episode__body::after, body.' + BODY_CLASS + ' .card-episode .full-episode::before, body.' + BODY_CLASS + ' .card-episode .full-episode::after { display:none !important; content:none !important; border:0 !important; outline:0 !important; box-shadow:none !important; background:transparent !important; }',
         'body.' + BODY_CLASS + ' .card-episode.focus .full-episode__img { filter: saturate(1.06) brightness(1.02) !important; box-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 0 0 2px rgba(86,141,255,.92), 0 18px 42px rgba(0,0,0,.26), 0 8px 20px rgba(0,0,0,.14) !important; }',
         'body.' + BODY_CLASS + ' .card-episode.hover .full-episode__img { filter: saturate(1.02) brightness(1.01) !important; box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 10px 24px rgba(0,0,0,.16) !important; }',
-        'body.' + BODY_CLASS + ':not(.' + GLARE_CLASS + ') .card-episode.focus .full-episode { transform: translateY(-.08em) scale(1.06) !important; }',
-        'body.' + BODY_CLASS + ':not(.' + GLARE_CLASS + ') .card-episode.hover .full-episode { transform: translateY(-.04em) scale(1.03) !important; }',
-        'body.' + GLARE_CLASS + ' .card, body.' + GLARE_CLASS + ' .card-episode, body.' + GLARE_CLASS + ' .full-start-new__poster { will-change: transform; transform-style: preserve-3d; }',
-        'body.' + GLARE_CLASS + ' .card__view, body.' + GLARE_CLASS + ' .full-episode__img, body.' + GLARE_CLASS + ' .full-start-new__poster { position: relative; overflow: hidden; }',
-        'body.' + GLARE_CLASS + ' .card .card__view::after, body.' + GLARE_CLASS + ' .card-episode .full-episode__img::after, body.' + GLARE_CLASS + ' .full-start-new__poster::after { content:"" !important; display:block !important; position:absolute; inset:-10%; border-radius:inherit; background: radial-gradient(ellipse at var(--gx, 50%) var(--gy, 50%), rgba(255,255,255,.20) 0%, rgba(255,255,255,.16) 12%, rgba(255,255,255,.10) 26%, rgba(255,255,255,.05) 42%, rgba(255,255,255,.02) 58%, rgba(255,255,255,0) 78%) !important; opacity:0; filter: blur(18px); transition: opacity .22s ease, transform .22s ease; pointer-events:none; z-index:8; mix-blend-mode: screen; }',
-        'body.' + GLARE_CLASS + ' .card.focus .card__view::after, body.' + GLARE_CLASS + ' .card.hover .card__view::after, body.' + GLARE_CLASS + ' .card-episode.focus .full-episode__img::after, body.' + GLARE_CLASS + ' .card-episode.hover .full-episode__img::after, body.' + GLARE_CLASS + ' .full-start-new__poster.focus::after, body.' + GLARE_CLASS + ' .full-start-new__poster.hover::after { opacity: 1 !important; }',
-        'body.' + GLARE_CLASS + ' .card.focus .card__view, body.' + GLARE_CLASS + ' .card.hover .card__view, body.' + GLARE_CLASS + ' .card-episode.focus .full-episode, body.' + GLARE_CLASS + ' .card-episode.hover .full-episode, body.' + GLARE_CLASS + ' .full-start-new__poster.focus, body.' + GLARE_CLASS + ' .full-start-new__poster.hover { transform: perspective(1000px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) scale(1.055) translateY(-.06em) !important; transition: transform .08s linear, box-shadow .24s ease, filter .24s ease !important; }',
-        'body.' + BODY_CLASS + '[' + CARD_ANIM_ATTR + '="appletv"] .card .card__view > *, body.' + BODY_CLASS + '[' + CARD_ANIM_ATTR + '="appletv"] .card-episode .full-episode > *:not(.full-episode__img) { transition: transform .14s ease-out; }',
-        'body.' + BODY_CLASS + '[' + CARD_ANIM_ATTR + '="appletv"] .card.focus .card__view, body.' + BODY_CLASS + '[' + CARD_ANIM_ATTR + '="appletv"] .card.hover .card__view, body.' + BODY_CLASS + '[' + CARD_ANIM_ATTR + '="appletv"] .card-episode.focus .full-episode, body.' + BODY_CLASS + '[' + CARD_ANIM_ATTR + '="appletv"] .card-episode.hover .full-episode, body.' + BODY_CLASS + '[' + CARD_ANIM_ATTR + '="appletv"] .full-start-new__poster.focus, body.' + BODY_CLASS + '[' + CARD_ANIM_ATTR + '="appletv"] .full-start-new__poster.hover { transform: perspective(1200px) rotateX(var(--atv-rx, 0deg)) rotateY(var(--atv-ry, 0deg)) scale(1.05) translateY(-.06em) !important; transition: transform .12s ease-out, box-shadow .24s ease, filter .24s ease !important; will-change: transform; }',
-        'body.' + BODY_CLASS + '[' + CARD_ANIM_ATTR + '="appletv"] .card.focus .card__view, body.' + BODY_CLASS + '[' + CARD_ANIM_ATTR + '="appletv"] .card-episode.focus .full-episode__img, body.' + BODY_CLASS + '[' + CARD_ANIM_ATTR + '="appletv"] .full-start-new__poster.focus { box-shadow: inset 0 1px 0 rgba(255,255,255,.24), 0 0 0 2px rgba(86,141,255,.92), 0 28px 60px rgba(0,0,0,.55), 0 14px 32px rgba(0,0,0,.38), 0 6px 14px rgba(0,0,0,.22) !important; filter: saturate(1.08) brightness(1.03) drop-shadow(0 18px 28px rgba(0,0,0,.32)) !important; }',
-        'body.' + BODY_CLASS + '[' + CARD_ANIM_ATTR + '="appletv"] .card.hover .card__view, body.' + BODY_CLASS + '[' + CARD_ANIM_ATTR + '="appletv"] .card-episode.hover .full-episode__img, body.' + BODY_CLASS + '[' + CARD_ANIM_ATTR + '="appletv"] .full-start-new__poster.hover { box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 20px 44px rgba(0,0,0,.42), 0 10px 22px rgba(0,0,0,.28) !important; filter: saturate(1.04) brightness(1.02) drop-shadow(0 12px 22px rgba(0,0,0,.26)) !important; }',
-        'body.' + BODY_CLASS + '[' + CARD_ANIM_ATTR + '="appletv"][' + PERF_ATTR + '="low"] .card.focus .card__view, body.' + BODY_CLASS + '[' + CARD_ANIM_ATTR + '="appletv"][' + PERF_ATTR + '="low"] .card.hover .card__view, body.' + BODY_CLASS + '[' + CARD_ANIM_ATTR + '="appletv"][' + PERF_ATTR + '="low"] .card-episode.focus .full-episode__img, body.' + BODY_CLASS + '[' + CARD_ANIM_ATTR + '="appletv"][' + PERF_ATTR + '="low"] .card-episode.hover .full-episode__img { filter: none !important; }',
-        'body.' + BODY_CLASS + '[' + CARD_ANIM_ATTR + '="appletv"] .card.focus .card__view > *:not(.card__img):not(.card__image):not(.card__svg-icon):not(.streaming-card__svg-icon):not(.card__button-label):not(.card__genre-label), body.' + BODY_CLASS + '[' + CARD_ANIM_ATTR + '="appletv"] .card.hover .card__view > *:not(.card__img):not(.card__image):not(.card__svg-icon):not(.streaming-card__svg-icon):not(.card__button-label):not(.card__genre-label), body.' + BODY_CLASS + '[' + CARD_ANIM_ATTR + '="appletv"] .card-episode.focus .full-episode__body, body.' + BODY_CLASS + '[' + CARD_ANIM_ATTR + '="appletv"] .card-episode.hover .full-episode__body, body.' + BODY_CLASS + '[' + CARD_ANIM_ATTR + '="appletv"] .card-episode.focus .full-episode__num, body.' + BODY_CLASS + '[' + CARD_ANIM_ATTR + '="appletv"] .card-episode.hover .full-episode__num { transform: translate(var(--atv-lx, 0em), var(--atv-ly, 0em)) !important; will-change: transform; }',
+        'body.' + BODY_CLASS + ' .card-episode.focus .full-episode { transform: translateY(-.08em) scale(1.06) !important; }',
+        'body.' + BODY_CLASS + ' .card-episode.hover .full-episode { transform: translateY(-.04em) scale(1.03) !important; }',
+
+
+
+
+
+
+
+
+
+
+
         'body.' + BODY_CLASS + ' .card__vote, body.' + BODY_CLASS + ' .card__quality, body.' + BODY_CLASS + ' .card__type, body.' + BODY_CLASS + ' .card__promo-text, body.' + BODY_CLASS + ' .card__promo-title, body.' + BODY_CLASS + ' .nfx-card-overlay__match { display:none !important; }',
         'body.' + BODY_CLASS + ' .card__title, body.' + BODY_CLASS + ' .card__age { display:none !important; }',
-        'body.' + BODY_CLASS + ' .nfx-card-overlay { position:absolute; left:0; right:0; bottom:0; z-index:2; display:flex !important; flex-direction:column; justify-content:center; align-items:flex-start; opacity:1 !important; visibility:visible !important; border-radius:0 0 1.55em 1.55em !important; background:transparent !important; padding:2.15em 1.02em .92em !important; transform: translateZ(14px); transition: transform .28s cubic-bezier(.22,.61,.36,1), opacity .24s ease; pointer-events:none; }',
+        'body.' + BODY_CLASS + ' .nfx-card-overlay { position:absolute; left:0; right:0; bottom:0; z-index:2; display:flex !important; flex-direction:column; justify-content:center; align-items:flex-start; opacity:1 !important; visibility:visible !important; border-radius:0 0 1.55em 1.55em !important; background:transparent !important; padding:2.15em 1.02em .92em !important;  transition: transform .28s cubic-bezier(.22,.61,.36,1), opacity .24s ease; pointer-events:none; }',
         'body.' + BODY_CLASS + ' .card__view::before { content:"" !important; display:block !important; position:absolute; left:0; right:0; bottom:0; height:8.5em; z-index:1 !important; pointer-events:none; border-radius:0 0 1.55em 1.55em; background:linear-gradient(to top, rgba(0,0,0,.92) 0%, rgba(0,0,0,.78) 18%, rgba(0,0,0,.5) 42%, rgba(0,0,0,.22) 64%, rgba(0,0,0,.06) 82%, transparent 100%) !important; }',
         'body.' + BODY_CLASS + ' .card.card--button-compact .card__view::before, body.' + BODY_CLASS + ' .card.streaming-card--button-compact .card__view::before, body.' + BODY_CLASS + ' .card.card--genre-compact .card__view::before { height:2.4em !important; }',
         'body.' + BODY_CLASS + ' .card.card--button-compact .card__svg-icon, body.' + BODY_CLASS + ' .card.card--genre-compact .card__svg-icon, body.' + BODY_CLASS + ' .card.streaming-card--button-compact .streaming-card__svg-icon { border-radius:.35em !important; overflow:visible !important; background:transparent !important; clip-path:none !important; -webkit-clip-path:none !important; }',
@@ -5688,7 +5746,6 @@
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="low"] .card-episode.focus .full-episode__img { filter: none !important; box-shadow: 0 0 0 2px rgba(86,141,255,.92), 0 6px 14px rgba(0,0,0,.22) !important; }',
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="low"] .card-episode.hover .full-episode__img { filter: none !important; box-shadow: 0 0 0 2px rgba(86,141,255,.60), 0 6px 14px rgba(0,0,0,.18) !important; }',
 
-        'body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] * { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }',
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .card .card__view::after,',
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .card-episode .full-episode__img::after,',
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .full-start-new__poster::after { display: none !important; content: none !important; }',
@@ -6409,15 +6466,21 @@
         'body.' + BODY_CLASS + '.glass-cinema-active .full-start-new.glass-cinematic .full-start-new__buttons > .full-start__button:not(.focus):not(.hover) > svg + span { display:none !important; }',
         'body.' + BODY_CLASS + '.glass-cinema-active .full-start-new.glass-cinematic .full-start-new__buttons > .full-start__button.focus, body.' + BODY_CLASS + '.glass-cinema-active .full-start-new.glass-cinematic .full-start-new__buttons > .full-start__button.hover { background:#fff !important; color:#161616 !important; box-shadow:none !important; }',
         '}',
-        'body.' + BODY_CLASS + '[data-glass-exp-panel-blur="off"][data-glass-exp-panel-blur="off"] .agnative-topnav-shell__inner, body.' + BODY_CLASS + '[data-glass-exp-panel-blur="off"][data-glass-exp-panel-blur="off"] .agnative-topnav-rightdock, body.' + BODY_CLASS + '[data-glass-exp-panel-blur="off"][data-glass-exp-panel-blur="off"] .agnative-topnav-clock, body.' + BODY_CLASS + '[data-glass-exp-panel-blur="off"][data-glass-exp-panel-blur="off"] .agnative-control-panel, body.' + BODY_CLASS + '[data-glass-exp-panel-blur="off"][data-glass-exp-panel-blur="off"] .agnative-control-panel__tile, body.' + BODY_CLASS + '[data-glass-exp-panel-blur="off"][data-glass-exp-panel-blur="off"] .navigation-bar__body, body.' + BODY_CLASS + '[data-glass-exp-panel-blur="off"][data-glass-exp-panel-blur="off"] .head__navigator, body.' + BODY_CLASS + '[data-glass-exp-panel-blur="off"][data-glass-exp-panel-blur="off"] .head__menu-icon, body.' + BODY_CLASS + '[data-glass-exp-panel-blur="off"][data-glass-exp-panel-blur="off"] .settings__content.layer--height, body.' + BODY_CLASS + '[data-glass-exp-panel-blur="off"][data-glass-exp-panel-blur="off"] .selectbox__content.layer--height { backdrop-filter:none !important; -webkit-backdrop-filter:none !important; }',
-        'body.' + BODY_CLASS + '[data-glass-exp-badge-blur="off"][data-glass-exp-badge-blur="off"] .nfx-card-logo, body.' + BODY_CLASS + '[data-glass-exp-badge-blur="off"][data-glass-exp-badge-blur="off"] .nfx-card-rating, body.' + BODY_CLASS + '[data-glass-exp-badge-blur="off"][data-glass-exp-badge-blur="off"] .card-episode .full-episode__num { backdrop-filter:none !important; -webkit-backdrop-filter:none !important; }',
-        'body.' + BODY_CLASS + '[data-glass-exp-shadows="off"][data-glass-exp-shadows="off"] .card__view, body.' + BODY_CLASS + '[data-glass-exp-shadows="off"][data-glass-exp-shadows="off"] .card__view::before, body.' + BODY_CLASS + '[data-glass-exp-shadows="off"][data-glass-exp-shadows="off"] .card__view::after, body.' + BODY_CLASS + '[data-glass-exp-shadows="off"][data-glass-exp-shadows="off"] .nfx-card-logo, body.' + BODY_CLASS + '[data-glass-exp-shadows="off"][data-glass-exp-shadows="off"] .nfx-card-rating, body.' + BODY_CLASS + '[data-glass-exp-shadows="off"][data-glass-exp-shadows="off"] .nfx-card-overlay, body.' + BODY_CLASS + '[data-glass-exp-shadows="off"][data-glass-exp-shadows="off"] .nfx-card-overlay *, body.' + BODY_CLASS + '[data-glass-exp-shadows="off"][data-glass-exp-shadows="off"] .full-episode__img, body.' + BODY_CLASS + '[data-glass-exp-shadows="off"][data-glass-exp-shadows="off"] .full-start-new__poster, body.' + BODY_CLASS + '[data-glass-exp-shadows="off"][data-glass-exp-shadows="off"] .agnative-topnav-shell__inner, body.' + BODY_CLASS + '[data-glass-exp-shadows="off"][data-glass-exp-shadows="off"] .agnative-topnav-rightdock, body.' + BODY_CLASS + '[data-glass-exp-shadows="off"][data-glass-exp-shadows="off"] .agnative-topnav-clock, body.' + BODY_CLASS + '[data-glass-exp-shadows="off"][data-glass-exp-shadows="off"] .glass-cinema-logo, body.' + BODY_CLASS + '[data-glass-exp-shadows="off"][data-glass-exp-shadows="off"] .full-start-new__title { box-shadow:none !important; text-shadow:none !important; }',
-        'body.' + BODY_CLASS + '[data-glass-exp-shadows="off"][data-glass-exp-shadows="off"] .card.focus .card__view, body.' + BODY_CLASS + '[data-glass-exp-shadows="off"][data-glass-exp-shadows="off"] .card.hover .card__view, body.' + BODY_CLASS + '[data-glass-exp-shadows="off"][data-glass-exp-shadows="off"] .card-episode.focus .full-episode__img { outline:2px solid rgba(255,255,255,.9) !important; }',
-        'body.' + BODY_CLASS + '[data-glass-exp-clip="off"][data-glass-exp-clip="off"] .card__view, body.' + BODY_CLASS + '[data-glass-exp-clip="off"][data-glass-exp-clip="off"] .card__view *, body.' + BODY_CLASS + '[data-glass-exp-clip="off"][data-glass-exp-clip="off"] .full-episode__img { clip-path:none !important; -webkit-clip-path:none !important; }',
-        'body.' + BODY_CLASS + '[data-glass-exp-filters="off"][data-glass-exp-filters="off"] .card.focus .card__view, body.' + BODY_CLASS + '[data-glass-exp-filters="off"][data-glass-exp-filters="off"] .card.hover .card__view, body.' + BODY_CLASS + '[data-glass-exp-filters="off"][data-glass-exp-filters="off"] .card-episode.focus .full-episode__img, body.' + BODY_CLASS + '[data-glass-exp-filters="off"][data-glass-exp-filters="off"] .card-episode.hover .full-episode__img { filter:none !important; }',
-        'body.' + BODY_CLASS + '[data-glass-exp-card-motion="off"][data-glass-exp-card-motion="off"] .card, body.' + BODY_CLASS + '[data-glass-exp-card-motion="off"][data-glass-exp-card-motion="off"] .card__view, body.' + BODY_CLASS + '[data-glass-exp-card-motion="off"][data-glass-exp-card-motion="off"] .card__view::before, body.' + BODY_CLASS + '[data-glass-exp-card-motion="off"][data-glass-exp-card-motion="off"] .card__view::after, body.' + BODY_CLASS + '[data-glass-exp-card-motion="off"][data-glass-exp-card-motion="off"] .nfx-card-overlay, body.' + BODY_CLASS + '[data-glass-exp-card-motion="off"][data-glass-exp-card-motion="off"] .card-episode .full-episode, body.' + BODY_CLASS + '[data-glass-exp-card-motion="off"][data-glass-exp-card-motion="off"] .card-episode .full-episode__img { transition:none !important; animation:none !important; }',
-        'body.' + BODY_CLASS + '[data-glass-exp-background-motion="off"][data-glass-exp-background-motion="off"] .background, body.' + BODY_CLASS + '[data-glass-exp-background-motion="off"][data-glass-exp-background-motion="off"] .background__one, body.' + BODY_CLASS + '[data-glass-exp-background-motion="off"][data-glass-exp-background-motion="off"] .background__two, body.' + BODY_CLASS + '[data-glass-exp-background-motion="off"][data-glass-exp-background-motion="off"] .background__fade { transition:none !important; }'
+        'body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .head__navigator, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .head__menu-icon, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .agnative-topnav-shell__inner, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .agnative-topnav-rightdock, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .agnative-topnav-clock, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .agnative-control-panel, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .agnative-control-panel__tile, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .navigation-bar__body, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .agnative-leftdock, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .settings__content, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .settings-input__content, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .settings-input--free, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .selectbox__content, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="ultra"][data-glass-opt-panel-blur="ultra"] .head__navigator, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="ultra"][data-glass-opt-panel-blur="ultra"] .head__menu-icon, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="ultra"][data-glass-opt-panel-blur="ultra"] .agnative-topnav-shell__inner, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="ultra"][data-glass-opt-panel-blur="ultra"] .agnative-topnav-rightdock, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="ultra"][data-glass-opt-panel-blur="ultra"] .agnative-topnav-clock, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="ultra"][data-glass-opt-panel-blur="ultra"] .agnative-control-panel, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="ultra"][data-glass-opt-panel-blur="ultra"] .agnative-control-panel__tile, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="ultra"][data-glass-opt-panel-blur="ultra"] .navigation-bar__body, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="ultra"][data-glass-opt-panel-blur="ultra"] .agnative-leftdock, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="ultra"][data-glass-opt-panel-blur="ultra"] .settings__content, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="ultra"][data-glass-opt-panel-blur="ultra"] .settings-input__content, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="ultra"][data-glass-opt-panel-blur="ultra"] .settings-input--free, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="ultra"][data-glass-opt-panel-blur="ultra"] .selectbox__content { backdrop-filter:none !important; -webkit-backdrop-filter:none !important; }',
+        'body.' + BODY_CLASS + '[data-glass-opt-badge-blur="low"][data-glass-opt-badge-blur="low"] .nfx-card-logo, body.' + BODY_CLASS + '[data-glass-opt-badge-blur="low"][data-glass-opt-badge-blur="low"] .nfx-card-rating, body.' + BODY_CLASS + '[data-glass-opt-badge-blur="low"][data-glass-opt-badge-blur="low"] .card-episode .full-episode__num, body.' + BODY_CLASS + '[data-glass-opt-badge-blur="ultra"][data-glass-opt-badge-blur="ultra"] .nfx-card-logo, body.' + BODY_CLASS + '[data-glass-opt-badge-blur="ultra"][data-glass-opt-badge-blur="ultra"] .nfx-card-rating, body.' + BODY_CLASS + '[data-glass-opt-badge-blur="ultra"][data-glass-opt-badge-blur="ultra"] .card-episode .full-episode__num { backdrop-filter:none !important; -webkit-backdrop-filter:none !important; }',
+        'body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .card, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .card__view, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .card__view *, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .card-episode, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .card-episode *, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .full-person, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .full-start-new__poster, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .full-start-new__buttons > .full-start__button, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .full-start-new__title, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .agnative-topnav-shell__inner, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .agnative-topnav-clock, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .agnative-topnav-rightdock, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .agnative-leftdock, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .agnative-leftdock__item, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .agnative-control-panel, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .navigation-bar__body, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .settings__content, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .selectbox__content, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .settings-param, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .selectbox-item, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .torrent-item, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .torrent-serial, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .online-prestige, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .watched-history { box-shadow:none !important; text-shadow:none !important; }',
+        'body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .card.focus .card__view, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .card.hover .card__view, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .card-episode.focus .full-episode__img, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .card-episode.hover .full-episode__img { outline:2px solid rgba(255,255,255,.92) !important; outline-offset:-2px; }',
+        'body.' + BODY_CLASS + '[data-glass-opt-clip="ultra"][data-glass-opt-clip="ultra"] .card__view, body.' + BODY_CLASS + '[data-glass-opt-clip="ultra"][data-glass-opt-clip="ultra"] .card__view *, body.' + BODY_CLASS + '[data-glass-opt-clip="ultra"][data-glass-opt-clip="ultra"] .full-episode__img { clip-path:none !important; -webkit-clip-path:none !important; }',
+        'body.' + BODY_CLASS + '[data-glass-opt-filters="ultra"][data-glass-opt-filters="ultra"] .card.focus .card__view, body.' + BODY_CLASS + '[data-glass-opt-filters="ultra"][data-glass-opt-filters="ultra"] .card.hover .card__view, body.' + BODY_CLASS + '[data-glass-opt-filters="ultra"][data-glass-opt-filters="ultra"] .card-episode.focus .full-episode__img, body.' + BODY_CLASS + '[data-glass-opt-filters="ultra"][data-glass-opt-filters="ultra"] .card-episode.hover .full-episode__img { filter:none !important; }',
+        'body.' + BODY_CLASS + '[data-glass-opt-focus="ultra"][data-glass-opt-focus="ultra"] .card.focus, body.' + BODY_CLASS + '[data-glass-opt-focus="ultra"][data-glass-opt-focus="ultra"] .card.hover, body.' + BODY_CLASS + '[data-glass-opt-focus="ultra"][data-glass-opt-focus="ultra"] .card.traverse, body.' + BODY_CLASS + '[data-glass-opt-focus="ultra"][data-glass-opt-focus="ultra"] .card.focus ~ .card, body.' + BODY_CLASS + '[data-glass-opt-focus="ultra"][data-glass-opt-focus="ultra"] .card.hover ~ .card, body.' + BODY_CLASS + '[data-glass-opt-focus="ultra"][data-glass-opt-focus="ultra"] .card.focus .card__view, body.' + BODY_CLASS + '[data-glass-opt-focus="ultra"][data-glass-opt-focus="ultra"] .card.hover .card__view, body.' + BODY_CLASS + '[data-glass-opt-focus="ultra"][data-glass-opt-focus="ultra"] .card-episode.focus, body.' + BODY_CLASS + '[data-glass-opt-focus="ultra"][data-glass-opt-focus="ultra"] .card-episode.hover, body.' + BODY_CLASS + '[data-glass-opt-focus="ultra"][data-glass-opt-focus="ultra"] .card-episode.focus .full-episode, body.' + BODY_CLASS + '[data-glass-opt-focus="ultra"][data-glass-opt-focus="ultra"] .card-episode.hover .full-episode, body.' + BODY_CLASS + '[data-glass-opt-focus="ultra"][data-glass-opt-focus="ultra"] .full-person.focus, body.' + BODY_CLASS + '[data-glass-opt-focus="ultra"][data-glass-opt-focus="ultra"] .full-person.hover { transform:none !important; }',
+        'body.' + BODY_CLASS + '[data-glass-opt-focus="ultra"][data-glass-opt-focus="ultra"] .card.focus .card__view, body.' + BODY_CLASS + '[data-glass-opt-focus="ultra"][data-glass-opt-focus="ultra"] .card.hover .card__view, body.' + BODY_CLASS + '[data-glass-opt-focus="ultra"][data-glass-opt-focus="ultra"] .card-episode.focus .full-episode__img, body.' + BODY_CLASS + '[data-glass-opt-focus="ultra"][data-glass-opt-focus="ultra"] .card-episode.hover .full-episode__img { outline:2px solid rgba(255,255,255,.9) !important; outline-offset:-2px; }',
+        'body.' + BODY_CLASS + '[data-glass-opt-card-motion="low"][data-glass-opt-card-motion="low"] .card, body.' + BODY_CLASS + '[data-glass-opt-card-motion="low"][data-glass-opt-card-motion="low"] .card__view, body.' + BODY_CLASS + '[data-glass-opt-card-motion="low"][data-glass-opt-card-motion="low"] .card-episode, body.' + BODY_CLASS + '[data-glass-opt-card-motion="low"][data-glass-opt-card-motion="low"] .card-episode .full-episode, body.' + BODY_CLASS + '[data-glass-opt-card-motion="low"][data-glass-opt-card-motion="low"] .full-person { transition-duration:.12s !important; }',
+        'body.' + BODY_CLASS + '[data-glass-opt-card-motion="ultra"][data-glass-opt-card-motion="ultra"] .card, body.' + BODY_CLASS + '[data-glass-opt-card-motion="ultra"][data-glass-opt-card-motion="ultra"] .card__view, body.' + BODY_CLASS + '[data-glass-opt-card-motion="ultra"][data-glass-opt-card-motion="ultra"] .card__view::before, body.' + BODY_CLASS + '[data-glass-opt-card-motion="ultra"][data-glass-opt-card-motion="ultra"] .card__view::after, body.' + BODY_CLASS + '[data-glass-opt-card-motion="ultra"][data-glass-opt-card-motion="ultra"] .nfx-card-overlay, body.' + BODY_CLASS + '[data-glass-opt-card-motion="ultra"][data-glass-opt-card-motion="ultra"] .card-episode, body.' + BODY_CLASS + '[data-glass-opt-card-motion="ultra"][data-glass-opt-card-motion="ultra"] .card-episode .full-episode, body.' + BODY_CLASS + '[data-glass-opt-card-motion="ultra"][data-glass-opt-card-motion="ultra"] .card-episode .full-episode__img, body.' + BODY_CLASS + '[data-glass-opt-card-motion="ultra"][data-glass-opt-card-motion="ultra"] .full-person { transition:none !important; animation:none !important; }',
+        'body.' + BODY_CLASS + '[data-glass-opt-layers="ultra"][data-glass-opt-layers="ultra"] .card, body.' + BODY_CLASS + '[data-glass-opt-layers="ultra"][data-glass-opt-layers="ultra"] .card__view, body.' + BODY_CLASS + '[data-glass-opt-layers="ultra"][data-glass-opt-layers="ultra"] .card-episode, body.' + BODY_CLASS + '[data-glass-opt-layers="ultra"][data-glass-opt-layers="ultra"] .card-episode .full-episode, body.' + BODY_CLASS + '[data-glass-opt-layers="ultra"][data-glass-opt-layers="ultra"] .full-person, body.' + BODY_CLASS + '[data-glass-opt-layers="ultra"][data-glass-opt-layers="ultra"] .full-start-new__poster { will-change:auto !important; transform-style:flat !important; }',
+        'body.' + BODY_CLASS + '[data-glass-opt-overlay="ultra"][data-glass-opt-overlay="ultra"] .nfx-card-overlay { background:transparent !important; }',
+        'body.' + BODY_CLASS + ' .glass-graphics-value { display:block !important; margin-top:.22em; color:rgba(255,255,255,.8); font-weight:600; }'
       ].join('\n');
+      text = splitPerformanceCSS(text);
       if (style.textContent !== text) style.textContent = text;
       if (!style.parentNode) {
         if (document.body) document.body.appendChild(style);
@@ -7812,7 +7875,7 @@
     }
 
     function logoLimit() {
-      var level = resolvePerfLevel();
+      var level = graphicsLevel('logo_queue');
       return level === 'ultra' ? 1 : level === 'low' ? 2 : 4;
     }
 
@@ -7989,7 +8052,7 @@
     }
 
     function logoImgUrls(path) {
-      var size = resolvePerfLevel() === 'high' ? 'w300' : 'w185';
+      var size = graphicsLevel('logo_quality') === 'high' ? 'w300' : 'w185';
       var paths = /\.svg$/i.test(path) ?
         ['t/p/' + size + path.replace(/\.svg$/i, '.png'), 't/p/original' + path] :
         ['t/p/' + size + path, 't/p/original' + path];
@@ -8189,7 +8252,7 @@
     function pumpArtworkChecks() {
       if (artworkTimer != null) clearTimeout(artworkTimer);
       artworkTimer = null;
-      var limit = resolvePerfLevel() === 'high' ? 2 : 1;
+      var limit = graphicsLevel('art_queue') === 'high' ? 2 : 1;
       while (artworkActive < limit && artworkQueue.length) {
         var record = artworkQueue.shift();
         if (artworkRecords[record.key] !== record || !pluginEnabled()) {
@@ -8335,8 +8398,7 @@
       if (!data || !cardEl.querySelector('.card__view')) return;
       cardEl.setAttribute('data-nfx-switched', '1');
 
-      var perfLevel = resolvePerfLevel();
-      var isUltra = perfLevel === 'ultra';
+      var isUltra = graphicsLevel('poster_logos') === 'ultra';
       var cardImageMode = getCardImageMode();
 
       var imgEl = cardEl.querySelector('.card__img');
@@ -8574,7 +8636,7 @@
       if (!cardEl || cardEl.getAttribute('data-nfx-ep-switched')) return;
       cardEl.setAttribute('data-nfx-ep-switched', '1');
       if (isMobile()) return;
-      if (resolvePerfLevel() === 'ultra') return;
+      if (graphicsLevel('episodes') === 'ultra') return;
 
       var body = cardEl.querySelector('.full-episode__body');
       if (!body) return;
@@ -8686,222 +8748,9 @@
         }
         if (flushing) return;
         flushing = true;
-        var delay = resolvePerfLevel() === 'ultra' ? 160 : 60;
+        var delay = graphicsLevel('patch_delay') === 'ultra' ? 160 : 60;
         cardPatchTimer = setTimeout(flushPending, delay);
       }).observe(document.body, { childList: true, subtree: true });
-    }
-
-    function bindInputModeDetector() {
-      if (window.__AGNATIVE_INPUT_MODE_BOUND__) return;
-      window.__AGNATIVE_INPUT_MODE_BOUND__ = true;
-      try {
-        var setMouse = function () {
-          if (document.body) document.body.classList.add('agnative-mouse-mode');
-        };
-        var setRemote = function () {
-          if (document.body) document.body.classList.remove('agnative-mouse-mode');
-        };
-        window.addEventListener('mousemove', setMouse, { capture: true, passive: true });
-        window.addEventListener('mousedown', setMouse, { capture: true, passive: true });
-        window.addEventListener('keydown', function (e) {
-          var k = e.keyCode;
-          if (k === 13 || k === 32 || (k >= 37 && k <= 40)) setRemote();
-        }, { capture: true });
-      } catch (e) { }
-    }
-
-    function initGlareRuntime() {
-      if (window.__AGNATIVE_TOPNAV_GLARE_RUNTIME__) return;
-      if (resolvePerfLevel() === 'ultra') return;
-      window.__AGNATIVE_TOPNAV_GLARE_RUNTIME__ = true;
-      if (!document.body) return;
-
-      var GLARE_SEL = '.card, .card-episode, .full-start-new__poster';
-      var activeCard = null;
-      var activeRect = null;
-      var lastClientX = 0;
-      var lastClientY = 0;
-      var rafScheduled = false;
-      var cardAnimMode = getCardAnim();
-
-      if (window.Lampa && Lampa.Storage && Lampa.Storage.listener && Lampa.Storage.listener.follow) {
-        try {
-          Lampa.Storage.listener.follow('change', function (e) {
-            if (!e) return;
-            if (e.name === CARD_ANIM_KEY || e.name === GLARE_KEY) cardAnimMode = getCardAnim();
-            if (e.name === CARD_ANIM_KEY || e.name === CARD_ANIM_ORBIT_KEY) {
-              if (orbitActive()) {
-                var focused = document.querySelector('.card.focus, .card-episode.focus, .full-start-new__poster.focus');
-                if (focused) startOrbit(focused);
-              } else {
-                stopOrbit();
-              }
-            }
-          });
-        } catch (err) { }
-      }
-
-      function animActive() {
-        return cardAnimMode !== 'off' && resolvePerfLevel() !== 'ultra';
-      }
-
-      function flushGlare() {
-        rafScheduled = false;
-        if (!activeCard || !activeRect) return;
-        var x = lastClientX - activeRect.left;
-        var y = lastClientY - activeRect.top;
-        var w = activeRect.width || 1;
-        var h = activeRect.height || 1;
-        var xPct = (x / w) * 2 - 1;
-        var yPct = (y / h) * 2 - 1;
-        var s = activeCard.style;
-        if (cardAnimMode === 'appletv') {
-          s.setProperty('--atv-rx', (yPct * -4) + 'deg');
-          s.setProperty('--atv-ry', (xPct * 4) + 'deg');
-          s.setProperty('--atv-lx', (xPct * 0.3) + 'em');
-          s.setProperty('--atv-ly', (yPct * 0.3) + 'em');
-        } else {
-          s.setProperty('--gx', x + 'px');
-          s.setProperty('--gy', y + 'px');
-          s.setProperty('--rx', (yPct * -7) + 'deg');
-          s.setProperty('--ry', (xPct * 7) + 'deg');
-        }
-      }
-
-      function setActiveCard(card) {
-        if (card === activeCard) return;
-        activeCard = card;
-        activeRect = card ? card.getBoundingClientRect() : null;
-      }
-
-      document.body.addEventListener('mouseover', function (e) {
-        if (!animActive()) { activeCard = null; activeRect = null; return; }
-        var card = e.target.closest ? e.target.closest(GLARE_SEL) : null;
-        setActiveCard(card);
-      });
-
-      document.body.addEventListener('mousemove', function (e) {
-        if (!activeCard) return;
-        lastClientX = e.clientX;
-        lastClientY = e.clientY;
-        if (!rafScheduled) {
-          rafScheduled = true;
-          requestAnimationFrame(flushGlare);
-        }
-      });
-
-      window.addEventListener('scroll', function () {
-        if (activeCard) activeRect = activeCard.getBoundingClientRect();
-      }, true);
-
-      window.addEventListener('resize', function () {
-        if (activeCard) activeRect = activeCard.getBoundingClientRect();
-      });
-
-      document.body.addEventListener('mouseout', function (e) {
-        var card = e.target.closest ? e.target.closest(GLARE_SEL) : null;
-        if (!card) return;
-        var related = e.relatedTarget;
-        if (related && card.contains(related)) return;
-        var s = card.style;
-        s.setProperty('--rx', '0deg');
-        s.setProperty('--ry', '0deg');
-        s.setProperty('--gx', '50%');
-        s.setProperty('--gy', '50%');
-        s.removeProperty('--atv-rx');
-        s.removeProperty('--atv-ry');
-        s.removeProperty('--atv-lx');
-        s.removeProperty('--atv-ly');
-        if (activeCard === card) { activeCard = null; activeRect = null; }
-      });
-
-      var orbitCard = null;
-      var orbitStart = 0;
-      var orbitRaf = null;
-      var ORBIT_PERIOD = 4200;
-      var ORBIT_RADIUS = 0.9;
-
-      function orbitActive() {
-        return cardAnimMode === 'appletv' && cardAnimOrbitEnabled() && resolvePerfLevel() !== 'ultra';
-      }
-
-      function clearOrbitVars(card) {
-        if (!card) return;
-        var s = card.style;
-        s.removeProperty('--atv-rx');
-        s.removeProperty('--atv-ry');
-        s.removeProperty('--atv-lx');
-        s.removeProperty('--atv-ly');
-      }
-
-      function stopOrbit() {
-        if (orbitRaf) { cancelAnimationFrame(orbitRaf); orbitRaf = null; }
-        if (orbitCard) { clearOrbitVars(orbitCard); orbitCard = null; }
-      }
-
-      function inMouseMode() {
-        return document.body.classList.contains('agnative-mouse-mode');
-      }
-
-      function stepOrbit(now) {
-        orbitRaf = null;
-        if (!orbitCard || !orbitActive() || inMouseMode()) { stopOrbit(); return; }
-        var t = (now - orbitStart) / ORBIT_PERIOD;
-        var ang = t * Math.PI * 2;
-        var xPct = Math.cos(ang) * ORBIT_RADIUS;
-        var yPct = Math.sin(ang) * ORBIT_RADIUS;
-        var s = orbitCard.style;
-        s.setProperty('--atv-rx', (yPct * -4) + 'deg');
-        s.setProperty('--atv-ry', (xPct * 4) + 'deg');
-        s.setProperty('--atv-lx', (xPct * 0.3) + 'em');
-        s.setProperty('--atv-ly', (yPct * 0.3) + 'em');
-        orbitRaf = requestAnimationFrame(stepOrbit);
-      }
-
-      function startOrbit(card) {
-        if (!card || !orbitActive() || inMouseMode()) return;
-        if (orbitCard === card && orbitRaf) return;
-        if (orbitCard && orbitCard !== card) clearOrbitVars(orbitCard);
-        orbitCard = card;
-        orbitStart = performance.now();
-        if (!orbitRaf) orbitRaf = requestAnimationFrame(stepOrbit);
-      }
-
-      function findFocusedCard() {
-        return document.querySelector('.card.focus, .card-episode.focus, .full-start-new__poster.focus');
-      }
-
-      window.addEventListener('keydown', function (e) {
-        var k = e.keyCode;
-        if (k !== 13 && k !== 32 && !(k >= 37 && k <= 40)) return;
-        if (!orbitActive()) return;
-        var tries = 0;
-        function tryStart() {
-          tries++;
-          if (!orbitActive() || inMouseMode()) return;
-          if (orbitRaf) return;
-          var focused = findFocusedCard();
-          if (focused) startOrbit(focused);
-          else if (tries < 8) setTimeout(tryStart, 40);
-        }
-        setTimeout(tryStart, 0);
-      }, { capture: true });
-
-      if (window.MutationObserver) {
-        var orbitObs = new MutationObserver(function (muts) {
-          if (!orbitActive() || inMouseMode()) { if (orbitCard) stopOrbit(); return; }
-          for (var i = 0; i < muts.length; i++) {
-            var target = muts[i].target;
-            if (!target || !target.classList || target.nodeType !== 1) continue;
-            if (!target.matches || !target.matches(GLARE_SEL)) continue;
-            if (target.classList.contains('focus')) startOrbit(target);
-            else if (orbitCard === target) stopOrbit();
-          }
-        });
-        try {
-          orbitObs.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'] });
-        } catch (e) { }
-      }
     }
 
     function safePatch() {
@@ -8960,8 +8809,8 @@
       installAdaptiveRowHook();
       applyHiddenSettingsSectionsCSS();
       observeCards();
-      bindInputModeDetector();
-      initGlareRuntime();
+
+
       patchActivityPushForMenu();
       patchControllerToggleForLeftdock();
       watchSettingsLifecycle();

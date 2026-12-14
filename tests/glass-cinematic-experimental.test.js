@@ -2,20 +2,26 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const source=fs.readFileSync(require('node:path').join(__dirname,'..','lampa-tv-os-glass.js'),'utf8');
-test('manual profile uses high base without rewriting image quality',()=>{
-  let mode='manual';
-  const f=new Function('getPerfMode','detectPerfLevel',source.slice(source.indexOf('    function resolvePerfLevel()'),source.indexOf('    function detectFlexGapSupport()'))+';return resolvePerfLevel;')(()=>mode,()=> 'low');
-  assert.equal(f(),'high');mode='auto';assert.equal(f(),'low');mode='ultra';assert.equal(f(),'ultra');
-  assert.ok(source.includes("if (!pluginEnabled() || getPerfMode() === 'manual') return;"));
-});
-test('all seven experimental flags apply only in manual and clean up on preset change',()=>{
-  let mode='manual',active=true,attrs={},values={appletv_agnative_exp_badge_blur:'off'};
-  const doc={body:{setAttribute:(k,v)=>attrs[k]=v,removeAttribute:k=>delete attrs[k]}};
-  const Lampa={Storage:{get:(k,d)=>values[k]===undefined?d:values[k]}};
+test('profile mapping preserves separate effects and fallback selectors',()=>{
   const block=source.slice(source.indexOf("    var EXPERIMENTAL_COMPONENT ="),source.indexOf("    function getPerfMode()"));
-  const f=new Function('document','Lampa','pluginEnabled','getPerfMode',block+';return syncExperimentalEffects;')(doc,Lampa,()=>active,()=>mode);
-  f();assert.equal(Object.keys(attrs).length,7);assert.equal(attrs['data-glass-exp-badge-blur'],'off');assert.equal(attrs['data-glass-exp-panel-blur'],'on');
-  mode='low';f();assert.equal(Object.keys(attrs).length,0);mode='manual';active=false;f();assert.equal(Object.keys(attrs).length,0);
+  let mode='low',stored={},attrs={};
+  const Lampa={Storage:{get:(k,d)=>Object.hasOwn(stored,k)?stored[k]:d,set:(k,v)=>stored[k]=v}};
+  const doc={body:{getAttribute:k=>attrs[k],setAttribute:(k,v)=>attrs[k]=v,removeAttribute:k=>delete attrs[k]}};
+  const api=new Function('Lampa','document','getPerfMode','resolvePerfLevel','pluginEnabled','PERF_MODE_KEY','applyGraphicsChanges',block+';return {level:graphicsLevel,sync:syncGraphicsEffects,split:splitPerformanceCSS,enter:enterManualGraphics,defs:GRAPHICS};')(Lampa,doc,()=>stored.mode||mode,()=>mode,()=>true,'mode',()=>{});
+  assert.equal(api.level('panel_blur'),'low');assert.equal(api.level('filters'),'ultra');assert.equal(api.level('hero'),'high');
+  api.enter();assert.equal(stored.mode,'manual');assert.equal(api.level('panel_blur'),'low');
+  stored.appletv_agnative_graphics_panel_blur='high';api.sync();assert.equal(attrs['data-glass-opt-panel-blur'],'high');assert.equal(attrs['data-glass-opt-filters'],'ultra');
+  const css=api.split('body.glass[data-agnative-perf="ultra"] .card.focus .card__view { filter:none; box-shadow:none; transform:none; transition:none; }');
+  for(const id of ['filters','shadows','focus','card-motion'])assert.ok(css.includes('data-glass-opt-'+id+'="ultra"'));
+  assert.ok(css.includes(':not([data-glass-opt-filters])'));
+  assert.equal(api.defs.length,18);
+});
+test('mouse parallax and orbit runtime removed, legacy settings no longer applied',()=>{
+  assert.ok(!/function (initGlareRuntime|bindInputModeDetector|stepOrbit|flushGlare)/.test(source));
+  assert.ok(!/var\(--atv-|var\(--rx,|var\(--gx,/.test(source));
+  assert.ok(source.includes("document.body.setAttribute(CARD_ANIM_ATTR, 'off')"));
+  assert.ok(source.includes("function registerGraphicsSettings()"));
+  assert.ok(source.includes("Lampa.Storage.set(def.id,v)"));
 });
 test('cinematic style requires successful backdrop and preserves native handlers',()=>{
   assert.ok(source.includes("bg.onload=function(){"));
