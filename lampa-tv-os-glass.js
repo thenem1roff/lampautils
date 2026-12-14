@@ -144,23 +144,9 @@
     set_clock_seconds_desc: 'Показывать секунды рядом с часами в шапке',
 
 
-    set_perf_mode_name: 'Режим производительности',
-    set_perf_mode_desc: 'Снижает нагрузку на слабых устройствах: отключает блюр, блики и тяжёлую анимацию',
     val_unlimited: 'Без ограничений',
     set_cache_size_name: 'Размер кеша изображений',
     set_cache_size_desc: 'Максимальный объём изображений в локальном кеше. При превышении удаляются самые старые записи',
-    val_perf_auto: 'Автоматически',
-    perf_test_running: 'Проверка производительности',
-    perf_test_repeat: 'Повторить тест производительности',
-    perf_test_repeat_desc: 'Запустить тест сейчас и автоматически выбрать профиль по результату',
-    perf_test_busy: 'Тест уже выполняется',
-    perf_test_disabled: 'Включите Lampa tv os glass перед проверкой',
-    perf_test_failed: 'Тест не завершён. Предыдущий профиль сохранён',
-    perf_test_result: 'Результат теста',
-    perf_test_estimate: 'по характеристикам',
-    val_perf_high: 'Максимум (все эффекты)',
-    val_perf_low: 'Слабое устройство',
-    val_perf_ultra: 'Очень слабое устройство',
     set_poster_quality_name: 'Качество постеров',
     set_poster_quality_desc: 'Разрешение изображений постеров с TMDB',
     set_overlay_align_name: 'Выравнивание подписи карточки',
@@ -196,18 +182,12 @@
 
 
 
-    val_anim_pan_down: 'Панорама ↓', val_anim_pan_up: 'Панорама ↑',
-    val_anim_zoom_in: 'Приближение', val_anim_zoom_out: 'Отдаление',
-    val_anim_drift: 'Дрейф', val_anim_breathe: 'Дыхание',
 
 
 
 
 
 
-    val_trailer_mode_posters: 'Только постеры',
-    val_trailer_mode_mixed: 'Постеры + трейлер после простоя',
-    val_trailer_mode_trailers: 'Только трейлеры',
 
 
 
@@ -288,23 +268,9 @@
     set_clock_seconds_desc: 'Show seconds next to the header clock',
 
 
-    set_perf_mode_name: 'Performance mode',
-    set_perf_mode_desc: 'Reduces load on weak devices: disables blur, glare and heavy animations',
     val_unlimited: 'Unlimited',
     set_cache_size_name: 'Image cache size',
     set_cache_size_desc: 'Maximum size of locally cached images. Oldest entries are removed when the limit is exceeded',
-    val_perf_auto: 'Auto',
-    perf_test_running: 'Performance test',
-    perf_test_repeat: 'Repeat performance test',
-    perf_test_repeat_desc: 'Run the test now and select a profile automatically',
-    perf_test_busy: 'Test already running',
-    perf_test_disabled: 'Enable Lampa tv os glass before testing',
-    perf_test_failed: 'Test not completed. Previous profile retained',
-    perf_test_result: 'Test result',
-    perf_test_estimate: 'device estimate',
-    val_perf_high: 'Maximum (all effects)',
-    val_perf_low: 'Weak device',
-    val_perf_ultra: 'Very weak device',
     set_poster_quality_name: 'Poster quality',
     set_poster_quality_desc: 'Resolution of poster images from TMDB',
     set_overlay_align_name: 'Card overlay alignment',
@@ -340,18 +306,12 @@
 
 
 
-    val_anim_pan_down: 'Pan ↓', val_anim_pan_up: 'Pan ↑',
-    val_anim_zoom_in: 'Zoom in', val_anim_zoom_out: 'Zoom out',
-    val_anim_drift: 'Drift', val_anim_breathe: 'Breathe',
 
 
 
 
 
 
-    val_trailer_mode_posters: 'Posters only',
-    val_trailer_mode_mixed: 'Posters + trailer after idle',
-    val_trailer_mode_trailers: 'Trailers only',
 
 
 
@@ -432,23 +392,9 @@
     set_clock_seconds_desc: 'Показувати секунди поруч із годинником у шапці',
 
 
-    set_perf_mode_name: 'Режим продуктивності',
-    set_perf_mode_desc: 'Зменшує навантаження на слабких пристроях: вимикає блюр, відблиски й важку анімацію',
     val_unlimited: 'Без обмежень',
     set_cache_size_name: 'Розмір кешу зображень',
     set_cache_size_desc: 'Максимальний обсяг зображень у локальному кеші. При перевищенні видаляються найстаріші записи',
-    val_perf_auto: 'Автоматично',
-    perf_test_running: 'Перевірка продуктивності',
-    perf_test_repeat: 'Повторити тест продуктивності',
-    perf_test_repeat_desc: 'Запустити тест зараз і автоматично вибрати профіль',
-    perf_test_busy: 'Тест уже виконується',
-    perf_test_disabled: 'Увімкніть Lampa tv os glass перед перевіркою',
-    perf_test_failed: 'Тест не завершено. Попередній профіль збережено',
-    perf_test_result: 'Результат тесту',
-    perf_test_estimate: 'за характеристиками',
-    val_perf_high: 'Максимум (всі ефекти)',
-    val_perf_low: 'Слабкий пристрій',
-    val_perf_ultra: 'Дуже слабкий пристрій',
     set_poster_quality_name: 'Якість постерів',
     set_poster_quality_desc: 'Роздільна здатність зображень постерів з TMDB',
     set_overlay_align_name: 'Вирівнювання підпису картки',
@@ -484,18 +430,12 @@
 
 
 
-    val_anim_pan_down: 'Панорама ↓', val_anim_pan_up: 'Панорама ↑',
-    val_anim_zoom_in: 'Наближення', val_anim_zoom_out: 'Віддалення',
-    val_anim_drift: 'Дрейф', val_anim_breathe: 'Дихання',
 
 
 
 
 
 
-    val_trailer_mode_posters: 'Лише постери',
-    val_trailer_mode_mixed: 'Постери + трейлер після простою',
-    val_trailer_mode_trailers: 'Тільки трейлери',
 
 
 
@@ -576,23 +516,9 @@
     set_clock_seconds_desc: 'Паказваць секунды побач з гадзіннікам у шапцы',
 
 
-    set_perf_mode_name: 'Рэжым прадукцыйнасці',
-    set_perf_mode_desc: 'Зніжае нагрузку на слабых прыладах: адключае блюр, блікі і цяжкую анімацыю',
     val_unlimited: 'Без абмежаванняў',
     set_cache_size_name: 'Памер кэша выяў',
     set_cache_size_desc: 'Максімальны аб\'ём выяў у лакальным кэшы. Пры перавышэнні выдаляюцца самыя старыя запісы',
-    val_perf_auto: 'Аўтаматычна',
-    perf_test_running: 'Праверка прадукцыйнасці',
-    perf_test_repeat: 'Паўтарыць тэст прадукцыйнасці',
-    perf_test_repeat_desc: 'Запусціць тэст зараз і аўтаматычна выбраць профіль',
-    perf_test_busy: 'Тэст ужо выконваецца',
-    perf_test_disabled: 'Уключыце Lampa tv os glass перад праверкай',
-    perf_test_failed: 'Тэст не завершаны. Папярэдні профіль захаваны',
-    perf_test_result: 'Вынік тэсту',
-    perf_test_estimate: 'па характарыстыках',
-    val_perf_high: 'Максімум (усе эфекты)',
-    val_perf_low: 'Слабая прылада',
-    val_perf_ultra: 'Вельмі слабая прылада',
     set_poster_quality_name: 'Якасць постэраў',
     set_poster_quality_desc: 'Разрозненне выяў постэраў з TMDB',
     set_overlay_align_name: 'Выраўноўванне подпісу карткі',
@@ -628,18 +554,12 @@
 
 
 
-    val_anim_pan_down: 'Панарама ↓', val_anim_pan_up: 'Панарама ↑',
-    val_anim_zoom_in: 'Набліжэнне', val_anim_zoom_out: 'Аддаленне',
-    val_anim_drift: 'Дрэйф', val_anim_breathe: 'Дыханне',
 
 
 
 
 
 
-    val_trailer_mode_posters: 'Толькі постэры',
-    val_trailer_mode_mixed: 'Постэры + трэйлер пасля прастою',
-    val_trailer_mode_trailers: 'Толькі трэйлеры',
 
 
 

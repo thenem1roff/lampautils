@@ -48,9 +48,9 @@ test('disabled theme and unrelated native arguments are not swallowed',()=>{
   assert.deepEqual(f.calls,[['toggle','menu',true],['push',{component:'menu'},123]]);
   f.api.triggerLeftdock();assert.equal(f.visible(),false);
 });
-test('no source items prevents opening; Hero routing remains for other transitions',()=>{
+test('no source items prevents opening; native head transition remains',()=>{
   const f=fixture();f.noItems();f.api.triggerLeftdock();assert.equal(f.current(),'content');assert.equal(f.visible(),false);
-  f.setHero(true);f.Lampa.Controller.toggle('head');assert.equal(f.current(),'agnative_hero');
+  f.Lampa.Controller.toggle('head');assert.equal(f.current(),'head');
 });
 test('only explicit handler calls leftdock; old desktop icon hidden and narrow fallback retained',()=>{
   assert.equal((source.match(/Lampa\.Controller\.toggle\('agnative_leftdock'\)/g)||[]).length,1);

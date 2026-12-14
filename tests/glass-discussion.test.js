@@ -31,9 +31,10 @@ test('missing settings object is a safe no-op; flag applies when available',()=>
   const f=fixture(undefined);f.sync(true);f.sync(false);
   f.window.lampa_settings.disable_features={};f.sync(true);assert.equal(f.window.lampa_settings.disable_features.discuss,true);
 });
-test('theme lifecycle sets flag before startup benchmark, restores on disable and drops already returned data',()=>{
+test('theme lifecycle sets flag on startup, restores on disable and drops already returned data',()=>{
   assert.match(source,/function removePluginUi\(\) \{\s*try \{\s*syncDiscussionPolicy\(false\)/);
-  assert.match(source,/startupRequested = true;\s*syncDiscussionPolicy\(pluginEnabled\(\)\);\s*if \(!needsStartupBenchmark/);
+  assert.match(source,/startupRequested=true;\s*bootPlugin\(\)/);
+  assert.match(source,/function startPlugin\(\)[\s\S]*?syncDiscussionPolicy\(true\)/);
   assert.match(source,/if \(Lampa.Storage.get\(ENABLE_KEY, 'on'\) === 'on'\) syncDiscussionPolicy\(true\)/);
   assert.match(source,/if \(e.name === ENABLE_KEY\) \{\s*syncDiscussionPolicy\(pluginEnabled\(\)\)/);
   assert.match(source,/if \(e.type === 'start'\) \{\s*if \(e.data && e.data.discuss\) delete e.data.discuss/);
