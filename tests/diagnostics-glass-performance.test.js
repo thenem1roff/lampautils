@@ -3,6 +3,10 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const source=fs.readFileSync(require('node:path').join(__dirname,'..','diagnostics.js'),'utf8');
+test('effect overrides use ID specificity and preserve isolation',()=>{
+  assert.ok(source.includes('body#glass-bench *,body#glass-bench *::before,body#glass-bench *::after'));
+  assert.ok(source.includes("root.id='glass-bench'"));
+});
 const code=source.slice(source.indexOf('  var TASK = {'),source.indexOf('  // END DIAGNOSTIC TASK'));
 const task=new Function(code+';return TASK;')();
 function fixture(opts={}){
@@ -36,7 +40,7 @@ test('all isolated phases and live navigation report frame timing and clean up',
   const f=fixture(),p=task.run(f.ctx);
   for(let i=0;i<6000&&f.pending();i++)f.tick();
   const r=await p;
-  assert.equal(r.runs.length,19);assert.equal(r.runs[0][0],'idle_start');assert.equal(r.runs[18][0],'idle_end');
+  assert.equal(r.runs.length,19);assert.ok(r.fixture_cards[4]>r.fixture_cards[3]);assert.equal(r.runs[0][0],'idle_start');assert.equal(r.runs[18][0],'idle_end');
   assert.equal(r.baseline_ms,16.7);assert.equal(r.runs[1][1],60);assert.ok(r.live.valid);
   assert.equal(f.writes(),0);assert.equal(f.removed(),1);assert.equal(f.pending(),0);assert.equal(Object.keys(f.events).length,0);
   assert.ok(r.runs.some(x=>x[0]==='high_no_blur'));assert.ok(r.runs.some(x=>x[0]==='high_appletv_orbit'));

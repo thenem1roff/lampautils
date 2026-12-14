@@ -1,9 +1,9 @@
-/* LampaUtils — Диагностика 2.0.3. Manual diagnostic runner. */
+/* LampaUtils — Диагностика 2.0.4. Manual diagnostic runner. */
 (function (L, win, doc) {
   'use strict';
   if (!L || !L.SettingsApi || win.__lampautilsDiagnostics) return;
   win.__lampautilsDiagnostics = true;
-  var VERSION = '2.0.3';
+  var VERSION = '2.0.4';
   var component = 'lampautils_diagnostics', running = false, report = null;
 
   // ================================================================
@@ -54,7 +54,7 @@
       var result = {
         protocol:1, environment:screen, settings:settings,
         columns:['phase','fps','p50_ms','p95_ms','max_ms','late_pct','over50_pct','frames'],
-        baseline_ms:null, runs:[], live:null,
+        baseline_ms:null, runs:[], fixture_cards:{}, effect_checks:{}, live:null,
         note:'rAF cadence, not hardware GPU FPS. Fixture uses installed theme CSS, local synthetic JPEGs, no network. Live phase measures current settings only.'
       };
       try {
@@ -165,10 +165,14 @@
         root.setAttribute('data-agnative-rating-style','color');
         root.setAttribute('data-agnative-flex-gap','yes');
         root.setAttribute('data-agnative-overlay-align','start');
-        overrides.textContent=p.cut==='blur'?'body.appletv-agnative-topnav *{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}':
-          p.cut==='shadow'?'body.appletv-agnative-topnav *{box-shadow:none!important;text-shadow:none!important}':
-          p.cut==='clip'?'body.appletv-agnative-topnav .card__view,body.appletv-agnative-topnav .card__view *{clip-path:none!important;-webkit-clip-path:none!important}':'';
+        // ID specificity is required to beat the installed theme's !important rules.
+        var all='body#glass-bench *,body#glass-bench *::before,body#glass-bench *::after';
+        overrides.textContent=p.cut==='blur'?all+'{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}':
+          p.cut==='shadow'?all+'{box-shadow:none!important;text-shadow:none!important}':
+          p.cut==='clip'?all+'{clip-path:none!important;-webkit-clip-path:none!important}':'';
+
         count=geometry(p.rows||3);
+        result.fixture_cards[p.rows||3]=count;
         grid.style.visibility=p.idle?'hidden':'visible';
         hero.style.display=p.hero?'block':'none';
         heroImg.style.animation=p.hero==='motion'?'agnative-hero-drift 4s ease-in-out infinite alternate':'none';
@@ -178,6 +182,17 @@
         cards.forEach(function(c){c.className='card';c.style.removeProperty('--atv-rx');c.style.removeProperty('--atv-ry');c.style.removeProperty('--atv-lx');c.style.removeProperty('--atv-ly');});
         label.textContent='Графика '+(phase+1)+'/'+phases.length+' — '+p.id+' · не нажимайте кнопки';
         start=null;previous=null;samples=[];focus=-1;step=-1;
+      }
+      function checkEffects(p) {
+        // Read computed styles once after warm-up, outside measured intervals.
+        if(!fw.getComputedStyle || ['high_off','high_no_blur','high_no_shadows','high_no_clip'].indexOf(p.id)<0)return;
+        try{
+          var v=cards[0].firstChild, badge=v.children[1], a=fw.getComputedStyle(v), b=fw.getComputedStyle(badge);
+          var blur=b.getPropertyValue('backdrop-filter')||b.getPropertyValue('-webkit-backdrop-filter')||'unsupported';
+          var clip=a.getPropertyValue('clip-path')||a.getPropertyValue('-webkit-clip-path')||'unsupported';
+          result.effect_checks[p.id]={blur:blur!=='none'&&blur!=='unsupported',blur_supported:blur!=='unsupported',
+            shadow:a.boxShadow!=='none'&&!!a.boxShadow,clip:clip!=='none'&&clip!=='unsupported',clip_supported:clip!=='unsupported'};
+        }catch(e){}
       }
       function updateScene(p,elapsed) {
         if(p.idle)return;
@@ -239,7 +254,7 @@
         raf=null;if(ended||ctx.isCancelled())return;
         try{
           var p=phases[phase];
-          if(start===null)start=ts;
+          if(start===null){start=ts;checkEffects(p);}
           var elapsed=ts-start;
           if(elapsed>=400&&previous!==null&&previous>=start+400&&ts>previous)samples.push(ts-previous);
           previous=ts;
@@ -268,6 +283,7 @@
           f=iframe.contentDocument;fw=iframe.contentWindow;
           if(!f||!f.body||!fw||!fw.requestAnimationFrame)return finish('isolated_frame_unavailable');
           root=f.body;
+          root.id='glass-bench';
           root.style.cssText='margin:0;overflow:hidden;background:#141923;color:white;font:16px sans-serif;';
           element('style',f.head).textContent='*{box-sizing:border-box}.card{position:relative;display:block;float:left}.card__view{position:relative;width:100%;height:0}.card__img{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover}.bench-bg{position:absolute;inset:0;background-size:cover;background-position:center;transition:opacity .25s ease}.bench-grid{position:absolute;left:3%;right:2%;top:9%;bottom:3%;overflow:hidden}.bench-label{position:absolute;bottom:1%;left:0;right:0;text-align:center;font: bold 16px sans-serif;z-index:100;color:white;background:rgba(0,0,0,.7);padding:6px}';
           element('style',f.head).textContent=css;
