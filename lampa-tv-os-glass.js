@@ -82,7 +82,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.8.6 (бета)';
+  const PLUGIN_VERSION = '0.8.7 (бета)';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
   const PLUGIN_UPSTREAM = 'Llowmikee/AppleTVAGNativeNG';
 
@@ -1720,6 +1720,7 @@
       try {
         syncDiscussionPolicy(false);
         releaseShotsGuard();
+        try { var playerRender=Lampa.Player&&Lampa.Player.render(); var cacheNode=playerRender&&playerRender.find('.value--pieces')[0]; if(cacheNode)cacheNode.removeAttribute('data-glass-cache'); } catch(e) {}
         clearCinemaLayer();
         invalidateGraphicsSnapshot();
         if (document.body) {
@@ -3134,6 +3135,158 @@
       }
       return names;
     }
+
+
+    // BEGIN PLAYER GLASS
+    // CSS only: keep native player markup, controller, visibility and events.
+    function playerGlassCSS(){
+      var root='body.'+BODY_CLASS;
+      var p=root+' .player';
+      var rules=[];
+      function add(selectors,decl){
+        rules.push(selectors.split(',').map(function(sel){return p+' '+sel.trim();}).join(',')+'{'+decl+'}');
+      }
+      add('.player-video__overlay','background:transparent !important; background-image:none !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important;');
+      add('.player-panel__body','padding:1.35em 3.2vw 1.65em !important;');
+      add('.player-panel__line-one','margin-bottom:.55em !important; font-weight:600; font-variant-numeric:tabular-nums; color:#fff;');
+      add('.player-panel__timenow,.player-panel__timeend','background:rgba(12,14,20,.78); border-radius:999px; padding:.28em .72em; line-height:1.2;');
+      add('.player-panel__timeline','height:.42em !important; border-radius:999px !important; background:rgba(26,28,34,.86) !important; margin-bottom:.8em !important;');
+      add('.player-panel__peding','background:rgba(205,211,224,.53) !important;');
+      add('.player-panel__position','background:#fff !important;');
+      add('.player-panel__timeline.focus','outline:2px solid rgba(255,255,255,.88); outline-offset:3px; box-shadow:none !important;');
+      add('.player-panel__position > div:after','width:.86em; height:.86em; font-size:1em;');
+      add('.player-panel__time','background:rgba(22,24,30,.94) !important; border:1px solid rgba(255,255,255,.18); border-radius:.65em !important; font-weight:600; font-variant-numeric:tabular-nums;');
+      add('.player-panel__box-buttons','background:rgba(22,24,30,.78) !important; border:1px solid rgba(255,255,255,.16); border-radius:999px !important; padding:.12em;');
+      add('.player-panel__box-buttons + .player-panel__box-buttons','margin-left:.32em !important;');
+      add('.player-panel .button','box-sizing:border-box; width:2.55em; height:2.55em; padding:.56em; border:1px solid transparent; border-radius:999px !important; color:#fff; transition:background .16s ease,color .16s ease,border-color .16s ease;');
+      add('.player-panel .button svg','width:1.3em !important; height:1.3em !important;');
+      add('.player-panel .button.focus,.player-panel .button.hover,.player-panel .button:focus-visible','background:rgba(255,255,255,.22) !important; border-color:rgba(255,255,255,.74) !important; color:#fff !important; outline:none; box-shadow:none !important;');
+      add('.player-panel__playpause.button','font-size:1.3em !important; width:3em; height:3em; background:rgba(22,24,30,.78) !important; border-color:rgba(255,255,255,.22);');
+      add('.player-panel__playpause.button.focus,.player-panel__playpause.button.hover','background:rgba(58,61,68,.96) !important; border-color:rgba(255,255,255,.9) !important;');
+      add('.player-panel__quality.button','font-weight:600; min-width:3em; padding:0 .72em !important;');
+      add('.player-panel .button .tooltip','top:auto !important; bottom:calc(100% + .55em); background:rgba(22,24,30,.94); border-radius:.6em; padding:.35em .65em; color:#fff !important; font-size:.78em; z-index:2;');
+      add('.player-panel__volume-drop','background:rgba(22,24,30,.96) !important; border:1px solid rgba(255,255,255,.2);');
+      add('.player-panel__filename','font-weight:600;');
+      add('.player-info__title','font-weight:700; letter-spacing:-.025em; color:#fff; text-shadow:0 1px 5px rgba(0,0,0,.8),0 2px 12px rgba(0,0,0,.58);');
+      add('.player-info__values','font-variant-numeric:tabular-nums; line-height:1.45; color:#fff;');
+      add('.player-info__values > div:not(.value--pieces)','background:rgba(12,14,20,.72); border-radius:.7em; padding:.2em .55em; margin-bottom:.25em;');
+      add('.player-info__values .value--size span','background:transparent !important; padding:0 !important;');
+      add('.player-info__time span,.player-info__time-end span','background:rgba(12,14,20,.72); border-radius:999px; padding:.22em .55em; font-variant-numeric:tabular-nums;');
+      add('.player-info__values .value--pieces:not([data-glass-cache])','display:none !important;');
+      add('.player-info__values .value--pieces > span','display:none !important;');
+      add('.player-info__values .value--pieces[data-glass-cache]','background:rgba(12,14,20,.78); border-radius:.7em; padding:.2em .6em; margin-bottom:.25em; color:#fff; white-space:nowrap;');
+      add('.player-info__values .value--pieces[data-glass-cache]::before','content:attr(data-glass-cache); font-size:1.3em; font-weight:600; font-variant-numeric:tabular-nums;');
+      add('.player-skip,.player-video__paused,.player-video__loader','background-color:rgba(22,24,30,.78) !important; border:1px solid rgba(255,255,255,.17);');
+      add('.player-skip.focus,.player-skip.hover','background-color:rgba(58,61,68,.96) !important; color:#fff !important; border-color:rgba(255,255,255,.8);');
+      add('.player-next__thumbnail,.player-footer-card__poster img','border-radius:1em !important;');
+      add('.player-footer','background:rgba(22,24,30,.94) !important; border-radius:1.4em 1.4em 0 0 !important;');
+      add('.playback-info','background:rgba(12,14,20,.94) !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important;');
+      // Keep native controls and the two play/pause state wrappers. Icons are
+      // local masks on their SVGs; unsupported engines retain native artwork.
+      var icons={
+        'playpause > div:first-child svg':'<path d="M7 4.5a1 1 0 0 1 1.5-.85l13 7.5a1 1 0 0 1 0 1.7l-13 7.5A1 1 0 0 1 7 19.5Z" fill="white" stroke="none"/>',
+        'playpause > div:last-child svg':'<rect x="6" y="4" width="4.5" height="16" rx="1.4" fill="white" stroke="none"/><rect x="13.5" y="4" width="4.5" height="16" rx="1.4" fill="white" stroke="none"/>',
+        'playlist > svg':'<path d="M4 5h16M4 12h10M4 19h8"/><path d="m16 15 5 3-5 3Z" fill="white" stroke="none"/>',
+        'next > svg':'<path d="m5 5 11 7-11 7Z" fill="white" stroke="none"/><path d="M19 5v14"/>',
+        'prev > svg':'<path d="m19 5-11 7 11 7Z" fill="white" stroke="none"/><path d="M5 5v14"/>',
+        'rprev > svg':'<path d="m11 5-8 7 8 7m9-14-8 7 8 7"/>',
+        'rnext > svg':'<path d="m4 5 8 7-8 7m9-14 8 7-8 7"/>',
+        'flow > svg':'<path d="M4 7h15m-4-4 4 4-4 4M20 17H5m4-4-4 4 4 4"/>',
+        'subs > svg':'<rect x="3" y="4" width="18" height="14" rx="3"/><path d="m8 18 2 3 3-3M7 11h4m2 0h4m-10 3h7"/>',
+        'tracks > svg':'<path d="M4 9h4l5-4v14l-5-4H4Z" fill="white" stroke="none"/><path d="M16 8c2 2 2 6 0 8m3-11c4 4 4 10 0 14"/>',
+        'playinfo > svg':'<circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7.5" r=".9" fill="white" stroke="none"/>',
+        'settings > svg':'<path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2" fill="white"/><circle cx="15" cy="12" r="2" fill="white"/><circle cx="10" cy="18" r="2" fill="white"/>',
+        'pip > svg':'<rect x="3" y="5" width="18" height="14" rx="2"/><rect x="12" y="12" width="6" height="4" rx=".7" fill="white" stroke="none"/>',
+        'volume > svg':'<path d="M4 9h4l5-4v14l-5-4H4Z" fill="white" stroke="none"/><path d="M16 8c2 2 2 6 0 8m3-11c4 4 4 10 0 14"/>',
+        'fullscreen > svg':'<path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/>',
+        'mobile-more > svg':'<circle cx="5" cy="12" r="1.7" fill="white" stroke="none"/><circle cx="12" cy="12" r="1.7" fill="white" stroke="none"/><circle cx="19" cy="12" r="1.7" fill="white" stroke="none"/>'
+      };
+      rules.push('@supports ((-webkit-mask-image: none) or (mask-image: none)){');
+      Object.keys(icons).forEach(function(key){
+        var selector='.player-panel__'+key;
+        var svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+icons[key]+'</svg>';
+        var mask='url("data:image/svg+xml,'+encodeURIComponent(svg)+'")';
+        add(selector,'background-color:currentColor !important; -webkit-mask:'+mask+' center / contain no-repeat; mask:'+mask+' center / contain no-repeat;');
+        add(selector+' > *','opacity:0 !important;');
+      });
+      rules.push('}');
+      // Preserve the native mobile/TV visibility classes and flex ordering.
+      rules.push('@media (min-width: 791px) and (orientation: landscape){');
+      add('.player-panel__left,.player-panel__right','flex:1 1 0; width:auto; min-width:0;');
+      add('.player-panel__center','flex:0 0 auto; width:auto; margin:0 .65em;');
+      add('.player-panel__right.player-panel__tv-visible','flex-wrap:wrap;');
+      rules.push('}');
+      rules.push('@media (max-width: 790px), (orientation: portrait){');
+      add('.player-panel__body','padding:.85em 3vw 1em !important;');
+      add('.player-panel .button','width:2.35em; height:2.35em;');
+      add('.player-panel__playpause.button','width:2.7em; height:2.7em;');
+      add('.player-panel .button .tooltip','font-size:.72em;');
+      rules.push('}');
+      rules.push(root+'[data-glass-opt-ui-motion="ultra"] .player .player-panel .button,'+root+'[data-glass-opt-ui-motion="ultra"] .player .player-panel,'+root+'[data-glass-opt-ui-motion="ultra"] .player .player-info,'+root+'[data-glass-opt-ui-motion="ultra"] .player .player-footer{transition:none !important;}');
+      rules.push(root+'[data-glass-opt-shadows="off"] .player .player-info__title{text-shadow:none !important;}');
+      return rules.join('\n');
+    }
+
+    // Reuse the native /cache and /gst/.../heartbeat responses. No polling,
+    // extra requests, changes to TorrServer or interception of native callbacks.
+    function formatPlayerCache(data){
+      if(!data||typeof data.Filled!=='number'||typeof data.Capacity!=='number'||
+        !isFinite(data.Filled)||!isFinite(data.Capacity)||data.Filled<0||data.Capacity<=0)return '';
+      var mib=1024*1024;
+      return Math.round(data.Filled/mib)+'/'+Math.round(data.Capacity/mib)+' МБ ('+Math.round(data.Filled/data.Capacity*100)+'%)';
+    }
+    function bindPlayerCache(){
+      if(playerCacheBound||!Lampa.Player||!Lampa.Player.listener||!Lampa.Player.render||
+        !Lampa.Player.playdata||!Lampa.Torserver||!Lampa.Torserver.url||!Lampa.Listener||typeof WeakMap==='undefined')return;
+      playerCacheBound=true;
+      var pending=new WeakMap(), generation=0, seq=0, latest=0;
+      function write(value){
+        try{
+          var render=Lampa.Player.render();
+          var node=render&&render.find&&render.find('.player-info__values .value--pieces')[0];
+          if(!node)return;
+          if(value){if(node.getAttribute('data-glass-cache')!==value)node.setAttribute('data-glass-cache',value);}
+          else node.removeAttribute('data-glass-cache');
+        }catch(e){}
+      }
+      function reset(){generation++;latest=0;write('');}
+      Lampa.Player.listener.follow('start',reset);
+      Lampa.Player.listener.follow('destroy',reset);
+      Lampa.Listener.follow('request_before',function(e){
+        if(!pluginEnabled()||!e||!e.params)return;
+        try{
+          var work=Lampa.Player.playdata(), params=e.params, hash=work&&work.torrent_hash;
+          if(!hash||typeof params.url!=='string')return;
+          hash=String(hash).toLowerCase();
+          var base=String(Lampa.Torserver.url()).replace(/\/+$/,'');
+          if(!base)return;
+          var match=false;
+          if(params.url===base+'/cache'){
+            var post=typeof params.post_data==='string'?JSON.parse(params.post_data):params.post_data;
+            match=post&&post.action==='get'&&String(post.hash||'').toLowerCase()===hash;
+          }else if(params.url.indexOf(base+'/gst/')===0){
+            match=params.url.slice(base.length+5).toLowerCase()===hash+'/heartbeat';
+          }
+          if(match)pending.set(params,{work:work,hash:hash,generation:generation,seq:++seq});
+        }catch(err){}
+      });
+      function finish(e,failed){
+        if(!e||!e.params)return;
+        var request=pending.get(e.params);
+        if(!request)return;
+        pending.delete(e.params);
+        if(!pluginEnabled()||request.generation!==generation||request.seq<latest||
+          Lampa.Player.playdata()!==request.work)return;
+        latest=request.seq;
+        var data=e.data;
+        if(data&&data.Hash&&String(data.Hash).toLowerCase()!==request.hash)return;
+        write(failed?'':formatPlayerCache(data));
+      }
+      Lampa.Listener.follow('request_secuses',function(e){try{finish(e,false);}catch(err){}});
+      Lampa.Listener.follow('request_error',function(e){try{finish(e,true);}catch(err){}});
+    }
+    var playerCacheBound=false;
+    // END PLAYER GLASS
 
     function injectStyle() {
       if (!document.head && !document.body) return;
@@ -4658,7 +4811,7 @@
         'body.' + BODY_CLASS + '[data-glass-opt-overlay="ultra"][data-glass-opt-overlay="ultra"] .nfx-card-overlay { background:transparent !important; }',
         'body.' + BODY_CLASS + ' .glass-graphics-value { display:block !important; margin-top:.22em; color:rgba(255,255,255,.8); font-weight:600; }'
       ].join('\n');
-      text = splitPerformanceCSS(text);
+      text = splitPerformanceCSS(text) + '\n' + playerGlassCSS();
       if (style.textContent !== text) style.textContent = text;
       if (!style.parentNode) {
         if (document.body) document.body.appendChild(style);
@@ -6783,6 +6936,7 @@
     function startPlugin() {
       registerSettings();
       bindRuntimeListeners();
+      bindPlayerCache();
       if (!pluginEnabled()) {
         removePluginUi();
         return;
