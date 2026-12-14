@@ -60,3 +60,56 @@ test('only explicit handler calls leftdock; old desktop icon hidden and narrow f
   assert.match(source,/\.agnative-leftdock\.is-visible \{[\s\S]*?visibility: visible/);
   assert.doesNotMatch(source,/function neutralizeMenuController\(/);
 });
+
+test('leftdock uses exact screenshot order, no other menu or third party items',()=>{
+  const select=new Function(section('leftdockSourceItems','buildLeftdock')+';return leftdockSourceItems;')();
+  const item=(action,hidden)=>({classList:{contains:k=>k===hidden},getAttribute:k=>k==='data-action'?action:null});
+  const all=['main','feed','movie','cartoon','tv','myperson','catalog','filter','relise','anime','favorite','history','subscribes','timetable','achievements','mytorrents','settings','about','console','edit','plugin',null,'feed'].map(a=>item(a));
+  const order=['relise','feed','myperson','catalog','filter','anime','favorite','history','subscribes','mytorrents'];
+  assert.deepEqual(select(all,true).map(x=>x.getAttribute('data-action')),order);
+  assert.deepEqual(select(all,false).map(x=>x.getAttribute('data-action')),order.concat(['about','console']));
+  assert.equal(select(all,true)[1],all[1]);
+  assert.deepEqual(select([item('relise','hidden'),item('feed','hide'),item('catalog'),item('about')],false).map(x=>x.getAttribute('data-action')),['catalog','about']);
+  assert.deepEqual(select([],true),[]);
+});
+test('service switch defaults to hidden and is independent of performance profiles',()=>{
+  let value;
+  const read=new Function('Lampa','LEFTDOCK_HIDE_SERVICE_KEY',section('leftdockHidesService','leftdockSourceItems')+';return leftdockHidesService;')({Storage:{get:(k,d)=>value===undefined?d:value}},'hide');
+  for(const v of [undefined,'',true,'true','on']){value=v;assert.equal(read(),true);}
+  for(const v of [false,'false','off',0,'0']){value=v;assert.equal(read(),false);}
+  assert.match(source,/component:SERVICE_COMPONENT,\s*param:\{name:LEFTDOCK_HIDE_SERVICE_KEY,type:'trigger',default:'true'\}/);
+  assert.match(source,/if \(e\.name === LEFTDOCK_HIDE_SERVICE_KEY\) \{\s*if \(pluginEnabled\(\)\) buildLeftdock\(\)/);
+  assert.ok(source.includes("Lampa.Storage.set(LEFTDOCK_HIDE_SERVICE_KEY, 'true')"));
+});
+test('leftdock rebuild reuses native elements and restores focus after permitted rows change',()=>{
+  const code=section('leftdockHidesService','scrollLeftdockItemIntoView');
+  function node(cls,action){
+    const attrs={};if(action)attrs['data-action']=action;
+    const n={className:cls||'',children:[],getAttribute:k=>attrs[k]||null,setAttribute:(k,v)=>attrs[k]=v,
+      classList:{contains:()=>false},appendChild(c){this.children.push(c);},_html:action||''};
+    Object.defineProperty(n,'innerHTML',{get:()=>n._html,set:v=>{n._html=v;n.children=[];}});
+    return n;
+  }
+  const body=node(),menu=node(),native=['feed','relise','about','console','edit'].map(a=>node('native',a));
+  let hide=true,focus=null,open=false,collection=0,closed=0;
+  let dock=null;
+  const buttons=()=>dock?.children[0]?.children[0]?.children||[];
+  const qs=(sel,root)=>{
+    if(sel==='.agnative-leftdock')return dock;
+    if(sel==='.menu')return menu;
+    if(sel.includes('.focus'))return focus;
+    if(sel==='.agnative-leftdock__item.selector')return buttons()[0]||null;
+    return null;
+  };
+  const doc={body,createElement:()=>node()};
+  body.appendChild=n=>{dock=n;};
+  const Lampa={Storage:{get:()=>hide},Controller:{enabled:()=>({name:open?'agnative_leftdock':'content'}),collectionSet:()=>collection++,collectionFocus:n=>focus=n}};
+  const calls=[];
+  const build=new Function('document','window','Lampa','$','LEFTDOCK_HIDE_SERVICE_KEY','qs','qsa','pickLeftdockIcon','bindAction','triggerSelectorEnter','registerLeftdockController','bindLeftdockAutoScroll','syncLeftdockActive','closeLeftdock',code+';return buildLeftdock;')(doc,{$:x=>x},Lampa,x=>x,'hide',qs,()=>native,()=>'',(btn,fn)=>btn.click=fn,item=>calls.push(item),()=>{},()=>{},()=>{},()=>closed++);
+  build();assert.deepEqual(buttons().map(b=>b.getAttribute('data-action')),['relise','feed']);
+  const first=buttons()[0];build();assert.equal(buttons()[0],first);
+  buttons()[1].click();assert.equal(calls[0],native[0]);
+  open=true;focus=buttons()[1];hide=false;build();assert.equal(collection,1);assert.equal(focus.getAttribute('data-action'),'feed');
+  focus=buttons()[3];hide=true;build();assert.equal(collection,2);assert.equal(focus.getAttribute('data-action'),'relise');
+  native.length=0;build();assert.equal(closed,1);
+});
