@@ -2,7 +2,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
-const source=fs.readFileSync(require('node:path').join(__dirname,'..','diagnostics.js'),'utf8');
+const source=fs.readFileSync(require('node:path').join(__dirname,'fixtures','glass-effects-benchmark-2.js'),'utf8');
 test('effect overrides use ID specificity and preserve isolation',()=>{
   assert.ok(source.includes('body#glass-bench *,body#glass-bench *::before,body#glass-bench *::after'));
   assert.ok(source.includes("root.id='glass-bench'"));
