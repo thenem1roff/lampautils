@@ -173,3 +173,57 @@ test('transport capsule preserves native play/pause and hides duplicate next onl
  assert.match(css,/\.glass-player-transport-ready \.player-panel__left \.player-panel__next\{display:none !important;/);
  assert.match(css,/\.panel--norewind \.glass-player-seek/);
 });
+
+test('reference HUD separates controls and uses a full-width timeline below the title and buttons',()=>{
+ const css=harness().api.playerGlassCSS();
+ assert.match(css,/\.glass-player-hud \.player-panel__box-buttons\{background:transparent !important; border:0 !important; box-shadow:none !important; padding:0 !important; backdrop-filter:none/);
+ assert.match(css,/\.glass-player-hud \.glass-player-heading\{order:1/);
+ assert.match(css,/\.glass-player-hud \.player-panel__line-two\{order:2/);
+ assert.match(css,/\.glass-player-hud \.player-panel__line-one\{order:3/);
+ assert.match(css,/\.glass-player-hud \.player-panel__line-one \.player-panel__timeline\{order:-1; flex:0 0 100%; width:100%/);
+ assert.match(css,/\.glass-player-hud \.player-panel__line-one \.player-panel__timenow\{flex:0 0 100%; text-align:center/);
+ assert.match(css,/\.glass-player-hud-root \.player-info \.player-info__time\{position:absolute; top:1.35em; left:3.2vw/);
+ assert.match(css,/\.glass-player-hud-root \.player-info \.player-info__values\{order:1; max-width:68%; justify-content:flex-end/);
+ assert.match(css,/\.glass-player-hud \.button[^{]*\{background:rgba\(255,255,255,\.15\) !important;[^}]*border-radius:50%/);
+});
+test('HUD title uses actual movie and episode fields',()=>{
+ const f=new Function('BODY_CLASS','Lampa','pluginEnabled',block+';return playerHudText;')('glass',{},()=>true);
+ assert.deepEqual(f({card:{name:'Жизнь на нашей планете'},season:1,episode:5,fname:'Глава 5. В тени гигантов'}),{meta:'Жизнь на нашей планете  |  S01 E05',title:'Глава 5. В тени гигантов'});
+ assert.deepEqual(f({card:{title:'Фильм'},title:'file.mkv'}),{meta:'',title:'Фильм'});
+ assert.deepEqual(f({first_title:'Сериал',episode:2,title:'2 / Название'}),{meta:'Сериал  |  E02',title:'Название'});
+ assert.deepEqual(f({title:'Видео'},'Штатное название'),{meta:'',title:'Штатное название'});
+});
+test('HUD restores original nodes including mobile-more access, and does not add polling',()=>{
+ function node(classes=[]){
+  let c=new Set(classes);
+  const n={children:[],parentNode:null,textContent:'',attrs:{}};
+  n.classList={contains:k=>c.has(k),add:k=>c.add(k),remove:k=>c.delete(k),toggle:(k,v)=>v?c.add(k):c.delete(k)};
+  Object.defineProperty(n,'className',{set:v=>c=new Set(v.split(' ')),get:()=>Array.from(c).join(' ')});
+  Object.defineProperty(n,'nextSibling',{get:()=>n.parentNode?n.parentNode.children[n.parentNode.children.indexOf(n)+1]||null:null});
+  Object.defineProperty(n,'firstChild',{get:()=>n.children[0]||null});
+  n.removeChild=x=>{n.children.splice(n.children.indexOf(x),1);x.parentNode=null;};
+  n.insertBefore=(x,y)=>{if(x===y)return;if(x.parentNode)x.parentNode.removeChild(x);const i=y?n.children.indexOf(y):n.children.length;if(i<0)throw Error('anchor');n.children.splice(i,0,x);x.parentNode=n;};
+  n.appendChild=x=>n.insertBefore(x,null);
+  n.querySelector=q=>{for(const x of n.children){if(x.classList.contains(q.slice(1)))return x;const d=x.querySelector(q);if(d)return d;}return null;};
+  n.setAttribute=(k,v)=>n.attrs[k]=v;n.removeAttribute=k=>delete n.attrs[k];
+  return n;
+ }
+ const root=node(['player']),panel=node(['player-panel','glass-player-time-row']),body=node(['player-panel__body']),controls=node(['player-panel__line-two']),title=node(['player-info__title']),clock=node(['player-info__time']),group=node(),subs=node(['player-panel__subs']),tracks=node(['player-panel__tracks']),playlist=node(['player-panel__playlist']),detail=node(['player-panel__playinfo','selector']),tail=node();
+ panel.ownerDocument={createElement:()=>node()};
+ [panel,title,clock].forEach(x=>root.appendChild(x));panel.appendChild(body);body.appendChild(controls);controls.appendChild(group);[subs,tracks,playlist,detail,tail].forEach(x=>group.appendChild(x));
+ const l={panel,playlist};
+ const f=new Function('BODY_CLASS','Lampa','pluginEnabled','getUiLang',block+';return {syncPlayerHud,restorePlayerHud};')('glass',{},()=>true,()=> 'ru');
+ f.syncPlayerHud(l,root,{card:{name:'Сериал'},season:1,episode:2,fname:'Серия'});
+ assert.ok(root.classList.contains('glass-player-hud-root'));assert.equal(l.hudTitle.textContent,'Серия');assert.equal(l.hudMeta.textContent,'Сериал  |  S01 E02');
+ assert.equal(detail.parentNode,l.hudDetails);assert.ok(l.hudDetails.classList.contains('player-panel__tv-visible'));assert.equal(detail.attrs['data-glass-details-label'],'Сведения');assert.ok(detail.classList.contains('selector'));
+ [playlist,tracks,subs,tail].forEach((x,i)=>assert.equal(group.children[i],x));
+ const heading=l.hudHeading;
+ f.syncPlayerHud(l,root,{card:{name:'Сериал'},season:1,episode:3,fname:'Другая серия'});
+ assert.equal(l.hudHeading,heading);assert.equal(l.hudTitle.textContent,'Другая серия');
+ f.restorePlayerHud(l);
+ [subs,tracks,playlist,detail,tail].forEach((x,i)=>assert.equal(group.children[i],x));
+ assert.equal(heading.parentNode,null);assert.ok(!root.classList.contains('glass-player-hud-root'));
+ f.syncPlayerHud(l,root,{iptv:true,title:'TV'});assert.equal(l.hudRoot,null);
+ const helpers=block.slice(block.indexOf('    function playerHudText('),block.indexOf('    function restorePlayerLayout('));
+ assert.doesNotMatch(helpers,/setTimeout|setInterval|\.follow\(|fetch\(|Reguest|MutationObserver/);
+});
