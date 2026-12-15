@@ -82,7 +82,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.8.12 (бета)';
+  const PLUGIN_VERSION = '0.8.13 (бета)';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
   const PLUGIN_UPSTREAM = 'Llowmikee/AppleTVAGNativeNG';
 
@@ -1836,6 +1836,7 @@
         syncCinemaMetadataPolicy(false);
         releaseShotsGuard();
         restorePlayerLayout();
+        playerAudioState=null;
         try { var playerRender=Lampa.Player&&Lampa.Player.render(); var cacheNode=playerRender&&playerRender.find('.value--pieces')[0]; if(cacheNode)cacheNode.removeAttribute('data-glass-cache'); } catch(e) {}
         clearCinemaLayer();
         invalidateGraphicsSnapshot();
@@ -2238,6 +2239,7 @@
         Lampa.Storage.set(CARD_SIZE_KEY + '_rows', '3');
         Lampa.Storage.set(TOPNAV_SIZE_KEY, 'auto');
         Lampa.Storage.set(LEFTDOCK_HIDE_SERVICE_KEY, 'true');
+        Lampa.Storage.set(PLAYER_AUDIO_REMEMBER_KEY, true);
         setHiddenSettingsSections(['account']);
         getSettingsSectionDefs().forEach(function (sec) { Lampa.Storage.set('agnative_settings_hide_' + sec.id, sec.id === 'account' ? 'true' : 'false'); });
         applyHiddenSettingsSectionsCSS();
@@ -3677,6 +3679,159 @@
         }
       }
       try{syncPlayerLayout(Lampa.Player.playdata());}catch(e){try{restorePlayerLayout();}catch(err){}}
+    }
+
+    // Remember explicit audio choices only inside the same torrent and backend.
+    // Native track setters are used; no polling, probing or transport requests.
+    var PLAYER_AUDIO_REMEMBER_KEY = 'appletv_agnative_player_audio_remember';
+    var PLAYER_AUDIO_PREFS_KEY = 'appletv_agnative_player_audio_prefs_v1';
+    var playerAudioBound = false, playerAudioState = null;
+
+    function playerAudioEnabled(){
+      var value=Lampa.Storage.get(PLAYER_AUDIO_REMEMBER_KEY,true);
+      return value!==false&&value!=='false'&&value!=='off'&&value!==0&&value!=='0';
+    }
+    function playerAudioScope(data){
+      if(!data||data.iptv||data.iptv_player||data.tv||data.voiceovers&&data.voiceovers.length)return null;
+      var hash=String(data.torrent_hash||'').trim().toLowerCase();
+      if(!/^[a-f0-9]{40}$|^[a-f0-9]{64}$/.test(hash))return null;
+      return {hash:hash,mode:String(data.url||'').indexOf('/gst/')>=0?'gst':'direct'};
+    }
+    function playerAudioText(value){
+      if(typeof value!=='string'&&typeof value!=='number')return '';
+      return String(value).trim().toLowerCase().replace(/\s+/g,' ').slice(0,180);
+    }
+    function playerAudioIdentity(track){
+      if(!track||track.onSelect||track.src||track.playing!==undefined)return null;
+      var name=playerAudioText(track.name),label=playerAudioText(track.label);
+      if(name==='[ext]'||label.indexOf('[ext]')===0)return null;
+      var lang=playerAudioText(track.language||track.lang).replace(/_/g,'-');
+      var aliases={rus:'ru',eng:'en',ukr:'uk',bel:'be',deu:'de',ger:'de',fra:'fr',fre:'fr',spa:'es',jpn:'ja'};
+      lang=aliases[lang]||lang;
+      if(/^(und|unknown|неизвестно|undefined|0)$/.test(lang))lang='';
+      // Generic names and numerical IDs are not evidence of the same dub.
+      if(/^(?:(?:audio|track|аудио|дорожка)\s*#?\d*|\d+|unknown|неизвестно|original|оригинал)$/.test(name))name='';
+      if(/^(?:(?:audio|track|аудио|дорожка)\s*#?\d*|\d+|unknown|неизвестно)$/.test(label))label='';
+      if(!lang&&!label&&!name)return null;
+      var extra=track.extra||{};
+      return {lang:lang,label:label,name:name,codec:playerAudioText(extra.fourCC),channels:playerAudioText(extra.channels)};
+    }
+    function playerAudioMatch(tracks,identity){
+      if(!identity||!Array.isArray(tracks))return null;
+      var matches=[],languageCount=0;
+      tracks.forEach(function(track){
+        var id=playerAudioIdentity(track);
+        if(!id)return;
+        if(identity.lang&&id.lang===identity.lang)languageCount++;
+        if(id.lang===identity.lang&&id.label===identity.label&&id.name===identity.name&&
+           id.codec===identity.codec&&id.channels===identity.channels)matches.push(track);
+      });
+      // An unlabeled language alone is useful only if unambiguous in the
+      // complete list. Never use the numeric index, even within one torrent.
+      if(!identity.label&&!identity.name&&languageCount!==1)return null;
+      return matches.length===1?matches[0]:null;
+    }
+    function playerAudioPrefs(){
+      var items=Lampa.Storage.get(PLAYER_AUDIO_PREFS_KEY,[]);
+      return Array.isArray(items)?items.filter(function(item){
+        return item&&typeof item.hash==='string'&&item.identity&&(item.mode==='direct'||item.mode==='gst');
+      }).slice(-100):[];
+    }
+    function playerAudioRead(scope){
+      var items=playerAudioPrefs();
+      for(var i=items.length-1;i>=0;i--)
+        if(items[i].hash===scope.hash&&items[i].mode===scope.mode)return items[i].identity;
+      return null;
+    }
+    function playerAudioSave(scope,identity){
+      var items=playerAudioPrefs(),next=items.filter(function(item){return item.hash!==scope.hash||item.mode!==scope.mode;});
+      if(identity)next.push({hash:scope.hash,mode:scope.mode,identity:identity});
+      next=next.slice(-100);
+      if(JSON.stringify(items)!==JSON.stringify(next))Lampa.Storage.set(PLAYER_AUDIO_PREFS_KEY,next);
+    }
+    function currentPlayerAudioState(data){
+      if(!playerAudioState||playerAudioState.data!==data)playerAudioState={data:data,tracks:null,done:false};
+      return playerAudioState;
+    }
+    function restorePlayerAudio(tracks){
+      if(!pluginEnabled()||!playerAudioEnabled()||!Array.isArray(tracks)||!tracks.length)return;
+      var data=Lampa.Player.playdata(),scope=playerAudioScope(data);
+      if(!scope)return;
+      var state=currentPlayerAudioState(data);
+      state.tracks=tracks;
+      if(state.done)return;
+      var identity=playerAudioRead(scope),target=playerAudioMatch(tracks,identity);
+      if(!target)return;
+      // Guard against reentrant setTracks during a native GST switch.
+      state.done=true;
+      if(target.enabled===true||(target.enabled===undefined&&target.selected===true))return;
+      try{
+        target.enabled=true;
+        tracks.forEach(function(track){
+          if(track!==target){track.enabled=false;track.selected=false;}
+        });
+        target.selected=true;
+      }catch(e){}
+    }
+    function playerAudioLabels(){
+      var lang=getUiLang();
+      return lang==='ru'?['Запоминать озвучку','Только для этой раздачи']:
+        lang==='uk'?['Запам’ятовувати озвучення','Лише для цієї роздачі']:
+        lang==='be'?['Запамінаць агучванне','Толькі для гэтай раздачы']:
+        ['Remember audio track','For the same torrent only'];
+    }
+    function playerAudioSelectMenu(menu){
+      if(!pluginEnabled()||!menu||!Array.isArray(menu.items)||!Lampa.Lang||typeof Lampa.Lang.translate!=='function')return;
+      var data=Lampa.Player.playdata();
+      if(!data||data.iptv||data.iptv_player||data.tv)return;
+      var lang=Lampa.Lang;
+      if(menu.title===lang.translate('title_settings')&&['size','speed','share','subs'].every(function(method){
+        return menu.items.some(function(item){return item&&item.method===method;});
+      })){
+        if(menu.items.some(function(item){return item&&item.method==='glass_remember_audio';}))return;
+        var labels=playerAudioLabels();
+        menu.items.push({method:'glass_remember_audio',title:labels[0],subtitle:labels[1],
+          checkbox:true,checked:playerAudioEnabled(),onCheck:function(item){
+            if(!pluginEnabled()||Lampa.Player.playdata()!==data)return;
+            Lampa.Storage.set(PLAYER_AUDIO_REMEMBER_KEY,!!item.checked);
+            // Do not change audio while the user is in the settings menu.
+            currentPlayerAudioState(data).done=true;
+          }});
+        return;
+      }
+      var scope=playerAudioScope(data),state=playerAudioState;
+      if(!scope||!playerAudioEnabled()||!state||state.data!==data||state.tracks!==menu.items||
+         menu.title!==lang.translate('player_tracks')||typeof menu.onSelect!=='function'||menu.__glassRememberAudio)return;
+      menu.__glassRememberAudio=true;
+      var nativeSelect=menu.onSelect;
+      menu.onSelect=function(track){
+        var result=nativeSelect.apply(this,arguments);
+        if(!pluginEnabled()||!playerAudioEnabled()||Lampa.Player.playdata()!==data||playerAudioState!==state)return result;
+        try{
+          if(menu.items.indexOf(track)<0)return result;
+          state.done=true;
+          var id=playerAudioIdentity(track);
+          // A manual ambiguous/external choice invalidates the old preference
+          // instead of silently restoring a different dub next time.
+          playerAudioSave(scope,playerAudioMatch(menu.items,id)===track?id:null);
+        }catch(e){}
+        return result;
+      };
+    }
+    function bindPlayerAudioMemory(){
+      if(playerAudioBound||!Lampa.Player||typeof Lampa.Player.playdata!=='function'||!Lampa.Player.listener||
+         !Lampa.PlayerPanel||typeof Lampa.PlayerPanel.setTracks!=='function'||
+         !Lampa.Select||!Lampa.Select.listener||typeof Lampa.Select.listener.follow!=='function')return;
+      var panel=Lampa.PlayerPanel,nativeSet=panel.setTracks;
+      panel.setTracks=function(tracks){
+        var result=nativeSet.apply(this,arguments);
+        try{restorePlayerAudio(tracks);}catch(e){}
+        return result;
+      };
+      playerAudioBound=true;
+      Lampa.Player.listener.follow('start',function(){playerAudioState=null;});
+      Lampa.Player.listener.follow('destroy',function(){playerAudioState=null;});
+      Lampa.Select.listener.follow('preshow',function(e){try{playerAudioSelectMenu(e&&e.active);}catch(err){}});
     }
 
     // Reuse the native /cache and /gst/.../heartbeat responses. No polling,
@@ -7401,6 +7556,7 @@
       bindRuntimeListeners();
       bindPlayerCache();
       bindPlayerLayout();
+      bindPlayerAudioMemory();
       if (!pluginEnabled()) {
         removePluginUi();
         return;
