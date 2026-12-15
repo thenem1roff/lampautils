@@ -82,7 +82,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.8.19 (бета)';
+  const PLUGIN_VERSION = '0.8.20 (бета)';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
   const PLUGIN_UPSTREAM = 'Llowmikee/AppleTVAGNativeNG';
 
@@ -639,145 +639,196 @@
   }
 
   var DB_NAME = 'agnative-cache';
-  var DB_VERSION = 3;
-  var STORE_META = 'meta';
-  var STORE_IMG = 'img';
-  var STORE_VIDEO = 'video';
-  var FAILED_TTL = 24 * 60 * 60 * 1000;
-
-
-  var _db = null;
-  var _dbQueue = [];
-  var _dbOpening = false;
+  var DB_VERSION = 4;
+  var STORE_META = 'meta', STORE_IMG = 'img', STORE_USAGE = 'usage', STORE_VIDEO = 'video';
+  var DAY = 86400000, META_LIMIT = 2000;
+  var _db = null, _dbQueue = [], _dbOpening = false;
+  var imageCacheClearing = false, imageEpoch = 0, cacheMaxBytes = 100 * 1024 * 1024;
 
   function openDB(callback) {
-    if (_db) { callback(_db); return; }
+    if (_db) return callback(_db);
+    // A previous tab can keep the old schema open for an arbitrary time.
+    // Keep only one open request. Stop accumulating callbacks while blocked.
+    if (_dbOpening && !_dbQueue.length) return callback(null);
     _dbQueue.push(callback);
     if (_dbOpening) return;
     _dbOpening = true;
-
+    var timer = setTimeout(function () { drain(null); }, 1000);
+    function drain(db) {
+      clearTimeout(timer);
+      var q = _dbQueue.splice(0);
+      q.forEach(function (cb) { try { cb(db); } catch (e) {} });
+    }
     try {
       var req = indexedDB.open(DB_NAME, DB_VERSION);
       req.onupgradeneeded = function (e) {
         var db = e.target.result;
-        if (!db.objectStoreNames.contains(STORE_META)) db.createObjectStore(STORE_META, { keyPath: 'key' });
-        if (!db.objectStoreNames.contains(STORE_IMG)) db.createObjectStore(STORE_IMG, { keyPath: 'key' });
+        [STORE_META, STORE_IMG].forEach(function (name) {
+          var store = db.objectStoreNames.contains(name) ? e.target.transaction.objectStore(name) :
+            db.createObjectStore(name, {keyPath:'key'});
+          if (!store.indexNames.contains('byTime')) store.createIndex('byTime','t');
+        });
+        if (!db.objectStoreNames.contains(STORE_USAGE)) db.createObjectStore(STORE_USAGE);
         if (db.objectStoreNames.contains(STORE_VIDEO)) db.deleteObjectStore(STORE_VIDEO);
       };
-      req.onsuccess = function (e) {
-        _db = e.target.result;
+      req.onblocked = function () { drain(null); };
+      req.onsuccess = function () {
+        var db = _db = req.result;
         _dbOpening = false;
-        var q = _dbQueue.splice(0);
-        q.forEach(function (cb) { cb(_db); });
+        db.onversionchange = db.onclose = function () {
+          if (_db === db) _db = null;
+          db.close();
+        };
+        drain(db);
       };
-      req.onerror = function () {
-        _dbOpening = false;
-        var q = _dbQueue.splice(0);
-        q.forEach(function (cb) { cb(null); });
-      };
-    } catch (e) {
-      _dbOpening = false;
-      var q = _dbQueue.splice(0);
-      q.forEach(function (cb) { cb(null); });
-    }
+      req.onerror = function () { _dbOpening = false; drain(null); };
+    } catch (e) { _dbOpening = false; drain(null); }
   }
 
-  function idbGet(store, key, callback) {
+  function cacheRead(store, key, callback) {
+    var ended = false, epoch = imageEpoch;
+    var timer = setTimeout(function () { finish(null, false); }, 350);
+    function finish(record, available) {
+      if (ended) return;
+      ended = true;
+      clearTimeout(timer);
+      if (epoch === imageEpoch) callback(record, available);
+    }
     openDB(function (db) {
-      if (!db) { callback(undefined); return; }
+      if (ended || !db) return finish(null, false);
       try {
-        var req = db.transaction(store, 'readonly').objectStore(store).get(key);
-        req.onsuccess = function () {
-          var entry = req.result;
-          if (!entry) { callback(undefined); return; }
-          callback(entry.v);
-        };
-        req.onerror = function () { callback(undefined); };
-      } catch (e) { callback(undefined); }
+        var req = db.transaction(store).objectStore(store).get(key);
+        req.onsuccess = function () { finish(req.result, true); };
+        req.onerror = function () { finish(null, false); };
+      } catch (e) { finish(null, false); }
     });
   }
 
-  var imageCacheClearing=false;
-  function idbSet(store, key, value, extra) {
-    if(imageCacheClearing)return;
+  function validMeta(record) {
+    if (!record) return false;
+    if (record.key.indexOf('logo-v3/') === 0) return record.v && record.v.until > Date.now();
+    // In v3 a null could be a 429/5xx response. Revalidate it on first use.
+    return (record.until || (record.v && record.t + 7 * DAY)) > Date.now();
+  }
+
+  function metaGet(key, callback) {
+    cacheRead(STORE_META, key, function (record) {
+      callback(validMeta(record) ? record.v : undefined);
+    });
+  }
+
+  function limitMeta(store) {
+    var count = store.count();
+    count.onsuccess = function () {
+      var extra = count.result - META_LIMIT;
+      if (extra <= 0) return;
+      store.index('byTime').openCursor().onsuccess = function (e) {
+        var cursor = e.target.result;
+        if (!cursor || extra <= 0) return;
+        cursor.delete();
+        if (--extra > 0) cursor.continue();
+      };
+    };
+  }
+
+  function metaSet(key, value) {
+    var epoch = imageEpoch;
+    if (imageCacheClearing) return;
     openDB(function (db) {
-      if (!db || imageCacheClearing) return;
+      if (!db || imageCacheClearing || epoch !== imageEpoch) return;
       try {
-        var record = { key: key, v: value, t: Date.now() };
-        if (extra) Object.keys(extra).forEach(function (k) { record[k] = extra[k]; });
-        db.transaction(store, 'readwrite').objectStore(store).put(record);
+        var store = db.transaction(STORE_META,'readwrite').objectStore(STORE_META);
+        var now = Date.now();
+        store.put({key:key,v:value,t:now,until:now + (value ? 7 : 1) * DAY});
+        limitMeta(store);
       } catch (e) {}
     });
   }
 
   function idbPruneMeta() {
-  }
-
-  function idbPruneImg(maxBytes) {
     openDB(function (db) {
       if (!db) return;
       try {
-        var now = Date.now();
-        var surviving = [];
-        db.transaction(STORE_IMG, 'readwrite').objectStore(STORE_IMG).openCursor().onsuccess = function (e) {
+        var store = db.transaction(STORE_META,'readwrite').objectStore(STORE_META);
+        store.openCursor().onsuccess = function (e) {
           var cursor = e.target.result;
-          if (!cursor) {
-            if (maxBytes === Infinity) return;
-            var total = surviving.reduce(function (s, r) { return s + r.s; }, 0);
-            if (total <= maxBytes) return;
-            surviving.sort(function (a, b) { return a.t - b.t; });
-            try {
-              var tx2 = db.transaction(STORE_IMG, 'readwrite');
-              var store2 = tx2.objectStore(STORE_IMG);
-              for (var i = 0; i < surviving.length && total > maxBytes; i++) {
-                store2.delete(surviving[i].key);
-                total -= surviving[i].s;
-              }
-            } catch (e2) {}
-            return;
-          }
-          if (cursor.value.failed && now - cursor.value.t > FAILED_TTL) {
-            cursor.delete();
-          } else {
-            surviving.push({ key: cursor.value.key, t: cursor.value.t, s: cursor.value.s || 0 });
-          }
+          if (!cursor) return limitMeta(store);
+          if (!validMeta(cursor.value)) cursor.delete();
           cursor.continue();
         };
       } catch (e) {}
     });
   }
 
-  function metaGet(key, callback) {
-    idbGet(STORE_META, key, callback);
-  }
-
-  function metaSet(key, value) {
-    idbSet(STORE_META, key, value);
+  // Serialise accounting, replacement and oldest-first eviction in one IDB
+  // transaction. Only the first v3 migration reads every stored image.
+  function updateImageStore(change, done) {
+    var epoch = imageEpoch, ended = false;
+    function finish() { if (!ended) { ended = true; if (done) done(); } }
+    if (imageCacheClearing) return finish();
+    openDB(function (db) {
+      if (!db || imageCacheClearing || epoch !== imageEpoch) return finish();
+      try {
+        var tx = db.transaction([STORE_IMG, STORE_USAGE], 'readwrite');
+        tx.oncomplete = tx.onabort = finish;
+        var store = tx.objectStore(STORE_IMG), usage = tx.objectStore(STORE_USAGE);
+        var limit = cacheMaxBytes, total = 0;
+        function size(entry) { return entry && entry.v ? entry.v.size || entry.s || 0 : 0; }
+        function trim() {
+          if (total <= limit) return usage.put(total, STORE_IMG);
+          store.index('byTime').openCursor().onsuccess = function (e) {
+            var cursor = e.target.result;
+            if (!cursor) return usage.put(0, STORE_IMG);
+            total -= size(cursor.value);
+            cursor.delete();
+            if (total > limit) cursor.continue();
+            else usage.put(total, STORE_IMG);
+          };
+        }
+        function apply() {
+          if (!change || (change.v && change.v.size > limit)) return trim();
+          var old = store.get(change.key);
+          old.onsuccess = function () {
+            if (change.v) {
+              total += size(change) - size(old.result);
+              store.put(change);
+            } else if (old.result && old.result.t === change.t) {
+              total -= size(old.result);
+              store.delete(change.key);
+            }
+            trim();
+          };
+        }
+        var read = usage.get(STORE_IMG);
+        read.onsuccess = function () {
+          if (typeof read.result === 'number' && read.result >= 0) {
+            total = read.result;
+            return apply();
+          }
+          store.openCursor().onsuccess = function (e) {
+            var cursor = e.target.result;
+            if (!cursor) return apply();
+            var entry = cursor.value;
+            if (!size(entry) || !entry.t || entry.failed) cursor.delete();
+            else total += size(entry);
+            cursor.continue();
+          };
+        };
+      } catch (e) { finish(); }
+    });
   }
 
   function prune(maxImgBytes) {
+    cacheMaxBytes = maxImgBytes === undefined ? Infinity : maxImgBytes;
     idbPruneMeta();
-    idbPruneImg(maxImgBytes === undefined ? Infinity : maxImgBytes);
-  }
-
-  function clearAll() {
-    openDB(function (db) {
-      if (!db) return;
-      try {
-        var stores = [STORE_META, STORE_IMG];
-        if (db.objectStoreNames.contains(STORE_VIDEO)) stores.push(STORE_VIDEO);
-        var tx = db.transaction(stores, 'readwrite');
-        tx.objectStore(STORE_META).clear();
-        tx.objectStore(STORE_IMG).clear();
-        if (db.objectStoreNames.contains(STORE_VIDEO)) tx.objectStore(STORE_VIDEO).clear();
-      } catch (e) {}
-    });
+    updateImageStore(null);
   }
 
   function clearImageStores(db,names,done) {
     if(!db)return done(false);
     try {
       var stores=names.filter(function(name){return db.objectStoreNames.contains(name);});
+      if(stores.indexOf('img')>=0 && db.objectStoreNames.contains('usage'))stores.push('usage');
       if(!stores.length)return done(true);
       var tx=db.transaction(stores,'readwrite'),finished=false;
       function finish(ok){if(!finished){finished=true;done(ok);}}
@@ -801,7 +852,42 @@
     }catch(e){done(false);}
   }
 
-  var _fetchTried = {};
+  var _fetchTried = Object.create(null);
+  var imageWrites = [], activeWrites = 0;
+
+  // Separate queues for metadata and cache copies. The actual <img> remains
+  // usable when storage, fetch or a remote server is unavailable.
+  function fetchAsset(url, binary, done) {
+    var ended = false, controller, timer;
+    function finish(value) {
+      if (ended) return;
+      ended = true;
+      clearTimeout(timer);
+      done(value);
+    }
+    function cancel() {
+      if (ended) return;
+      try { if (controller) controller.abort(); } catch (e) {}
+      finish(null);
+    }
+    try {
+      controller = typeof AbortController === 'function' ? new AbortController() : null;
+      timer = setTimeout(cancel, 8000);
+      fetch(url, controller ? {signal:controller.signal} : {}).then(function (response) {
+        if (!response.ok || ended) return null;
+        return binary ? response.blob() : response.json();
+      }).then(finish, function () { finish(null); });
+    } catch (e) { finish(null); }
+    return cancel;
+  }
+
+  function resetImageWrites() {
+    imageEpoch++;
+    imageWrites.length = 0;
+    var old = _fetchTried;
+    _fetchTried = Object.create(null);
+    Object.keys(old).forEach(function (key) { if (old[key].cancel) old[key].cancel(); });
+  }
 
   function imgKey(url) {
     if (typeof url !== 'string') return url;
@@ -814,58 +900,52 @@
   }
 
   function getImgEntry(key, callback) {
-    openDB(function (db) {
-      if (!db) { callback(null); return; }
-      try {
-        var req = db.transaction(STORE_IMG, 'readonly').objectStore(STORE_IMG).get(key);
-        req.onsuccess = function () {
-          var entry = req.result;
-          if (!entry) { callback(null); return; }
-          if (entry.failed && Date.now() - entry.t > FAILED_TTL) { callback(null); return; }
-          callback(entry);
-        };
-        req.onerror = function () { callback(null); };
-      } catch (e) { callback(null); }
+    cacheRead(STORE_IMG, key, function (record, available) {
+      callback(record && record.v && !record.failed ? record : null, available);
+    });
+  }
+
+  function pumpImageWrites() {
+    while (activeWrites < 3 && imageWrites.length) {
+      var job = imageWrites.shift();
+      activeWrites++;
+      storeImage(job);
+    }
+  }
+
+  function storeImage(job) {
+    function release() {
+      if (_fetchTried[job.key] === job) delete _fetchTried[job.key];
+      activeWrites--;
+      pumpImageWrites();
+    }
+    job.cancel = fetchAsset(job.url, true, function (blob) {
+      if (_fetchTried[job.key] !== job || !blob || !blob.size || !/^image\//i.test(blob.type)) return release();
+      updateImageStore({key:job.key,v:blob,t:Date.now(),s:blob.size}, release);
     });
   }
 
   function attemptStore(url, key) {
-    if (imageCacheClearing || _fetchTried[key]) return;
-    _fetchTried[key] = true;
-    fetch(url).then(function (r) {
-      if (!r.ok) { idbSet(STORE_IMG, key, null, { s: 0, failed: true }); return; }
-      r.blob().then(function (b) { if (b.size && /^image\//i.test(b.type)) idbSet(STORE_IMG, key, b, { s: b.size }); });
-    }).catch(function () {
-      idbSet(STORE_IMG, key, null, { s: 0, failed: true });
-    });
+    if (imageCacheClearing || _fetchTried[key] || imageWrites.length >= 96 || typeof fetch !== 'function') return;
+    var job = _fetchTried[key] = {key:key,url:url};
+    imageWrites.push(job);
+    pumpImageWrites();
   }
 
   function imgLoad(url, callback) {
-    var key = imgKey(url);
-    getImgEntry(key, function (entry) {
-      if (entry && entry.v) {
-        try {
-          callback(URL.createObjectURL(entry.v));
-          return;
-        } catch (e) {}
+    var key = imgKey(url), epoch = imageEpoch;
+    getImgEntry(key, function (entry, available) {
+      var src;
+      if (entry) {
+        try { src = URL.createObjectURL(entry.v); } catch (e) {}
+        if (src) return callback(src, function () {
+          if (epoch === imageEpoch) updateImageStore({key:key,t:entry.t});
+        });
       }
       callback(url);
-      if (entry && entry.failed) {
-        _fetchTried[key] = true;
-        return;
-      }
-      attemptStore(url, key);
+      if (available && epoch === imageEpoch) attemptStore(url, key);
     });
   }
-
-  function imgPreload(url) {
-    var key = imgKey(url);
-    getImgEntry(key, function (entry) {
-      if (entry && (entry.v || entry.failed)) return;
-      attemptStore(url, key);
-    });
-  }
-
 
   (function () {
     'use strict';
@@ -941,16 +1021,18 @@
       SETTINGS_HIDE_COMPONENT
     } = AGNATIVE_KEYS;
 
-    var scheduled = false;
+    var scheduled = 0, startTimer = 0, activityTimer = 0, scrollTimer = 0, scrollResetTimer = 0;
+    var cardObserver = null, settingsAttachTimer = 0;
+    var pendingScroll = null, running = false;
     var clockTimer = null;
     var logoCache = {};
     var logoPending = {};
     var logoQueue = [], logoActive = 0, logoObserver = null;
     var artworkRecords = Object.create(null), artworkOrder = [], artworkQueue = [], artworkActive = 0, artworkTimer = null;
     var posterCache = {};
-    var posterPending = {};
+    var posterPending = Object.create(null), posterQueue = [], posterActive = 0;
     var titledBackdropCache = {};
-    var titledBackdropPending = {};
+
     var storageListenerBound = false;
     var activityListenerBound = false;
     var fullListenerBound = false;
@@ -1463,7 +1545,9 @@
         if(details&&details.parentNode===right)right.insertBefore(overview,details);
         else right.appendChild(overview);
       }
-      installCinemaOverviewButton(root,right,movie,e.link&&e.link.items&&e.link.items[0]);
+      var item = e.link && e.link.items && e.link.items[0];
+      root.__glassFullInfo = {movie:movie,item:item,summary:!!(e.link && e.link.__glassCinemaDetailsRemoved)};
+      installCinemaOverviewButton(root,right,movie,item);
       if(e.link&&e.link.__glassCinemaDetailsRemoved)root.classList.add('glass-cinema-summary');
       if(!cinemaArtworkEligible(movie))return;
       // Layout is installed synchronously, before native loader(false).
@@ -1478,6 +1562,7 @@
         revealed=true;
         syncCinemaLayer(true);
       }):function(){revealed=true;};
+      root.__glassReleaseCinema=release;
       function current(){return pluginEnabled()&&root.__glassCinematic===key&&document.body.contains(root);}
       function logoCurrent(){return current()&&(!wide||!revealed);}
       function ready(){if(bgDone&&logoDone)release();}
@@ -1506,7 +1591,7 @@
         title.parentNode.insertBefore(logo,title);
         function received(logos){
           if(!logoCurrent()||!logos||!logos.length){finishLogo();return;}
-          renderLogo(logo,logos,logoCurrent,function(){
+          root.__glassCancelCinemaLogo=renderLogo(logo,logos,logoCurrent,function(){
             if(logoCurrent())root.classList.add('glass-cinema-has-logo');
             finishLogo();
           },finishLogo,'w500');
@@ -1830,11 +1915,108 @@
       return true;
     }
 
+    function cancelArtworkWork() {
+      resetImageWrites();
+      if (logoObserver) logoObserver.disconnect();
+      logoObserver = null;
+      var logos = logoPending, posters = posterPending;
+      logoQueue.length = posterQueue.length = 0;
+      logoPending = {};
+      posterPending = Object.create(null);
+      logoActive = posterActive = 0;
+      [logos,posters].forEach(function (pending) {
+        Object.keys(pending).forEach(function (key) {
+          if (pending[key].cancel) pending[key].cancel();
+        });
+      });
+      clearTimeout(artworkTimer);
+      artworkTimer = null;
+      artworkQueue.length = 0;
+      Object.keys(artworkRecords).forEach(function (key) {
+        var record = artworkRecords[key];
+        if (record.cancel) record.cancel();
+      });
+      artworkRecords = Object.create(null);
+      artworkOrder.length = 0;
+    }
+
+    function cleanThemeNodes(root) {
+      resetCardSwitches(root);
+      qsa('.agnative-explorer-back',root).forEach(function (button) {
+        if (button.parentNode) button.parentNode.__agnativeBackInjected = false;
+        button.remove();
+      });
+      qsa('.full-start-new__buttons',root).forEach(function (bar) {
+        if (bar.__glassWatchItem) clearDirectWatchButtons(bar.__glassWatchItem, false);
+      });
+      qsa('.full-start-new',root).forEach(function (el) {
+        if (!el.__glassCinematic && !el.__glassCinemaMore) return;
+        if (el.__glassReleaseCinema) el.__glassReleaseCinema();
+        if (el.__glassCancelCinemaLogo) el.__glassCancelCinemaLogo();
+        el.__glassCancelCinemaLogo = el.__glassReleaseCinema = null;
+        if (el.__glassCinemaMore) el.__glassCinemaMore.remove();
+        el.__glassCinemaMore = el.__glassCinematic = el.__glassCinemaOverviewKey = null;
+        el.__glassCinemaMeasured = false;
+        el.__glassCinemaLayoutKey = null;
+        el.classList.remove('glass-cinematic','glass-cinema-summary','glass-cinema-has-logo');
+        qsa('.glass-cinema-overview,.glass-cinema-logo',el).forEach(function (child) { child.remove(); });
+      });
+      qsa('.glass-cinema-host',root).forEach(function (el) { el.classList.remove('glass-cinema-host'); });
+    }
+
+    function resumeFullCards(container) {
+      qsa('.full-start-new',container).forEach(function (root) {
+        var info = root.__glassFullInfo;
+        if (!info || root.__glassCinematic || root.querySelector('.glass-cinema-overview')) return;
+        var link = {items:[info.item],__glassCinemaDetailsRemoved:info.summary};
+        decorateCinematicFull({body:root,data:{movie:info.movie},link:link});
+      });
+      qsa('.full-start-new__buttons',container).forEach(function (bar) {
+        if (bar.__glassWatchItem && !bar.querySelector('.glass-direct-source')) syncDirectWatchButtons(bar.__glassWatchItem);
+      });
+    }
+
+    function stopCardWork() {
+      if (cardObserver) cardObserver.disconnect();
+      cardObserver = null;
+      clearTimeout(cardPatchTimer);
+      clearTimeout(scheduled);
+      clearTimeout(startTimer);
+      clearTimeout(activityTimer);
+      clearTimeout(settingsAttachTimer);
+      clearTimeout(resizeTimer);
+      clearTimeout(leftdockHoverHideTimer);
+      clearTimeout(catalogSourceTimer);
+      catalogSourceTimer = null;
+      scheduled = startTimer = activityTimer = cardPatchTimer = 0;
+      clearInterval(clockTimer);
+      clockTimer = null;
+      cancelRowRender();
+      if (topnavResizeBound) window.removeEventListener('resize', onTopnavResize);
+      topnavResizeBound = false;
+      disconnectMenuObserver();
+      disconnectSettingsLifecycle();
+      cancelArtworkWork();
+      cleanThemeNodes(document);
+      // Lampa keeps stopped activities outside document.body until Back.
+      try {
+        var pages = Lampa.Activity && Lampa.Activity.all && Lampa.Activity.all();
+        if (Array.isArray(pages)) pages.forEach(function (page) {
+          var el = page.activity && page.activity.render && page.activity.render(true);
+          if (el && el.nodeType === 1 && !document.body.contains(el)) cleanThemeNodes(el);
+        });
+      } catch (e) {}
+    }
+
     function removePluginUi() {
       try {
         syncDiscussionPolicy(false);
         syncCinemaMetadataPolicy(false);
         releaseShotsGuard();
+        if (running || cardObserver || scheduled || startTimer || clockTimer || logoObserver || logoActive || posterActive) {
+          running = false;
+          stopCardWork();
+        }
         restorePlayerLayout();
         clearTorrentPreloadSkip(true);
         playerAudioState=null;
@@ -1853,6 +2035,8 @@
           document.body.removeAttribute(BACKDROP_ATTR);
           document.body.removeAttribute(BADGE_ATTR);
           document.body.removeAttribute(RATING_ATTR);
+          document.body.removeAttribute(RATING_STYLE_ATTR);
+          document.body.removeAttribute(OVERLAY_ALIGN_ATTR);
           document.body.removeAttribute(PERF_ATTR);
           document.body.removeAttribute(FLEX_GAP_ATTR);
           document.body.removeAttribute(CARD_IMAGE_MODE_ATTR);
@@ -1863,6 +2047,8 @@
         }
         var style = document.getElementById(STYLE_ID);
         if (style) style.remove();
+        var hiddenStyle = document.getElementById('appletv-agnative-settings-hide-style');
+        if (hiddenStyle) hiddenStyle.remove();
         styleSignature = '';
         var shell = document.querySelector('.agnative-topnav-shell');
         if (shell) shell.remove();
@@ -1875,10 +2061,14 @@
         leftdockReturnHead = false;
         topnavFocusMenu = false;
         var leftdock = document.querySelector('.agnative-leftdock');
+        if (leftdock && leftdock.__agnativeAutoScrollObserver) leftdock.__agnativeAutoScrollObserver.disconnect();
         if (leftdock) leftdock.remove();
-
-        disconnectMenuObserver();
-        disconnectSettingsLifecycle();
+        try {
+          var active = Lampa.Controller && Lampa.Controller.enabled && Lampa.Controller.enabled();
+          if (active && (active.name === 'agnative_leftdock' || active.name === 'head')) Lampa.Controller.toggle('content');
+        } catch (e) {}
+        var icon = qs('.head__menu-icon');
+        if (icon && icon.__agnativeMenuIconRelease) icon.__agnativeMenuIconRelease();
 
 
         var headEl = document.querySelector('.head');
@@ -1887,12 +2077,12 @@
           headEl.__agnativeWheelBound = false;
         }
         if (activityPushPatched && activityPushOriginal && window.Lampa && Lampa.Activity) {
-          Lampa.Activity.push = activityPushOriginal;
+          if (Lampa.Activity.push === activityPushPatched) Lampa.Activity.push = activityPushOriginal;
           activityPushPatched = false;
           activityPushOriginal = null;
         }
         if (controllerTogglePatched && controllerToggleOriginal && window.Lampa && Lampa.Controller) {
-          Lampa.Controller.toggle = controllerToggleOriginal;
+          if (Lampa.Controller.toggle === controllerTogglePatched) Lampa.Controller.toggle = controllerToggleOriginal;
           controllerTogglePatched = false;
           controllerToggleOriginal = null;
         }
@@ -2106,29 +2296,29 @@
     }
 
     function syncGlareClass() {
-      if (!document.body) return;
+      if (!document.body || !pluginEnabled()) return;
       document.body.classList.remove(GLARE_CLASS);
       if(document.body.getAttribute(CARD_ANIM_ATTR)!=='off')document.body.setAttribute(CARD_ANIM_ATTR, 'off');
     }
 
     function syncFontSize() {
-      if (!document.body) return;
+      if (!document.body || !pluginEnabled()) return;
       document.body.setAttribute(FONT_SIZE_ATTR, getFontSize());
       document.body.setAttribute(CATEGORY_SIZE_ATTR, getCategorySize());
     }
 
     function syncCardSize() {
-      if (!document.body) return;
+      if (!document.body || !pluginEnabled()) return;
       document.body.setAttribute(CARD_SIZE_ATTR, getCardSize());
     }
 
     function syncLogoSize() {
-      if (!document.body) return;
+      if (!document.body || !pluginEnabled()) return;
       document.body.setAttribute(LOGO_SIZE_ATTR, getLogoSize());
     }
 
     function syncCardFlags() {
-      if (!document.body) return;
+      if (!document.body || !pluginEnabled()) return;
       document.body.setAttribute(BACKDROP_ATTR, backdropEnabled() ? 'on' : 'off');
       document.body.setAttribute(BADGE_ATTR, badgeEnabled() ? 'on' : 'off');
       document.body.setAttribute(RATING_ATTR, ratingEnabled() ? 'on' : 'off');
@@ -2137,7 +2327,7 @@
     }
 
     function syncPerfMode() {
-      if (!document.body) return;
+      if (!document.body || !pluginEnabled()) return;
       var level = resolvePerfLevel();
       syncFocusBackgroundProfile(level);
       if(document.body.getAttribute(PERF_ATTR)!==level)document.body.setAttribute(PERF_ATTR, level);
@@ -2159,46 +2349,104 @@
     }
 
     function syncOverlayAlign() {
-      if (!document.body) return;
+      if (!document.body || !pluginEnabled()) return;
       document.body.setAttribute(OVERLAY_ALIGN_ATTR, getOverlayAlign());
     }
 
-    function restoreOriginalImg(cardEl) {
-      var img = cardEl.querySelector('.card__img');
-      if (!img) return;
-      var cachedArt = img.__glassArtBlob || img.getAttribute('data-nfx-blob');
-      if (cachedArt) try { URL.revokeObjectURL(cachedArt); } catch (e) {}
-      img.__glassArtBlob = null;
-      img.removeAttribute('data-nfx-blob');
-      var origSrc = img.getAttribute('data-nfx-original-src');
-      if (origSrc !== null) {
-        if (img.tagName === 'IMG') img.src = origSrc;
-        img.style.objectFit = '';
-        img.style.objectPosition = '';
+    // Lampa owns onload/onerror and uses both in its own retry timer. Listen
+    // only for our temporary Blob and let all direct URL events reach Lampa.
+    function setCardImage(img, src, url, current, discard) {
+      if (img.__glassRelease) img.__glassRelease();
+      var isImg = img.tagName === 'IMG', style = img.style;
+      if (!img.__glassOriginal) {
+        img.__glassOriginal = isImg ?
+          {src:img.getAttribute('src'),fit:style.objectFit,position:style.objectPosition} :
+          {bg:style.backgroundImage,size:style.backgroundSize,position:style.backgroundPosition};
       }
-      var origBg = img.getAttribute('data-nfx-original-bg');
-      if (origBg !== null) {
-        img.style.backgroundImage = origBg;
-        img.style.backgroundSize = '';
-        img.style.backgroundPosition = '';
+      if (isImg) {
+        if (img.__glassSource && img.getAttribute('src') !== img.__glassSource) img.__glassOriginal.src = img.getAttribute('src');
+        style.objectFit = 'cover';
+        style.objectPosition = 'center';
+      } else {
+        style.backgroundSize = 'cover';
+        style.backgroundPosition = 'center';
+      }
+      if (src !== url) {
+        function release() {
+          if (img.__glassRelease !== release) return;
+          img.__glassRelease = null;
+          if (isImg) {
+            img.removeEventListener('load', release, true);
+            img.removeEventListener('error', fallback, true);
+          }
+          try { URL.revokeObjectURL(src); } catch (e) {}
+        }
+        function fallback(event) {
+          release();
+          if (img.getAttribute('src') !== src || !current()) return;
+          // Do not report a damaged local copy as a broken upstream server.
+          event.stopImmediatePropagation();
+          if (discard) discard();
+          img.src = img.__glassSource = url;
+        }
+        img.__glassRelease = release;
+        if (isImg) {
+          img.addEventListener('load', release, true);
+          img.addEventListener('error', fallback, true);
+        }
+      }
+      if (isImg) {
+        img.__glassSource = src;
+        if (img.getAttribute('src') !== src) img.src = src;
+      } else {
+        style.backgroundImage = 'url(' + src + ')';
+        img.__glassSource = style.backgroundImage;
       }
     }
 
-    function resetCardSwitches() {
-      qsa('.card[data-nfx-switched]').forEach(function (c) {
-        c.__glassArtToken = null;
-        c.__glassApplyArtwork = null;
-        c.removeAttribute('data-glass-art-key');
-        c.removeAttribute('data-glass-art-path');
-        restoreOriginalImg(c);
-        c.removeAttribute('data-nfx-switched');
-        var overlay = c.querySelector('.nfx-card-overlay');
-        if (overlay) overlay.remove();
-        var badge = c.querySelector('.nfx-card-logo');
-        if (badge) badge.remove();
-        var rating = c.querySelector('.nfx-card-rating');
-        if (rating) rating.remove();
-      });
+    function restoreOriginalImg(cardEl) {
+      var img = cardEl.querySelector('.card__img'), old = img && img.__glassOriginal;
+      if (!old) return;
+      if (img.__glassRelease) img.__glassRelease();
+      if (img.tagName === 'IMG') {
+        if (img.getAttribute('src') === img.__glassSource && old.src !== img.__glassSource) {
+          if (old.src) img.src = old.src;
+          else img.removeAttribute('src');
+        }
+        img.style.objectFit = old.fit;
+        img.style.objectPosition = old.position;
+      } else {
+        if (img.style.backgroundImage === img.__glassSource) img.style.backgroundImage = old.bg;
+        img.style.backgroundSize = old.size;
+        img.style.backgroundPosition = old.position;
+      }
+      img.__glassOriginal = img.__glassSource = null;
+    }
+
+    function resetOneCard(c) {
+      forgetLogo(c);
+      c.__glassArtToken = c.__glassApplyArtwork = c.__glassResumeArt = null;
+      c.removeAttribute('data-glass-art-key');
+      c.removeAttribute('data-glass-art-path');
+      restoreOriginalImg(c);
+      c.removeAttribute('data-nfx-switched');
+      qsa('.nfx-card-overlay,.nfx-card-logo,.nfx-card-rating', c).forEach(function (el) { el.remove(); });
+    }
+
+    function resetEpisode(c) {
+      forgetLogo(c);
+      c.removeAttribute('data-nfx-ep-switched');
+      qsa('.nfx-episode-title,.nfx-episode-logo', c).forEach(function (el) { el.remove(); });
+      var pos = c.__glassEpisodeNumber;
+      if (pos && c.contains(pos.parent) && c.contains(pos.node)) {
+        pos.parent.insertBefore(pos.node, pos.next && pos.next.parentNode === pos.parent ? pos.next : null);
+      }
+      c.__glassEpisodeNumber = null;
+    }
+
+    function resetCardSwitches(root) {
+      qsa('.card[data-nfx-switched]',root).forEach(resetOneCard);
+      qsa('.card-episode[data-nfx-ep-switched]',root).forEach(resetEpisode);
     }
 
     function clearImagesAndReload(){
@@ -2210,11 +2458,16 @@
     function performImageCacheClear(){
       if(imageCacheClearing)return;
       imageCacheClearing=true;
+      cancelArtworkWork();
+      logoCache = {};
+      posterCache = {};
+      titledBackdropCache = {};
       var ended=false,timer=setTimeout(function(){finish(false);},10000);
       function finish(ok){
         if(ended)return;ended=true;clearTimeout(timer);
         if(ok){window.location.reload();return;}
         imageCacheClearing=false;
+        if (pluginEnabled()) { resetCardSwitches(); processCards(document.body); schedulePatch(); }
         if(Lampa.Noty&&Lampa.Noty.show)Lampa.Noty.show('Не удалось полностью очистить кэш изображений. Попробуйте ещё раз.');
       }
       openDB(function(db){
@@ -2269,7 +2522,6 @@
         logoCache = {};
         titledBackdropCache = {};
         posterCache = {};
-        clearAll();
         syncGlareClass();
         syncFontSize();
         syncCardSize();
@@ -2410,12 +2662,7 @@
               removePluginUi();
               return;
             }
-            setTimeout(function () {
-              startPlugin();
-              schedulePatch();
-              setTimeout(function () { schedulePatch(); }, 150);
-              setTimeout(function () { schedulePatch(); }, 500);
-            }, 50);
+            queueStart();
           }
         });
 
@@ -2528,7 +2775,6 @@
             posterCache = {};
             logoCache = {};
             titledBackdropCache = {};
-            clearAll();
             syncCardFlags();
             resetCardSwitches();
             setTimeout(function () { schedulePatch(); }, 80);
@@ -2698,7 +2944,6 @@
           },
           onChange: function () {
             logoCache = {};
-            clearAll();
             resetCardSwitches();
             setTimeout(function () { schedulePatch(); }, 80);
           }
@@ -2748,7 +2993,6 @@
           },
           onChange: function () {
             posterCache = {};
-            clearAll();
             resetCardSwitches();
             setTimeout(function () { schedulePatch(); }, 80);
           }
@@ -2944,6 +3188,7 @@
     }
 
     function applyHiddenSettingsSectionsCSS() {
+      if (!pluginEnabled()) return;
       var styleId = 'appletv-agnative-settings-hide-style';
       var style = document.getElementById(styleId);
       if (!style) {
@@ -2990,6 +3235,7 @@
         clearDirectWatchButtons(item, true);
         return;
       }
+      bar[0].__glassWatchItem = item;
       // Native groupButtons has just run. Remove our previous hiding marker
       // before computing the new layout, without overriding native visibility.
       play.removeClass('glass-direct-hidden');
@@ -3201,16 +3447,20 @@
               resetCardSwitches();
               setTimeout(function () { schedulePatch(); }, 80);
             }
-            setTimeout(function () {
+            clearTimeout(activityTimer);
+            cancelRowRender();
+            activityTimer = setTimeout(function () {
+              if (!pluginEnabled()) return;
               try {
                 var render = e.object && e.object.activity ? e.object.activity.render() : null;
                 if (!render || !render.length) return;
                 var body = render.find ? (render.find('.activity__body')[0] || render[0]) : render[0];
-                if (!body) return;
+                if (!body || !document.body.contains(body)) return;
+                resumeFullCards(body);
                 processCards(body);
               } catch (err) { }
             }, 500);
-            setTimeout(triggerExtraRowRender, 900);
+            if (isMobile()) scrollTimer = setTimeout(triggerExtraRowRender, 900);
             schedulePatch();
           }
         });
@@ -3249,7 +3499,7 @@
             syncDiscussionPolicy(pluginEnabled());
             syncCinemaMetadataPolicy(pluginEnabled());
             if (pluginEnabled()) {
-              setTimeout(function () { startPlugin(); }, 50);
+              queueStart();
               setTimeout(function () { schedulePatch(); }, 120);
             } else {
               removePluginUi();
@@ -3257,6 +3507,7 @@
             return;
           }
 
+          if (!pluginEnabled()) return;
           if (e.name === LEFTDOCK_HIDE_SERVICE_KEY) {
             if (pluginEnabled()) buildLeftdock();
             return;
@@ -3323,14 +3574,14 @@
 
           if (e.name === TOPNAV_ITEMS_KEY) {
             if (topnavSettingsOpen) return;
-            setTimeout(function () { startPlugin(); }, 50);
+            queueStart();
             setTimeout(function () { schedulePatch(); }, 120);
             return;
           }
 
           if (e.name === 'lampac_theme' || e.name === 'lampac_interface_scene') {
             if (pluginEnabled()) {
-              setTimeout(function () { startPlugin(); }, 50);
+              queueStart();
               setTimeout(function () { schedulePatch(); }, 120);
             } else {
               removePluginUi();
@@ -3344,21 +3595,22 @@
       return window.innerWidth < 768 || (window.innerWidth < 1024 && 'ontouchstart' in window);
     }
 
-    // On mobile Lampa only renders rows visible in the initial viewport (~4).
-    // Simulate a scroll-down so the IntersectionObserver triggers 2 extra rows,
-    // then snap back to top — invisible to the user but forces 6 rows to render.
+    function cancelRowRender() {
+      clearTimeout(scrollTimer);
+      clearTimeout(scrollResetTimer);
+      if (pendingScroll && pendingScroll.el.scrollTop === pendingScroll.offset) pendingScroll.el.scrollTop = 0;
+      pendingScroll = null;
+    }
+
+    // Only undo our own movement on the original node, never a new activity.
     function triggerExtraRowRender() {
-      if (!isMobile()) return;
+      if (!pluginEnabled() || !isMobile()) return;
       var scroll = document.querySelector('.activity--active .scroll.scroll--mask.scroll--over') ||
                    document.querySelector('.activity--active .scroll');
       if (!scroll || scroll.scrollTop !== 0) return;
-      var rowHeight = Math.round(window.innerHeight * 0.38); // ~height of 2 rows
-      scroll.scrollTop = rowHeight * 2;
-      setTimeout(function () {
-        var s = document.querySelector('.activity--active .scroll.scroll--mask.scroll--over') ||
-                document.querySelector('.activity--active .scroll');
-        if (s && s.scrollTop > 0) s.scrollTop = 0;
-      }, 120);
+      scroll.scrollTop = Math.round(window.innerHeight * 0.38) * 2;
+      pendingScroll = {el:scroll,offset:scroll.scrollTop};
+      scrollResetTimer = setTimeout(cancelRowRender, 120);
     }
 
     function escapeHtml(str) {
@@ -6370,11 +6622,12 @@
       if (!window.Lampa || !Lampa.Activity || typeof Lampa.Activity.push !== 'function') return;
       activityPushPatched = true;
       try {
-        activityPushOriginal = Lampa.Activity.push.bind(Lampa.Activity);
-        Lampa.Activity.push = function (params) {
-          if (pluginEnabled() && params && params.component === 'menu') return;
-          return activityPushOriginal.apply(null, arguments);
-        };
+        var original = activityPushOriginal = Lampa.Activity.push;
+        function wrapped(params) {
+          if (activityPushPatched === wrapped && pluginEnabled() && params && params.component === 'menu') return;
+          return original.apply(Lampa.Activity, arguments);
+        }
+        Lampa.Activity.push = activityPushPatched = wrapped;
       } catch (e) {
         activityPushPatched = false;
         activityPushOriginal = null;
@@ -6476,6 +6729,7 @@
       if (settingsLifecycleObserver || typeof MutationObserver !== 'function' || !document.body) return;
 
       var attachInner = function () {
+        if (!settingsLifecycleObserver || !pluginEnabled()) return;
         var sb = qs('.settings__body');
         if (!sb || sb.__agnativeSettingsScrollObserver) return;
         var inner = new MutationObserver(function (muts) {
@@ -6505,8 +6759,10 @@
 
       settingsLifecycleObserver = new MutationObserver(function () {
         if (document.body.classList.contains('settings--open')) {
-          setTimeout(attachInner, 80);
+          clearTimeout(settingsAttachTimer);
+          settingsAttachTimer = setTimeout(attachInner, 80);
         } else {
+          clearTimeout(settingsAttachTimer);
           detachInner();
         }
       });
@@ -6571,16 +6827,18 @@
       if (!window.Lampa || !Lampa.Controller || typeof Lampa.Controller.toggle !== 'function') return;
       controllerTogglePatched = true;
       try {
-        controllerToggleOriginal = Lampa.Controller.toggle.bind(Lampa.Controller);
-        Lampa.Controller.toggle = function (name) {
+        var original = controllerToggleOriginal = Lampa.Controller.toggle;
+        function wrapped(name) {
+          if (controllerTogglePatched !== wrapped || !pluginEnabled()) return original.apply(Lampa.Controller, arguments);
           // Block implicit edge navigation before the native controller loses focus.
-          if (pluginEnabled() && (name === 'menu' || (name === 'agnative_leftdock' && !leftdockAuthorized))) return;
+          if (name === 'menu' || (name === 'agnative_leftdock' && !leftdockAuthorized)) return;
           if (name && name !== 'agnative_leftdock') {
             leftdockAuthorized = false;
             hideLeftdock(true, true);
           }
-          return controllerToggleOriginal.apply(null, [name].concat(Array.prototype.slice.call(arguments, 1)));
-        };
+          return original.apply(Lampa.Controller, arguments);
+        }
+        Lampa.Controller.toggle = controllerTogglePatched = wrapped;
       } catch (e) {
         controllerTogglePatched = false;
         controllerToggleOriginal = null;
@@ -6646,6 +6904,13 @@
       btn.addEventListener('touchstart', swallow, { capture: true, passive: true });
       btn.addEventListener('touchend', swallow, { capture: true, passive: true });
       btn.addEventListener('mousedown', swallow, true);
+      btn.__agnativeMenuIconRelease = function () {
+        btn.removeEventListener('pointerup', trigger, true);
+        btn.removeEventListener('click', trigger, true);
+        ['touchstart','touchend','mousedown'].forEach(function (type) { btn.removeEventListener(type, swallow, true); });
+        btn.__agnativeMenuIconRelease = null;
+        btn.__agnativeMenuIconBound = false;
+      };
     }
 
     function leftdockHidesService() {
@@ -6860,6 +7125,7 @@
     }
 
     function startClock() {
+      if (!pluginEnabled()) return;
       updateClock();
       if (clockTimer) return;
       var period = clockSecondsEnabled() ? 1000 : 1000 * 20;
@@ -6953,7 +7219,11 @@
       return Math.max(14, Math.min(normal * scale, height * .032, 42 * ceiling));
     }
 
-    var topnavResizeBound = false;
+    var topnavResizeBound = false, resizeTimer = 0;
+    function onTopnavResize() {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(syncTopnavSize, 160);
+    }
     function syncTopnavSize() {
       if (!document.body || !pluginEnabled()) return;
       var size = 'auto';
@@ -7015,11 +7285,7 @@
       }
       if (!topnavResizeBound) {
         topnavResizeBound = true;
-        var timer;
-        window.addEventListener('resize', function () {
-          clearTimeout(timer);
-          timer = setTimeout(syncTopnavSize, 160);
-        });
+        window.addEventListener('resize', onTopnavResize);
       }
     }
 
@@ -7171,6 +7437,7 @@
         var job = logoQueue.shift();
         if (!job.waiters.some(function (w) { return !w.target || document.body.contains(w.target); })) {
           delete logoPending[job.key];
+          job.waiters.forEach(function (w) { try { w.callback([], 'detached'); } catch (e) {} });
           continue;
         }
         logoActive++;
@@ -7179,7 +7446,13 @@
     }
 
     function loadLogoJob(job) {
-      var key = job.key, finished = false, lookupTimer, xhr;
+      var key = job.key, finished = false, lookupTimer, xhr, nativeRequest;
+      job.cancel = function () {
+        finished = true;
+        clearTimeout(lookupTimer);
+        try { if (nativeRequest) nativeRequest.clear(); } catch (e) {}
+        try { if (xhr) xhr.abort(); } catch (e) {}
+      };
       function finish(logos, cacheable, reason) {
         if (finished) return;
         finished = true;
@@ -7192,9 +7465,7 @@
         delete logoPending[key];
         logoActive--;
         job.waiters.forEach(function (w) {
-          if (!w.target || document.body.contains(w.target)) {
-            try { w.callback(logos || [], reason || (logos.length ? 'ok' : 'no_logo')); } catch (e) { }
-          }
+          try { w.callback(logos || [], reason || (logos.length ? 'ok' : 'no_logo')); } catch (e) {}
         });
         pumpLogoQueue();
       }
@@ -7208,7 +7479,7 @@
         function request() {
           if (finished) return;
           var current = ++attempt, settled = false;
-          var nativeRequest = null;
+          nativeRequest = null;
           function done(data, error) {
             if (finished || settled || attempt !== current) return;
             settled = true;
@@ -7216,7 +7487,7 @@
             if (!error && typeof data === 'string') {
               try { data = JSON.parse(data); } catch (e) { error = 'response'; }
             }
-            if (!error && data && Array.isArray(data.logos)) {
+            if (!error && data && data.success !== false && Array.isArray(data.logos)) {
               var logos = rankLogos(data.logos, job.lang, job.original);
               return finish(logos, true, logos.length ? 'ok' : 'no_logo');
             }
@@ -7228,8 +7499,9 @@
             finish([], false, reason);
           }
           lookupTimer = setTimeout(function () {
+            var expired = nativeRequest;
             done(null, 'timeout');
-            try { if (nativeRequest) nativeRequest.clear(); } catch (e) { }
+            try { if (expired) expired.clear(); } catch (e) { }
             try { if (xhr && current === 2) xhr.abort(); } catch (e) { }
           }, 7000);
           try {
@@ -7273,6 +7545,7 @@
     }
 
     function fetchLogo(id, type, callback, target, original) {
+      if (imageCacheClearing || !pluginEnabled()) return callback([], 'disabled');
       if (!/^\d+$/.test(String(id || '')) || !/^(movie|tv)$/.test(type || '')) return callback([], 'id');
       var lang = getLogoLang();
       var key = 'logo-v3/' + type + '/' + id + '/' + lang + '/' + (original || '');
@@ -7286,25 +7559,52 @@
       pumpLogoQueue();
     }
 
+    function forgetLogo(target) {
+      if (!target.__glassLogoRequest) return;
+      if (logoObserver) logoObserver.unobserve(target);
+      if (window.$) try { $(target).off('.glassLogo'); } catch (e) {}
+      target.__glassLogoRequest = null;
+      target.__glassLogoResume = null;
+      if (target.__glassCancelLogo) target.__glassCancelLogo();
+      target.__glassCancelLogo = null;
+    }
+
     function requestVisibleLogo(target, data, callback, typeOverride) {
       var type = typeOverride || logoTypeOf(data), id = logoIdOf(data);
-      var lang = getLogoLang(), attempts = 0, state = 'waiting', retryAt = 0;
+      var lang = getLogoLang(), epoch = imageEpoch, attempts = 0, state = 'waiting', retryAt = 0;
       if (!id || !type) return;
+      forgetLogo(target);
+      function retry(detached) {
+        if (target.__glassLogoRequest !== start) return;
+        target.__glassCancelLogo = null;
+        if (detached) attempts--;
+        state = 'waiting';
+        retryAt = detached ? 0 : Date.now() + 2500;
+        if (detached && document.body.contains(target)) resume();
+      }
       function start() {
-        if (!document.body.contains(target) || !pluginEnabled() || getLogoLang() !== lang ||
-            target.__glassLogoRequest !== start || state === 'loading' || state === 'done' ||
+        if (epoch !== imageEpoch || !document.body.contains(target) || !pluginEnabled() || getLogoLang() !== lang ||
+            target.__glassLogoRequest !== start || state !== 'waiting' ||
             attempts >= 2 || Date.now() < retryAt) return;
         attempts++;
         state = 'loading';
         function received(logos, reason) {
           if (target.__glassLogoRequest !== start) return;
+          if (!document.body.contains(target) || reason === 'detached') return retry(true);
           if (!logos.length) {
-            state = reason === 'no_logo' ? 'done' : 'retry';
-            retryAt = Date.now() + 2500;
-            return;
+            if (reason === 'no_logo') return forgetLogo(target);
+            return retry(false);
           }
-          state = 'done';
-          callback(logos);
+          function settled(ok) {
+            if (target.__glassLogoRequest !== start) return;
+            target.__glassCancelLogo = null;
+            if (ok) forgetLogo(target);
+            else retry(!document.body.contains(target));
+          }
+          try {
+            var cancel = callback(logos, settled);
+            if (target.__glassLogoRequest === start && state === 'loading') target.__glassCancelLogo = cancel;
+          } catch (e) { settled(false); }
         }
         var supplied = data.images && data.images.logos;
         if (Array.isArray(supplied) && supplied.length) {
@@ -7313,29 +7613,30 @@
         }
         fetchLogo(id, type, received, target, data.original_language);
       }
+      function resume() {
+        if (state !== 'waiting' || attempts >= 2 || Date.now() < retryAt) return;
+        if (target.classList.contains('focus') || target.classList.contains('hover') || !window.IntersectionObserver) return start();
+        if (!logoObserver) {
+          try {
+            logoObserver = new window.IntersectionObserver(function (entries, observer) {
+              if (logoObserver !== observer) return;
+              entries.forEach(function (entry) {
+                if (!entry.isIntersecting && !entry.intersectionRatio) return;
+                var el = entry.target, run = el.__glassLogoRequest;
+                observer.unobserve(el);
+                if (run) run();
+              });
+            }, {rootMargin:'80px'});
+          } catch (e) { return start(); }
+        }
+        logoObserver.observe(target);
+      }
       target.__glassLogoRequest = start;
-      // A focused card must not depend solely on IntersectionObserver (some TV
-      // webviews miss callbacks for transformed/scrolling elements).
+      target.__glassLogoResume = resume;
       if (window.$) {
-        try {
-          $(target).off('hover:focus.glassLogo hover:hover.glassLogo').on('hover:focus.glassLogo hover:hover.glassLogo', start);
-        } catch (e) { }
+        try { $(target).on('hover:focus.glassLogo hover:hover.glassLogo', start); } catch (e) {}
       }
-      if (target.classList.contains('focus') || target.classList.contains('hover')) return start();
-      if (!window.IntersectionObserver) return start();
-      if (!logoObserver) {
-        try {
-          logoObserver = new window.IntersectionObserver(function (entries) {
-            entries.forEach(function (entry) {
-              if (!entry.isIntersecting && !entry.intersectionRatio) return;
-              var el = entry.target, run = el.__glassLogoRequest;
-              logoObserver.unobserve(el);
-              if (run) run();
-            });
-          }, {rootMargin:'80px'});
-        } catch (e) { return start(); }
-      }
-      logoObserver.observe(target);
+      resume();
     }
 
     function logoImgUrls(path, preferredSize) {
@@ -7349,9 +7650,9 @@
     // Only replace text after load. Try a direct image URL after a failed cached
     // Blob, then an alternate size/format before moving to another candidate.
     function renderLogo(img, logos, isCurrent, ready, failed, preferredSize) {
-      var index = 0, variants = [], logo, url, useCache = true;
+      var index = 0, variants = [], logo, url, useCache = true, cancel;
       function next() {
-        if (!isCurrent()) return;
+        if (!isCurrent()) { if (failed) failed(); return; }
         if (!variants.length) {
           if (index >= logos.length) { if (failed) failed(); return; }
           logo = logos[index++];
@@ -7362,8 +7663,16 @@
         attempt();
       }
       function attempt() {
-        if (!isCurrent()) return;
-        var settled = false, started = false, timer, cacheTimer, source;
+        if (!isCurrent()) { if (failed) failed(); return; }
+        var settled = false, started = false, timer, cacheTimer, source, discard;
+        cancel = function () {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          clearTimeout(cacheTimer);
+          img.onload = img.onerror = null;
+          release(source);
+        };
         var currentUrl = url, cached = useCache;
         function release(src) {
           if (src && src.indexOf('blob:') === 0) try { URL.revokeObjectURL(src); } catch (e) {}
@@ -7375,14 +7684,15 @@
           clearTimeout(cacheTimer);
           img.onload = img.onerror = null;
           try {
-            if (!isCurrent()) return;
+            if (!isCurrent()) { if (failed) failed(); return; }
             if (ok) ready(logo);
-            else if (cached && source && source.indexOf('blob:') === 0) { useCache = false; attempt(); }
+            else if (cached && source && source.indexOf('blob:') === 0) { if (discard) discard(); useCache = false; attempt(); }
             else next();
           } finally { release(source); }
         }
         function setSource(src) {
-          if (settled || started || !isCurrent()) { release(src); return; }
+          if (settled || started) { release(src); return; }
+          if (!isCurrent()) { release(src); finish(false); return; }
           started = true;
           source = src;
           img.onload = function () { finish(true); };
@@ -7392,101 +7702,74 @@
         timer = setTimeout(function () { finish(false); }, 5500);
         if (!cached) return setSource(currentUrl);
         cacheTimer = setTimeout(function () { setSource(currentUrl); }, 300);
-        try { imgLoad(currentUrl, function (src) { clearTimeout(cacheTimer); setSource(src); }); }
+        try { imgLoad(currentUrl, function (src, invalid) { clearTimeout(cacheTimer); discard = invalid; setSource(src); }); }
         catch (e) { clearTimeout(cacheTimer); setSource(currentUrl); }
       }
       next();
+      return function () { if (cancel) cancel(); };
     }
 
     function fetchTitledBackdrop(id, type, callback) {
-      if (!id) return callback(null);
-      var lang = getLogoLang();
-      var cacheKey = 'titled_backdrop/' + type + '/' + id + '/' + lang;
-
-      if (cacheKey in titledBackdropCache) return callback(titledBackdropCache[cacheKey]);
-
-      if (titledBackdropPending[cacheKey]) {
-        titledBackdropPending[cacheKey].push(callback);
-        return;
-      }
-      titledBackdropPending[cacheKey] = [callback];
-
-      metaGet(cacheKey, function (persisted) {
-        if (persisted !== undefined) {
-          titledBackdropCache[cacheKey] = persisted;
-          var cbs = titledBackdropPending[cacheKey] || [];
-          delete titledBackdropPending[cacheKey];
-          for (var i = 0; i < cbs.length; i++) cbs[i](persisted);
-          return;
-        }
-
-        var langs = [lang];
-        if (lang !== 'en') langs.push('en');
-
-        var url = artworkApiUrl(type + '/' + id + '/images?include_image_language=' + langs.join(','));
-
-        fetch(url).then(function (r) { return r.json(); }).then(function (data) {
-          var path = null;
-          if (data.backdrops && data.backdrops.length) {
-            var preferred = data.backdrops.filter(function (b) { return b.iso_639_1 === lang; });
-            var english = data.backdrops.filter(function (b) { return b.iso_639_1 === 'en'; });
-            var candidates = preferred.length ? preferred : english;
-            if (candidates.length) {
-              candidates.sort(function (a, b) { return (b.vote_average || 0) - (a.vote_average || 0); });
-              path = candidates[0].file_path;
-            }
-          }
-          titledBackdropCache[cacheKey] = path;
-          metaSet(cacheKey, path);
-          if (path) imgPreload(Lampa.TMDB.image('t/p/' + getBackdropQuality() + path));
-          var cbs = titledBackdropPending[cacheKey] || [];
-          delete titledBackdropPending[cacheKey];
-          for (var i = 0; i < cbs.length; i++) cbs[i](path);
-        }).catch(function () {
-          titledBackdropCache[cacheKey] = null;
-          var cbs = titledBackdropPending[cacheKey] || [];
-          delete titledBackdropPending[cacheKey];
-          for (var i = 0; i < cbs.length; i++) cbs[i](null);
-        });
-      });
+      requestPoster(id, type, getLogoLang(), callback);
     }
 
     function fetchCleanPoster(id, type, callback) {
-      var cacheKey = 'poster/' + type + '/' + id;
-      if (cacheKey in posterCache) return callback(posterCache[cacheKey]);
+      requestPoster(id, type, '', callback);
+    }
 
-      if (posterPending[cacheKey]) { posterPending[cacheKey].push(callback); return; }
-      posterPending[cacheKey] = [callback];
+    function requestPoster(id, type, lang, callback) {
+      if (!id || imageCacheClearing || !pluginEnabled()) return callback(null);
+      var key = (lang ? 'titled_backdrop/' : 'poster/') + type + '/' + id + (lang ? '/' + lang : '');
+      var cache = lang ? titledBackdropCache : posterCache, hit = cache[key];
+      if (hit && hit.until > Date.now()) return callback(hit.value);
+      if (posterPending[key]) { posterPending[key].waiters.push(callback); return; }
+      if (posterQueue.length >= 128) return callback(null);
+      var job = posterPending[key] = {key:key, id:id, type:type, lang:lang, cache:cache, waiters:[callback]};
+      posterQueue.push(job);
+      pumpPosters();
+    }
 
-      metaGet(cacheKey, function (persisted) {
-        if (persisted !== undefined) {
-          posterCache[cacheKey] = persisted;
-          var cbs = posterPending[cacheKey] || [];
-          delete posterPending[cacheKey];
-          for (var i = 0; i < cbs.length; i++) cbs[i](persisted);
-          return;
+    function pumpPosters() {
+      while (posterActive < 4 && posterQueue.length && pluginEnabled()) {
+        posterActive++;
+        loadPoster(posterQueue.shift());
+      }
+    }
+
+    function loadPoster(job) {
+      var key = job.key, lang = job.lang;
+      function finish(path, remember, persistent) {
+        if (posterPending[key] !== job) return;
+        delete posterPending[key];
+        posterActive--;
+        if (remember) {
+          var cache = job.cache;
+          cache[key] = {value:path, until:Date.now() + (path ? 7 : 1) * DAY};
+          var keys = Object.keys(cache);
+          if (keys.length > 500) delete cache[keys[0]];
+          if (persistent) metaSet(key, path);
         }
-
-        var url = artworkApiUrl(type + '/' + id + '/images?include_image_language=null');
-
-        fetch(url).then(function (r) { return r.json(); }).then(function (data) {
-          var path = null;
-          if (data.posters && data.posters.length) {
-            var neutrals = data.posters.filter(function (p) { return !p.iso_639_1; });
-            var picked = neutrals[0] || data.posters[0];
-            if (picked && picked.file_path) path = picked.file_path;
-          }
-          posterCache[cacheKey] = path;
-          metaSet(cacheKey, path);
-          if (path) imgPreload(Lampa.TMDB.image('t/p/' + getPosterQuality() + path));
-          var cbs = posterPending[cacheKey] || [];
-          delete posterPending[cacheKey];
-          for (var i = 0; i < cbs.length; i++) cbs[i](path);
-        }).catch(function () {
-          posterCache[cacheKey] = null;
-          var cbs = posterPending[cacheKey] || [];
-          delete posterPending[cacheKey];
-          for (var i = 0; i < cbs.length; i++) cbs[i](null);
+        job.waiters.forEach(function (cb) { try { cb(path); } catch (e) {} });
+        pumpPosters();
+      }
+      metaGet(key, function (persisted) {
+        if (posterPending[key] !== job) return;
+        if (persisted === null || artworkPath(persisted)) return finish(persisted, true, false);
+        var langs = !lang ? 'null' : lang === 'en' ? lang : lang + ',en';
+        var url;
+        try { url = artworkApiUrl(job.type + '/' + job.id + '/images?include_image_language=' + langs); }
+        catch (e) { return finish(null, false); }
+        job.cancel = fetchAsset(url, false, function (data) {
+          if (posterPending[key] !== job) return;
+          var images = data && (lang ? data.backdrops : data.posters);
+          if (!Array.isArray(images) || data.success === false) return finish(null, false);
+          var valid = images.filter(function (img) { return img && artworkPath(img.file_path); });
+          if (images.length && !valid.length) return finish(null, false);
+          var preferred = valid.filter(function (img) { return lang ? img.iso_639_1 === lang : !img.iso_639_1; });
+          if (!preferred.length) preferred = !lang ? valid : valid.filter(function (img) { return img.iso_639_1 === 'en'; });
+          if (lang) preferred.sort(function (a,b) { return (b.vote_average || 0) - (a.vote_average || 0); });
+          // Only a valid API response can mean "no alternative".
+          finish(preferred.length ? preferred[0].file_path : null, true, true);
         });
       });
     }
@@ -7557,6 +7840,7 @@
         if (ended) return;
         ended = true;
         clearTimeout(timer);
+        record.cancel = null;
         artworkActive--;
         record.pending = false;
         if (artworkRecords[record.key] === record) {
@@ -7576,11 +7860,12 @@
         }
         if (artworkQueue.length && artworkTimer == null) artworkTimer = setTimeout(pumpArtworkChecks, 0);
       }
-      timer = setTimeout(function () {
+      record.cancel = function () {
         finish(null);
         try { if (request && request.clear) request.clear(); } catch (e) {}
         try { if (xhr) xhr.abort(); } catch (e) {}
-      }, 7000);
+      };
+      timer = setTimeout(record.cancel, 7000);
       try {
         var url = artworkApiUrl(record.key);
         if (typeof Lampa.Reguest === 'function') {
@@ -7672,10 +7957,18 @@
     }
 
     function switchCardToBackdrop(cardEl) {
+      if (!pluginEnabled()) return;
       if (cardEl.getAttribute('data-nfx-switched')) {
-        var latest = artworkRecords[cardEl.getAttribute('data-glass-art-key')];
-        if (latest && cardEl.__glassApplyArtwork) cardEl.__glassApplyArtwork(latest);
-        return;
+        var key = cardEl.getAttribute('data-glass-art-key');
+        if (cardEl.getAttribute('data-nfx-switched') === 'surs' && isSursButtonCard(cardEl)) return;
+        if (cardEl.__glassArtToken && cardEl.__glassArtToken.epoch === imageEpoch && key === artworkIdentity(extractCardData(cardEl))) {
+          var latest = artworkRecords[key];
+          if (latest && cardEl.__glassApplyArtwork) cardEl.__glassApplyArtwork(latest);
+          if (cardEl.__glassResumeArt) cardEl.__glassResumeArt();
+          if (cardEl.__glassLogoResume) cardEl.__glassLogoResume();
+          return;
+        }
+        resetOneCard(cardEl);
       }
       if (isSursButtonCard(cardEl)) {
         cardEl.setAttribute('data-nfx-switched', 'surs');
@@ -7692,12 +7985,12 @@
       var useHorizontal = backdropEnabled();
       var artRecord = getCardArtwork(data), art = artRecord.values, artRevision = artRecord.revision;
       var alternative = null, alternateDone = false, lastUrl = null;
-      var artToken = {};
+      var artToken = {epoch:imageEpoch};
       cardEl.__glassArtToken = artToken;
       if (artRecord.key) cardEl.setAttribute('data-glass-art-key', artRecord.key);
 
       function isCurrentArt() {
-        return cardEl.__glassArtToken === artToken && cardEl.getAttribute('data-nfx-switched') === '1' &&
+        return artToken.epoch === imageEpoch && cardEl.__glassArtToken === artToken && cardEl.getAttribute('data-nfx-switched') === '1' &&
           pluginEnabled() && (!artRecord.key || artworkIdentity(extractCardData(cardEl)) === artRecord.key);
       }
 
@@ -7707,40 +8000,19 @@
 
       function setImgUrl(url, path) {
         if (!imgEl || lastUrl === url || !isCurrentArt()) return;
+        if (!document.body.contains(cardEl)) { cardEl.__glassResumeArt = applyArtImage; return; }
+        cardEl.__glassResumeArt = null;
         lastUrl = url;
-        imgLoad(url, function (src) {
+        imgLoad(url, function (src, discard) {
           if (!isCurrentArt() || lastUrl !== url) { releaseArt(src); return; }
-          cardEl.setAttribute('data-glass-art-path', path);
-          if (imgEl.tagName === 'IMG') {
-            // Release each temporary cached Blob even if another URL supersedes it.
-            var old = imgEl.__glassArtBlob;
-            if (old) releaseArt(old);
-            imgEl.__glassArtBlob = src !== url ? src : null;
-            function done() {
-              if (imgEl.__glassArtBlob === src) imgEl.__glassArtBlob = null;
-              releaseArt(src);
-            }
-            imgEl.onload = done;
-            imgEl.onerror = function () {
-              done();
-              // A corrupt cached Blob must not leave the canonical image blank.
-              if (src !== url && lastUrl === url && isCurrentArt()) {
-                imgEl.onerror = null;
-                imgEl.src = url;
-              }
-            };
-            imgEl.src = src;
-            imgEl.style.objectFit = 'cover';
-            imgEl.style.objectPosition = 'center';
-          } else {
-            var prev = imgEl.getAttribute('data-nfx-blob');
-            if (prev) releaseArt(prev);
-            if (src !== url) imgEl.setAttribute('data-nfx-blob', src);
-            else imgEl.removeAttribute('data-nfx-blob');
-            imgEl.style.backgroundImage = 'url(' + src + ')';
-            imgEl.style.backgroundSize = 'cover';
-            imgEl.style.backgroundPosition = 'center';
+          if (!document.body.contains(cardEl)) {
+            lastUrl = null;
+            cardEl.__glassResumeArt = applyArtImage;
+            releaseArt(src);
+            return;
           }
+          cardEl.setAttribute('data-glass-art-path', path);
+          setCardImage(imgEl, src, url, isCurrentArt, discard);
         });
       }
 
@@ -7764,13 +8036,6 @@
       var lastArtVote = art.vote_average;
 
       if (imgEl && cardImageMode === 'backdrop') {
-        if (imgEl.tagName === 'IMG') {
-          if (!imgEl.hasAttribute('data-nfx-original-src')) {
-            imgEl.setAttribute('data-nfx-original-src', imgEl.getAttribute('src') || '');
-          }
-        } else if (!imgEl.hasAttribute('data-nfx-original-bg')) {
-          imgEl.setAttribute('data-nfx-original-bg', imgEl.style.backgroundImage || '');
-        }
         applyArtImage();
         if (!useHorizontal) {
           var bTmdbType = logoTypeOf(data), bTmdbId = logoIdOf(data);
@@ -7789,16 +8054,6 @@
       }
 
       if (cardImageMode === 'poster') {
-        if (imgEl) {
-          if (imgEl.tagName === 'IMG') {
-            if (!imgEl.hasAttribute('data-nfx-original-src')) {
-              imgEl.setAttribute('data-nfx-original-src', imgEl.getAttribute('src') || '');
-            }
-          } else if (!imgEl.hasAttribute('data-nfx-original-bg')) {
-            imgEl.setAttribute('data-nfx-original-bg', imgEl.style.backgroundImage || '');
-          }
-        }
-
         var pTmdbType = logoTypeOf(data), pTmdbId = logoIdOf(data);
         var pView = cardEl.querySelector('.card__view');
 
@@ -7862,17 +8117,17 @@
       view.appendChild(overlay);
 
       var titleDiv = overlay.querySelector('.nfx-card-overlay__title');
-      if (titleDiv) requestVisibleLogo(cardEl, data, function (logos) {
+      if (titleDiv) requestVisibleLogo(cardEl, data, function (logos, settled) {
         function current() {
           return pluginEnabled() && document.body.contains(titleDiv) && titleDiv.parentNode === overlay &&
             logoIdOf(extractCardData(cardEl)) === logoIdOf(data) && logoTypeOf(extractCardData(cardEl)) === logoTypeOf(data);
         }
-        if (!logos.length || !current()) return;
+        if (!logos.length || !current()) return settled(false);
         var img = document.createElement('img');
         img.className = 'nfx-card-overlay__logo';
         img.alt = title;
         img.decoding = 'async';
-        renderLogo(img, logos, current, function (logo) {
+        return renderLogo(img, logos, current, function (logo) {
           if (!current()) return;
           titleDiv.parentNode.replaceChild(img, titleDiv);
           var logoLang = getLogoLang();
@@ -7882,7 +8137,8 @@
             localTitle.textContent = title;
             img.parentNode.insertBefore(localTitle, img.nextSibling);
           }
-        });
+          settled(true);
+        }, function () { settled(false); });
       });
 
       if (badgeEnabled() && (data.title || data.name)) {
@@ -7920,17 +8176,21 @@
     }
 
     function switchEpisodeCardToBackdrop(cardEl) {
-      if (!cardEl || cardEl.getAttribute('data-nfx-ep-switched')) return;
-      cardEl.setAttribute('data-nfx-ep-switched', '1');
-      if (isMobile()) return;
-      if (graphicsRuntimeLevel('episodes') === 'ultra') return;
-
+      if (!cardEl || !pluginEnabled() || isMobile() || graphicsRuntimeLevel('episodes') === 'ultra') return;
+      if (cardEl.getAttribute('data-nfx-ep-switched') && cardEl.__glassEpisodeEpoch !== imageEpoch) resetEpisode(cardEl);
+      if (cardEl.getAttribute('data-nfx-ep-switched')) {
+        if (cardEl.__glassLogoResume) cardEl.__glassLogoResume();
+        return;
+      }
       var body = cardEl.querySelector('.full-episode__body');
       if (!body) return;
+      cardEl.__glassEpisodeEpoch = imageEpoch;
+      cardEl.setAttribute('data-nfx-ep-switched', '1');
 
       var fullEp = cardEl.querySelector('.full-episode');
       var numEl = cardEl.querySelector('.full-episode__num');
       if (fullEp && numEl && numEl.parentNode !== fullEp) {
+        cardEl.__glassEpisodeNumber = {node:numEl,parent:numEl.parentNode,next:numEl.nextSibling};
         fullEp.appendChild(numEl);
       }
 
@@ -7945,26 +8205,27 @@
       if (titleEl.textContent) body.insertBefore(titleEl, body.firstChild);
 
       if (showInfo && showInfo.id) {
-        requestVisibleLogo(cardEl, {id:showInfo.id, name:showInfo.name, source:data && data.source, tmdb_id:data && data.tv_id}, function (logos) {
+        requestVisibleLogo(cardEl, {id:showInfo.id, name:showInfo.name, source:data && data.source, tmdb_id:data && data.tv_id}, function (logos, settled) {
           var host = cardEl.querySelector('.full-episode__body');
           function current() { return pluginEnabled() && host && document.body.contains(host) && cardEl.querySelector('.full-episode__body') === host; }
-          if (!logos.length || !current()) return;
+          if (!logos.length || !current()) return settled(false);
           var img = document.createElement('img');
           img.className = 'nfx-episode-logo';
           img.alt = showInfo.name || '';
           img.decoding = 'async';
-          renderLogo(img, logos, current, function () {
+          return renderLogo(img, logos, current, function () {
             if (!current()) return;
             var existing = host.querySelector('.nfx-episode-title');
             if (existing) existing.parentNode.replaceChild(img, existing);
             else if (!host.querySelector('.nfx-episode-logo')) host.insertBefore(img, host.firstChild);
-          });
+            settled(true);
+          }, function () { settled(false); });
         }, 'tv');
       }
     }
 
     function processCards(container) {
-      if (!container) return;
+      if (!container || !pluginEnabled()) return;
       var cards = container.querySelectorAll('.card');
       for (var i = 0; i < cards.length; i++) switchCardToBackdrop(cards[i]);
       var eps = container.querySelectorAll('.card-episode');
@@ -7972,7 +8233,7 @@
     }
 
     function injectExplorerBackButton(scope) {
-      if (!scope || scope.nodeType !== 1) return;
+      if (!scope || scope.nodeType !== 1 || !pluginEnabled()) return;
       var filters = [];
       if (scope.classList && scope.classList.contains('torrent-filter')) {
         filters.push(scope);
@@ -7991,6 +8252,7 @@
         btn.setAttribute('tabindex', '0');
         btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M14.5 5.5L8 12l6.5 6.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
         bindAction(btn, function () {
+          if (!pluginEnabled()) return;
           try { if (window.Lampa && Lampa.Activity && Lampa.Activity.backward) Lampa.Activity.backward(); } catch (e) {}
         });
         filter.insertBefore(btn, filter.firstChild);
@@ -7999,8 +8261,7 @@
 
     function observeCards() {
       if (!window.MutationObserver) return;
-      if (window.__AGNATIVE_CARD_OBSERVER__) return;
-      window.__AGNATIVE_CARD_OBSERVER__ = true;
+      if (cardObserver || !pluginEnabled()) return;
 
       var pendingNodes = [];
       var flushing = false;
@@ -8008,11 +8269,12 @@
       function flushPending() {
         flushing = false;
         cardPatchTimer = 0;
+        if (cardObserver !== observer || !pluginEnabled()) return;
         var nodes = pendingNodes;
         pendingNodes = [];
         for (var i = 0; i < nodes.length; i++) {
           var node = nodes[i];
-          if (!node || node.nodeType !== 1) continue;
+          if (!node || node.nodeType !== 1 || !document.body.contains(node)) continue;
           if (node.classList && node.classList.contains('card')) {
             switchCardToBackdrop(node);
           } else if (node.classList && node.classList.contains('card-episode')) {
@@ -8028,20 +8290,30 @@
 
       }
 
-      new MutationObserver(function (mutations) {
+      var observer = cardObserver = new MutationObserver(function (mutations) {
+        if (cardObserver !== observer || !pluginEnabled()) return;
         for (var i = 0; i < mutations.length; i++) {
-          var added = mutations[i].addedNodes;
-          for (var j = 0; j < added.length; j++) pendingNodes.push(added[j]);
+          var added = mutations[i].addedNodes, removed = mutations[i].removedNodes;
+          for (var j = 0; j < added.length; j++) if (added[j].nodeType === 1) pendingNodes.push(added[j]);
+          if (logoObserver) for (var k = 0; k < removed.length; k++) {
+            var node = removed[k];
+            if (node.nodeType !== 1 || document.body.contains(node)) continue;
+            if (node.__glassLogoRequest) logoObserver.unobserve(node);
+            if (node.firstElementChild) qsa('[data-nfx-switched],[data-nfx-ep-switched]',node).forEach(function (el) {
+              if (el.__glassLogoRequest) logoObserver.unobserve(el);
+            });
+          }
         }
-        if (flushing) return;
+        if (flushing || !pendingNodes.length) return;
         flushing = true;
         var delay = graphicsRuntimeLevel('patch_delay') === 'ultra' ? 160 : 60;
         cardPatchTimer = setTimeout(flushPending, delay);
-      }).observe(document.body, { childList: true, subtree: true });
+      });
+      observer.observe(document.body, { childList: true, subtree: true });
     }
 
     function safePatch() {
-      scheduled = false;
+      scheduled = 0;
       if (!pluginEnabled()) {
         removePluginUi();
         return;
@@ -8058,16 +8330,14 @@
       buildLeftdock();
       syncLeftdockActive();
       observeMenuChanges();
-      if (!content) return;
-      processCards(content);
+      if (content) processCards(content);
       injectExplorerBackButton(document.body);
 
     }
 
     function schedulePatch() {
-      if (scheduled) return;
-      scheduled = true;
-      setTimeout(safePatch, 120);
+      if (scheduled || !pluginEnabled()) return;
+      scheduled = setTimeout(safePatch, 120);
     }
 
     // Main screen only: keep native editor/known rows intact, then filter the
@@ -8176,6 +8446,14 @@
       }catch(e){}
     }
 
+    function queueStart() {
+      if (startTimer) return;
+      startTimer = setTimeout(function () {
+        startTimer = 0;
+        if (pluginEnabled()) startPlugin();
+      }, 50);
+    }
+
     function startPlugin() {
       registerSettings();
       bindRuntimeListeners();
@@ -8190,7 +8468,8 @@
 
       syncDiscussionPolicy(true);
       syncCinemaMetadataPolicy(true);
-      prune(getCacheMaxBytes());
+      if (!running) prune(getCacheMaxBytes());
+      running = true;
       injectStyle();
       if (document.body) document.body.classList.add(BODY_CLASS);
       syncGlareClass();
@@ -8214,6 +8493,7 @@
       patchControllerToggleForLeftdock();
       watchSettingsLifecycle();
       initializeCatalogSource();
+      resumeFullCards(document.body);
       processCards(document.body);
       schedulePatch();
     }

@@ -40,7 +40,7 @@ test('clearImageStores waits for commit and limits deletion to named stores',()=
 test('cache clearing reloads only after both databases succeed, failure preserves app',()=>{
  const block=source.slice(source.indexOf('    function performImageCacheClear()'),source.indexOf('    function resetSettings()'));
  let theme,native,reloads=0,notices=[],timer;
- const api=new Function('window','Lampa','openDB','clearImageStores','clearNativeImageCache','setTimeout','clearTimeout','STORE_IMG','STORE_META','var imageCacheClearing=false;'+block+';return performImageCacheClear;')({location:{reload:()=>reloads++}},{Noty:{show:m=>notices.push(m)}},cb=>cb({}),(_db,_names,cb)=>theme=cb,cb=>native=cb,cb=>{timer=cb;return 1;},()=>{},'img','meta');
+ const api=new Function('window','Lampa','openDB','clearImageStores','clearNativeImageCache','setTimeout','clearTimeout','STORE_IMG','STORE_META','cancelArtworkWork','pluginEnabled','var imageCacheClearing=false,logoCache,posterCache,titledBackdropCache;'+block+';return performImageCacheClear;')({location:{reload:()=>reloads++}},{Noty:{show:m=>notices.push(m)}},cb=>cb({}),(_db,_names,cb)=>theme=cb,cb=>native=cb,cb=>{timer=cb;return 1;},()=>{},'img','meta',()=>{},()=>false);
  api();assert.equal(reloads,0);theme(true);assert.equal(reloads,0);native(false);assert.equal(reloads,0);assert.equal(notices.length,1);
  api();theme(true);native(true);assert.equal(reloads,1);timer();assert.equal(reloads,1);
 });
