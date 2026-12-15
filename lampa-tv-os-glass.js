@@ -82,7 +82,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.8.14 (бета)';
+  const PLUGIN_VERSION = '0.8.15 (бета)';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
   const PLUGIN_UPSTREAM = 'Llowmikee/AppleTVAGNativeNG';
 
@@ -1836,6 +1836,7 @@
         syncCinemaMetadataPolicy(false);
         releaseShotsGuard();
         restorePlayerLayout();
+        clearTorrentPreloadSkip(true);
         playerAudioState=null;
         try { var playerRender=Lampa.Player&&Lampa.Player.render(); var cacheNode=playerRender&&playerRender.find('.value--pieces')[0]; if(cacheNode)cacheNode.removeAttribute('data-glass-cache'); } catch(e) {}
         clearCinemaLayer();
@@ -3583,6 +3584,9 @@
       i('.player-info__time span','font-size:1.5em;');
       i('.player-info__values','max-width:52%;');
       rules.push('}');
+      rules.push(root+' .media-loading--standalone .glass-preload-skip{box-sizing:border-box; display:inline-flex; align-items:center; justify-content:center; min-height:44px; margin:1.15em auto 0; padding:.62em 1.65em; border:1px solid rgba(255,255,255,.32); border-radius:999px; background:rgba(255,255,255,.14); color:#fff; font-size:1.05em; font-weight:600; line-height:1.2; text-align:center; cursor:pointer; outline:none;}');
+      rules.push(root+' .media-loading--standalone .glass-preload-skip.focus,'+root+' .media-loading--standalone .glass-preload-skip:hover,'+root+' .media-loading--standalone .glass-preload-skip:focus-visible{background:#fff; border-color:#fff; color:#17191d;}');
+      rules.push('@media (max-height:480px){'+root+' .media-loading--standalone .glass-preload-skip{margin-top:.65em;padding:.45em 1.25em;}}');
       return rules.join('\n');
     }
 
@@ -4028,6 +4032,158 @@
       Lampa.Listener.follow('request_error',function(e){try{finish(e,true);}catch(err){}});
     }
     var playerCacheBound=false;
+    // BEGIN PRELOAD SKIP
+    // Native Torrent.preload keeps its continuation private. The verified
+    // native completion handler already proceeds when preload size is absent.
+    // Invoke that local continuation only on an explicit skip; do not modify
+    // responses, fake progress, issue another request or recreate Player.play.
+    var torrentPreloadSkipBound=false,torrentPreloadSkip=null;
+
+    function torrentPreloadUrl(options){
+      var data=options&&options.media;
+      if(!data||!data.torrent_hash||typeof data.url!=='string'||!Lampa.Torserver||typeof Lampa.Torserver.url!=='function')return '';
+      var base=String(Lampa.Torserver.url()||'').replace(/\/+$/,'');
+      var url=data.url,query=url.indexOf('?');
+      if(!base||url.indexOf(base+'/stream/')!==0||query<0)return '';
+      var fields=url.slice(query+1).split('&'),link='',index='';
+      fields.forEach(function(field){
+        if(field.indexOf('link=')===0)link=field.slice(5);
+        if(field.indexOf('index=')===0)index=field.slice(6);
+      });
+      if(fields.indexOf('preload')<0||fields.indexOf('play')>=0||fields.indexOf('stat')>=0||!/^\d+$/.test(index))return '';
+      try{if(decodeURIComponent(link).toLowerCase()!==String(data.torrent_hash).toLowerCase())return '';}catch(e){return '';}
+      return url;
+    }
+
+    function stopPreloadSkipCapture(state){
+      if(state&&state.capture){
+        try{Lampa.Listener.remove('request_before',state.capture);}catch(e){}
+        state.capture=null;
+      }
+    }
+
+    function clearTorrentPreloadSkip(resetFocus){
+      var state=torrentPreloadSkip;
+      if(!state)return;
+      torrentPreloadSkip=null;
+      stopPreloadSkipCapture(state);
+      if(state.controller&&state.patches){
+        state.patches.forEach(function(p){
+          if(state.controller[p.key]!==p.installed)return;
+          if(p.own)state.controller[p.key]=p.previous;
+          else delete state.controller[p.key];
+        });
+      }
+      if(state.button&&state.button.parentNode)state.button.parentNode.removeChild(state.button);
+      state.finish=null;state.request=null;
+      if(resetFocus&&state.controller){
+        try{
+          var active=Lampa.Controller.enabled();
+          if(active.name==='loading'&&active.controller===state.controller)Lampa.Controller.clear();
+        }catch(e){}
+      }
+    }
+
+    function skipTorrentPreload(state){
+      if(torrentPreloadSkip!==state||state.claimed||!state.finish||!pluginEnabled())return;
+      var active=Lampa.Controller.enabled();
+      if(active.name!=='loading'||active.controller!==state.controller||!state.button||
+        !state.button.parentNode||!state.layer.parentNode)return;
+      state.claimed=true;
+      var finish=state.finish,request=state.request;
+      try{
+        // No preload_size is the native "no wait" branch. Only this private
+        // request callback receives the control signal; server metrics stay real.
+        finish.call(request,{});
+      }catch(e){}
+      if(torrentPreloadSkip===state){
+        // Unsupported/new native implementation: leave its original loading
+        // controller and cancel path intact rather than launching a second player.
+        clearTorrentPreloadSkip(true);
+        try{if(Lampa.Noty&&Lampa.Noty.show)Lampa.Noty.show(getUiLang()==='ru'?'Не удалось пропустить предзагрузку':'Unable to skip preloading');}catch(e){}
+      }
+    }
+
+    function mountTorrentPreloadSkip(state){
+      if(torrentPreloadSkip!==state||!pluginEnabled()||!state.finish||!state.layer.parentNode)return false;
+      var ctrl=Lampa.Controller,active=ctrl.enabled();
+      if(active.name!=='loading'||!active.controller||typeof active.controller.back!=='function')return false;
+      var content=state.layer.querySelector('.media-loading__content');
+      if(!content)return false;
+      var button=document.createElement('div'),lang=getUiLang();
+      var label=lang==='ru'?'Пропустить':lang==='uk'?'Пропустити':lang==='be'?'Прапусціць':'Skip';
+      button.className='selector glass-preload-skip';
+      button.setAttribute('role','button');button.setAttribute('aria-label',label);
+      button.textContent=label;
+      state.button=button;state.controller=active.controller;state.patches=[];
+      function patch(key,fn){
+        var c=state.controller;
+        state.patches.push({key:key,own:Object.prototype.hasOwnProperty.call(c,key),previous:c[key],installed:fn});
+        c[key]=fn;
+      }
+      function focus(){
+        if(torrentPreloadSkip!==state)return;
+        ctrl.collectionSet(state.layer);
+        ctrl.collectionFocus(button,state.layer);
+      }
+      var skip=function(){skipTorrentPreload(state);};
+      // Native Loading cancels on directional keys. With one actionable
+      // button, directions keep focus, OK starts playback, Back still cancels.
+      patch('toggle',focus);
+      patch('enter',skip);
+      ['up','down','left','right'].forEach(function(key){patch(key,focus);});
+      $(button).on('hover:enter.glassPreloadSkip',skip);
+      $(button).on('click.glassPreloadSkip',function(e){
+        // The entire native loading layer is a cancel target on click.
+        e.stopPropagation();
+        skip();
+      });
+      content.appendChild(button);
+      focus();
+      return true;
+    }
+
+    function bindTorrentPreloadSkip(){
+      if(torrentPreloadSkipBound||!Lampa.Loading||typeof Lampa.Loading.start!=='function'||
+        typeof Lampa.Loading.stop!=='function'||!Lampa.Listener||typeof Lampa.Listener.follow!=='function'||
+        typeof Lampa.Listener.remove!=='function'||!Lampa.Controller||typeof Lampa.Controller.enabled!=='function'||
+        typeof Lampa.Controller.collectionSet!=='function'||typeof Lampa.Controller.collectionFocus!=='function'||
+        typeof Lampa.Controller.clear!=='function'||typeof $!=='function')return;
+      var loading=Lampa.Loading,nativeStart=loading.start,nativeStop=loading.stop;
+      loading.start=function(cancel,text,options){
+        clearTorrentPreloadSkip(true);
+        var result=nativeStart.apply(this,arguments);
+        if(!pluginEnabled())return result;
+        try{
+          var url=torrentPreloadUrl(options),active=Lampa.Controller.enabled();
+          if(!url||active.name!=='loading'||!document.body)return result;
+          var layer=document.body.querySelector('.media-loading--standalone');
+          if(!layer||!layer.querySelector('.media-loading__content'))return result;
+          var state={url:url,layer:layer,claimed:false};
+          torrentPreloadSkip=state;
+          state.capture=function(e){
+            if(torrentPreloadSkip!==state)return;
+            var params=e&&e.params;
+            if(!params||params.url!==state.url||params.post_data||typeof params.complite!=='function')return;
+            stopPreloadSkipCapture(state);
+            state.finish=params.complite;state.request=params;
+            try{if(!mountTorrentPreloadSkip(state))clearTorrentPreloadSkip(true);}
+            catch(err){clearTorrentPreloadSkip(true);}
+          };
+          // Only during this loading session, until its first matching native
+          // /stream?...&preload request. No permanent network listener.
+          Lampa.Listener.follow('request_before',state.capture);
+        }catch(e){clearTorrentPreloadSkip(true);}
+        return result;
+      };
+      loading.stop=function(){
+        clearTorrentPreloadSkip(false);
+        return nativeStop.apply(this,arguments);
+      };
+      torrentPreloadSkipBound=true;
+    }
+    // END PRELOAD SKIP
+
     // END PLAYER GLASS
 
     function injectStyle() {
@@ -7692,6 +7848,7 @@
       bindPlayerCache();
       bindPlayerLayout();
       bindPlayerAudioMemory();
+      bindTorrentPreloadSkip();
       if (!pluginEnabled()) {
         removePluginUi();
         return;
