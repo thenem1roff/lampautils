@@ -1,0 +1,69 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const source=fs.readFileSync(require('node:path').join(__dirname,'..','lampa-tv-os-glass.js'),'utf8');
+const code=source.slice(source.indexOf('    function cinemaTextUnit('),source.indexOf('    function cinemaArtworkEligible('));
+function api(window={},Lampa={},document={},dollar=x=>x){
+ return new Function('window','Lampa','document','pluginEnabled','getUiLang','$',code+';return {unit:cinemaTextUnit,inset:cinemaInitialInset,measure:measureCinemaOverview,show:showCinemaOverview};')(window,Lampa,document,()=>true,()=> 'ru',dollar);
+}
+test('TV typography retained while desktop and tablet use a readable height-based limit',()=>{
+ const f=api();
+ assert.equal(f.unit(24,1080,true),30);
+ assert.equal(f.unit(45,1440,false),28);
+ assert.equal(f.unit(18,768,false),16.512);
+ assert.equal(f.unit(12,600,false),15);
+});
+test('native scrolling and TV translated scroll bodies produce the same initial inset',()=>{
+ let offset=0;
+ const root={getBoundingClientRect:()=>({top:120-offset})};
+ const body={getBoundingClientRect:()=>({top:120-offset})};
+ const content={};
+ const scroll={querySelector:q=>q==='.scroll__body'?body:content};
+ const f=api({getComputedStyle:()=>({paddingTop:'40px'})});
+ for(offset of [0,123,600,0])assert.equal(f.inset(root,scroll,{top:80}),40);
+});
+test('more control only visible for a genuinely clipped description and no repeated measurement',()=>{
+ let hidden=true,reads=0;
+ const text={clientHeight:100,get scrollHeight(){reads++;return 160;}};
+ const root={__glassCinemaMore:{classList:{add(){hidden=true;},toggle(k,v){hidden=v;}}},querySelector:()=>text};
+ const f=api();
+ f.measure(root,'a');assert.equal(hidden,false);assert.equal(reads,1);
+ f.measure(root,'a');assert.equal(reads,1);
+ Object.defineProperty(text,'scrollHeight',{value:100});
+ f.measure(root,'b');assert.equal(hidden,true);
+});
+test('old WebKit clamp fallback restores inline values',()=>{
+ const values={};
+ const style={getPropertyValue:k=>values[k]||'',getPropertyPriority:()=>'',setProperty:(k,v)=>values[k]=v,removeProperty:k=>delete values[k]};
+ const text={style,get clientHeight(){return values['max-height']==='none'?160:100;},get scrollHeight(){return this.clientHeight;}};
+ let hidden=true;
+ const root={__glassCinemaMore:{classList:{toggle:(k,v)=>hidden=v}},querySelector:()=>text};
+ api({getComputedStyle:()=>({lineHeight:'25px'})}).measure(root,'a');
+ assert.equal(hidden,false);assert.deepEqual(values,{});
+});
+test('full description opens as plain text in a native modal and preserves focus target',()=>{
+ let opened,closed=0;
+ const f=api({$:true},{Modal:{open:v=>opened=v,close:()=>closed++}},{createElement:()=>({})});
+ const movie={overview:'<literal>\nComplete text'},button={},item={};
+ f.show(movie,button,item);assert.equal(opened.html.textContent,movie.overview);assert.equal(item.last,button);
+ assert.equal(opened.buttons_position,'outside');opened.onBack();assert.equal(closed,1);
+});
+test('metadata flag is reversible and drops in-flight payload before native row creation',()=>{
+ const block=source.slice(source.indexOf('    var cinemaMetadataPolicy = null;'),source.indexOf('    function getUiLang()'));
+ const window={lampa_settings:{disable_features:{metadata:false,reactions:false}}};
+ const sync=new Function('window',block+';return syncCinemaMetadataPolicy;')(window);
+ sync(true);sync(true);assert.deepEqual(window.lampa_settings.disable_features,{metadata:true,reactions:false});
+ sync(false);assert.deepEqual(window.lampa_settings.disable_features,{metadata:false,reactions:false});
+ const old=window.lampa_settings.disable_features;
+ sync(true);window.lampa_settings.disable_features={};sync(true);assert.equal(old.metadata,false);
+ sync(false);assert.deepEqual(window.lampa_settings.disable_features,{});
+ const remove=source.slice(source.indexOf('    function cinemaArtworkEligible('),source.indexOf('    // Cinematic full card, inspired by Tvigl'));
+ const win={innerWidth:700,innerHeight:1000};const Lampa={Storage:{field:()=>true}};
+ const run=new Function('window','Lampa','pluginEnabled',remove+';return removeCinemaDetailsRow;')(win,Lampa,()=>true);
+ const e={data:{movie:{},metadata:{status:'completed'}},link:{rows:['start','description']}};
+ run(e);assert.equal(e.data.metadata,undefined);assert.deepEqual(e.link.rows,['start','description']);
+});
+test('layout does not add polling, network calls or persistent observers',()=>{
+ assert.doesNotMatch(code,/setInterval|setTimeout|Reguest|fetch\(|MutationObserver|ResizeObserver/);
+ assert.match(source,/glass-cinema-more:not\(\.hide\)/);
+});

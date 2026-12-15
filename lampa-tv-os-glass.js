@@ -82,7 +82,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.8.11 (бета)';
+  const PLUGIN_VERSION = '0.8.12 (бета)';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
   const PLUGIN_UPSTREAM = 'Llowmikee/AppleTVAGNativeNG';
 
@@ -1039,6 +1039,25 @@
       } catch (e) { return 'ru'; }
     }
 
+    // Native metadata requests are optional. Restore the host flag on disable.
+    var cinemaMetadataPolicy = null;
+    function syncCinemaMetadataPolicy(active) {
+      var features = window.lampa_settings && window.lampa_settings.disable_features;
+      if (cinemaMetadataPolicy && (!active || cinemaMetadataPolicy.features !== features)) {
+        var old = cinemaMetadataPolicy;
+        cinemaMetadataPolicy = null;
+        if (old.features.metadata === true) {
+          if (old.hadOwn) old.features.metadata = old.value;
+          else delete old.features.metadata;
+        }
+      }
+      if (!active || !features || typeof features !== 'object') return;
+      if (!cinemaMetadataPolicy) {
+        cinemaMetadataPolicy = {features:features,hadOwn:Object.prototype.hasOwnProperty.call(features,'metadata'),value:features.metadata};
+      }
+      features.metadata = true;
+    }
+
     function getUiLang() {
       try {
         if (!window.Lampa || !Lampa.Storage) return detectLampaLang();
@@ -1241,13 +1260,94 @@
       var bottom=Math.min(viewportHeight,scrollBottom)-Math.max(0,bottomReserve);
       return Math.max(0,Math.floor(bottom-top));
     }
+    function cinemaTextUnit(base, height, tv) {
+      base=Number(base)||18;
+      return Math.max(15,Math.min(base*(tv ? 1.25 : .95),height*(tv ? .033 : .0215),tv ? Infinity : 28));
+    }
+    function cinemaInitialInset(root, scroll, sr) {
+      // Both native scrollTop and TV translate3d move the scroll body.
+      // Measure against that body, not its changing viewport position.
+      var body=scroll&&scroll.querySelector&&scroll.querySelector('.scroll__body');
+      var content=scroll&&scroll.querySelector&&scroll.querySelector('.scroll__content');
+      var rect=root.getBoundingClientRect();
+      if(body&&content&&window.getComputedStyle){
+        var padding=parseFloat(window.getComputedStyle(content).paddingTop)||0;
+        return Math.max(0,rect.top-body.getBoundingClientRect().top+padding);
+      }
+      if(typeof root.__glassCinemaInset==='number')return root.__glassCinemaInset;
+      return Math.max(0,rect.top-Math.max(0,sr.top));
+    }
+    function cinemaOverviewLabels() {
+      var lang=getUiLang();
+      return lang==='ru'?['Полное описание','Закрыть']:lang==='uk'?['Повний опис','Закрити']:
+        lang==='be'?['Поўнае апісанне','Закрыць']:['Full description','Close'];
+    }
+    function showCinemaOverview(movie, button, item) {
+      if(!pluginEnabled()||!Lampa.Modal||typeof Lampa.Modal.open!=='function'||!window.$)return;
+      var labels=cinemaOverviewLabels();
+      var content=document.createElement('div');
+      content.className='glass-cinema-description-dialog';
+      content.textContent=movie.overview||'';
+      if(item)item.last=button;
+      function close(){Lampa.Modal.close();}
+      Lampa.Modal.open({title:labels[0],size:'medium',align:'center',html:$(content),
+        buttons_position:'outside',buttons:[{name:labels[1],onSelect:close}],onBack:close});
+    }
+    function installCinemaOverviewButton(root,right,movie,item) {
+      if(!movie.overview||root.__glassCinemaMore)return;
+      var button=document.createElement('div');
+      button.className='glass-cinema-more selector hide';
+      button.setAttribute('role','button');
+      button.textContent=cinemaOverviewLabels()[0]+' ›';
+      // Append after native buttons in DOM order while CSS places it under
+      // the overview. Initial focus stays on the native controls.
+      right.appendChild(button);
+      root.__glassCinemaMore=button;
+      bindAction(button,function(){showCinemaOverview(movie,button,item);});
+      if(item&&window.$)$(button).on('hover:focus hover:hover hover:touch',function(){item.last=button;});
+    }
+    function measureCinemaOverview(root,key) {
+      if(root.__glassCinemaOverviewKey===key)return;
+      var button=root.__glassCinemaMore;
+      var text=root.querySelector&&root.querySelector('.glass-cinema-overview');
+      if(!text||!button)return;
+      var height=text.clientHeight;
+      if(!height){button.classList.add('hide');root.__glassCinemaOverviewKey=null;return;}
+      var overflow=text.scrollHeight>height+1;
+      // Old WebKit may report the clamped scrollHeight. Check natural height
+      // only when the text already fills its four-line preview.
+      if(!overflow&&window.getComputedStyle&&text.style){
+        var line=parseFloat(window.getComputedStyle(text).lineHeight);
+        if(line>0&&height>=line*4-2){
+          var clamp=text.style.getPropertyValue('-webkit-line-clamp');
+          var max=text.style.getPropertyValue('max-height');
+          var cp=text.style.getPropertyPriority('-webkit-line-clamp');
+          var mp=text.style.getPropertyPriority('max-height');
+          try{
+            text.style.setProperty('-webkit-line-clamp','unset','important');
+            text.style.setProperty('max-height','none','important');
+            overflow=text.scrollHeight>height+1||text.clientHeight>height+1;
+          }finally{
+            if(clamp)text.style.setProperty('-webkit-line-clamp',clamp,cp);else text.style.removeProperty('-webkit-line-clamp');
+            if(max)text.style.setProperty('max-height',max,mp);else text.style.removeProperty('max-height');
+          }
+        }
+      }
+      button.classList.toggle('hide',!overflow);
+      root.__glassCinemaOverviewKey=key;
+    }
     function syncCinemaLayer(resize) {
       if(!document.body||!pluginEnabled()||!Lampa.Storage||typeof Lampa.Storage.field!=='function'||
-         !Lampa.Storage.field('background')||Lampa.Storage.field('light_version')||
-         window.innerWidth<791||window.innerWidth<=window.innerHeight){clearCinemaLayer();return;}
+         !Lampa.Storage.field('background')||Lampa.Storage.field('light_version')){clearCinemaLayer();return;}
       var root=qs('.activity--active .full-start-new.glass-cinematic');
-      var layer=qs('.background');
       if(!root){clearCinemaLayer();return;}
+      var w=window.innerWidth,h=window.innerHeight;
+      if(w<791||w<=h){
+        clearCinemaLayer();
+        if(root.classList&&root.classList.contains('glass-cinema-summary'))measureCinemaOverview(root,'portrait:'+w+':'+h);
+        return;
+      }
+      var layer=qs('.background');
       var changed=cinemaLayerRoot!==root;
       if(!layer||!root.__glassCinemaArt||!root.__glassCinemaShade)clearCinemaLayer();
       else if(changed){
@@ -1257,25 +1357,35 @@
         cinemaLayerRoot=root;
         document.body.classList.add('glass-cinema-active');
       }
-      if((changed&&root.__glassCinemaArt)||resize||!root.__glassCinemaMeasured){
+      if(resize||!root.__glassCinemaMeasured){
         var scroll=root.closest&&root.closest('.scroll');
-        var sr=scroll?scroll.getBoundingClientRect():{top:0,bottom:window.innerHeight};
-        var rect=root.getBoundingClientRect();
-        // Keep the initial inset if the native scroll has moved.
-        if(!root.__glassCinemaMeasured||rect.top>=sr.top-1)
-          root.__glassCinemaInset=Math.max(0,rect.top-Math.max(0,sr.top));
+        var sr=scroll?scroll.getBoundingClientRect():{top:0,bottom:h};
+        root.__glassCinemaInset=cinemaInitialInset(root,scroll,sr);
         var reserve=0,nav=qs('.navigation-bar');
         if(nav&&nav.offsetHeight){
           var nr=nav.getBoundingClientRect();
-          if(nr.top>=window.innerHeight*.6&&nr.bottom<=window.innerHeight+2)
-            reserve=Math.max(0,window.innerHeight-nr.top+8);
+          if(nr.top>=h*.6&&nr.bottom<=h+2)
+            reserve=Math.max(0,Math.min(h,sr.bottom)-nr.top+8);
         }
-        var height=cinemaAvailableHeight(window.innerHeight,sr.top,sr.bottom,root.__glassCinemaInset||0,reserve);
+        var height=cinemaAvailableHeight(h,sr.top,sr.bottom,root.__glassCinemaInset,reserve);
+        var base=0,tv=false;
+        try{base=parseFloat(window.getComputedStyle(document.body).fontSize);}catch(e){}
+        try{tv=!!(Lampa.Platform&&Lampa.Platform.tv&&Lampa.Platform.tv());}catch(e){}
+        var unit=cinemaTextUnit(base||w/84.17,h,tv);
+        var bottom=Math.round(h*(tv ? .06 : .045));
         if(height>0){
-          root.style.setProperty('--glass-cinema-height',height+'px');
+          var key=[w,h,height,unit,bottom,tv].join(':');
+          if(root.__glassCinemaLayoutKey!==key){
+            root.style.setProperty('--glass-cinema-height',height+'px');
+            root.style.setProperty('--glass-cinema-unit',unit.toFixed(2)+'px');
+            root.style.setProperty('--glass-cinema-bottom',bottom+'px');
+            if(root.classList)root.classList.toggle('glass-cinema-compact',!tv);
+            root.__glassCinemaLayoutKey=key;
+          }
           root.__glassCinemaMeasured=true;
         }
       }
+      if(root.__glassCinemaLayoutKey)measureCinemaOverview(root,root.__glassCinemaLayoutKey);
     }
 
     function cinemaArtworkEligible(movie) {
@@ -1286,6 +1396,9 @@
     // Remove the native Details row before it is built, not by hiding its DOM:
     // otherwise the native vertical controller can still enter an invisible row.
     function removeCinemaDetailsRow(e) {
+      // This event precedes creation of metadata_chart / metadata_tags rows.
+      // Drop data already returned by a request started before the flag was set.
+      if(pluginEnabled()&&e&&e.data&&e.data.metadata)delete e.data.metadata;
       var movie=e&&e.data&&e.data.movie, link=e&&e.link;
       if(!cinemaArtworkEligible(movie)||window.innerWidth<791||window.innerWidth<=window.innerHeight||
          !link||!Array.isArray(link.rows)||link.rows.indexOf('start')<0)return;
@@ -1350,6 +1463,7 @@
         if(details&&details.parentNode===right)right.insertBefore(overview,details);
         else right.appendChild(overview);
       }
+      installCinemaOverviewButton(root,right,movie,e.link&&e.link.items&&e.link.items[0]);
       if(e.link&&e.link.__glassCinemaDetailsRemoved)root.classList.add('glass-cinema-summary');
       if(!cinemaArtworkEligible(movie))return;
       // Layout is installed synchronously, before native loader(false).
@@ -1719,6 +1833,7 @@
     function removePluginUi() {
       try {
         syncDiscussionPolicy(false);
+        syncCinemaMetadataPolicy(false);
         releaseShotsGuard();
         restorePlayerLayout();
         try { var playerRender=Lampa.Player&&Lampa.Player.render(); var cacheNode=playerRender&&playerRender.find('.value--pieces')[0]; if(cacheNode)cacheNode.removeAttribute('data-glass-cache'); } catch(e) {}
@@ -3104,6 +3219,7 @@
           }
           if (e.name === ENABLE_KEY) {
             syncDiscussionPolicy(pluginEnabled());
+            syncCinemaMetadataPolicy(pluginEnabled());
             if (pluginEnabled()) {
               setTimeout(function () { startPlugin(); }, 50);
               setTimeout(function () { schedulePatch(); }, 120);
@@ -5109,22 +5225,30 @@
         'body.' + BODY_CLASS + ' .shots-view-button, body.' + BODY_CLASS + ' .shots-player-button, body.' + BODY_CLASS + ' .shots-player-segments, body.' + BODY_CLASS + ' .full-episode__shot-icon, body.' + BODY_CLASS + ' .settings [data-component="shots"], body.' + BODY_CLASS + ' .menu-edit-list__item[data-row="shots_main"] { display:none !important; }',
         'body.' + BODY_CLASS + ' .activity--load .glass-cinematic { pointer-events:none !important; }',
         'body.' + BODY_CLASS + ' .glass-cinema-art, body.' + BODY_CLASS + ' .glass-cinema-shade, body.' + BODY_CLASS + ' .glass-cinema-overview, body.' + BODY_CLASS + ' .glass-cinema-logo { display:none !important; }',
-        'body.' + BODY_CLASS + ' .full-start-new.glass-cinema-summary .glass-cinema-overview { display:block !important; color:rgba(255,255,255,.86); line-height:1.45; margin:0 0 .65em; }',
+        'body.' + BODY_CLASS + ' .glass-cinema-more { display:none !important; }',
+        'body.' + BODY_CLASS + ' .glass-cinema-more:not(.hide).focus, body.' + BODY_CLASS + ' .glass-cinema-more:not(.hide).hover { background:rgba(255,255,255,.18); color:#fff; }',
+        'body.' + BODY_CLASS + ' .glass-cinema-description-dialog { font-size:1.05em; font-size:clamp(16px,2.1vh,28px); line-height:1.55; white-space:pre-wrap; overflow-wrap:break-word; }',
+        'body.' + BODY_CLASS + ' .full-start-new.glass-cinema-summary .glass-cinema-overview { display:-webkit-box !important; -webkit-box-orient:vertical; -webkit-line-clamp:4; overflow:hidden; max-height:5.8em; color:rgba(255,255,255,.86); line-height:1.45; margin:0 0 .35em; }',
+        'body.' + BODY_CLASS + ' .full-start-new.glass-cinema-summary .glass-cinema-more:not(.hide) { display:inline-flex !important; }',
+        'body.' + BODY_CLASS + ' .full-start-new .glass-cinema-more { order:4; align-items:center; font-size:.86em; line-height:1.2; color:rgba(255,255,255,.9); border-radius:.6em; padding:.35em .6em; margin:0 0 .5em; background:rgba(0,0,0,.24); cursor:pointer; }',
         '@media (min-width: 791px) and (orientation: landscape) {',
-        'body.' + BODY_CLASS + ' .full-start-new.glass-cinematic { position:relative !important; min-height:var(--glass-cinema-height, calc(80vh - var(--glass-header-reserve, 3.8em))) !important; box-sizing:border-box !important; padding:0 2.8vw 6vh !important; overflow:visible !important; display:flex !important; flex-direction:column !important; }',
+        'body.' + BODY_CLASS + ' .full-start-new.glass-cinematic { position:relative !important; min-height:var(--glass-cinema-height, calc(100vh - var(--glass-header-reserve, 3.8em) - 2.5em)) !important; box-sizing:border-box !important; padding:0 2.8vw var(--glass-cinema-bottom, 6vh) !important; overflow:visible !important; display:flex !important; flex-direction:column !important; }',
         'body.' + BODY_CLASS + '.glass-cinema-active .background > .glass-cinema-art { display:block !important; position:absolute; top:0; left:0; width:100%; height:100%; object-fit:cover; object-position:center; z-index:1; pointer-events:none; }',
         'body.' + BODY_CLASS + '.glass-cinema-active .background > .glass-cinema-shade { display:block !important; position:absolute; top:0; left:0; right:0; bottom:0; z-index:2; pointer-events:none; background:linear-gradient(90deg,rgba(0,0,0,.92),rgba(0,0,0,.58) 35%,transparent 78%),linear-gradient(0deg,rgba(0,0,0,.86),rgba(0,0,0,0) 58%) !important; }',
         'body.' + BODY_CLASS + '.glass-cinema-active .activity--active .glass-cinema-host .full-start__background { display:none !important; }',
-        'body.' + BODY_CLASS + ' .full-start-new.glass-cinematic .full-start-new__body { position:relative !important; z-index:2; min-height:0 !important; flex:1 0 auto !important; align-items:flex-end !important; display:flex !important; }',
+        'body.' + BODY_CLASS + ' .full-start-new.glass-cinematic .full-start-new__body { position:relative !important; z-index:2; min-height:calc(var(--glass-cinema-height, calc(100vh - var(--glass-header-reserve, 3.8em) - 2.5em)) - var(--glass-cinema-bottom, 6vh)) !important; flex:0 0 auto !important; align-items:flex-end !important; justify-content:flex-start !important; display:flex !important; }',
         'body.' + BODY_CLASS + ' .full-start-new.glass-cinematic .full-start-new__left { display:none !important; }',
-        'body.' + BODY_CLASS + ' .full-start-new.glass-cinematic .full-start-new__right { display:flex !important; flex-direction:column; align-items:flex-start; flex:0 1 54%; width:54%; max-width:48em; font-size:1.25em !important; min-width:0 !important; overflow:visible !important; background:transparent !important; padding:0 !important; margin:0 !important; }',
+        'body.' + BODY_CLASS + ' .full-start-new.glass-cinematic .full-start-new__right { display:flex !important; flex-direction:column; align-items:flex-start; flex:0 1 54%; width:54%; max-width:48em; font-size:var(--glass-cinema-unit, 1.25em) !important; min-width:0 !important; overflow:visible !important; background:transparent !important; padding:0 !important; margin:0 !important; }',
+        'body.' + BODY_CLASS + ' .full-start-new.glass-cinematic.glass-cinema-compact .full-start-new__right { flex-basis:50%; width:50%; max-width:39em; }',
+        'body.' + BODY_CLASS + ' .full-start-new.glass-cinematic.glass-cinema-compact.glass-cinema-has-logo .glass-cinema-logo { width:82%; max-width:82%; max-height:15vh; }',
+        'body.' + BODY_CLASS + ' .full-start-new.glass-cinematic .glass-cinema-more:not(.hide) { display:inline-flex !important; }',
         'body.' + BODY_CLASS + ' .full-start-new.glass-cinematic .full-start-new__title { order:0; font-size:2.9em !important; text-shadow:0 2px 10px rgba(0,0,0,.8); max-height:3.3em !important; -webkit-line-clamp:3 !important; }',
         'body.' + BODY_CLASS + ' .full-start-new.glass-cinematic.glass-cinema-has-logo .full-start-new__title { display:none !important; }',
         'body.' + BODY_CLASS + ' .full-start-new.glass-cinematic.glass-cinema-has-logo .glass-cinema-logo { display:block !important; order:0; width:90%; height:auto; max-width:90%; max-height:20vh; object-fit:contain; object-position:left bottom; margin:0 0 .7em; }',
         'body.' + BODY_CLASS + ' .full-start-new.glass-cinematic .full-start-new__head { order:1; margin:0 0 .3em !important; }',
         'body.' + BODY_CLASS + ' .full-start-new.glass-cinematic .full-start-new__rate-line { order:2; margin:0 0 .55em !important; }',
         'body.' + BODY_CLASS + ' .full-start-new.glass-cinematic .full-start-new__tagline { order:3; display:none !important; }',
-        'body.' + BODY_CLASS + ' .full-start-new.glass-cinematic .glass-cinema-overview { order:4; display:-webkit-box !important; -webkit-box-orient:vertical; -webkit-line-clamp:4; overflow:hidden; font-size:1.04em; line-height:1.45; color:rgba(255,255,255,.82); margin:0 0 .65em; max-height:5.8em; }',
+        'body.' + BODY_CLASS + ' .full-start-new.glass-cinematic .glass-cinema-overview { order:4; display:-webkit-box !important; -webkit-box-orient:vertical; -webkit-line-clamp:4; overflow:hidden; font-size:1.04em; line-height:1.45; color:rgba(255,255,255,.82); margin:0 0 .35em; max-height:5.8em; }',
         'body.' + BODY_CLASS + ' .full-start-new.glass-cinematic .full-start-new__details { order:5; margin:0 0 .65em !important; line-height:1.3 !important; }',
         'body.' + BODY_CLASS + ' .full-start-new.glass-cinematic .full-start-new__reactions { order:6; min-height:0 !important; margin:0 0 .3em !important; font-size:.8em; }',
         'body.' + BODY_CLASS + ' .full-start-new.glass-cinematic .full-start-new__buttons { order:7; margin:0 !important; max-width:100%; }',
@@ -5132,6 +5256,9 @@
         'body.' + BODY_CLASS + ' .full-start-new.glass-cinematic .full-start-new__buttons > .full-start__button > svg { width:1.55em !important; height:1.55em !important; }',
         'body.' + BODY_CLASS + ' .full-start-new.glass-cinematic .full-start-new__buttons > .full-start__button:not(.focus):not(.hover) > svg + span { display:none !important; }',
         'body.' + BODY_CLASS + ' .full-start-new.glass-cinematic .full-start-new__buttons > .full-start__button.focus, body.' + BODY_CLASS + ' .full-start-new.glass-cinematic .full-start-new__buttons > .full-start__button.hover { background:linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,.13)) !important; color:#fff !important; border-color:rgba(255,255,255,.45) !important; box-shadow:inset 0 1px 0 rgba(255,255,255,.22) !important; }',
+        '}',
+        '@media (min-width:791px) and (orientation:landscape) and (max-aspect-ratio:3/2) {',
+        'body.' + BODY_CLASS + ' .full-start-new.glass-cinematic.glass-cinema-compact .full-start-new__right { flex-basis:62%; width:62%; }',
         '}',
         'body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .head__navigator, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .head__menu-icon, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .agnative-topnav-shell__inner, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .agnative-topnav-rightdock, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .agnative-topnav-clock, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .navigation-bar__body, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .agnative-leftdock, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .settings__content, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .settings-input__content, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .settings-input--free, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .selectbox__content, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="ultra"][data-glass-opt-panel-blur="ultra"] .head__navigator, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="ultra"][data-glass-opt-panel-blur="ultra"] .head__menu-icon, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="ultra"][data-glass-opt-panel-blur="ultra"] .agnative-topnav-shell__inner, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="ultra"][data-glass-opt-panel-blur="ultra"] .agnative-topnav-rightdock, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="ultra"][data-glass-opt-panel-blur="ultra"] .agnative-topnav-clock, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="ultra"][data-glass-opt-panel-blur="ultra"] .navigation-bar__body, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="ultra"][data-glass-opt-panel-blur="ultra"] .agnative-leftdock, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="ultra"][data-glass-opt-panel-blur="ultra"] .settings__content, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="ultra"][data-glass-opt-panel-blur="ultra"] .settings-input__content, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="ultra"][data-glass-opt-panel-blur="ultra"] .settings-input--free, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="ultra"][data-glass-opt-panel-blur="ultra"] .selectbox__content { backdrop-filter:none !important; -webkit-backdrop-filter:none !important; }',
         'body.' + BODY_CLASS + '[data-glass-opt-badge-blur="low"][data-glass-opt-badge-blur="low"] .nfx-card-logo, body.' + BODY_CLASS + '[data-glass-opt-badge-blur="low"][data-glass-opt-badge-blur="low"] .nfx-card-rating, body.' + BODY_CLASS + '[data-glass-opt-badge-blur="low"][data-glass-opt-badge-blur="low"] .card-episode .full-episode__num, body.' + BODY_CLASS + '[data-glass-opt-badge-blur="ultra"][data-glass-opt-badge-blur="ultra"] .nfx-card-logo, body.' + BODY_CLASS + '[data-glass-opt-badge-blur="ultra"][data-glass-opt-badge-blur="ultra"] .nfx-card-rating, body.' + BODY_CLASS + '[data-glass-opt-badge-blur="ultra"][data-glass-opt-badge-blur="ultra"] .card-episode .full-episode__num { backdrop-filter:none !important; -webkit-backdrop-filter:none !important; }',
@@ -7280,6 +7407,7 @@
       }
 
       syncDiscussionPolicy(true);
+      syncCinemaMetadataPolicy(true);
       prune(getCacheMaxBytes());
       injectStyle();
       if (document.body) document.body.classList.add(BODY_CLASS);
@@ -7325,6 +7453,7 @@
     if (window.appready) bootPlugin();
     else {
       try { if (Lampa.Storage.get(ENABLE_KEY, 'on') === 'on') syncDiscussionPolicy(true); } catch (e) { }
+      try { if (Lampa.Storage.get(ENABLE_KEY, 'on') === 'on') syncCinemaMetadataPolicy(true); } catch (e) { }
       if(pluginEnabled())installMainRowsHook();
       try {
         Lampa.Listener.follow('app', function (e) {

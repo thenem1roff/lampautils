@@ -79,8 +79,8 @@ test('cinema art mounts once in viewport background and is removed on activity c
 });
 test('cinema content has one height budget and bottom breathing room',()=>{
   assert.ok(source.includes(".background > .glass-cinema-art"));
-  assert.ok(source.includes("padding:0 2.8vw 6vh !important"));
-  assert.ok(source.includes("min-height:0 !important; flex:1 0 auto !important; align-items:flex-end"));
+  assert.ok(source.includes("padding:0 2.8vw var(--glass-cinema-bottom, 6vh) !important"));
+  assert.ok(source.includes("flex:0 0 auto !important; align-items:flex-end !important; justify-content:flex-start"));
   assert.ok(!source.includes("min-height:calc(96vh - var(--glass-header-reserve"));
 });
 
@@ -104,8 +104,8 @@ test('cinema skips native description before build only for supported landscape 
   assert.ok(source.includes("root.classList.add('glass-cinema-summary')"));
   assert.ok(source.indexOf("overview.textContent=movie.overview||''")<source.indexOf('bg.onload=function(){'));
 });
-test('cinema has 25 percent larger content, larger high resolution logo and glass focus',()=>{
-  assert.ok(source.includes('flex:0 1 54%; width:54%; max-width:48em; font-size:1.25em !important'));
+test('cinema has responsive typography, larger high resolution logo and glass focus',()=>{
+  assert.ok(source.includes('flex:0 1 54%; width:54%; max-width:48em; font-size:var(--glass-cinema-unit, 1.25em) !important'));
   assert.ok(source.includes('width:90%; height:auto; max-width:90%; max-height:20vh'));
   assert.ok(source.includes("},finishLogo,'w500');"));
   assert.ok(source.includes('variants = logoImgUrls(logo.path, preferredSize)'));
