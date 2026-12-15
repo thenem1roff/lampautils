@@ -25,15 +25,16 @@ function fixture(){
 }
 test('measure API, slow request and visible card, strip URLs and IDs, restore hooks',async()=>{
  const f=fixture(),p=task.run(f.ctx),c=f.card(123456);
- const params={url:'https://secret.host/3/movie/123456/credits?api_key=SECRET',timeout:10000};
- f.events.request_before({params});f.advance(10000);f.events.request_error({params,error:{status:0}});
+ const params={url:'https://user:PASS@secret.host:443/3/movie/123456/credits?api_key=SECRET',timeout:10000};
+ f.events.request_before({params});f.advance(10000);f.events.request_error({params,error:{status:0,responseURL:'https://redirect.host/secret?token=SECRET'},exception:'timeout'});
  c.object.done({});c.flags.delete('activity--load');f.advance(105000);
  const r=await p,x=r.cards[0];
  assert.equal(x.marks.api_complete,10000);assert.equal(x.marks.full_start,10000);
- assert.equal(x.marks.card_visible,10100);assert.deepEqual(x.network[0],['tmdb_credits',0,10000,'error',0,10000]);
+ assert.equal(x.marks.card_visible,10100);assert.deepEqual(x.network[0],['tmdb_credits',0,10000,'error',0,10000,'secret.host','timeout','redirect.host']);
+ assert.deepEqual(r.hosts['secret.host'],{ok:0,error:1,pending:0,max_ms:10000});
  assert.equal(r.completed,1);assert.equal(f.calls(),1);assert.equal(f.Lampa.Api.full,f.native);
  assert.equal(Object.keys(f.events).length,0);assert.equal(Object.keys(f.timers).length,0);
- assert.doesNotMatch(JSON.stringify(r),/SECRET|secret\.host|123456/);
+ assert.doesNotMatch(JSON.stringify(r),/SECRET|PASS|user:|123456|\/secret\?/);
 });
 test('repeated cards and late request attribution stay separate',async()=>{
  const f=fixture(),p=task.run(f.ctx),a=f.card(5),req={url:'https://x/api/discuss/get/movie_5/1/ru'};
@@ -46,4 +47,24 @@ test('repeated cards and late request attribution stay separate',async()=>{
 test('cleanup during outer timeout stops listeners and restores original API',()=>{
  const f=fixture();task.run(f.ctx);f.card();f.cleanups.forEach(fn=>fn());
  assert.equal(f.Lampa.Api.full,f.native);assert.equal(Object.keys(f.events).length,0);assert.equal(Object.keys(f.timers).length,0);
+});
+
+test('reports actual first and retry host, no unrelated or local addresses, no credentials',async()=>{
+ const f=fixture();f.Lampa.Storage={field:()=>true};const p=task.run(f.ctx),c=f.card(5);
+ const params={url:'https://apitmdb.cub.best/3/movie/5/videos?email=PRIVATE'};
+ f.events.request_before({params});f.advance(500);
+ f.events.request_error({params,error:{status:0},exception:'timeout'});
+ params.url='https://apitmdb.cub.black/3/movie/5/videos?api_key=PRIVATE';
+ f.events.request_before({params});f.advance(700);f.events.request_secuses({params});
+ const other={url:'https://private.example/api/account?token=PRIVATE'};
+ f.events.request_before({params:other});f.events.request_secuses({params:other});
+ const local={url:'http://192.168.1.1:8080/3/movie/5/credits'};
+ f.events.request_before({params:local});f.events.request_secuses({params:local});
+ c.object.done();c.flags.delete('activity--load');f.advance(105000);
+ const r=await p;
+ assert.equal(r.proxy_tmdb,true);
+ assert.deepEqual(r.hosts['apitmdb.cub.best'],{ok:0,error:1,pending:0,max_ms:500});
+ assert.deepEqual(r.hosts['apitmdb.cub.black'],{ok:1,error:0,pending:0,max_ms:200});
+ assert.equal(r.cards[0].network[2][6],null);assert.equal(r.cards[0].network[3][6],null);
+ assert.doesNotMatch(JSON.stringify(r),/PRIVATE|private\.example|192\.168\.1\.1/);
 });

@@ -1,9 +1,9 @@
-/* LampaUtils — Диагностика 2.0.7. Manual diagnostic runner. */
+/* LampaUtils — Диагностика 2.0.8. Manual diagnostic runner. */
 (function (L, win, doc) {
   'use strict';
   if (!L || !L.SettingsApi || win.__lampautilsDiagnostics) return;
   win.__lampautilsDiagnostics = true;
-  var VERSION = '2.0.7';
+  var VERSION = '2.0.8';
   var component = 'lampautils_diagnostics', running = false, report = null;
 
   // ================================================================
@@ -15,8 +15,8 @@
   // Do not collect credentials, account data or full authenticated URLs.
   // ================================================================
   var TASK = {
-    id: 'glass-card-open-latency-1',
-    title: 'Задержка открытия карточек Apple TV',
+    id: 'glass-card-open-hosts-2',
+    title: 'Домены и тайм-ауты карточек Apple TV',
     timeoutMs: 115000,
     run: function (ctx) {
       var w=ctx.window,d=ctx.document,L=ctx.Lampa, bus=L.Listener;
@@ -24,18 +24,35 @@
         return {reason:'required_event_api_unavailable'};
       var clock=w.performance&&typeof w.performance.now==='function'?function(){return w.performance.now();}:function(){return Date.now();};
       var t0=clock(), cards=[], active=null, refs=[], subscriptions=[], stopped=false, timer, tickTimer;
-      var result={protocol:1,window_ms:105000,viewport:[w.innerWidth||0,w.innerHeight||0],
+      var result={protocol:2,window_ms:105000,viewport:[w.innerWidth||0,w.innerHeight||0],
         theme:!!(d.body&&d.body.classList.contains('appletv-agnative-topnav')),
         profile:d.body&&d.body.getAttribute('data-agnative-perf'),
-        api_hook:false,cards:cards,network_columns:['kind','start_ms','end_ms','status','http','timeout_ms'],
-        note:'Times relative to card activity init; network starts may include unrelated concurrent work. No URLs, titles, IDs, response bodies or credentials. DOM ready is a visibility proxy, not actual GPU paint.'};
+        api_hook:false,proxy_tmdb:null,cards:cards,network_columns:['kind','start_ms','end_ms','status','http','timeout_ms','host','error_kind','response_host'],
+        note:'Times relative to card activity init; network starts may include unrelated concurrent work. Only DNS hostnames for recognized card requests; no full URLs, titles, IDs, response bodies or credentials. Host means requested destination, not VPN route or DNS answer. DOM ready is a visibility proxy, not actual GPU paint.'};
+      try{
+        var proxy=L.Storage&&L.Storage.field&&L.Storage.field('proxy_tmdb');
+        if(proxy===true||proxy==='true'||proxy===1)result.proxy_tmdb=true;
+        else if(proxy===false||proxy==='false'||proxy===0)result.proxy_tmdb=false;
+      }catch(e){}
+      function host(url){
+        // Extract authority only; never record userinfo, path, port or query.
+        if(typeof url!=='string')return null;
+        var match=/^(?:https?:)?\/\/([^/?#\\\s]+)/i.exec(url);
+        if(!match)return null;
+        var name=match[1].split('@').pop().replace(/:\d+$/,'').replace(/\.$/,'').toLowerCase();
+        if(name.length>253||!name.includes('.')||!/[a-z]/.test(name)||
+           !/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(name)||
+           /\.(?:local|lan|internal|home|localhost|test|invalid)$/.test(name))return null;
+        return name;
+      }
+      function relevant(kind){return /^(?:tmdb_|cub_)/.test(kind)||kind==='kinopoisk';}
       function ms(t){return Math.max(0,Math.round(t));}
       function elapsed(c){return ms(clock()-c._start);}
       function mark(c,key){if(c&&c.marks[key]===undefined)c.marks[key]=elapsed(c);}
       function listen(name,fn){bus.follow(name,fn);subscriptions.push([name,fn]);}
       function classify(url){
         if(typeof url!=='string')return 'other';
-        // Never store or report the input URL, host, query values or path IDs.
+        // Never store or report the full URL, query values or path IDs.
         var path=url.split(/[?#]/)[0].toLowerCase();
         if(/\/api\/ai\/video-view\/[^/]+\/metadata(?:\/|$)/.test(path))return 'cub_metadata';
         if(/\/api\/reactions\/get\//.test(path))return 'cub_reactions';
@@ -112,7 +129,8 @@
         var c=active,p=e&&e.params;
         if(stopped||!c||c.closed||!p)return;
         if(c.network.length>=32){c.dropped_requests++;return;}
-        var row=[classify(p.url),elapsed(c),null,'pending',null,typeof p.timeout==='number'&&isFinite(p.timeout)?p.timeout:null];
+        var kind=classify(p.url);
+        var row=[kind,elapsed(c),null,'pending',null,typeof p.timeout==='number'&&isFinite(p.timeout)?p.timeout:null,relevant(kind)?host(p.url):null,null,null];
         c.network.push(row);pending.push({params:p,card:c,row:row});
       }
       function requestEnd(e,ok){
@@ -123,6 +141,11 @@
           item.row[2]=elapsed(item.card);item.row[3]=ok?'ok':'error';
           var status=e.error&&e.error.status;
           item.row[4]=typeof status==='number'&&isFinite(status)?status:null;
+          if(!ok){
+            var reason=e.exception;
+            item.row[7]=/^(?:timeout|abort|error|parsererror)$/.test(reason||'')?reason:null;
+            if(relevant(item.row[0]))item.row[8]=host(e.error&&e.error.responseURL);
+          }
           if(item.card.closed)item.card.pending_requests=item.card.network.filter(function(row){return row[2]===null;}).length;
           break;
         }
@@ -157,6 +180,14 @@
           if(active&&!active.closed){sample(active);close(active,'test_end');}
           result.reason=reason;result.duration_ms=ms(clock()-t0);
           result.completed=cards.filter(function(c){return c.marks.card_visible!==undefined;}).length;
+          var hosts=Object.create(null);
+          cards.forEach(function(c){c.network.forEach(function(row){
+            var h=row[6];if(!h)return;
+            var stat=hosts[h]||(hosts[h]={ok:0,error:0,pending:0,max_ms:0});
+            stat[row[3]]++;
+            if(row[2]!==null)stat.max_ms=Math.max(stat.max_ms,row[2]-row[1]);
+          });});
+          result.hosts=hosts;
           cleanup();resolve(result);
         }
         function tick(){
