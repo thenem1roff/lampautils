@@ -3754,12 +3754,12 @@
       return playerAudioState;
     }
     function restorePlayerAudio(tracks){
-      if(!pluginEnabled()||!playerAudioEnabled()||!Array.isArray(tracks)||!tracks.length)return;
+      if(!pluginEnabled()||!Array.isArray(tracks)||!tracks.length)return;
       var data=Lampa.Player.playdata(),scope=playerAudioScope(data);
       if(!scope)return;
       var state=currentPlayerAudioState(data);
       state.tracks=tracks;
-      if(state.done)return;
+      if(!playerAudioEnabled()||state.done)return;
       var identity=playerAudioRead(scope),target=playerAudioMatch(tracks,identity);
       if(!target)return;
       // Guard against reentrant setTracks during a native GST switch.
