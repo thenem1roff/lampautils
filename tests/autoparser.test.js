@@ -15,7 +15,7 @@ function fixture(db={},fields={},modern=false) {
         Parser, Noty:{show:m=>messages.push(m)},
         Controller:{toggle(){}}, Select:{show:m=>menu=m},
         Storage:{get:k=>db[k],set:(k,v)=>db[k]=v,field:k=>({
-            parser_torrent_type:'jackett',parser_use:true,jackett_url:'jac.red',...fields
+            parser_torrent_type:'jackett',parser_use:true,jackett_url:'jac.red',...fields,...(Object.hasOwn(db,'parser_use')?{parser_use:db.parser_use===true||db.parser_use==='true'}:{})
         })[k]},
         SettingsApi:{addComponent(p){components.push(p);},addParam(p){params.push(p);
             const name=p.param.name.slice('autoparser_'.length);
@@ -87,7 +87,7 @@ test('cancel diagnostic and ignore late response',()=>{
 test('private and non-Jackett settings remain native',()=>{
     for(const fields of [{jackett_url:'private'},{jackett_key:'private'},{parser_use_link:'both'},
         {parser_torrent_type:'prowlarr'},{parser_use:false}]){
-        const f=fixture({},fields);f.search();assert.equal(f.stock(),1);assert.equal(f.calls.length,0);
+        const f=fixture({lampautils_autoparser_native_enabled_v1:true},fields);f.search();assert.equal(f.stock(),1);assert.equal(f.calls.length,0);
     }
 });
 test('ignores injected domains and repeated initialization',()=>{
@@ -204,4 +204,12 @@ test('Автопарсер uses parser submenu and returns to parser, legacy fal
     f.hooks.open({name:'parser',body:{find:q=>q.includes('autoparser_open')?row:target}});
     assert.equal(placed,1);
     const g=fixture();assert.equal(g.components[0].name,'Автопарсер');assert.equal(g.components[0].after,'parser');
+});
+test('first activation enables native parser once without changing its type, manual off persists',()=>{
+ const f=fixture({}, {parser_use:false,parser_torrent_type:'prowlarr',jackett_key:'private'});
+ assert.equal(f.db.parser_use,'true');assert.equal(f.db.lampautils_autoparser_native_enabled_v1,true);
+ assert.equal(f.db.parser_torrent_type,undefined);assert.equal(f.db.jackett_key,undefined);
+ f.db.parser_use='false';const g=fixture(f.db,{parser_use:false});g.search();assert.equal(g.stock(),1);assert.equal(g.db.parser_use,'false');
+ assert.equal(f.calls.length+f.checks.length,0);
+ const fresh=fixture();assert.match(fresh.labels.list,/Выбор/);assert.equal(fresh.labels.check,'Проверить время ответа, получение озвучки, сиды/пиры из торрента.');
 });

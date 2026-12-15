@@ -1,4 +1,4 @@
-/* AutoParser 1.3.2 | thenem1roff/lampautils */
+/* AutoParser 1.3.3 | thenem1roff/lampautils */
 (function () {
     'use strict';
     var L = window.Lampa;
@@ -33,6 +33,12 @@
         enabled = typeof cfg.enabled === 'boolean' ? cfg.enabled :
             (!host || host === order[0]) && !L.Storage.field('jackett_key') &&
             (L.Storage.field('parser_use_link') || 'one') === 'one';
+    }
+    function enableParserOnInstall() {
+        var marker = 'lampautils_autoparser_native_enabled_v1';
+        if (L.Storage.get(marker,false) === true || L.Storage.get(marker,false) === 'true') return;
+        if (!L.Storage.field('parser_use')) L.Storage.set('parser_use','true');
+        L.Storage.set(marker,true);
     }
     function jackettMode() {
         return L.Storage.field('parser_use') && L.Storage.field('parser_torrent_type') === 'jackett';
@@ -258,7 +264,7 @@
     function showList(edit,focus) {
         var top = candidates()[0];
         L.Select.show({
-            title:edit ? 'Изменить порядок · Выберите парсер' : 'Парсеры · ОК — сделать активным',
+            title:edit ? 'Изменить порядок · Выберите парсер' : 'Парсеры · Выбор — сделать активным',
             items:order.map(function (h,i) {
                 var details = [ping(h)];
                 if (metadata[h]) details.push(metadata[h]);
@@ -330,7 +336,7 @@
             'Запустите «Проверить доступность и пинг»';
         var rows = [
             {title:'Тест переключения',subtitle:result || 'Имитация ошибки первого парсера без сети и изменения настроек.',test:true},
-            {title:'Платформа · ' + safe(platform),subtitle:'Lampa ' + safe(L.Manifest && L.Manifest.app_version) + ' · Автопарсер 1.3.2'},
+            {title:'Платформа · ' + safe(platform),subtitle:'Lampa ' + safe(L.Manifest && L.Manifest.app_version) + ' · Автопарсер 1.3.3'},
             {title:'Подключение к поиску',subtitle:!compatible ? 'Нет совместимого API Jackett' :
                 !linked ? 'Обработчик поиска изменён' : !enabled ? 'Автопарсер выключен' :
                 !jackettMode() ? 'Включите парсер и выберите Jackett' : 'Подключено · ' + (mode === 'order' ? 'По порядку' : 'Вручную')},
@@ -406,7 +412,7 @@
         }
         function deviceButton() {
             button('device','Диагностика устройства',function () {
-                return 'Автопарсер 1.3.2 · Версия Lampa, подключение, хранилище и тест переключения.';
+                return 'Автопарсер 1.3.3 · Версия Lampa, подключение, хранилище и тест переключения.';
             },function () { device(); });
         }
         if (!compatible) return deviceButton();
@@ -425,14 +431,14 @@
                 'По порядку · Начинать с ' + candidates()[0] + ', при ошибке перейти к следующему.';
         },chooseMode);
         button('list','Список парсеров',function () {
-            return 'ОК — сделать парсер активным. Режим поиска и порядок списка сохранятся.';
+            return 'Выбор — сделать парсер активным. Режим поиска и порядок списка сохранятся.';
         },function () { showList(); });
         button('check','Проверить доступность и пинг',function () {
             var n = Object.keys(samples).length;
             if (running) return 'Проверено ' + n + ' из ' + order.length + '. Нажмите ещё раз для отмены.';
             if (sampledAt) return 'Ответили ' + order.filter(function (h) {return samples[h];}).length +
                 ' из ' + order.length + '. Время ответа API указано в списке.';
-            return 'Проверить время ответа, наличие озвучек и счётчиков раздачи.';
+            return 'Проверить время ответа, получение озвучки, сиды/пиры из торрента.';
         },function () {
             if (running) running.stop();
             else diagnose();
@@ -455,6 +461,7 @@
         }
         compatible = !!parser && typeof parser.get === 'function' && typeof parser.clear === 'function' &&
             typeof parser.jackett === 'function' && typeof L.Reguest === 'function';
+        if (compatible) enableParserOnInstall();
         load();
         settings();
         if (compatible) install(parser);

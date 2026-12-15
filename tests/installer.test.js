@@ -20,7 +20,7 @@ function fixture(opts={}){
   };
   if(opts.native)Lampa.Extensions={listener:{follow:(n,fn)=>hooks.extensions=fn}};
   const window={Lampa,appready:opts.appready!==false,location:{reload(){reloads++;}}};
-  const run=()=>new Function('window','console','setTimeout','clearTimeout',src)(window,{warn(){}},()=>1,()=>{});
+  const run=()=>new Function('window','console','setTimeout','clearTimeout',src)(window,{warn(){}},(fn,ms)=>{if(ms===0)fn();return 1;},()=>{});
   run();
   return {local,added,pushed,params,components,messages,hooks,creates,window,run,ready:()=>ready({type:'ready'}),get menu(){return menu;},get reloads(){return reloads;},get controller(){return controller;},registerTS:()=>registered=true,
     open(id){params.find(p=>p.param.name==='lampautils_installer_'+id).onChange();},
@@ -39,7 +39,7 @@ function nativeView(){
   return {ext,nodes,addInstalled(){ext.appendLine([],{title:'Установленные',type:'installs'});},addOther(){ext.appendLine([{name:'Other'}],{title:'Other',type:'extensions'});}};
 }
 test('fallback has only four individual choices, no bulk action',()=>{
-  const f=fixture();assert.deepEqual(f.params.filter(p=>p.component==='lampautils_installer').map(p=>p.field.name),['Автопарсер','Lampa tv os glass','Диагностика','TorrServer Settings']);
+  const f=fixture();assert.deepEqual(f.params.filter(p=>p.component==='lampautils_installer').map(p=>p.field.name),['Автопарсер','Lampa tvOS Glass','Диагностика','TorrServer Settings']);
   assert.equal(f.added.length,0);assert.ok(!/Установить базовые|Установить выбранные|checkbox/.test(src));
 });
 test('all four individual choices require confirmation and install only one plugin',()=>{
@@ -92,4 +92,20 @@ test('TorrServer row appears only when third-party component exists, opens origi
   f.hooks.settings({name:'server',body:{find:q=>q==='.settings-param.selector'?{first:()=>first}:row}});
   f.hooks.settings({name:'main',body:{find:q=>q.includes('dso_torrserver_settings')?{remove(){removed++;}}:{length:1}}});
   assert.equal(moved,1);assert.equal(removed,1);
+});
+
+test('TorrServer opens only its own component and returns to server after native exit',()=>{
+ const f=fixture(),p=f.params.find(p=>p.component==='server');
+ assert.equal(f.params.filter(p=>p.component==='server').length,1);
+ p.onChange();assert.deepEqual(f.creates,['dso_torrserver_settings']);
+ f.window.Lampa.Controller.toggle('settings');
+ f.hooks.settings({name:'main',body:{find:q=>q.includes('dso_torrserver_settings')?{remove(){}}:{length:1}}});
+ assert.deepEqual(f.creates,['dso_torrserver_settings','server']);
+ f.hooks.settings({name:'main',body:{find:q=>q.includes('dso_torrserver_settings')?{remove(){}}:{length:1}}});
+ assert.equal(f.creates.length,2);
+});
+test('catalog warning and new displayed name',()=>{
+ const f=fixture(),d=f.params.find(p=>p.param.name==='lampautils_installer_diagnostics');
+ assert.match(d.field.description,/Не устанавливайте без необходимости/);
+ assert.equal(f.params.find(p=>p.param.name==='lampautils_installer_glass_test').field.name,'Lampa tvOS Glass');
 });

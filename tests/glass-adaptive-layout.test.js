@@ -80,7 +80,7 @@ test('normal-flow more button and common header reserve; auto widths scoped and 
   assert.match(source,/\.items-line \.card \{ width:21.2em/);
   assert.match(source,/auto2: t\('val_density_2'\),\s*auto3: t\('val_density_3'\),\s*auto4: t\('val_density_4'\)/);
   assert.doesNotMatch(source,/name: CARD_SIZE_KEY \+ '_rows', type: 'select'/);
-  assert.match(source,/Lampa\.Storage\.set\(CARD_SIZE_KEY \+ '_rows', '3'\)/);
+  assert.match(source,/Lampa\.Storage\.set\(CARD_SIZE_KEY \+ '_rows', '2'\)/);
 });
 test('fresh install defaults and explicitly saved settings',()=>{
   const section=(a,b)=>source.slice(source.indexOf('    function '+a+'('),source.indexOf('    function '+b+'('));
@@ -111,6 +111,7 @@ test('row and artwork typography follow density and preserve resolution proporti
 });
 test('unified density values override legacy row values without overwriting manual sizes',()=>{
   const f=fixture();
+  assert.equal(f.api.getCardRows(),2);assert.equal(fixture({backdrop:true}).api.getCardRows(),3);
   f.map.card_rows='5';assert.equal(f.api.getCardRows(),4);
   f.map.card='auto2';assert.equal(f.api.getCardRows(),2);
   f.map.card='auto3';assert.equal(f.api.getCardRows(),3);
@@ -128,4 +129,18 @@ test('card artwork uses shared computed em; badges use bounded disjoint widths',
   assert.match(source,/\.items-line__head \{ --agnative-scale:1; --agnative-category-scale:1;/);
   assert.match(source,/\.nfx-card-logo \{ top:\.6em; left:\.65em; padding:\.28em \.55em; max-width:56%/);
   assert.match(source,/\.nfx-card-rating \{ top:\.6em; right:\.65em; padding:\.28em \.5em; max-width:32%/);
+});
+
+test('orientation selection sets density only one way and manual density survives a restart',()=>{
+ const code=source.slice(source.indexOf('    function getCardRows()'),source.indexOf('    var adaptiveRowHook'));
+ const db={backdrop:'off'},writes=[],label={};
+ const Lampa={Storage:{get:(k,d)=>Object.hasOwn(db,k)?db[k]:d,set:(k,v)=>{db[k]=v;writes.push([k,v]);}}};
+ const api=new Function('Lampa','CARD_SIZE_KEY','backdropEnabled','qsa','t','syncCardSize','syncTopnavSize',code+';return {getCardRows,applyOrientationDensity};')(Lampa,'density',()=>db.backdrop==='on',()=>[label],k=>k,()=>{},()=>{});
+ assert.equal(api.getCardRows(),2);
+ db.backdrop='on';api.applyOrientationDensity('on');assert.equal(db.density,'auto3');
+ db.density='auto4';assert.equal(api.getCardRows(),4);assert.equal(db.backdrop,'on');
+ db.backdrop='off';api.applyOrientationDensity('off');assert.equal(db.density,'auto2');
+ db.density='auto3';assert.equal(api.getCardRows(),3);assert.equal(db.backdrop,'off');
+ assert.deepEqual(writes,[['density','auto3'],['density','auto2']]);
+ assert.equal(label.textContent,'val_density_2');
 });

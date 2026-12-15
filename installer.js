@@ -1,4 +1,4 @@
-/* LampaUtils v1.5.0 — personal plugin installer, thenem1roff */
+/* LampaUtils v1.5.1 — personal plugin installer, thenem1roff */
 (function () {
     'use strict';
     if (!window.Lampa || window.lampautils_installer_ready) return;
@@ -7,8 +7,8 @@
     var COMPONENT = 'lampautils_installer';
     var CATALOG = [
         {id:'parser', restart:false, name:'Автопарсер', author:'thenem1roff', url:'https://thenem1roff.github.io/lampautils/autoparser.js', info:'При ошибке поиска автоматически переходит к следующему парсеру. Можно менять порядок, проверять пинг или выбрать один парсер вручную.'},
-        {id:'glass_test', restart:true, name:'Lampa tv os glass', author:'thenem1roff / Llowmikee et al.', url:'https://thenem1roff.github.io/lampautils/lampa-tv-os-glass.js', info:'Основная тема оформления в стиле tvOS. Форк Llowmikee/AppleTVAGNativeNG.'},
-        {id:'diagnostics', restart:false, name:'Диагностика', author:'thenem1roff', url:'https://thenem1roff.github.io/lampautils/diagnostics.js', info:'Ручной сбор диагностических отчётов. Не выполняет проверки при запуске.'},
+        {id:'glass_test', restart:true, name:'Lampa tvOS Glass', author:'thenem1roff / Llowmikee et al.', url:'https://thenem1roff.github.io/lampautils/lampa-tv-os-glass.js', info:'Основная тема оформления в стиле tvOS. Форк Llowmikee/AppleTVAGNativeNG.'},
+        {id:'diagnostics', restart:false, name:'Диагностика', author:'thenem1roff', url:'https://thenem1roff.github.io/lampautils/diagnostics.js', info:'Ручной сбор диагностических отчётов. Не выполняет проверки при запуске. Не устанавливайте без необходимости.'},
         {id:'ts', restart:false, name:'TorrServer Settings', author:'pavelpikta', url:'https://lampaplugins.github.io/store/pavelpikta/torrserver-settings.js', info:'Позволяет менять настройки TorrServer прямо в Lampa. Например, можно задать размер кэша и сохранить изменения на сервере.'},
     ];
     var started = false, busy = false, remote = [], remoteNote = '';
@@ -206,14 +206,30 @@
         if(!api || typeof api.addParam!=='function' || typeof api.getComponent!=='function' ||
             !settings || typeof settings.create!=='function' || !settings.listener || typeof settings.listener.follow!=='function')return;
         function exists(){return !!api.getComponent(component);}
+        var openedFromServer=false, opening=false;
         api.addParam({component:'server',param:{name:'lampautils_torrserver_settings',type:'button'},
             field:{name:'Настройки TorrServer',description:'Кэш, подключения и другие параметры сервера.'},
             onRender:function(item){if(!exists())item.removeClass('selector').addClass('hide');},
-            onChange:function(){if(exists())settings.create(component);}});
+            onChange:function(){
+                if(!exists()||opening)return;
+                opening=true;
+                setTimeout(function(){
+                    opening=false;
+                    if(!exists()||L.Controller.enabled().name!=='settings_component')return;
+                    openedFromServer=true;
+                    try{settings.create(component);}catch(e){openedFromServer=false;}
+                },0);
+            }});
         settings.listener.follow('open',function(e){
             if(!e||!e.body||typeof e.body.find!=='function'||!exists())return;
-            if(e.name==='main'&&e.body.find('[data-component="server"]').length)
+            if(e.name==='main'&&e.body.find('[data-component="server"]').length){
                 e.body.find('[data-component="'+component+'"]').remove();
+                // Native plugin owns dirty/save/discard; redirect after native exit.
+                if(openedFromServer){
+                    openedFromServer=false;
+                    setTimeout(function(){if(L.Controller.enabled().name==='settings')settings.create('server',{last_index:0});},0);
+                }
+            }else if(e.name!==component&&e.name!=='server')openedFromServer=false;
             if(e.name==='server'){
                 var row=e.body.find('[data-name="lampautils_torrserver_settings"]');
                 if(row.length){

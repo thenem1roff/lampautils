@@ -1,4 +1,4 @@
-/* Lampa tv os glass — experimental adaptation of AppleTV AgNative NG v0.4.3.
+/* Lampa tvOS Glass — experimental adaptation of AppleTV AgNative NG v0.4.3.
  * Original: https://github.com/Llowmikee/AppleTVAGNativeNG/tree/v0.4.3
  * Original authors retained in PLUGIN_AUTHORS. No upstream license identified.
  */
@@ -82,7 +82,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.8.18 (бета)';
+  const PLUGIN_VERSION = '0.8.19 (бета)';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
   const PLUGIN_UPSTREAM = 'Llowmikee/AppleTVAGNativeNG';
 
@@ -91,12 +91,12 @@
     badge_movie: 'ФИЛЬМ', badge_tv: 'СЕРИАЛ',
     set_about_version: 'Версия',
     set_about_authors: 'Авторы',
-    set_about_fork: 'Форк репозитория GitHub',
+    set_about_fork: 'форк GitHub',
     set_focus_bg_quality: 'Качество фонового изображения',
     set_focus_bg_quality_desc: 'Разрешение фона при фокусе на карточке. Смена режима производительности снова выбирает качество автоматически.',
     val_focus_bg_original: 'Оригинал', val_focus_bg_medium: 'Средний', val_focus_bg_low: 'Низкий',
     set_main_title: 'Основные настройки',
-    set_enable_name: 'Lampa tv os glass',
+    set_enable_name: 'Lampa tvOS Glass',
     set_enable_desc: 'Включает и выключает плагин',
     set_card_anim_name: 'Анимация карточек',
     set_card_anim_desc: 'Эффект при наведении/фокусе на карточку',
@@ -120,7 +120,7 @@
     val_size_md: 'Обычный', val_size_lg: 'Крупный', val_size_xl: 'Огромный',
     val_rating_color: 'Цветной', val_rating_mono: 'Монохромный',
     set_backdrop_name: 'Горизонтальные карточки медиаконтента',
-    set_backdrop_desc: 'Если опция включена отображаются горизонтальные карточки, если выключена то вертикальные',
+    set_backdrop_desc: 'Горизонтальные — 3 ряда, вертикальные — 2 ряда. После переключения плотность можно изменить вручную.',
     set_badge_name: 'Бейдж «Фильм/Сериал»',
     set_badge_desc: 'Бейдж в левом верхнем углу карточки',
     set_rating_desc: 'Показывать оценку в правом верхнем углу карточки',
@@ -128,11 +128,11 @@
     set_rating_style_desc: 'Цветной или монохромный стиль рейтинга tmdb',
     set_reset_name: 'Сбросить настройки',
     set_reset_desc: 'Вернуть все параметры плагина к значениям по умолчанию',
-    set_reset_done: 'Настройки Lampa tv os glass сброшены',
+    set_reset_done: 'Настройки Lampa tvOS Glass сброшены',
     set_category_size_name: 'Размер названий категорий',
     set_category_size_desc: 'Заголовки полок (Популярное, Новинки и т.д.)',
     set_card_size_name: 'Плотность каталога',
-    set_card_size_desc: 'Автоматически подстраивает карточки, надписи и заголовки под экран. Рекомендуется 3 ряда.',
+    set_card_size_desc: 'Размер карточек, надписей и заголовков под экран. Ручной выбор плотности не меняет ориентацию карточек.',
     val_density_2: '2 ряда — крупно',
     val_density_3: '3 ряда — стандарт',
     val_density_4: '4 ряда — компактно',
@@ -215,12 +215,12 @@
     badge_movie: 'MOVIE', badge_tv: 'TV SHOW',
     set_about_version: 'Version',
     set_about_authors: 'Authors',
-    set_about_fork: 'Fork of GitHub repository',
+    set_about_fork: 'GitHub fork',
     set_focus_bg_quality: 'Background image quality',
     set_focus_bg_quality_desc: 'Background resolution when focusing a card. Changing the performance mode selects quality again.',
     val_focus_bg_original: 'Original', val_focus_bg_medium: 'Medium', val_focus_bg_low: 'Low',
     set_main_title: 'Main settings',
-    set_enable_name: 'Lampa tv os glass',
+    set_enable_name: 'Lampa tvOS Glass',
     set_enable_desc: 'Enables and disables the plugin',
     set_card_anim_name: 'Card animation',
     set_card_anim_desc: 'Effect on card hover / focus',
@@ -252,7 +252,7 @@
     set_rating_style_desc: 'Colored or monochrome tmdb rating style',
     set_reset_name: 'Reset settings',
     set_reset_desc: 'Restore all plugin options to defaults',
-    set_reset_done: 'Lampa tv os glass settings reset',
+    set_reset_done: 'Lampa tvOS Glass settings reset',
     set_category_size_name: 'Category title size',
     set_category_size_desc: 'Section titles (Popular, New, etc.)',
     set_card_size_name: 'Catalog density',
@@ -339,12 +339,12 @@
     badge_movie: 'ФІЛЬМ', badge_tv: 'СЕРІАЛ',
     set_about_version: 'Версія',
     set_about_authors: 'Автори',
-    set_about_fork: 'Форк репозиторію GitHub',
+    set_about_fork: 'форк GitHub',
     set_focus_bg_quality: 'Якість фонового зображення',
     set_focus_bg_quality_desc: 'Роздільна здатність фону при фокусі на картці. Зміна режиму продуктивності знову вибирає якість.',
     val_focus_bg_original: 'Оригінал', val_focus_bg_medium: 'Середня', val_focus_bg_low: 'Низька',
     set_main_title: 'Основні налаштування',
-    set_enable_name: 'Lampa tv os glass',
+    set_enable_name: 'Lampa tvOS Glass',
     set_enable_desc: 'Вмикає та вимикає плагін',
     set_card_anim_name: 'Анімація карток',
     set_card_anim_desc: 'Ефект при наведенні/фокусі на картку',
@@ -376,7 +376,7 @@
     set_rating_style_desc: 'Кольоровий або монохромний вигляд стилю рейтингу tmdb',
     set_reset_name: 'Скинути налаштування',
     set_reset_desc: 'Повернути всі параметри плагіна до значень за замовчуванням',
-    set_reset_done: 'Налаштування Lampa tv os glass скинуто',
+    set_reset_done: 'Налаштування Lampa tvOS Glass скинуто',
     set_category_size_name: 'Розмір назв категорій',
     set_category_size_desc: 'Заголовки поличок (Популярне, Новинки тощо)',
     set_card_size_name: 'Щільність каталогу',
@@ -463,12 +463,12 @@
     badge_movie: 'ФІЛЬМ', badge_tv: 'СЕРЫЯЛ',
     set_about_version: 'Версія',
     set_about_authors: 'Аўтары',
-    set_about_fork: 'Форк рэпазіторыя GitHub',
+    set_about_fork: 'форк GitHub',
     set_focus_bg_quality: 'Якасць фонавай выявы',
     set_focus_bg_quality_desc: 'Раздзяляльнасць фону пры фокусе на картцы. Змена рэжыму прадукцыйнасці зноў выбірае якасць.',
     val_focus_bg_original: 'Арыгінал', val_focus_bg_medium: 'Сярэдняя', val_focus_bg_low: 'Нізкая',
     set_main_title: 'Асноўныя налады',
-    set_enable_name: 'Lampa tv os glass',
+    set_enable_name: 'Lampa tvOS Glass',
     set_enable_desc: 'Уключае і выключае плагін',
     set_card_anim_name: 'Анімацыя картак',
     set_card_anim_desc: 'Эфект пры навядзенні/фокусе на картку',
@@ -500,7 +500,7 @@
     set_rating_style_desc: 'Каляровы ці манахромны выгляд стылю рэйтынгу tmdb',
     set_reset_name: 'Скінуць налады',
     set_reset_desc: 'Вярнуць усе параметры плагіна да значэнняў па змаўчанні',
-    set_reset_done: 'Налады Lampa tv os glass скінуты',
+    set_reset_done: 'Налады Lampa tvOS Glass скінуты',
     set_category_size_name: 'Памер назваў катэгорый',
     set_category_size_desc: 'Загалоўкі паліц (Папулярнае, Навінкі і г.д.)',
     set_card_size_name: 'Шчыльнасць каталога',
@@ -1101,7 +1101,7 @@
 
     function getCardSize() {
       try {
-        var size = Lampa.Storage.get(CARD_SIZE_KEY, 'auto3');
+        var size = Lampa.Storage.get(CARD_SIZE_KEY, 'auto');
         return /^(xs|sm|md|lg|xl)$/.test(size) ? size : 'auto';
       } catch (e) { return 'auto'; }
     }
@@ -1597,24 +1597,24 @@
     var ADVANCED_COMPONENT = 'agnative_advanced';
     var SERVICE_COMPONENT = 'agnative_service';
     var GRAPHICS = [
-      {id:'panel_blur',name:'Стекло панелей и меню',desc:'Размытие и прозрачность верхней панели, бокового меню и окон.',values:{high:'Размытие',low:'Без размытия, плотнее',ultra:'Непрозрачные'}},
-      {id:'badge_blur',name:'Стекло плашек',desc:'Размытие и фон рейтинга, типа фильма и номера серии.',values:{high:'Размытие',low:'Без размытия',ultra:'Плотный фон'}},
-      {id:'shadows',name:'Тени и подсветка',desc:'Тени карточек, текста, кнопок и окон.',values:{high:'Полные',low:'Облегчённые',ultra:'Минимальные',off:'Без теней'}},
-      {id:'clip',name:'Обрезка по форме',desc:'Дополнительный clip-path; обычное скругление сохраняется.',values:{high:'Включена',ultra:'Выключена'},lowAs:'high'},
-      {id:'filters',name:'Цветовые фильтры',desc:'Яркость и насыщенность выбранных карточек.',values:{high:'Включены',ultra:'Выключены'},lowAs:'ultra'},
-      {id:'focus',name:'Увеличение при выборе',desc:'Карточки, серии, актёры и элементы меню; без наклонов.',values:{high:'Обычное',low:'Умеренное',ultra:'Без увеличения'}},
-      {id:'card_motion',name:'Переходы карточек',desc:'Плавность изменения масштаба и оформления.',values:{high:'Плавные',low:'Короткие',ultra:'Мгновенные'}},
-      {id:'ui_motion',name:'Переходы меню и списков',desc:'Анимации окон, кнопок, бокового меню, торрентов и источников.',values:{high:'Плавные',low:'Упрощённые',ultra:'Минимальные'}},
-      {id:'layers',name:'Подготовка слоёв карточек',desc:'Подсказки GPU will-change. Могут повышать расход памяти.',values:{high:'Включена',ultra:'Выключена'},lowAs:'high'},
-      {id:'overlay',name:'Фон метаданных карточек',desc:'Дополнительный фон текстового блока; основной градиент остаётся.',values:{high:'Обычный',ultra:'Прозрачный'},lowAs:'high'},
+      {id:'panel_blur',name:'Стекло панелей и меню',desc:'Размытие и прозрачность верхней панели, бокового меню и окон. Размытие повышает нагрузку на GPU, особенно на слабых ТВ.',values:{high:'Размытие',low:'Без размытия, плотнее',ultra:'Непрозрачные'}},
+      {id:'badge_blur',name:'Стекло плашек',desc:'Размытие и фон рейтинга, типа фильма и номера серии. Размытие множества плашек заметно увеличивает нагрузку GPU; без размытия предпочтительнее.',values:{high:'Размытие',low:'Без размытия',ultra:'Плотный фон'}},
+      {id:'shadows',name:'Тени и подсветка',desc:'Тени карточек, текста, кнопок и окон. Полные тени увеличивают расходы на отрисовку.',values:{high:'Полные',low:'Облегчённые',ultra:'Минимальные',off:'Без теней'}},
+      {id:'clip',name:'Обрезка по форме',desc:'Дополнительный clip-path; обычное скругление сохраняется. Включённая обрезка может увеличить нагрузку на отрисовку.',values:{high:'Включена',ultra:'Выключена'},lowAs:'high'},
+      {id:'filters',name:'Цветовые фильтры',desc:'Яркость и насыщенность выбранных карточек. Включённые фильтры повышают нагрузку GPU.',values:{high:'Включены',ultra:'Выключены'},lowAs:'ultra'},
+      {id:'focus',name:'Увеличение при выборе',desc:'Карточки, серии, актёры и элементы меню; без наклонов. Обычное увеличение может потребовать больше перерисовок.',values:{high:'Обычное',low:'Умеренное',ultra:'Без увеличения'}},
+      {id:'card_motion',name:'Переходы карточек',desc:'Плавность изменения масштаба и оформления. Плавные переходы увеличивают работу отрисовки при перемещении фокуса.',values:{high:'Плавные',low:'Короткие',ultra:'Мгновенные'}},
+      {id:'ui_motion',name:'Переходы меню и списков',desc:'Анимации окон, кнопок, бокового меню, торрентов и источников. Плавные переходы повышают нагрузку во время движения меню.',values:{high:'Плавные',low:'Упрощённые',ultra:'Минимальные'}},
+      {id:'layers',name:'Подготовка слоёв карточек',desc:'Подсказки GPU will-change. Могут повышать расход памяти. Включение может увеличить расход видеопамяти; ускорение не гарантировано.',values:{high:'Включена',ultra:'Выключена'},lowAs:'high'},
+      {id:'overlay',name:'Фон метаданных карточек',desc:'Дополнительный фон текстового блока; основной градиент остаётся. Обычный дополнительный фон немного увеличивает работу отрисовки.',values:{high:'Обычный',ultra:'Прозрачный'},lowAs:'high'},
 
 
-      {id:'logo_quality',name:'Разрешение логотипов',desc:'Размер запрашиваемых PNG логотипов; исходник остаётся fallback.',values:{high:'w300',ultra:'w185'},lowAs:'ultra'},
-      {id:'logo_queue',name:'Параллельная загрузка логотипов',desc:'Количество одновременно выполняемых запросов.',values:{high:'4',low:'2',ultra:'1'}},
-      {id:'art_queue',name:'Проверка изображений',desc:'Количество параллельных проверок метаданных изображений.',values:{high:'2',ultra:'1'},lowAs:'ultra'},
-      {id:'poster_logos',name:'Логотипы на горизонтальных постерах',desc:'Дополнительные логотипы в режиме исходных постеров.',values:{high:'Да',ultra:'Нет'},lowAs:'high'},
-      {id:'episodes',name:'Оформление карточек серий',desc:'Дополнительная обработка карточек серий и их логотипов.',values:{high:'Да',ultra:'Нет'},lowAs:'high'},
-      {id:'patch_delay',name:'Обработка новых карточек',desc:'Пауза перед пакетной обработкой добавленного DOM.',values:{high:'60 мс',ultra:'160 мс'},lowAs:'high'}
+      {id:'logo_quality',name:'Разрешение логотипов',desc:'Размер запрашиваемых PNG логотипов; исходник остаётся fallback. w300 требует больше трафика и памяти, чем w185.',values:{high:'w300',ultra:'w185'},lowAs:'ultra'},
+      {id:'logo_queue',name:'Параллельная загрузка логотипов',desc:'Количество одновременно выполняемых запросов. 4 запроса одновременно повышают пиковую нагрузку сети и декодирования.',values:{high:'4',low:'2',ultra:'1'}},
+      {id:'art_queue',name:'Проверка изображений',desc:'Количество параллельных проверок метаданных изображений. 2 проверки одновременно повышают пиковую сетевую нагрузку.',values:{high:'2',ultra:'1'},lowAs:'ultra'},
+      {id:'poster_logos',name:'Логотипы на горизонтальных постерах',desc:'Дополнительные логотипы в режиме исходных постеров. Да — дополнительные запросы, декодирование и память.',values:{high:'Да',ultra:'Нет'},lowAs:'high'},
+      {id:'episodes',name:'Оформление карточек серий',desc:'Дополнительная обработка карточек серий и их логотипов. Да — дополнительная обработка DOM и изображений.',values:{high:'Да',ultra:'Нет'},lowAs:'high'},
+      {id:'patch_delay',name:'Обработка новых карточек',desc:'Пауза перед пакетной обработкой добавленного DOM. 60 мс — обработка чаще, выше риск нагрузки при массовом добавлении карточек.',values:{high:'60 мс',ultra:'160 мс'},lowAs:'high'}
     ];
     var graphicsDefs={},graphicsRuntimeValues=null,graphicsSnapshotKey='';
     GRAPHICS.forEach(function(def){graphicsDefs[def.id]=def;});
@@ -1773,7 +1773,7 @@
     function backgroundQualityLabels(){return {original:'Оригинал',medium:'w1280',low:'w780'};}
     function registerGraphicsSettings(){
       var title=function(name){Lampa.SettingsApi.addParam({component:EXPERIMENTAL_COMPONENT,param:{type:'title'},field:{name:name}});};
-      graphicsButton('agnative_graphics_profile','Профиль','Готовая комбинация параметров ниже. Любое ручное изменение эффектов переключает профиль на ручной.',
+      graphicsButton('agnative_graphics_profile','Профиль','Общий — баланс нагрузки; Максимальный включает больше эффектов и может заметно нагружать GPU и память. Ручное изменение переводит профиль в ручной режим.',
         getPerfMode,function(){var v={common:'Общий',max:'Максимальный'};if(getPerfMode()==='custom')v.custom='Ручные настройки';return v;},
         function(value){
           if(value==='custom')enterManualGraphics();
@@ -1783,7 +1783,7 @@
           }
           applyGraphicsChanges();
         });
-      graphicsButton('agnative_graphics_background_quality','Качество фонового изображения','Меняется профилем; ручной выбор сохраняется.',
+      graphicsButton('agnative_graphics_background_quality','Качество фонового изображения','Меняется профилем; ручной выбор сохраняется. Оригинал требует больше трафика, памяти и декодирования, чем w1280 и w780.',
         getFocusBackgroundQuality,backgroundQualityLabels,function(value){enterManualGraphics();Lampa.Storage.set(FOCUS_BG_QUALITY_KEY,value);applyGraphicsChanges();});
       title('Графика темы');
       GRAPHICS.slice(0,10).forEach(function(def){graphicsButton(graphicsKey(def.id),def.name,def.desc,function(){return graphicsLevel(def.id);},function(){return def.values;},function(v){chooseGraphicsValue(def.id,v);});});
@@ -2236,8 +2236,8 @@
         Lampa.Storage.set(LOGO_LANG_KEY, 'auto');
         Lampa.Storage.set(FONT_SIZE_KEY, 'md');
         Lampa.Storage.set(CATEGORY_SIZE_KEY, 'md');
-        Lampa.Storage.set(CARD_SIZE_KEY, 'auto3');
-        Lampa.Storage.set(CARD_SIZE_KEY + '_rows', '3');
+        Lampa.Storage.set(CARD_SIZE_KEY, 'auto2');
+        Lampa.Storage.set(CARD_SIZE_KEY + '_rows', '2');
         Lampa.Storage.set(TOPNAV_SIZE_KEY, 'auto');
         Lampa.Storage.set(LEFTDOCK_HIDE_SERVICE_KEY, 'true');
         Lampa.Storage.set(PLAYER_AUDIO_REMEMBER_KEY, true);
@@ -2332,10 +2332,25 @@
     }
 
 
+    function renameInstalledGlass() {
+      try {
+        if (!Lampa.Plugins || typeof Lampa.Plugins.get !== 'function' || typeof Lampa.Plugins.save !== 'function') return;
+        var changed = false;
+        Lampa.Plugins.get().forEach(function(entry){
+          if (!entry || typeof entry !== 'object' || !/^Lampa tv os glass$/i.test(entry.name || '')) return;
+          var url=String(entry.url||'').replace(/[?#].*$/,'');
+          if (!/^https?:\/\/(?:thenem1roff\.github\.io\/lampautils\/|raw\.githubusercontent\.com\/thenem1roff\/lampautils\/(?:refs\/heads\/)?main\/|github\.com\/thenem1roff\/lampautils\/(?:blob|raw)\/main\/)lampa-tv-os-glass\.js$/i.test(url)) return;
+          entry.name='Lampa tvOS Glass';changed=true;
+        });
+        if(changed)Lampa.Plugins.save();
+      }catch(e){}
+    }
+
     function registerSettings() {
       try {
         if (!window.Lampa || !Lampa.SettingsApi || window.__APPLETV_AGNATIVE_TOPNAV_SETTINGS__) return;
         window.__APPLETV_AGNATIVE_TOPNAV_SETTINGS__ = true;
+        renameInstalledGlass();
 
         // Preserve the saved manual preset, or migrate the old separate auto-row choice.
         try {
@@ -2357,15 +2372,15 @@
           component: SETTINGS_COMPONENT,
           after: 'interface',
           icon: '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon icon-tabler icons-tabler-outline icon-tabler-device-ipad-horizontal"><path stroke="none" d="M0 0h24v24H0z" fill="none" /><path d="M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-12" /><path d="M9 17h6" /></svg>',
-          name: 'Lampa tv os glass'
+          name: 'Lampa tvOS Glass'
         });
 
         Lampa.SettingsApi.addParam({
           component: SETTINGS_COMPONENT,
           param: { name: 'agnative_about_info', type: 'static' },
           field: {
-            name: 'Lampa tv os glass',
-            description: t('set_about_version') + ' ' + PLUGIN_VERSION + '  ' + t('set_about_authors') + ': ' + t('set_about_fork') + ' ' + PLUGIN_UPSTREAM + ' (' + PLUGIN_AUTHORS + ')'
+            name: 'Lampa tvOS Glass',
+            description: t('set_about_version') + ' ' + PLUGIN_VERSION + '. ' + t('set_about_authors') + ': thenem1roff | ' + t('set_about_fork') + ' ' + PLUGIN_UPSTREAM
           }
         });
 
@@ -2404,44 +2419,13 @@
           }
         });
 
-        Lampa.SettingsApi.addParam({
-          component: SERVICE_COMPONENT,
-          param: {
-            name: UI_LANG_KEY,
-            type: 'select',
-            values: {
-              auto: t('val_auto'),
-              ru: langText('filter_lang_ru', t('val_ru')),
-              en: langText('filter_lang_en', t('val_en')),
-              uk: langText('filter_lang_uk', t('val_uk')),
-              be: langText('filter_lang_be', t('val_be'))
-            },
-            default: 'auto'
-          },
-          field: {
-            name: langText('settings_interface_lang', t('set_ui_lang_name')),
-            description: t('set_ui_lang_desc')
-          },
-          onChange: function () {
-            setTimeout(function () { schedulePatch(); }, 80);
-          }
-        });
+
 
 
         // Plugin-owned background setting, next to the performance profile.
 
 
-        Lampa.SettingsApi.addParam({
-          component: SERVICE_COMPONENT,
-          param: { name: 'agnative_reset_button', type: 'button' },
-          field: {
-            name: t('set_reset_name'),
-            description: t('set_reset_desc')
-          },
-          onChange: function () {
-            resetSettings();
-          }
-        });
+
 
         Lampa.SettingsApi.addParam({
           component: SETTINGS_COMPONENT,
@@ -2517,7 +2501,8 @@
             name: t('set_backdrop_name'),
             description: t('set_backdrop_desc')
           },
-          onChange: function () {
+          onChange: function (value) {
+            applyOrientationDensity(value);
             syncCardFlags();
             resetCardSwitches();
             setTimeout(function () { schedulePatch(); }, 80);
@@ -2565,7 +2550,7 @@
               lg: t('val_density_manual') + ' ' + t('val_size_lg'),
               xl: t('val_density_manual') + ' ' + t('val_size_xl')
             },
-            default: 'auto3'
+            default: backdropEnabled() ? 'auto3' : 'auto2'
           },
           field: {
             name: t('set_card_size_name'),
@@ -2791,44 +2776,13 @@
           }
         });
 
-        Lampa.SettingsApi.addParam({
-          component: SERVICE_COMPONENT,
-          param: { name: 'agnative_open_settings_hide', type: 'button' },
-          field: {
-            name: t('set_settings_hide_name'),
-            description: t('set_settings_hide_desc')
-          },
-          onChange: function () {
-            openSettingsHideSection();
-          }
-        });
+
 
         // ═══════════════════════════════════════════════════════════
         // 8. Данные
         // ═══════════════════════════════════════════════════════════
 
-        Lampa.SettingsApi.addParam({
-          component: SERVICE_COMPONENT,
-          param: {
-            name: CACHE_SIZE_KEY,
-            type: 'select',
-            values: {
-              '50': '50 MB',
-              '100': '100 MB',
-              '200': '200 MB',
-              '500': '500 MB',
-              'unlimited': t('val_unlimited')
-            },
-            default: '100'
-          },
-          field: {
-            name: t('set_cache_size_name'),
-            description: t('set_cache_size_desc')
-          },
-          onChange: function () {
-            prune(getCacheMaxBytes());
-          }
-        });
+
 
 
         Lampa.SettingsApi.addParam({
@@ -2907,13 +2861,84 @@
         Lampa.SettingsApi.addParam({component: SETTINGS_COMPONENT,param:{name:'agnative_open_service',type:'button'},
           field:{name:'Дополнительно',description:'Язык, кэш, скрытие разделов и сброс настроек.'},
           onChange:function(){openSettingsSection(SERVICE_COMPONENT,'agnative_open_service');}});
+
+
+        Lampa.SettingsApi.addParam({component:SERVICE_COMPONENT,param:{type:'title'},field:{name:'Интерфейс'}});
+        Lampa.SettingsApi.addParam({
+          component: SERVICE_COMPONENT,
+          param: {
+            name: UI_LANG_KEY,
+            type: 'select',
+            values: {
+              auto: t('val_auto'),
+              ru: langText('filter_lang_ru', t('val_ru')),
+              en: langText('filter_lang_en', t('val_en')),
+              uk: langText('filter_lang_uk', t('val_uk')),
+              be: langText('filter_lang_be', t('val_be'))
+            },
+            default: 'auto'
+          },
+          field: {
+            name: langText('settings_interface_lang', t('set_ui_lang_name')),
+            description: t('set_ui_lang_desc')
+          },
+          onChange: function () {
+            setTimeout(function () { schedulePatch(); }, 80);
+          }
+        });
         Lampa.SettingsApi.addParam({
           component:SERVICE_COMPONENT,
           param:{name:LEFTDOCK_HIDE_SERVICE_KEY,type:'trigger',default:'true'},
           field:{name:'Скрыть информацию и консоль',description:'Скрывает пункты «Информация» и «Консоль» в левой панели. Отключите, чтобы вернуть их.'}
         });
+        Lampa.SettingsApi.addParam({
+          component: SERVICE_COMPONENT,
+          param: { name: 'agnative_open_settings_hide', type: 'button' },
+          field: {
+            name: t('set_settings_hide_name'),
+            description: t('set_settings_hide_desc')
+          },
+          onChange: function () {
+            openSettingsHideSection();
+          }
+        });
+        Lampa.SettingsApi.addParam({component:SERVICE_COMPONENT,param:{type:'title'},field:{name:'Кэш изображений'}});
+        Lampa.SettingsApi.addParam({
+          component: SERVICE_COMPONENT,
+          param: {
+            name: CACHE_SIZE_KEY,
+            type: 'select',
+            values: {
+              '50': '50 MB',
+              '100': '100 MB',
+              '200': '200 MB',
+              '500': '500 MB',
+              'unlimited': t('val_unlimited')
+            },
+            default: '100'
+          },
+          field: {
+            name: t('set_cache_size_name'),
+            description: t('set_cache_size_desc')
+          },
+          onChange: function () {
+            prune(getCacheMaxBytes());
+          }
+        });
         Lampa.SettingsApi.addParam({component:SERVICE_COMPONENT,param:{name:'agnative_clear_image_cache',type:'button'},
           field:{name:'Очистить кэш изображений',description:'Удалить кэш изображений темы и Lampa, затем перезапустить приложение. Настройки и история сохраняются.'},onChange:clearImagesAndReload});
+        Lampa.SettingsApi.addParam({component:SERVICE_COMPONENT,param:{type:'title'},field:{name:'Обслуживание'}});
+        Lampa.SettingsApi.addParam({
+          component: SERVICE_COMPONENT,
+          param: { name: 'agnative_reset_button', type: 'button' },
+          field: {
+            name: t('set_reset_name'),
+            description: t('set_reset_desc')
+          },
+          onChange: function () {
+            resetSettings();
+          }
+        });
         registerGraphicsSettings();
       } catch (e) { }
     }
@@ -6877,11 +6902,23 @@
     }
 
     function getCardRows() {
+      var fallback = backdropEnabled() ? 3 : 2;
       try {
         var size = Lampa.Storage.get(CARD_SIZE_KEY, 'auto');
         if (/^auto[234]$/.test(size)) return Number(size.slice(-1));
-        return Math.max(2, Math.min(4, Math.round(Number(Lampa.Storage.get(CARD_SIZE_KEY + '_rows','3')) || 3)));
-      } catch (e) { return 3; }
+        return Math.max(2, Math.min(4, Math.round(Number(Lampa.Storage.get(CARD_SIZE_KEY + '_rows',String(fallback))) || fallback)));
+      } catch (e) { return fallback; }
+    }
+
+    // One-way link on explicit orientation selection, not on render/restart.
+    function applyOrientationDensity(value) {
+      var density = value === 'on' ? 'auto3' : 'auto2';
+      if (Lampa.Storage.get(CARD_SIZE_KEY,'') !== density) Lampa.Storage.set(CARD_SIZE_KEY,density);
+      qsa('[data-name="'+CARD_SIZE_KEY+'"] .settings-param__value').forEach(function(node){
+        node.textContent=t(value === 'on' ? 'val_density_3' : 'val_density_2');
+      });
+      syncCardSize();
+      syncTopnavSize();
     }
 
     var adaptiveRowHook = false;
