@@ -30,6 +30,8 @@ function fixture() {
     'setTimeout','clearTimeout','setInterval','clearInterval',
     source.replace('    var startupRequested = false', `
       window.testApi = {
+        resolveCardPoster,syncEpisodeCards,queueDepth(){return posterQueue.length;},
+        episodes(level){graphicsRuntimeValues={episodes:level};},
         requestVisibleLogo,setCardImage,fetchCleanPoster,fetchTitledBackdrop,removePluginUi,observeCards,
         startClock,patchActivityPushForMenu,patchControllerToggleForLeftdock,attemptStore,cancelArtworkWork,
         validMeta,updateImageStore,config(db,limit){_db=db;cacheMaxBytes=limit;},
@@ -217,4 +219,78 @@ test('later plugins keep their wrappers and can still call the original methods 
   assert.equal(laterPush({component:'menu'}),'push');assert.equal(laterToggle('menu'),'toggle');
   enable();bind();assert.equal(Lampa.Activity.push({component:'menu'}),undefined);
   disable();assert.equal(Lampa.Controller.toggle,laterToggle);assert.equal(laterToggle('menu'),'toggle');
+});
+
+function artworkCard(){
+  const attrs=new Map();
+  return {connected:true,setAttribute:(k,v)=>attrs.set(k,v),getAttribute:k=>attrs.get(k)??null,
+    removeAttribute:k=>attrs.delete(k),querySelectorAll:()=>[],contains:()=>true};
+}
+
+const posterReply=async()=>({ok:true,status:200,json:async()=>({posters:[{file_path:'/ok.jpg'}]})});
+
+test('burst of 280 posters drains in batches with four active and 128 queued',async()=>{
+  const {api,doc,win,calls}=fixture();
+  const cards=Array.from({length:280},artworkCard), results=[];
+  doc.querySelectorAll=sel=>cards.filter(c=>sel==='[data-glass-poster-wait="queue"]' &&
+    c.getAttribute('data-glass-poster-wait')==='queue');
+  api.metadata((k,cb)=>cb(),()=>{});
+  win.reply=posterReply;
+  cards.forEach((card,i)=>api.resolveCardPoster(card,()=>true,api.fetchCleanPoster,i+1,'movie',v=>results.push(v)));
+  assert.equal(calls.length,4);
+  assert.equal(api.queueDepth(),128);
+  assert.equal(cards.filter(c=>c.__glassPosterResume).length,148);
+  await tick();
+  assert.equal(calls.length,280);
+  assert.deepEqual(results,Array(280).fill('/ok.jpg'));
+  assert.equal(cards.some(c=>c.__glassPosterResume),false);
+  assert.equal(api.queueDepth(),0);
+});
+
+test('temporary poster failure keeps fallback and allows recovery on the same card',async()=>{
+  const {api,win,calls}=fixture(), card=artworkCard(), results=[];
+  api.metadata((k,cb)=>cb(),()=>{});
+  win.reply=async()=>({ok:false,status:429});
+  api.resolveCardPoster(card,()=>true,api.fetchCleanPoster,1,'movie',v=>results.push(v));
+  await tick();
+  assert.deepEqual(results,[null]);
+  assert.equal(card.getAttribute('data-glass-poster-wait'),'retry');
+  win.reply=posterReply;
+  card.__glassPosterResume();
+  assert.equal(calls.length,1);
+  card.__glassPosterResume(true);
+  await tick();
+  assert.deepEqual(results,[null,'/ok.jpg']);
+  assert.equal(card.getAttribute('data-glass-poster-wait'),null);
+});
+
+test('online event respects Retry-After and missing art does not trigger retries',async()=>{
+  const {api,win,calls}=fixture(), cards=Array.from({length:3},artworkCard);
+  const responses=[{ok:false,status:503,headers:{get:()=> '60'}},
+    {ok:false,status:404},{ok:true,status:200,json:async()=>({posters:[]})}];
+  api.metadata((k,cb)=>cb(),()=>{});
+  win.reply=async()=>responses.shift();
+  cards.forEach((c,i)=>api.resolveCardPoster(c,()=>true,api.fetchCleanPoster,i+1,'movie',()=>{}));
+  await tick();
+  cards[0].__glassPosterResume(true);
+  assert.equal(calls.length,3);
+  assert.equal(cards[1].__glassPosterResume,null);
+  assert.equal(cards[2].__glassPosterResume,null);
+});
+
+test('episode graphics switch restores the number and reapplies on the existing card',()=>{
+  const {api,doc,win}=fixture(), card=artworkCard();
+  const num={}, full={appendChild:n=>{n.parentNode=full;}};
+  const body={insertBefore:n=>{n.parentNode=body;},querySelector:()=>null};
+  num.parentNode=body;
+  win.innerWidth=1920;
+  doc.querySelectorAll=s=>s==='.card-episode'?[card]:[];
+  doc.createElement=()=>({});
+  card.querySelector=s=>({'.full-episode__body':body,'.full-episode':full,'.full-episode__num':num})[s];
+  for(const level of ['high','ultra','high']){
+    api.episodes(level);
+    api.syncEpisodeCards();
+    assert.equal(num.parentNode,level==='ultra'?body:full);
+    assert.equal(card.getAttribute('data-nfx-ep-switched'),level==='ultra'?null:'1');
+  }
 });

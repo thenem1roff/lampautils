@@ -82,7 +82,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.8.20 (бета)';
+  const PLUGIN_VERSION = '0.8.21 (бета)';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
   const PLUGIN_UPSTREAM = 'Llowmikee/AppleTVAGNativeNG';
 
@@ -858,12 +858,12 @@
   // Separate queues for metadata and cache copies. The actual <img> remains
   // usable when storage, fetch or a remote server is unavailable.
   function fetchAsset(url, binary, done) {
-    var ended = false, controller, timer;
+    var ended = false, controller, timer, status = 0, retryAt = 0;
     function finish(value) {
       if (ended) return;
       ended = true;
       clearTimeout(timer);
-      done(value);
+      done(value, status, retryAt);
     }
     function cancel() {
       if (ended) return;
@@ -874,7 +874,13 @@
       controller = typeof AbortController === 'function' ? new AbortController() : null;
       timer = setTimeout(cancel, 8000);
       fetch(url, controller ? {signal:controller.signal} : {}).then(function (response) {
-        if (!response.ok || ended) return null;
+        if (ended) return null;
+        status = response.status || 0;
+        if (!response.ok) {
+          var wait = response.headers && response.headers.get('Retry-After');
+          if (wait) retryAt = /^\d+$/.test(wait) ? Date.now() + Number(wait) * 1000 : Date.parse(wait) || 0;
+          return null;
+        }
         return binary ? response.blob() : response.json();
       }).then(finish, function () { finish(null); });
     } catch (e) { finish(null); }
@@ -1031,6 +1037,7 @@
     var artworkRecords = Object.create(null), artworkOrder = [], artworkQueue = [], artworkActive = 0, artworkTimer = null;
     var posterCache = {};
     var posterPending = Object.create(null), posterQueue = [], posterActive = 0;
+    var posterOverflow = false, posterRetryTimer = 0, posterWakeAt = 0;
     var titledBackdropCache = {};
 
     var storageListenerBound = false;
@@ -1760,9 +1767,6 @@
     function applyGraphicsChanges(){
       invalidateGraphicsSnapshot();
       syncPerfMode();
-
-
-
       perfModeDirty=true;
       schedulePatch();
     }
@@ -1917,6 +1921,9 @@
 
     function cancelArtworkWork() {
       resetImageWrites();
+      clearTimeout(posterRetryTimer);
+      posterRetryTimer = posterWakeAt = 0;
+      posterOverflow = false;
       if (logoObserver) logoObserver.disconnect();
       logoObserver = null;
       var logos = logoPending, posters = posterPending;
@@ -1977,6 +1984,7 @@
     }
 
     function stopCardWork() {
+      window.removeEventListener && window.removeEventListener('online', resumeOnlinePosters);
       if (cardObserver) cardObserver.disconnect();
       cardObserver = null;
       clearTimeout(cardPatchTimer);
@@ -2331,7 +2339,9 @@
       var level = resolvePerfLevel();
       syncFocusBackgroundProfile(level);
       if(document.body.getAttribute(PERF_ATTR)!==level)document.body.setAttribute(PERF_ATTR, level);
+      var previousEpisodes = document.body.getAttribute('data-glass-opt-episodes');
       syncGraphicsEffects();
+      if (previousEpisodes !== graphicsRuntimeLevel('episodes')) syncEpisodeCards();
       syncGlareClass();
     }
 
@@ -2425,6 +2435,7 @@
 
     function resetOneCard(c) {
       forgetLogo(c);
+      clearPosterWait(c);
       c.__glassArtToken = c.__glassApplyArtwork = c.__glassResumeArt = null;
       c.removeAttribute('data-glass-art-key');
       c.removeAttribute('data-glass-art-path');
@@ -3562,7 +3573,11 @@
             return;
           }
 
-          if (String(e.name||'').indexOf('appletv_agnative_graphics_')===0) {invalidateGraphicsSnapshot();return;}
+          if (String(e.name||'').indexOf('appletv_agnative_graphics_')===0) {
+            invalidateGraphicsSnapshot();
+            if (e.name === graphicsKey('episodes')) syncPerfMode();
+            return;
+          }
 
           if (e.name === PERF_MODE_KEY) {
             invalidateGraphicsSnapshot();
@@ -7709,6 +7724,87 @@
       return function () { if (cancel) cancel(); };
     }
 
+    // An overflow card owns its continuation. We never keep a second queue
+    // of DOM nodes, and only refill in batches after the first queue drains.
+    function clearPosterWait(card) {
+      card.removeAttribute('data-glass-poster-wait');
+      card.__glassPosterResume = null;
+      if (card.__glassPosterFocus && window.$) {
+        try { $(card).off('.glassPoster'); } catch (e) {}
+        card.__glassPosterFocus = false;
+      }
+    }
+
+    function resumePosters(selector, online, refill) {
+      if (!pluginEnabled() || imageCacheClearing) return;
+      var cards = qsa(selector);
+      for (var i = 0; i < cards.length; i++) {
+        if (refill && posterQueue.length >= 128) {
+          posterOverflow = true;
+          break;
+        }
+        if (cards[i].__glassPosterResume) cards[i].__glassPosterResume(online);
+      }
+    }
+
+    function resumeOnlinePosters() {
+      resumePosters('[data-glass-poster-wait="retry"],[data-glass-poster-wait="manual"]', true);
+    }
+
+    // One shared one-shot wakeup, no polling. A second failure waits for
+    // connectivity, focus or another display of the same card.
+    function wakePostersAt(at) {
+      at = Math.ceil(at / 100) * 100;
+      if (posterRetryTimer && posterWakeAt <= at) return;
+      clearTimeout(posterRetryTimer);
+      posterWakeAt = at;
+      posterRetryTimer = setTimeout(function () {
+        posterRetryTimer = posterWakeAt = 0;
+        resumePosters('[data-glass-poster-wait="retry"]');
+      }, Math.min(2147483647, Math.max(0, at - Date.now())));
+    }
+
+    function resolveCardPoster(card, current, load, id, type, apply) {
+      var failures = 0, due = 0, serverDue = 0;
+      function wait(reason) {
+        card.__glassPosterResume = resume;
+        card.setAttribute('data-glass-poster-wait', reason);
+        if (!card.__glassPosterFocus && window.$) {
+          try {
+            $(card).on('hover:focus.glassPoster hover:hover.glassPoster', function () { resume(); });
+            card.__glassPosterFocus = true;
+          } catch (e) {}
+        }
+      }
+      function resume(online) {
+        if (!current() || !document.body.contains(card) || imageCacheClearing) return;
+        var now = Date.now();
+        if (now < serverDue || (online !== true && now < due)) {
+          if (failures === 1) wakePostersAt(due);
+          return;
+        }
+        if (posterQueue.length >= 128) {
+          posterOverflow = true;
+          wait('queue');
+          return;
+        }
+        clearPosterWait(card);
+        load(id, type, function (path, transient, retryAt) {
+          if (!current()) return;
+          if (transient) {
+            failures++;
+            serverDue = retryAt || 0;
+            due = Math.max(serverDue, Date.now() + (failures === 1 ? 2500 : 15000));
+            wait(failures === 1 ? 'retry' : 'manual');
+            if (failures === 1 && document.body.contains(card)) wakePostersAt(due);
+          }
+          apply(path);
+        });
+      }
+      if (document.body.contains(card)) resume();
+      else wait('queue');
+    }
+
     function fetchTitledBackdrop(id, type, callback) {
       requestPoster(id, type, getLogoLang(), callback);
     }
@@ -7723,7 +7819,6 @@
       var cache = lang ? titledBackdropCache : posterCache, hit = cache[key];
       if (hit && hit.until > Date.now()) return callback(hit.value);
       if (posterPending[key]) { posterPending[key].waiters.push(callback); return; }
-      if (posterQueue.length >= 128) return callback(null);
       var job = posterPending[key] = {key:key, id:id, type:type, lang:lang, cache:cache, waiters:[callback]};
       posterQueue.push(job);
       pumpPosters();
@@ -7734,11 +7829,15 @@
         posterActive++;
         loadPoster(posterQueue.shift());
       }
+      if (posterOverflow && posterQueue.length <= 64) {
+        posterOverflow = false;
+        resumePosters('[data-glass-poster-wait="queue"]', false, true);
+      }
     }
 
     function loadPoster(job) {
       var key = job.key, lang = job.lang;
-      function finish(path, remember, persistent) {
+      function finish(path, remember, persistent, transient, retryAt) {
         if (posterPending[key] !== job) return;
         delete posterPending[key];
         posterActive--;
@@ -7749,7 +7848,7 @@
           if (keys.length > 500) delete cache[keys[0]];
           if (persistent) metaSet(key, path);
         }
-        job.waiters.forEach(function (cb) { try { cb(path); } catch (e) {} });
+        job.waiters.forEach(function (cb) { try { cb(path, !!transient, retryAt); } catch (e) {} });
         pumpPosters();
       }
       metaGet(key, function (persisted) {
@@ -7758,11 +7857,14 @@
         var langs = !lang ? 'null' : lang === 'en' ? lang : lang + ',en';
         var url;
         try { url = artworkApiUrl(job.type + '/' + job.id + '/images?include_image_language=' + langs); }
-        catch (e) { return finish(null, false); }
-        job.cancel = fetchAsset(url, false, function (data) {
+        catch (e) { return finish(null, false, false, true); }
+        job.cancel = fetchAsset(url, false, function (data, status, retryAt) {
           if (posterPending[key] !== job) return;
           var images = data && (lang ? data.backdrops : data.posters);
-          if (!Array.isArray(images) || data.success === false) return finish(null, false);
+          if (!Array.isArray(images) || data.success === false) {
+            var temporary = !status || status === 408 || status === 429 || status >= 500 || (status < 400 && !data);
+            return finish(null, false, false, temporary, retryAt);
+          }
           var valid = images.filter(function (img) { return img && artworkPath(img.file_path); });
           if (images.length && !valid.length) return finish(null, false);
           var preferred = valid.filter(function (img) { return lang ? img.iso_639_1 === lang : !img.iso_639_1; });
@@ -7965,6 +8067,7 @@
           var latest = artworkRecords[key];
           if (latest && cardEl.__glassApplyArtwork) cardEl.__glassApplyArtwork(latest);
           if (cardEl.__glassResumeArt) cardEl.__glassResumeArt();
+          if (cardEl.__glassPosterResume) cardEl.__glassPosterResume();
           if (cardEl.__glassLogoResume) cardEl.__glassLogoResume();
           return;
         }
@@ -8040,7 +8143,7 @@
         if (!useHorizontal) {
           var bTmdbType = logoTypeOf(data), bTmdbId = logoIdOf(data);
           if (bTmdbType && bTmdbId) {
-            fetchCleanPoster(bTmdbId, bTmdbType, function (cleanPath) {
+            resolveCardPoster(cardEl, isCurrentArt, fetchCleanPoster, bTmdbId, bTmdbType, function (cleanPath) {
               if (!isCurrentArt()) return;
               alternative = artworkPath(cleanPath);
               alternateDone = true;
@@ -8089,7 +8192,7 @@
         applyArtImage();
         buildPosterOverlay();
         if (useHorizontal && pTmdbType && pTmdbId && !isUltra) {
-          fetchTitledBackdrop(pTmdbId, pTmdbType, function (titledPath) {
+          resolveCardPoster(cardEl, isCurrentArt, fetchTitledBackdrop, pTmdbId, pTmdbType, function (titledPath) {
             if (!isCurrentArt()) return;
             alternative = artworkPath(titledPath);
             applyArtImage();
@@ -8175,8 +8278,17 @@
       return null;
     }
 
+    function syncEpisodeCards() {
+      if (!pluginEnabled()) return;
+      qsa('.card-episode').forEach(switchEpisodeCardToBackdrop);
+    }
+
     function switchEpisodeCardToBackdrop(cardEl) {
-      if (!cardEl || !pluginEnabled() || isMobile() || graphicsRuntimeLevel('episodes') === 'ultra') return;
+      if (!cardEl || !pluginEnabled()) return;
+      if (isMobile() || graphicsRuntimeLevel('episodes') === 'ultra') {
+        if (cardEl.getAttribute('data-nfx-ep-switched')) resetEpisode(cardEl);
+        return;
+      }
       if (cardEl.getAttribute('data-nfx-ep-switched') && cardEl.__glassEpisodeEpoch !== imageEpoch) resetEpisode(cardEl);
       if (cardEl.getAttribute('data-nfx-ep-switched')) {
         if (cardEl.__glassLogoResume) cardEl.__glassLogoResume();
@@ -8468,7 +8580,10 @@
 
       syncDiscussionPolicy(true);
       syncCinemaMetadataPolicy(true);
-      if (!running) prune(getCacheMaxBytes());
+      if (!running) {
+        prune(getCacheMaxBytes());
+        window.addEventListener('online', resumeOnlinePosters);
+      }
       running = true;
       injectStyle();
       if (document.body) document.body.classList.add(BODY_CLASS);
