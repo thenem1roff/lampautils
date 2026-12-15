@@ -82,7 +82,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.8.10 (бета)';
+  const PLUGIN_VERSION = '0.8.11 (бета)';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
   const PLUGIN_UPSTREAM = 'Llowmikee/AppleTVAGNativeNG';
 
@@ -2932,6 +2932,117 @@
       });
     }
 
+    // Catalog source is a native setting, not a network or API override.
+    var catalogSourceBooted = false, catalogSourceInitializing = false;
+    var catalogStalePages = null, catalogSourceTimer = null;
+    var CATALOG_SOURCE_INITIALIZED = 'appletv_agnative_catalog_source_initialized';
+
+    function selectedCatalogSource() {
+      var value = Lampa.Storage.field('source');
+      return value === 'cub' || value === 'tmdb' ? value : null;
+    }
+
+    function catalogSourceTarget(page, desired) {
+      if (!page || !desired || page.source === desired ||
+          (page.source && page.source !== 'tmdb' && page.source !== 'cub')) return null;
+      var component = page.component;
+      if (component !== 'main' && component !== 'category' && component !== 'category_full') return null;
+      // Anime is natively CUB; explicit third-party and detail pages are untouched.
+      if (page.url === 'anime') return null;
+      // Provider-specific list URLs cannot be reused with the other provider.
+      var category = component === 'category' && (page.url === 'movie' || page.url === 'tv');
+      var key = category ? (page.url === 'movie' ? (page.genres == 16 ? 'menu_multmovie' : 'menu_movies') : 'menu_tv') : 'title_main';
+      var title = Lampa.Lang && typeof Lampa.Lang.translate === 'function' ? Lampa.Lang.translate(key) :
+          (category ? page.url : 'Главная');
+      var target = {component: category ? 'category' : 'main', url: category ? page.url : '',
+          title: title + ' - ' + desired.toUpperCase(), source: desired, page: 1};
+      if (category && page.genres) target.genres = page.genres;
+      return target;
+    }
+
+    function repairSavedCatalog(desired) {
+      var stored = Lampa.Storage.get('activity', false);
+      var replacement = catalogSourceTarget(stored, desired);
+      if (replacement) Lampa.Storage.set('activity', replacement);
+      // A restored main-page URL may take precedence over Storage.activity.
+      // Do not change deep links to films, lists or other explicit destinations.
+      if (window.start_deep_link && window.start_deep_link.component === 'main') {
+        replacement = catalogSourceTarget(window.start_deep_link, desired);
+        if (replacement) window.start_deep_link = replacement;
+      }
+    }
+
+    function markStaleCatalogPages(desired) {
+      catalogStalePages = typeof WeakSet === 'function' ? new WeakSet() : [];
+      var api = Lampa.Activity;
+      if (!api || typeof api.active !== 'function') return;
+      var pages = typeof api.all === 'function' ? api.all() : [api.active()];
+      if (!Array.isArray(pages)) return;
+      pages.forEach(function (page) {
+        if (catalogSourceTarget(page, desired)) {
+          if (Array.isArray(catalogStalePages)) catalogStalePages.push(page);
+          else catalogStalePages.add(page);
+        }
+      });
+    }
+
+    function isStaleCatalogPage(page) {
+      return !!(page && catalogStalePages && (Array.isArray(catalogStalePages) ?
+        catalogStalePages.indexOf(page) >= 0 : catalogStalePages.has(page)));
+    }
+
+    function refreshSelectedCatalog() {
+      if (!pluginEnabled()) return;
+      var api = Lampa.Activity;
+      if (!api || typeof api.active !== 'function' || typeof api.replace !== 'function') return;
+      var current = api.active();
+      if (!isStaleCatalogPage(current)) return;
+      var replacement = catalogSourceTarget(current, selectedCatalogSource());
+      if (Array.isArray(catalogStalePages)) catalogStalePages.splice(catalogStalePages.indexOf(current), 1);
+      else catalogStalePages.delete(current);
+      if (replacement && current.activity) api.replace(replacement, true);
+    }
+
+    function queueCatalogRefresh() {
+      var api = Lampa.Activity;
+      if (catalogSourceTimer !== null || !api || typeof api.active !== 'function' ||
+          !isStaleCatalogPage(api.active())) return;
+      // One deferred action only: avoid replacing an activity inside native
+      // Settings.onSelect or Activity.start before their stacks have unwound.
+      catalogSourceTimer = setTimeout(function () {
+        catalogSourceTimer = null;
+        try { refreshSelectedCatalog(); } catch (e) {}
+      }, 0);
+    }
+
+    function onCatalogSourceChanged() {
+      if (!pluginEnabled() || !catalogSourceBooted || catalogSourceInitializing) return;
+      try {
+        var desired = selectedCatalogSource();
+        if (!desired) { catalogStalePages = null; return; }
+        repairSavedCatalog(desired);
+        markStaleCatalogPages(desired);
+        queueCatalogRefresh();
+      } catch (e) {}
+    }
+
+    function initializeCatalogSource() {
+      if (catalogSourceBooted || !pluginEnabled()) return;
+      catalogSourceBooted = true;
+      catalogSourceInitializing = true;
+      try {
+        if (!Lampa.Storage.get(CATALOG_SOURCE_INITIALIZED, false)) {
+          if (selectedCatalogSource() !== 'cub') Lampa.Storage.set('source', 'cub');
+          if (selectedCatalogSource() === 'cub') Lampa.Storage.set(CATALOG_SOURCE_INITIALIZED, true);
+        }
+        var desired = selectedCatalogSource();
+        if (!desired) return;
+        repairSavedCatalog(desired);
+        markStaleCatalogPages(desired);
+        queueCatalogRefresh();
+      } catch (e) {} finally { catalogSourceInitializing = false; }
+    }
+
     function bindRuntimeListeners() {
       if (!window.Lampa || !Lampa.Listener || !Lampa.Storage || !Lampa.Storage.listener) return;
 
@@ -2939,6 +3050,7 @@
         activityListenerBound = true;
         Lampa.Listener.follow('activity', function (e) {
           if (!pluginEnabled()) return;
+          if (e.type === 'start' && isStaleCatalogPage(e.object)) queueCatalogRefresh();
           if (e.type === 'start' || e.type === 'activity') {
             syncCinemaLayer(false);
             if (perfModeDirty) {
@@ -2986,6 +3098,10 @@
       if (!storageListenerBound) {
         storageListenerBound = true;
         Lampa.Storage.listener.follow('change', function (e) {
+          if (e.name === 'source') {
+            onCatalogSourceChanged();
+            return;
+          }
           if (e.name === ENABLE_KEY) {
             syncDiscussionPolicy(pluginEnabled());
             if (pluginEnabled()) {
@@ -7187,6 +7303,7 @@
       patchActivityPushForMenu();
       patchControllerToggleForLeftdock();
       watchSettingsLifecycle();
+      initializeCatalogSource();
       processCards(document.body);
       schedulePatch();
     }
