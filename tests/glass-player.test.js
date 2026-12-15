@@ -206,14 +206,16 @@ test('HUD restores original nodes including mobile-more access, and does not add
   n.appendChild=x=>n.insertBefore(x,null);
   n.querySelector=q=>{for(const x of n.children){if(x.classList.contains(q.slice(1)))return x;const d=x.querySelector(q);if(d)return d;}return null;};
   n.setAttribute=(k,v)=>n.attrs[k]=v;n.removeAttribute=k=>delete n.attrs[k];
+  n.contains=x=>x===n||n.children.some(c=>c.contains(x));
   return n;
  }
  const root=node(['player']),panel=node(['player-panel','glass-player-time-row']),body=node(['player-panel__body']),controls=node(['player-panel__line-two']),title=node(['player-info__title']),clock=node(['player-info__time']),group=node(),subs=node(['player-panel__subs']),tracks=node(['player-panel__tracks']),playlist=node(['player-panel__playlist']),detail=node(['player-panel__playinfo','selector']),tail=node();
  panel.ownerDocument={createElement:()=>node()};
  [panel,title,clock].forEach(x=>root.appendChild(x));panel.appendChild(body);body.appendChild(controls);controls.appendChild(group);[subs,tracks,playlist,detail,tail].forEach(x=>group.appendChild(x));
+ const play=node(['player-panel__playpause','selector']);group.appendChild(play);
  const l={panel,playlist};
  let opened=[],focusTarget=null;const nativeDown=()=>opened.push('native down'),ctrl={down:nativeDown};
- const Lampa={PlayerFooter:{available:()=>1},Controller:{enabled:()=>({name:'player_panel',controller:ctrl}),toggle:n=>opened.push(n),collectionFocus:n=>focusTarget=n}};
+ const Lampa={PlayerFooter:{available:()=>1},Controller:{enabled:()=>({name:'player_panel',controller:ctrl}),toggle:n=>opened.push(n),collectionSet:()=>{},collectionFocus:n=>focusTarget=n}};
  const $=n=>({on:(e,fn)=>{n.action=fn;},off:()=>{delete n.action;}});
  const f=new Function('BODY_CLASS','Lampa','pluginEnabled','getUiLang','$',block+';return {syncPlayerHud,restorePlayerHud,setLayout:l=>playerLayout=l};')('glass',Lampa,()=>true,()=> 'ru',$);
  f.setLayout(l);
@@ -255,4 +257,43 @@ test('torrent statistics are real, absent fields are not invented, rate uses cor
  h.events.request_before({params:p});h.events.request_secuses({params:p,data:{active_peers:5,total_peers:16,connected_seeders:4,download_speed:10000000}});
  assert.equal(h.attrs['data-glass-peers'],'5 / 16 · 4');assert.equal(h.attrs['data-glass-speed'],'| 80 Мбит/с (10 МБ/с)');
  h.playerEvents.destroy();assert.equal(h.attrs['data-glass-peers'],undefined);assert.equal(h.attrs['data-glass-speed'],undefined);
+});
+
+test('vertical navigation follows screen order and rewind retains native left/right',()=>{
+ const make=(names)=>({classList:{contains:n=>names.includes(n)},offsetParent:{}});
+ const play=make(['selector']),audio=make(['selector']),timeline=make(['selector']),details=make(['selector']);
+ const controls={contains:n=>n===play||n===audio},line={},slot={};
+ const panel={classList:{contains:k=>k==='panel--norewind'&&noRewind},querySelector:k=>({
+ '.player-panel__line-two':controls,'.player-panel__playpause':play,'.player-panel__timeline':timeline,'.player-panel__line-one':line
+ })[k]||null};
+ let noRewind=false,hasDetails=true,active='player',focused=null,collection=null,seek=0,hidden=0,opened=0,enabled=true,listener;
+ const nativePanel={up:()=>{},down:()=>{opened++;},left:()=>{focused=play;},right:()=>{focused=audio;}};
+ const nativeRewind={up:()=>{},down:()=>{},left:()=>{seek--;},right:()=>{seek++;}};
+ const original={...nativePanel},originalRewind={...nativeRewind};
+ const controllers={player:{},player_panel:nativePanel,player_rewind:nativeRewind,player_footer:{}};
+ const Lampa={PlayerFooter:{available:()=>hasDetails?1:0},PlayerPanel:{toPlayer(){hidden++;ctrl.toggle('player');}},Controller:null};
+ const ctrl=Lampa.Controller={enabled:()=>({name:active,controller:controllers[active]}),
+ listener:{follow:(n,fn)=>listener=fn},collectionSet:n=>{collection=n;focused=null;},collectionFocus:n=>focused=n,
+ toggle(n){active=n;if(n==='player_panel')focused=play;else if(n==='player_rewind')focused=timeline;else if(n==='player_footer')opened++;else focused=null;listener({name:n});}};
+ const nav={getFocusedElement:()=>focused};
+ const f=new Function('BODY_CLASS','Lampa','pluginEnabled','Navigator',block+';return {bind:bindPlayerDetailsController,restore:restorePlayerDetailsDown,setLayout:l=>playerLayout=l};')('glass',Lampa,()=>enabled,nav);
+ const l={panel,hudRoot:{querySelector:()=>null},hudDetails:slot,hudDetailsButton:details};
+ f.setLayout(l);f.bind();
+ const key=k=>{if(active==='player'&&(k==='up'||k==='down'))ctrl.toggle('player_panel');else controllers[active][k]();};
+ key('down');assert.equal(focused,play);assert.equal(collection,controls);
+ key('right');assert.equal(focused,audio);key('down');assert.equal(focused,timeline);assert.equal(collection,line);assert.equal(active,'player_rewind');
+ key('right');key('left');assert.equal(seek,0);assert.equal(focused,timeline);
+ key('down');assert.equal(focused,details);assert.equal(collection,slot);assert.equal(opened,0);
+ key('down');key('right');assert.equal(focused,details);assert.equal(opened,0);
+ key('up');assert.equal(focused,timeline);key('up');assert.equal(focused,audio);key('up');assert.equal(active,'player');assert.equal(hidden,1);
+ key('up');assert.equal(focused,play);key('up');assert.equal(active,'player');
+ noRewind=true;key('down');key('down');assert.equal(focused,details);key('up');assert.equal(focused,play);
+ hasDetails=false;key('down');assert.equal(focused,play);
+ noRewind=false;key('down');assert.equal(focused,timeline);key('down');assert.equal(focused,timeline);
+ key('up');assert.equal(focused,play);
+ // Native re-registration: previous object is unpatched; fresh object receives correct direction mapping.
+ const old=controllers.player_panel;controllers.player_panel={...original};ctrl.toggle('player_panel');
+ assert.equal(old.down,original.down);key('down');assert.equal(focused,timeline);
+ f.restore(l);assert.equal(controllers.player_panel.down,original.down);assert.equal(nativeRewind.up,originalRewind.up);
+ assert.equal(nativeRewind.left,originalRewind.left);assert.equal(opened,0);
 });

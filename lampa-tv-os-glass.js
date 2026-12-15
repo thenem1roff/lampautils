@@ -82,7 +82,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.8.17 (бета)';
+  const PLUGIN_VERSION = '0.8.18 (бета)';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
   const PLUGIN_UPSTREAM = 'Llowmikee/AppleTVAGNativeNG';
 
@@ -3681,37 +3681,152 @@
     function playerDetailsAvailable(){
       return !!(Lampa.PlayerFooter&&typeof Lampa.PlayerFooter.available==='function'&&Lampa.PlayerFooter.available()>0);
     }
-    function restorePlayerDetailsDown(l){
-      if(l&&l.detailsController&&l.detailsController.down===l.detailsDown){
-        if(l.detailsDownOwn)l.detailsController.down=l.detailsOriginalDown;
-        else delete l.detailsController.down;
-      }
-      if(l){l.detailsController=null;l.detailsDown=null;}
+    // Visual navigation follows the HUD: controls -> timeline -> details.
+    // Keep the native rewind controller (left/right) and native player actions.
+    function playerNavVisible(node){
+      return !!(node&&node.classList&&!node.classList.contains('hide')&&
+        node.classList.contains('selector')&&node.offsetParent!==null);
     }
-    function syncPlayerDetailsDown(l){
-      if(!l||!l.hudDetailsButton||!Lampa.Controller||typeof Lampa.Controller.enabled!=='function')return;
-      var active=Lampa.Controller.enabled();
-      if(active.name!=='player_panel'||!active.controller||active.controller===l.detailsController)return;
-      restorePlayerDetailsDown(l);
-      var c=active.controller,original=c.down;
-      l.detailsController=c;l.detailsOriginalDown=original;
-      l.detailsDownOwn=Object.prototype.hasOwnProperty.call(c,'down');
-      l.detailsDown=function(){
-        // Down selects the button; only its own action opens the footer.
-        if(pluginEnabled()&&playerLayout===l&&playerDetailsAvailable()){
-          if(Lampa.Controller.collectionFocus)Lampa.Controller.collectionFocus(l.hudDetailsButton,l.panel);
-          return;
+    function playerNavTimeline(l){
+      var node=l.panel.querySelector('.player-panel__timeline');
+      return !l.panel.classList.contains('panel--norewind')&&playerNavVisible(node)?node:null;
+    }
+    function playerNavDetails(l){
+      return playerDetailsAvailable()&&playerNavVisible(l.hudDetailsButton)?l.hudDetailsButton:null;
+    }
+    function playerNavCurrent(l){
+      var focused=typeof Navigator!=='undefined'&&typeof Navigator.getFocusedElement==='function'?
+        Navigator.getFocusedElement():null;
+      return focused||l.panel.querySelector('.focus')||l.navFocused||null;
+    }
+    function playerNavFocus(l,row){
+      var ctrl=Lampa.Controller,container,target;
+      if(row==='timeline'){
+        target=playerNavTimeline(l);container=l.panel.querySelector('.player-panel__line-one');
+      }else if(row==='details'){
+        target=playerNavDetails(l);container=l.hudDetails;
+      }else{
+        container=l.panel.querySelector('.player-panel__line-two');
+        target=l.navLastButton;
+        if(!playerNavVisible(target)||!container||!container.contains(target))
+          target=l.panel.querySelector('.player-panel__playpause');
+        if(!playerNavVisible(target)&&container&&container.querySelectorAll)
+          target=Array.prototype.find.call(container.querySelectorAll('.selector'),playerNavVisible);
+      }
+      if(!target||!container)return false;
+      ctrl.collectionSet(container,false,true);
+      ctrl.collectionFocus(target,container,true);
+      l.navRow=row;l.navFocused=target;
+      return true;
+    }
+    function restorePlayerDetailsDown(l){
+      if(!l)return;
+      (l.navPatches||[]).forEach(function(p){
+        if(p.controller[p.key]!==p.installed)return;
+        if(p.own)p.controller[p.key]=p.previous;
+        else delete p.controller[p.key];
+      });
+      l.navPatches=[];l.navControllers={};l.navRow=null;l.navFocused=null;
+      l.navLastButton=null;l.navPending=null;
+    }
+    function playerNavRememberButton(l){
+      var container=l.panel.querySelector('.player-panel__line-two'),node=playerNavCurrent(l);
+      if(container&&node&&container.contains(node)&&playerNavVisible(node))l.navLastButton=node;
+    }
+    function playerNavSwitch(l,row){
+      l.navPending=row;
+      Lampa.Controller.toggle(row==='timeline'?'player_rewind':'player_panel');
+      // toggle events are synchronous. Never carry a stale intent into a modal.
+      l.navPending=null;
+    }
+    function playerNavHide(l){
+      var skip=l.hudRoot.querySelector('.player-skip');
+      // Preserve the native intro/outro action above the transport if active.
+      if(playerNavVisible(skip)&&!skip.classList.contains('player-skip--preview')){
+        Lampa.Controller.toggle('player_skip');return;
+      }
+      l.navLastButton=null;l.navRow=null;l.navFocused=null;
+      if(Lampa.PlayerPanel&&typeof Lampa.PlayerPanel.toPlayer==='function')Lampa.PlayerPanel.toPlayer();
+      else Lampa.Controller.toggle('player');
+    }
+    function syncPlayerDetailsDown(l,entered){
+      var ctrl=Lampa.Controller;
+      if(!l||!l.hudRoot||!ctrl||typeof ctrl.enabled!=='function'||
+        typeof ctrl.collectionSet!=='function'||typeof ctrl.collectionFocus!=='function'||
+        typeof ctrl.toggle!=='function')return;
+      var active=ctrl.enabled(),name=active.name,c=active.controller;
+      if((name!=='player_panel'&&name!=='player_rewind')||!c)return;
+      if(!l.navControllers)l.navControllers={};
+      if(!l.navPatches)l.navPatches=[];
+      var fresh=l.navControllers[name]!==c;
+      if(fresh){
+        // Native show() re-registers controllers on each play item.
+        l.navPatches=l.navPatches.filter(function(p){
+          if(p.name!==name)return true;
+          if(p.controller[p.key]===p.installed){
+            if(p.own)p.controller[p.key]=p.previous;
+            else delete p.controller[p.key];
+          }
+          return false;
+        });
+        l.navControllers[name]=c;
+        function patch(key,action){
+          var previous=c[key],installed=function(){
+            if(!pluginEnabled()||playerLayout!==l||!l.hudRoot){
+              if(typeof previous==='function')return previous.apply(this,arguments);
+              return;
+            }
+            return action.apply(this,arguments);
+          };
+          l.navPatches.push({name:name,controller:c,key:key,previous:previous,own:Object.prototype.hasOwnProperty.call(c,key),installed:installed});
+          c[key]=installed;
         }
-        if(typeof original==='function')return original.apply(this,arguments);
-      };
-      c.down=l.detailsDown;
+        if(name==='player_panel'){
+          patch('up',function(){
+            if(l.navRow==='details'){
+              if(playerNavTimeline(l))playerNavSwitch(l,'timeline');
+              else playerNavFocus(l,'buttons');
+            }else playerNavHide(l);
+          });
+          patch('down',function(){
+            if(l.navRow==='details')return;
+            playerNavRememberButton(l);
+            if(playerNavTimeline(l))playerNavSwitch(l,'timeline');
+            else if(playerNavDetails(l))playerNavFocus(l,'details');
+          });
+          ['left','right'].forEach(function(key){
+            var original=c[key];
+            patch(key,function(){
+              if(l.navRow==='details')return;
+              playerNavRememberButton(l);
+              // Refresh only on a key press: tracks/next can become available.
+              playerNavFocus(l,'buttons');
+              if(typeof original==='function')original.apply(this,arguments);
+              playerNavRememberButton(l);
+            });
+          });
+        }else{
+          patch('up',function(){playerNavSwitch(l,'buttons');});
+          patch('down',function(){if(playerNavDetails(l))playerNavSwitch(l,'details');});
+        }
+      }
+      if(entered||fresh){
+        var row=name==='player_rewind'?'timeline':(l.navPending==='details'?'details':'buttons');
+        if(name==='player_panel'&&!l.navPending)l.navLastButton=null;
+        if(!playerNavFocus(l,row)&&name==='player_panel')playerNavFocus(l,'buttons');
+      }
     }
     function bindPlayerDetailsController(){
       if(playerDetailsControllerBound||!Lampa.Controller||!Lampa.Controller.listener||
         typeof Lampa.Controller.listener.follow!=='function')return;
       playerDetailsControllerBound=true;
       Lampa.Controller.listener.follow('toggle',function(e){
-        if(e&&e.name==='player_panel'&&pluginEnabled())try{syncPlayerDetailsDown(playerLayout);}catch(err){}
+        if(!e||!pluginEnabled()||!playerLayout)return;
+        if(e.name==='player_panel'||e.name==='player_rewind'){
+          try{syncPlayerDetailsDown(playerLayout,true);}catch(err){}
+        }else if(e.name==='player'){
+          playerLayout.navLastButton=null;playerLayout.navRow=null;playerLayout.navFocused=null;
+        }
       });
     }
     function installPlayerDetails(l,body,doc){
@@ -3730,7 +3845,6 @@
       });
       slot.appendChild(detail);body.appendChild(slot);
       l.hudDetails=slot;l.hudDetailsButton=detail;
-      syncPlayerDetailsDown(l);
     }
 
     function restorePlayerHud(l){
@@ -3775,6 +3889,7 @@
         root.classList.add('glass-player-hud-root');panel.classList.add('glass-player-hud');
       }
       installPlayerDetails(l,body,doc);
+      syncPlayerDetailsDown(l,false);
       var resolution=root.querySelector('.value--size');
       if(resolution)resolution.setAttribute('data-glass-resolution-label',getUiLang()==='ru'?'Разр. ':'Res. ');
       if(l.hudMeta.textContent!==text.meta)l.hudMeta.textContent=text.meta;
