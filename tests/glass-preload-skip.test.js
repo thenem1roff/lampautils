@@ -26,7 +26,7 @@ function fixture({compatible=true,enabled=true}={}){
    start(cancel,text,options){
      if(layer&&layer.parentNode)body.removeChild(layer);
      layer=node(compatible?'media-loading--standalone':'legacy-loading');
-     layer.appendChild(node('media-loading__content'));body.appendChild(layer);
+     const content=node('media-loading__content');content.appendChild(node('media-loading__status'));layer.appendChild(content);body.appendChild(layer);
      const controller={back:cancel,up:cancel,down:cancel,left:cancel,right:cancel,toggle:()=>{focus=null;}};
      active={name:'loading',controller};nativeControllers.push(controller);return 'started';
    },
@@ -52,7 +52,7 @@ function fixture({compatible=true,enabled=true}={}){
   active:()=>active,focus:()=>focus,stats:()=>({runs,stops,clears}),listeners:()=>events.get('request_before')?.size||0,
   disable:()=>{enabled=false;api.clear(true);}};
 }
-test("skip is visible and focused only for exact native TorrServer preload; OK runs original continuation once",()=>{const f=fixture(),s=f.start();const b=f.button();assert.ok(b);assert.equal(b.textContent,'Пропустить');assert.equal(f.focus(),b);assert.equal(f.listeners(),0);s.controller.right();assert.equal(f.stats().stops,0);const enter=s.controller.enter;enter();enter();s.params.complite({preloaded_bytes:95,preload_size:100});assert.deepEqual(f.stats(),{runs:1,stops:1,clears:1});assert.equal(f.button(),null);assert.equal(f.requests.length,1);assert.equal(s.controller.enter,undefined);});
+test("skip is visible and focused only for exact native TorrServer preload; OK runs original continuation once",()=>{const f=fixture(),s=f.start();const b=f.button();assert.ok(b);assert.equal(b.textContent,'Пропустить');assert.equal(b.parentNode.className,'media-loading__status');assert.equal(f.focus(),b);assert.equal(f.listeners(),0);s.controller.right();assert.equal(f.stats().stops,0);const enter=s.controller.enter;enter();enter();s.params.complite({preloaded_bytes:95,preload_size:100});assert.deepEqual(f.stats(),{runs:1,stops:1,clears:1});assert.equal(f.button(),null);assert.equal(f.requests.length,1);assert.equal(s.controller.enter,undefined);});
 test("mouse/touch click does not bubble to native cancellation, late response is ignored",()=>{const f=fixture(),s=f.start(),b=f.button();let bubbles=true;const click=b.handlers['click.glassPreloadSkip'];click({stopPropagation(){bubbles=false;}});assert.equal(bubbles,false);b.handlers['hover:enter.glassPreloadSkip']();s.params.complite({preloaded_bytes:100,preload_size:100});assert.deepEqual(f.stats(),{runs:1,stops:1,clears:1});});
 test("normal completion and Back retain native playback/cancel semantics",()=>{const f=fixture(),s=f.start();s.params.complite({preloaded_bytes:95,preload_size:100});assert.deepEqual(f.stats(),{runs:1,stops:1,clears:1});assert.equal(f.button(),null);const t=f.start();const old=t.controller.enter;t.controller.back();old();t.params.complite({preloaded_bytes:100,preload_size:100});assert.deepEqual(f.stats(),{runs:1,stops:2,clears:2});assert.equal(f.listeners(),0);assert.equal(t.controller.right,t.stop);});
 test("partial progress can be skipped during the native polling gap",()=>{const f=fixture(),s=f.start();s.params.complite({preloaded_bytes:10,preload_size:100});assert.ok(f.button());s.controller.enter();assert.deepEqual(f.stats(),{runs:1,stops:1,clears:1});assert.equal(f.requests.length,2);});
