@@ -1,12 +1,12 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
-const source=fs.readFileSync(require('node:path').join(__dirname,'fixtures','glass-card-open-hosts-2.js'),'utf8');
+const source=fs.readFileSync(require('node:path').join(__dirname,'..','diagnostics.js'),'utf8');
 const task=new Function(source.slice(source.indexOf('  var TASK = {'),source.indexOf('  // END DIAGNOSTIC TASK'))+';return TASK;')();
 function fixture(){
  let time=0, seq=0, timers={},events={},cleanups=[],calls=0;
  const bus={follow:(n,f)=>events[n]=f,remove:(n,f)=>{if(events[n]===f)delete events[n];}};
- const native=function(p,ok){calls++;p.done=ok;};
+ const native=function(p,ok,err){calls++;p.done=ok;p.fail=err;};
  const Lampa={Listener:bus,Api:{full:native}};
  const window={Promise,performance:{now:()=>time},setTimeout:(fn,delay)=>{timers[++seq]={fn,at:time+delay};return seq;},clearTimeout:id=>delete timers[id]};
  const document={body:{classList:{contains:()=>true},getAttribute:()=>null}};
@@ -15,10 +15,10 @@ function fixture(){
  function card(id=1){
   const flags=new Set(['activity--active','activity--load']);
   const root={classList:{contains:()=>false},querySelector:()=>null};
-  const slide={nodeType:1,classList:{contains:k=>flags.has(k)},querySelector:()=>root};
+  const slide={nodeType:1,classList:{contains:k=>flags.has(k)},querySelector:sel=>sel==='.empty'?(flags.has('empty')?{}:null):(flags.has('empty')||flags.has('no_root')?null:root)};
   const object={component:'full',method:'movie',id,activity:{render:()=>slide}};
   events.activity({component:'full',type:'init',object});
-  Lampa.Api.full(object,()=>{events.full({type:'start',object});events.full({type:'complite',object});});
+  Lampa.Api.full(object,()=>{events.full({type:'start',object});events.full({type:'complite',object});},()=>{});
   return {object,flags};
  }
  return {ctx,events,advance,card,Lampa,native,cleanups,calls:()=>calls,timers};
@@ -67,4 +67,17 @@ test('reports actual first and retry host, no unrelated or local addresses, no c
  assert.deepEqual(r.hosts['apitmdb.cub.black'],{ok:1,error:0,pending:0,max_ms:200});
  assert.equal(r.cards[0].network[2][6],null);assert.equal(r.cards[0].network[3][6],null);
  assert.doesNotMatch(JSON.stringify(r),/PRIVATE|private\.example|192\.168\.1\.1/);
+});
+test('distinguishes unfinished requests, empty result and visible empty screen',async()=>{
+ const f=fixture(),p=task.run(f.ctx),a=f.card(5);
+ a.flags.add('no_root');
+ const params={url:'https://api.themoviedb.org/3/movie/5/credits'};
+ f.events.request_before({params});f.advance(22000);
+ const b=f.card(6);b.object.done({});b.flags.add('empty');b.flags.delete('activity--load');f.advance(25000);
+ const c=f.card(7);c.object.fail({status:404,empty:true});c.flags.add('empty');c.flags.delete('activity--load');f.advance(105000);
+ const r=await p;
+ assert.equal(r.cards[0].pending_requests,1);assert.equal(r.cards[0].last_screen.loading,true);
+ assert.equal(r.cards[0].marks.api_complete,undefined);
+ assert.equal(r.cards[1].api_result.movie,false);assert.equal(r.cards[1].closed,'empty');
+ assert.equal(r.cards[2].api_error_status.http,404);assert.equal(r.cards[2].closed,'empty');
 });

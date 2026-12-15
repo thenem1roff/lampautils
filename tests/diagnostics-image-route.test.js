@@ -1,7 +1,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
-const source=fs.readFileSync(require('node:path').join(__dirname,'..','diagnostics.js'),'utf8');
+const source=fs.readFileSync(require('node:path').join(__dirname,'fixtures','glass-image-route-1.js'),'utf8');
 const task=new Function(source.slice(source.indexOf('  var TASK = {'),source.indexOf('  // END DIAGNOSTIC TASK'))+';return TASK;')();
 test('actual poster host, native and direct probes, no sensitive URLs',async()=>{
  const images=[],cleanups=[],timers=new Map();let seq=0;
