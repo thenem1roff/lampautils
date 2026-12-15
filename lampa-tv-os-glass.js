@@ -82,7 +82,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.8.16 (бета)';
+  const PLUGIN_VERSION = '0.8.17 (бета)';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
   const PLUGIN_UPSTREAM = 'Llowmikee/AppleTVAGNativeNG';
 
@@ -4156,6 +4156,7 @@
         });
       }
       if(state.button&&state.button.parentNode)state.button.parentNode.removeChild(state.button);
+      if(state.buttonRow&&state.buttonRow.parentNode)state.buttonRow.parentNode.removeChild(state.buttonRow);
       state.finish=null;state.request=null;
       if(resetFocus&&state.controller){
         try{
@@ -4220,7 +4221,14 @@
         skip();
       });
       var status=state.layer.querySelector('.media-loading__status');
-      (status||content).appendChild(button);
+      if(status){
+        // Dedicated last row, not an incidental wrap of the status values.
+        var row=document.createElement('div');
+        row.className='glass-preload-skip-row';
+        state.buttonRow=row;
+        row.appendChild(button);
+        status.appendChild(row);
+      }else content.appendChild(button);
       focus();
       return true;
     }
@@ -4327,8 +4335,9 @@
       add('.player.glass-player-hud-root .player-footer-card__text','width:100%; max-width:100%; -webkit-line-clamp:5; line-clamp:5;');
       add('.media-loading--standalone .media-loading__status',surface+' flex-wrap:wrap; gap:.2em; overflow:visible;');
       controls('.media-loading--standalone .glass-preload-skip');
-      add('.media-loading--standalone .glass-preload-skip','min-height:2.2em; margin:0 0 0 .55em; padding:.44em .85em; font-size:.94em; flex:0 0 auto;');
-      add('.media-loading--standalone .media-loading__status--tworow .glass-preload-skip','margin:.3em 0 0;');
+      add('.media-loading--standalone .media-loading__status > .glass-preload-skip-row','display:flex; flex:0 0 100%; width:100%; min-width:0; justify-content:center; align-items:center; box-sizing:border-box; margin-top:.22em;');
+      add('.media-loading--standalone .media-loading__status--tworow > .glass-preload-skip-row','flex:0 0 auto;');
+      add('.media-loading--standalone .glass-preload-skip','min-height:2.2em; margin:0; padding:.44em 1.15em; font-size:.94em; flex:0 0 auto;');
       add('.media-loading--standalone .media-loading__content > .glass-preload-skip','margin:1em auto 0;');
       var info='.player.glass-player-hud-root .player-info ';
       add(info+'.player-info__values','max-width:75%; justify-content:flex-end; align-items:center; flex-wrap:wrap; font-size:.88em; column-gap:.45em; row-gap:.2em;');

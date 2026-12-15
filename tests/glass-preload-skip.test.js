@@ -26,7 +26,7 @@ function fixture({compatible=true,enabled=true}={}){
    start(cancel,text,options){
      if(layer&&layer.parentNode)body.removeChild(layer);
      layer=node(compatible?'media-loading--standalone':'legacy-loading');
-     const content=node('media-loading__content');content.appendChild(node('media-loading__status'));layer.appendChild(content);body.appendChild(layer);
+     const content=node('media-loading__content'),status=node('media-loading__status');status.appendChild(node('media-loading__row media-loading__row--main'));status.appendChild(node('media-loading__separator media-loading__rows-separator'));status.appendChild(node('media-loading__row media-loading__row--extra'));content.appendChild(status);layer.appendChild(content);body.appendChild(layer);
      const controller={back:cancel,up:cancel,down:cancel,left:cancel,right:cancel,toggle:()=>{focus=null;}};
      active={name:'loading',controller};nativeControllers.push(controller);return 'started';
    },
@@ -52,7 +52,7 @@ function fixture({compatible=true,enabled=true}={}){
   active:()=>active,focus:()=>focus,stats:()=>({runs,stops,clears}),listeners:()=>events.get('request_before')?.size||0,
   disable:()=>{enabled=false;api.clear(true);}};
 }
-test("skip is visible and focused only for exact native TorrServer preload; OK runs original continuation once",()=>{const f=fixture(),s=f.start();const b=f.button();assert.ok(b);assert.equal(b.textContent,'Пропустить');assert.equal(b.parentNode.className,'media-loading__status');assert.equal(f.focus(),b);assert.equal(f.listeners(),0);s.controller.right();assert.equal(f.stats().stops,0);const enter=s.controller.enter;enter();enter();s.params.complite({preloaded_bytes:95,preload_size:100});assert.deepEqual(f.stats(),{runs:1,stops:1,clears:1});assert.equal(f.button(),null);assert.equal(f.requests.length,1);assert.equal(s.controller.enter,undefined);});
+test("skip is visible and focused only for exact native TorrServer preload; OK runs original continuation once",()=>{const f=fixture(),s=f.start();const b=f.button();assert.ok(b);assert.equal(b.textContent,'Пропустить');assert.equal(b.parentNode.className,'glass-preload-skip-row');assert.equal(b.parentNode.parentNode.className,'media-loading__status');assert.equal(f.focus(),b);assert.equal(f.listeners(),0);s.controller.right();assert.equal(f.stats().stops,0);const enter=s.controller.enter;enter();enter();s.params.complite({preloaded_bytes:95,preload_size:100});assert.deepEqual(f.stats(),{runs:1,stops:1,clears:1});assert.equal(f.button(),null);assert.equal(f.requests.length,1);assert.equal(s.controller.enter,undefined);});
 test("mouse/touch click does not bubble to native cancellation, late response is ignored",()=>{const f=fixture(),s=f.start(),b=f.button();let bubbles=true;const click=b.handlers['click.glassPreloadSkip'];click({stopPropagation(){bubbles=false;}});assert.equal(bubbles,false);b.handlers['hover:enter.glassPreloadSkip']();s.params.complite({preloaded_bytes:100,preload_size:100});assert.deepEqual(f.stats(),{runs:1,stops:1,clears:1});});
 test("normal completion and Back retain native playback/cancel semantics",()=>{const f=fixture(),s=f.start();s.params.complite({preloaded_bytes:95,preload_size:100});assert.deepEqual(f.stats(),{runs:1,stops:1,clears:1});assert.equal(f.button(),null);const t=f.start();const old=t.controller.enter;t.controller.back();old();t.params.complite({preloaded_bytes:100,preload_size:100});assert.deepEqual(f.stats(),{runs:1,stops:2,clears:2});assert.equal(f.listeners(),0);assert.equal(t.controller.right,t.stop);});
 test("partial progress can be skipped during the native polling gap",()=>{const f=fixture(),s=f.start();s.params.complite({preloaded_bytes:10,preload_size:100});assert.ok(f.button());s.controller.enter();assert.deepEqual(f.stats(),{runs:1,stops:1,clears:1});assert.equal(f.requests.length,2);});
@@ -60,3 +60,20 @@ test("not a general loading bypass: online, GST, stat, unrelated hash or file, o
 test("stale session or theme disable restores native controller without bypassing the wait",()=>{const f=fixture(),s=f.start();const stale=s.controller.enter;const t=f.start();stale();assert.equal(f.stats().runs,0);assert.ok(f.button());f.disable();assert.equal(f.button(),null);assert.equal(t.controller.enter,undefined);assert.equal(t.controller.right,t.stop);assert.equal(f.listeners(),0);t.params.complite({preloaded_bytes:95,preload_size:100});assert.equal(f.stats().runs,1);});
 test("unexpected native callback does not launch a replacement player or leave skip controls",()=>{const f=fixture();const s=f.start(f.data,{capture:false});f.emit({url:URL,complite:()=>{}});s.controller.enter();assert.equal(f.stats().runs,0);assert.equal(f.button(),null);assert.equal(s.controller.enter,undefined);assert.equal(f.notices.length,1);s.controller.back();assert.equal(f.stats().stops,1);});
 test("no new timers, network calls, global response mutations or direct player launch",()=>{assert.doesNotMatch(code,/setTimeout|setInterval|MutationObserver|fetch\(|\.ajax\(|new Lampa\.Reguest|\.Player\.play\(/);});
+
+test('skip occupies its own final row under all native statistics, and removes that row on disable',()=>{
+ const f=fixture(),s=f.start(),status=s.layer.querySelector('.media-loading__status'),row=f.button().parentNode;
+ assert.deepEqual(status.children.map(n=>n.className),['media-loading__row media-loading__row--main','media-loading__separator media-loading__rows-separator','media-loading__row media-loading__row--extra','glass-preload-skip-row']);
+ assert.equal(row.children.length,1);
+ f.disable();
+ assert.equal(row.parentNode,null);
+ assert.equal(status.children.length,3);
+ assert.equal(f.stats().runs,0);
+});
+
+test('skip row takes the full width and centers the button regardless of native status width',()=>{
+ const cssCode=source.slice(source.indexOf('    // BEGIN UNIFIED CONTROLS'),source.indexOf('    // END UNIFIED CONTROLS'));
+ const css=new Function('BODY_CLASS',cssCode+';return unifiedControlsCSS();')('glass');
+ assert.match(css,/\.media-loading__status > \.glass-preload-skip-row\{display:flex; flex:0 0 100%; width:100%;[^}]*justify-content:center/);
+ assert.match(css,/\.media-loading__status--tworow > \.glass-preload-skip-row\{flex:0 0 auto;/);
+});
