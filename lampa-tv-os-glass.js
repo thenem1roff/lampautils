@@ -82,7 +82,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.8.22 (бета)';
+  const PLUGIN_VERSION = '0.8.23 (бета)';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
   const PLUGIN_UPSTREAM = 'Llowmikee/AppleTVAGNativeNG';
 
@@ -638,6 +638,19 @@
     window.__APPLETV_AGNATIVE_I18N_REGISTERED__ = true;
   }
 
+  // Only exceptional paths call this bridge. The optional diagnostics plugin
+  // owns the journal and requests a snapshot only for a new incident.
+  var glassSnapshot;
+  function reportGlassIssue(site, error, data) {
+    try {
+      if (typeof window.__lampautilsGlassIssue !== 'function' || !glassSnapshot) return;
+      if (Lampa.Storage && Lampa.Storage.get(AGNATIVE_KEYS.ENABLE_KEY, 'on') === 'off') return;
+      window.__lampautilsGlassIssue(site, error, PLUGIN_VERSION, function () {
+        return glassSnapshot(data);
+      });
+    } catch (ignored) {}
+  }
+
   var DB_NAME = 'agnative-cache';
   var DB_VERSION = 4;
   var STORE_META = 'meta', STORE_IMG = 'img', STORE_USAGE = 'usage', STORE_VIDEO = 'video';
@@ -657,7 +670,7 @@
     function drain(db) {
       clearTimeout(timer);
       var q = _dbQueue.splice(0);
-      q.forEach(function (cb) { try { cb(db); } catch (e) {} });
+      q.forEach(function (cb) { try { cb(db); } catch (e) { reportGlassIssue('openDB', e); } });
     }
     try {
       var req = indexedDB.open(DB_NAME, DB_VERSION);
@@ -700,7 +713,7 @@
         var req = db.transaction(store).objectStore(store).get(key);
         req.onsuccess = function () { finish(req.result, true); };
         req.onerror = function () { finish(null, false); };
-      } catch (e) { finish(null, false); }
+      } catch (e) { reportGlassIssue('cacheRead', e); finish(null, false); }
     });
   }
 
@@ -814,7 +827,7 @@
             cursor.continue();
           };
         };
-      } catch (e) { finish(); }
+      } catch (e) { reportGlassIssue('updateImageStore', e); finish(); }
     });
   }
 
@@ -1084,6 +1097,21 @@
     function qsa(sel, root) {
       return Array.prototype.slice.call((root || document).querySelectorAll(sel));
     }
+
+    glassSnapshot = function (data) {
+      var active, mode = getPerfMode();
+      try { active = Lampa.Activity && Lampa.Activity.active && Lampa.Activity.active(); } catch (ignored) {}
+      if (data && data.nodeType === 1) data = extractCardData(data);
+      var context = {profile:mode, image_mode:getCardImageMode(), horizontal:backdropEnabled(),
+        section:active && active.component, source:(data && data.source) || (active && active.source),
+        poster_queue:posterQueue.length, logo_queue:logoQueue.length};
+      var id = logoIdOf(data), type = logoTypeOf(data);
+      if (id && type) {
+        context.card_id = id;
+        context.media_type = type;
+      }
+      return context;
+    };
 
     function pluginEnabled() {
       try {
@@ -1576,7 +1604,7 @@
       function ready(){if(bgDone&&logoDone)release();}
       function finishLogo(){logoDone=true;ready();}
       function finishBg(){bgDone=true;ready();}
-      try{syncCinemaLayer(true);}catch(err){}
+      try{syncCinemaLayer(true);}catch(err){reportGlassIssue('syncCinemaLayer',err,movie);}
       try{
         var bg=document.createElement('img');
         bg.className='glass-cinema-art';bg.alt='';bg.style.display='none';
@@ -1586,13 +1614,13 @@
           bg.onload=bg.onerror=null;
           if(current()){
             root.__glassCinemaArt=bg;root.__glassCinemaShade=shade;
-            try{syncCinemaLayer(true);}catch(err){}
+            try{syncCinemaLayer(true);}catch(err){reportGlassIssue('syncCinemaLayer',err,movie);}
           }
           finishBg();
         };
         var url=Lampa.TMDB.image('t/p/'+(getFocusBackgroundQuality()==='low'?'w780':getFocusBackgroundQuality()==='medium'?'w1280':'original')+movie.backdrop_path);
         if(url)bg.src=url;else finishBg();
-      }catch(err){finishBg();}
+      }catch(err){reportGlassIssue('cinemaBackground',err,movie);finishBg();}
       // Load logo in parallel with backdrop, rather than starting it afterwards.
       try{
         var logo=document.createElement('img');logo.className='glass-cinema-logo';logo.alt=movie.title||movie.name||'';logo.style.display='none';
@@ -1608,7 +1636,7 @@
         var ranked=Array.isArray(supplied)?rankLogos(supplied,getLogoLang(),movie.original_language):[];
         if(ranked.length)received(ranked);
         else fetchLogo(logoIdOf(movie),logoTypeOf(movie),received,root,movie.original_language);
-      }catch(err){finishLogo();}
+      }catch(err){reportGlassIssue('cinemaLogo',err,movie);finishLogo();}
     }
 
     function installSharedFullBackgroundHook() {
@@ -3198,7 +3226,7 @@
           }
         });
         registerGraphicsSettings();
-      } catch (e) { }
+      } catch (e) { reportGlassIssue('registerSettings', e); }
     }
 
     function applyHiddenSettingsSectionsCSS() {
@@ -3414,7 +3442,7 @@
       // Settings.onSelect or Activity.start before their stacks have unwound.
       catalogSourceTimer = setTimeout(function () {
         catalogSourceTimer = null;
-        try { refreshSelectedCatalog(); } catch (e) {}
+        try { refreshSelectedCatalog(); } catch (e) { reportGlassIssue('refreshSelectedCatalog', e); }
       }, 0);
     }
 
@@ -3477,20 +3505,20 @@
           // A request already in flight before activation can still return comments.
           if (e.type === 'start') {
             if (e.data && e.data.discuss) delete e.data.discuss;
-            try { removeCinemaDetailsRow(e); } catch (err) { }
-            try { prepareSharedFullBackground(e); } catch (err) { }
+            try { removeCinemaDetailsRow(e); } catch (err) { reportGlassIssue('removeCinemaDetailsRow', err, e.data && (e.data.movie || e.data)); }
+            try { prepareSharedFullBackground(e); } catch (err) { reportGlassIssue('prepareSharedFullBackground', err, e.data && (e.data.movie || e.data)); }
           }
           if (e.type === 'complite') {
-            try { installDirectWatchButtons(e); } catch (err) { }
-            try { showSharedFullBackground(e); } catch (err) { }
-            try { decorateCinematicFull(e); } catch (err) { }
+            try { installDirectWatchButtons(e); } catch (err) { reportGlassIssue('installDirectWatchButtons', err, e.data && (e.data.movie || e.data)); }
+            try { showSharedFullBackground(e); } catch (err) { reportGlassIssue('showSharedFullBackground', err, e.data && (e.data.movie || e.data)); }
+            try { decorateCinematicFull(e); } catch (err) { reportGlassIssue('decorateCinematicFull', err, e.data && (e.data.movie || e.data)); }
             try {
-              var render = e.object.activity.render();
+              var render = e.object && e.object.activity && e.object.activity.render && e.object.activity.render();
               if (render && render.length) {
                 if (queueCardRoot && document.body.contains(render[0])) queueCardRoot(render[0]);
                 else processCards(render[0]);
               }
-            } catch (err) { }
+            } catch (err) { reportGlassIssue('fullCards', err); }
           }
         });
       }
@@ -3935,7 +3963,7 @@
         $(b).on('hover:enter.glassPlayerTransport',function(){
           if(!pluginEnabled()||playerLayout!==l||b.classList.contains('glass-player-disabled'))return;
           if((action==='previous'||action==='back15'||action==='forward15')&&panel.classList.contains('panel--norewind'))return;
-          try{playerTransportAction(action,Lampa.PlayerVideo.video(),Lampa.PlayerPlaylist);}catch(e){}
+          try{playerTransportAction(action,Lampa.PlayerVideo.video(),Lampa.PlayerPlaylist);}catch(e){reportGlassIssue('playerTransportAction',e);}
         });
         group.appendChild(b);
         return b;
@@ -4256,20 +4284,28 @@
       syncPlayerPlaylistVisibility();
       syncPlayerHud(playerLayout,root,data);
     }
+    function recoverPlayerLayout(error) {
+      reportGlassIssue('syncPlayerLayout',error);
+      try { restorePlayerLayout(); } catch(err) { reportGlassIssue('restorePlayerLayout',err); }
+    }
+
     function bindPlayerLayout(){
       if(!Lampa.Player||!Lampa.Player.listener||!Lampa.Player.render||!Lampa.Player.playdata)return;
       bindPlayerDetailsController();
       if(!playerLayoutBound){
         playerLayoutBound=true;
-        var sync=function(data){try{syncPlayerLayout(data);}catch(e){try{restorePlayerLayout();}catch(err){}}};
+        var sync=function(data){
+          try { syncPlayerLayout(data); }
+          catch(e) { recoverPlayerLayout(e); }
+        };
         Lampa.Player.listener.follow('start',sync);
         Lampa.Player.listener.follow('ready',sync);
-        Lampa.Player.listener.follow('destroy',function(){try{restorePlayerLayout();}catch(e){}});
+        Lampa.Player.listener.follow('destroy',function(){try{restorePlayerLayout();}catch(e){reportGlassIssue('restorePlayerLayout',e);}});
         if(Lampa.PlayerPlaylist&&Lampa.PlayerPlaylist.listener&&Lampa.PlayerPlaylist.listener.follow){
-          Lampa.PlayerPlaylist.listener.follow('set',function(){if(pluginEnabled())try{syncPlayerPlaylistVisibility();}catch(e){}});
+          Lampa.PlayerPlaylist.listener.follow('set',function(){if(pluginEnabled())try{syncPlayerPlaylistVisibility();}catch(e){reportGlassIssue('syncPlayerPlaylistVisibility',e);}});
         }
       }
-      try{syncPlayerLayout(Lampa.Player.playdata());}catch(e){try{restorePlayerLayout();}catch(err){}}
+      try{syncPlayerLayout(Lampa.Player.playdata());}catch(e){recoverPlayerLayout(e);}
     }
 
     // Remember explicit audio choices only inside the same torrent and backend.
@@ -4416,7 +4452,7 @@
       var panel=Lampa.PlayerPanel,nativeSet=panel.setTracks;
       panel.setTracks=function(tracks){
         var result=nativeSet.apply(this,arguments);
-        try{restorePlayerAudio(tracks);}catch(e){}
+        try{restorePlayerAudio(tracks);}catch(e){reportGlassIssue('restorePlayerAudio',e);}
         return result;
       };
       playerAudioBound=true;
@@ -6901,7 +6937,7 @@
         if (e && e.preventDefault) e.preventDefault();
         if (e && e.stopPropagation) e.stopPropagation();
         if (e && e.stopImmediatePropagation) e.stopImmediatePropagation();
-        try { triggerLeftdock(); } catch (err) { }
+        try { triggerLeftdock(); } catch (err) { reportGlassIssue('triggerLeftdock', err); }
       };
 
       var swallow = function (e) {
@@ -7090,10 +7126,10 @@
           },
           left: function () { },
           right: function () {
-            try { closeLeftdock(); } catch (e) { }
+            try { closeLeftdock(); } catch (e) { reportGlassIssue('closeLeftdock', e); }
           },
           back: function () {
-            try { closeLeftdock(); } catch (e) { }
+            try { closeLeftdock(); } catch (e) { reportGlassIssue('closeLeftdock', e); }
           }
         });
       } catch (e) {
@@ -7471,12 +7507,12 @@
         if (cacheable) {
           var entry = {logos:logos, until:Date.now() + (logos.length ? 7 : 1)*86400000};
           rememberLogoEntry(key, entry);
-          try { metaSet(key, entry); } catch (e) { }
+          try { metaSet(key, entry); } catch (e) { reportGlassIssue('metaSet', e); }
         }
         delete logoPending[key];
         logoActive--;
         job.waiters.forEach(function (w) {
-          try { w.callback(logos || [], reason || (logos.length ? 'ok' : 'no_logo')); } catch (e) {}
+          try { w.callback(logos || [], reason || (logos.length ? 'ok' : 'no_logo')); } catch (e) { reportGlassIssue('loadLogoJob', e, job); }
         });
         pumpLogoQueue();
       }
@@ -7485,7 +7521,7 @@
         clearTimeout(lookupTimer);
         var url;
         try { url = artworkApiUrl(job.type + '/' + job.id + '/images'); }
-        catch (e) { return finish([], false, 'route'); }
+        catch (e) { reportGlassIssue('logoRoute', e, job); return finish([], false, 'route'); }
         var attempt = 0;
         function request() {
           if (finished) return;
@@ -7615,7 +7651,7 @@
           try {
             var cancel = callback(logos, settled);
             if (target.__glassLogoRequest === start && state === 'loading') target.__glassCancelLogo = cancel;
-          } catch (e) { settled(false); }
+          } catch (e) { reportGlassIssue('requestVisibleLogo', e, data); settled(false); }
         }
         var supplied = data.images && data.images.logos;
         if (Array.isArray(supplied) && supplied.length) {
@@ -7844,7 +7880,7 @@
           if (keys.length > 500) delete cache[keys[0]];
           if (persistent) metaSet(key, path);
         }
-        job.waiters.forEach(function (cb) { try { cb(path, !!transient, retryAt); } catch (e) {} });
+        job.waiters.forEach(function (cb) { try { cb(path, !!transient, retryAt); } catch (e) { reportGlassIssue('loadPoster', e, job); } });
         pumpPosters();
       }
       metaGet(key, function (persisted) {
@@ -7853,7 +7889,7 @@
         var langs = !lang ? 'null' : lang === 'en' ? lang : lang + ',en';
         var url;
         try { url = artworkApiUrl(job.type + '/' + job.id + '/images?include_image_language=' + langs); }
-        catch (e) { return finish(null, false, false, true); }
+        catch (e) { reportGlassIssue('posterRoute', e, job); return finish(null, false, false, true); }
         job.cancel = fetchAsset(url, false, function (data, status, retryAt) {
           if (posterPending[key] !== job) return;
           var images = data && (lang ? data.backdrops : data.posters);
@@ -8334,11 +8370,11 @@
 
     function activityBody(object) {
       try {
-        var render = object && object.activity && object.activity.render();
+        var render = object && object.activity && object.activity.render && object.activity.render();
         if (!render || !render.length) return null;
         var body = render.find ? (render.find('.activity__body')[0] || render[0]) : render[0];
         return body && document.body.contains(body) ? body : null;
-      } catch (err) { return null; }
+      } catch (err) { reportGlassIssue('activityBody', err); return null; }
     }
 
     function beginActivityCards(object) {
@@ -8352,7 +8388,7 @@
         if (!pluginEnabled()) return;
         var body = activityBody(object) || work.root;
         if (!body || !document.body.contains(body)) return;
-        resumeFullCards(body);
+        try { resumeFullCards(body); } catch (err) { reportGlassIssue('resumeFullCards', err); }
         // Keep the delayed fallback for late mounts and older WebViews.
         if (!cardObserver || body !== work.root) return processCards(body);
         retryMissingCards(body, work.missing);
@@ -8368,16 +8404,22 @@
     }
 
     function processCardNode(card) {
-      var missing = activityWork ? activityWork.missing : startupMissing;
-      if (card.classList.contains('card-episode')) {
-        switchEpisodeCardToBackdrop(card);
-        if (!missing || card.hasAttribute('data-nfx-ep-switched') ||
-            isMobile() || graphicsRuntimeLevel('episodes') === 'ultra') return;
-      } else {
-        switchCardToBackdrop(card);
-        if (!missing || card.hasAttribute('data-nfx-switched')) return;
+      var episode = false;
+      try {
+        var missing = activityWork ? activityWork.missing : startupMissing;
+        episode = card.classList.contains('card-episode');
+        if (episode) {
+          switchEpisodeCardToBackdrop(card);
+          if (!missing || card.hasAttribute('data-nfx-ep-switched') ||
+              isMobile() || graphicsRuntimeLevel('episodes') === 'ultra') return;
+        } else {
+          switchCardToBackdrop(card);
+          if (!missing || card.hasAttribute('data-nfx-switched')) return;
+        }
+        missing.push(card);
+      } catch (err) {
+        reportGlassIssue(episode ? 'switchEpisodeCardToBackdrop' : 'switchCardToBackdrop', err, card);
       }
-      missing.push(card);
     }
 
     function processCards(container) {
@@ -8485,6 +8527,10 @@
     }
 
     function safePatch() {
+      try { patchInterface(); } catch (err) { reportGlassIssue('patchInterface', err); }
+    }
+
+    function patchInterface() {
       scheduled = 0;
       if (!pluginEnabled()) {
         removePluginUi();

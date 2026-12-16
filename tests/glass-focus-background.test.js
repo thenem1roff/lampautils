@@ -109,7 +109,7 @@ test('theme disable restores native paths without removing unrelated image eleme
   f.api.show(f.event);assert.equal(f.calls.length,0);
 });
 test('full:start prepares before loading and full:complite updates shared renderer',()=>{
-  assert.match(source,/if \(e.type === 'start'\) \{\s*if \(e.data && e.data.discuss\) delete e.data.discuss;\s*try \{ removeCinemaDetailsRow\(e\); \} catch \(err\) \{ \}\s*try \{ prepareSharedFullBackground\(e\)/);
+  assert.match(source,/if \(e.type === 'start'\) \{\s*if \(e.data && e.data.discuss\) delete e.data.discuss;\s*try \{ removeCinemaDetailsRow\(e\); \} catch \(err\) \{ reportGlassIssue\('removeCinemaDetailsRow', err,[^\n]*\}\s*try \{ prepareSharedFullBackground\(e\)/);
   assert.match(source,/if \(e.type === 'complite'\) \{\s*try \{ installDirectWatchButtons\(e\)[^\n]*\n\s*try \{ showSharedFullBackground\(e\)/);
   assert.match(source,/installFocusBackgroundHook\(\);\s*installSharedFullBackgroundHook\(\);/);
 });

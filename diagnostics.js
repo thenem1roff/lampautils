@@ -1,9 +1,9 @@
-/* LampaUtils — Диагностика 2.0.10. Manual diagnostic runner. */
+/* LampaUtils — Диагностика 2.1.0. Manual diagnostic runner. */
 (function (L, win, doc) {
   'use strict';
   if (!L || !L.SettingsApi || win.__lampautilsDiagnostics) return;
   win.__lampautilsDiagnostics = true;
-  var VERSION = '2.0.10';
+  var VERSION = '2.1.0';
   var component = 'lampautils_diagnostics', running = false, report = null;
 
   // ================================================================
@@ -229,6 +229,159 @@
     try { if (L.Noty && L.Noty.show) L.Noty.show(message); } catch (e) {}
   }
 
+  // Session-only Glass exceptions. Never keep raw errors, URLs, DOM or player data.
+  var issues = [], issueSerial = 0, playing = false, pendingNotice = false, lastNotice = 0;
+  var recording = false;
+  var issueTitles = {
+    'Карточка каталога':['switchCardToBackdrop','activityBody','refreshSelectedCatalog'],
+    'Карточка серии':['switchEpisodeCardToBackdrop'],
+    'Страница фильма или сериала':['removeCinemaDetailsRow','prepareSharedFullBackground','showSharedFullBackground',
+      'installDirectWatchButtons','decorateCinematicFull','syncCinemaLayer','cinemaBackground','fullCards','resumeFullCards'],
+    'Логотип':['cinemaLogo','requestVisibleLogo','loadLogoJob','logoRoute'],
+    'Постер':['posterRoute','loadPoster'],
+    'Кэш изображений':['openDB','metaSet','updateImageStore','cacheRead'],
+    'Интерфейс':['registerSettings','triggerLeftdock','closeLeftdock','patchInterface'],
+    'Плеер':['syncPlayerLayout','restorePlayerLayout','syncPlayerPlaylistVisibility','playerTransportAction','restorePlayerAudio']
+  };
+  var issueNames = Object.create(null);
+  Object.keys(issueTitles).forEach(function (name) {
+    issueTitles[name].forEach(function (site) { issueNames[site] = name; });
+  });
+  function allowed(value, values) {
+    return values.indexOf(value) !== -1 ? value : null;
+  }
+  function issueContext(read) {
+    var raw = {}, active = 'unknown';
+    try { raw = read() || {}; } catch (ignore) {}
+    try {
+      if (L.Platform && L.Platform.screen) active = L.Platform.screen('tv') ? 'tv' : 'other';
+      if (/Apple ?TV|tvOS/i.test(win.navigator.userAgent)) active = 'Apple TV';
+      else if (/Tizen/i.test(win.navigator.userAgent)) active = 'Tizen';
+      else if (/iPad/i.test(win.navigator.userAgent) || (win.navigator.platform === 'MacIntel' && win.navigator.maxTouchPoints > 1)) active = 'iPad';
+    } catch (ignore) {}
+    function number(n) { return typeof n === 'number' && n >= 0 && n < 100000 ? Math.round(n) : null; }
+    var media = allowed(raw.media_type,['movie','tv']);
+    return {screen:active, viewport:[number(win.innerWidth),number(win.innerHeight)],
+      section:allowed(raw.section,['main','category','category_full','full','favorite','search','discovery','torrents','person','settings']),
+      source:allowed(raw.source,['cub','tmdb']), profile:allowed(raw.profile,['common','max','custom']),
+      image_mode:allowed(raw.image_mode,['backdrop','poster']), horizontal:raw.horizontal === true,
+      media_type:media, card_id:media && /^[1-9]\d{0,11}$/.test(String(raw.card_id)) ? String(raw.card_id) : null,
+      poster_queue:number(raw.poster_queue), logo_queue:number(raw.logo_queue), player:playing};
+  }
+
+  function issueReason(error) {
+    var message = String(error && error.message || '').slice(0,512);
+    if (/Cannot read propert|is not an object|null is not|undefined is not an object/i.test(message)) {
+      var field = message.match(/(?:reading |property )['"](querySelector(?:All)?|classList|style|appendChild|insertBefore|parentNode|getAttribute|setAttribute|length|src|card_data|render|find|remove|id)['"]/);
+      return 'Обращение к недоступному объекту'+(field ? ' · '+field[1] : '');
+    }
+    if (/not a function/i.test(message)) return 'Недоступна функция';
+    if (/not defined/i.test(message)) return 'Не найдено определение';
+    if (/call stack|recursion/i.test(message)) return 'Превышена глубина вызовов';
+    if (/is not a constructor/i.test(message)) return 'Недоступен конструктор';
+    return 'Ошибка выполнения';
+  }
+
+  function issueFrames(error) {
+    // Only numeric line/column pairs from the theme, including WebKit traces.
+    var stack = String(error && error.stack || '').slice(0,4096).split('\n'), frames = [];
+    for (var i=0; i<stack.length && frames.length<6; i++) {
+      var m = stack[i].match(/(?:^|[\s(@/])lampa-tv-os-glass\.js(?:[?#][^\s)]*?)?:(\d{1,6}):(\d{1,5})\)?\s*$/);
+      if (m) frames.push(m[1]+':'+m[2]);
+    }
+    return frames;
+  }
+
+  function issueLabel() { return 'Журнал ошибок ('+issues.length+')'; }
+  function paintIssueLabel(node) {
+    if (!node || !node.querySelector) return;
+    var name = node.querySelector('.settings-param__name');
+    if (name) name.textContent = issueLabel();
+  }
+  function updateIssueLabel() {
+    if (doc.querySelector) paintIssueLabel(doc.querySelector('[data-name="diagnostics_errors"]'));
+  }
+  function notifyIssue() {
+    var now = Date.now();
+    if (playing) { pendingNotice = true; return; }
+    if (lastNotice && now-lastNotice < 15000) return;
+    lastNotice = now;
+    notify('Lampa tvOS Glass. Обнаружена ошибка. Откройте Настройки → Диагностика → Журнал ошибок');
+  }
+  if (L.Player && L.Player.listener && L.Player.listener.follow) {
+    try {
+      L.Player.listener.follow('start',function () { playing = true; });
+      L.Player.listener.follow('ready',function () { playing = true; });
+      L.Player.listener.follow('destroy',function () {
+        playing = false;
+        if (pendingNotice && issues.length) notifyIssue();
+        pendingNotice = false;
+      });
+      if (typeof L.Player.opened === 'function') playing = !!L.Player.opened();
+    } catch (ignore) {}
+  }
+
+  function recordIssue(site, error, version, read) {
+    if (typeof site !== 'string') return;
+    var title = issueNames[site];
+    if (!title || typeof version !== 'string' || !/^\d{1,3}\.\d{1,3}\.\d{1,3}( \(бета\))?$/.test(version)) return;
+    var type = allowed(error && error.name,['TypeError','RangeError','ReferenceError','SyntaxError','QuotaExceededError',
+      'InvalidStateError','NotFoundError','SecurityError','DataError','NetworkError','URIError']) || 'Error';
+    var reason = issueReason(error), frames = issueFrames(error), now = new Date().toISOString();
+    for (var i=0; i<issues.length; i++) {
+      var item = issues[i];
+      if (item.site === site && item.type === type && item.reason === reason && item.frames[0] === frames[0]) {
+        item.count++;
+        item.last = now;
+        if (i) issues.unshift(issues.splice(i,1)[0]);
+        return;
+      }
+    }
+    issues.unshift({id:++issueSerial, test:'glass-error-1', diagnostics:VERSION, glass:version,
+      title:title, site:site, type:type, reason:reason, frames:frames, first:now, last:now,
+      count:1, context:issueContext(read)});
+    if (issues.length > 30) issues.pop();
+    updateIssueLabel();
+    notifyIssue();
+  }
+
+  function localTime(iso) { return new Date(iso).toLocaleTimeString(); }
+  function selectIssue(title, items, selected) {
+    if (!L.Select || !L.Select.show) return notify('Список недоступен');
+    var previous = L.Controller && L.Controller.enabled && L.Controller.enabled();
+    function restore() {
+      if (previous && previous.name && L.Controller.toggle) L.Controller.toggle(previous.name);
+    }
+    L.Select.show({title:title,items:items,onBack:restore,onSelect:function (item) {
+      restore();
+      selected(item);
+    }});
+  }
+  function openJournal() {
+    if (!issues.length) return notify('За этот сеанс ошибок Lampa tvOS Glass не зафиксировано');
+    pendingNotice = false;
+    var entries = issues.slice();
+    selectIssue(issueLabel(),entries.map(function (item,index) {
+      return {title:'№'+item.id+' · '+item.title+' · ×'+item.count,
+        subtitle:localTime(item.last)+' · '+item.reason,value:index};
+    }),function (row) {
+      var item = entries[row.value];
+      if (!item) return;
+      var text = JSON.stringify(item,null,2);
+      if (!openReport(text,false,item)) notify('Не удалось показать ошибку');
+    });
+  }
+  function clearJournal() {
+    if (!issues.length) return notify('Журнал уже пуст');
+    selectIssue('Очистить журнал ошибок?',[{title:'Отмена'},{title:'Очистить журнал',value:'clear'}],function (row) {
+      if (row.value !== 'clear') return;
+      issues.length = 0;
+      pendingNotice = false;
+      updateIssueLabel();
+      notify('Журнал ошибок очищен');
+    });
+  }
+
   function serializable(value) {
     if (typeof value === 'undefined') return null;
     // Snapshot values now, rather than retaining live DOM or app objects.
@@ -317,7 +470,20 @@
     try {
       if (!area) {
         area = doc.createElement('textarea');
-        area.value = text;
+        var sections = {main:'Главная', category:'Каталог', category_full:'Каталог', full:'Карточка',
+        favorite:'Избранное', search:'Поиск', discovery:'Обзор', torrents:'Торренты', person:'Персона', settings:'Настройки'};
+      var profiles = {common:'Общий',max:'Максимальный',custom:'Вручную'};
+      area.value = issue ? [
+        issue.reason+' · '+issue.type, 'Участок кода — '+issue.site,
+        'Первый сбой — '+localTime(issue.first)+' · Последний — '+localTime(issue.last),
+        'Срабатываний — '+issue.count+' · Lampa tvOS Glass '+issue.glass,
+        'Экран — '+(sections[issue.context.section] || 'нет данных')+' · '+issue.context.viewport.join(' × '),
+        'Карточка — '+(issue.context.card_id ? issue.context.media_type+' / '+issue.context.card_id : 'нет данных'),
+        'Профиль — '+(profiles[issue.context.profile] || 'нет данных')+' · Источник — '+(issue.context.source || 'нет данных'),
+        'Режим изображений — '+(issue.context.image_mode || 'нет данных')+' · Горизонтальные — '+(issue.context.horizontal ? 'да' : 'нет'),
+        'В очереди постеров — '+issue.context.poster_queue+' · Логотипов — '+issue.context.logo_queue,
+        'Строки и позиции в lampa-tv-os-glass.js', issue.frames.join(' → ') || 'Браузер не передал координаты'
+      ].join('\n') : text;
         area.readOnly = true;
         area.style.cssText = 'position:fixed;left:0;top:0;opacity:.01;width:2px;height:2px;font-size:16px;';
         doc.body.appendChild(area);
@@ -355,7 +521,7 @@
     else failed();
   }
 
-  function openReport(text, autoCopy) {
+  function openReport(text, autoCopy, issue) {
     if (!L.Modal || !L.Modal.open || !win.$) return false;
     try {
       var area = doc.createElement('textarea'), hint = doc.createElement('div');
@@ -363,14 +529,27 @@
       try { previousController = L.Controller && L.Controller.enabled && L.Controller.enabled(); } catch (e) {}
       var returnName = previousController && previousController.name;
       area.readOnly = true;
-      area.value = text;
+      var sections = {main:'Главная', category:'Каталог', category_full:'Каталог', full:'Карточка',
+        favorite:'Избранное', search:'Поиск', discovery:'Обзор', torrents:'Торренты', person:'Персона', settings:'Настройки'};
+      var profiles = {common:'Общий',max:'Максимальный',custom:'Вручную'};
+      area.value = issue ? [
+        issue.reason+' · '+issue.type, 'Участок кода — '+issue.site,
+        'Первый сбой — '+localTime(issue.first)+' · Последний — '+localTime(issue.last),
+        'Срабатываний — '+issue.count+' · Lampa tvOS Glass '+issue.glass,
+        'Экран — '+(sections[issue.context.section] || 'нет данных')+' · '+issue.context.viewport.join(' × '),
+        'Карточка — '+(issue.context.card_id ? issue.context.media_type+' / '+issue.context.card_id : 'нет данных'),
+        'Профиль — '+(profiles[issue.context.profile] || 'нет данных')+' · Источник — '+(issue.context.source || 'нет данных'),
+        'Режим изображений — '+(issue.context.image_mode || 'нет данных')+' · Горизонтальные — '+(issue.context.horizontal ? 'да' : 'нет'),
+        'В очереди постеров — '+issue.context.poster_queue+' · Логотипов — '+issue.context.logo_queue,
+        'Строки и позиции в lampa-tv-os-glass.js', issue.frames.join(' → ') || 'Браузер не передал координаты'
+      ].join('\n') : text;
       area.setAttribute('aria-label','Текст диагностического отчёта');
       area.style.cssText = 'display:block;width:100%;height:50vh;max-height:55vh;overflow:auto;white-space:pre-wrap;overflow-wrap:break-word;resize:none;-webkit-overflow-scrolling:touch;box-sizing:border-box;font-size:16px;color:inherit;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.25);padding:.6em;user-select:text!important;-webkit-user-select:text!important;-webkit-touch-callout:default!important;touch-action:auto;pointer-events:auto;';
       // Do not let the parent swipe/scroll handler steal text selection.
       ['touchstart','touchmove','touchend','mousedown','mouseup','wheel'].forEach(function (name) {
         area.addEventListener(name,function (e) { e.stopPropagation(); });
       });
-      hint.textContent = 'Прокручивайте текст внутри окна. Для ручного копирования нажмите «Выделить всё» и выберите системное «Копировать».';
+      hint.textContent = issue ? 'Сохранено состояние при первом сбое. QR содержит данные только этой ошибки.' : 'Прокручивайте текст внутри окна. Для ручного копирования нажмите «Выделить всё» и выберите системное «Копировать».';
       hint.style.cssText = 'margin-bottom:.6em;font-size:.9em;';
       var body = win.$('<div></div>').append(hint).append(area);
       function close() {
@@ -389,7 +568,10 @@
         // The modal button is a new user gesture (native click on touch).
         attemptCopy(text,area,true,failed);
       }
-      var buttons = [{name:'Копировать',onSelect:retry},
+      var buttons = issue ? [{name:'Передать через QR',onSelect:function () {
+        close();
+        showQRText(text,openJournal);
+      }}] : [{name:'Копировать',onSelect:retry},
         {name:'Выделить всё',onSelect:function () { selectText(area); }}];
       // On TVs the remote cannot reliably scroll an ordinary textarea.
       // Provide focusable page controls using the native modal button API.
@@ -402,9 +584,10 @@
         buttons.push({name:'Выше',onSelect:function () { page(-1); }},
           {name:'Ниже',onSelect:function () { page(1); }});
       }
-      buttons.push({name:'Закрыть',onSelect:close});
-      L.Modal.open({title:'Диагностический отчёт',html:body,size:'large',
-        buttons:buttons,onBack:close});
+      function back() { close(); if (issue) openJournal(); }
+      buttons.push({name:issue ? 'К журналу' : 'Закрыть',onSelect:back});
+      L.Modal.open({title:issue ? '№'+issue.id+' · '+issue.title : 'Диагностический отчёт',html:body,size:'large',
+        buttons:buttons,onBack:back});
       if (autoCopy) attemptCopy(text,area,false,failed);
       return true;
     } catch (e) { return false; }
@@ -2832,9 +3015,13 @@ var qrcode = function() {
   function showQRReport() {
     if (running) return notify('Диагностика ещё выполняется');
     if (!report) return notify('Сначала нажмите «Собрать отчёт»');
+    showQRText(report);
+  }
+
+  function showQRText(text, back) {
     if (!L.Modal || !L.Modal.open || !win.$) return notify('Окно QR недоступно');
     try {
-      var codec=diagnosticQRCodec(), parts=codec.pack(report), index=0;
+      var codec=diagnosticQRCodec(), parts=codec.pack(text), index=0;
       var canvas=doc.createElement('canvas'), label=doc.createElement('div'), hint=doc.createElement('div');
       canvas.setAttribute('aria-label','QR-код отчёта');
       canvas.style.cssText='display:block;width:100%;max-width:57vh;height:auto;margin:0 auto;background:white;image-rendering:pixelated;';
@@ -2854,6 +3041,7 @@ var qrcode = function() {
           var active=L.Controller.enabled&&L.Controller.enabled();
           if(!active||active.name!==returnName)L.Controller.toggle(returnName);
         }
+        if (back) back();
       }
       function move(delta){
         var next=Math.max(0,Math.min(parts.length-1,index+delta));
@@ -2874,6 +3062,7 @@ var qrcode = function() {
   // insertion anchor, then move the existing folder before the first folder.
   // The main settings open event precedes Controller.collectionSet.
   function pinDiagnosticsFirst(event) {
+    if (event && event.name === component) { updateIssueLabel(); return; }
     if (!event || event.name !== 'main' || !event.body) return;
     var root = event.body.nodeType === 1 ? event.body : event.body[0];
     if (!root || !root.querySelector) return;
@@ -2884,12 +3073,22 @@ var qrcode = function() {
     }
   }
 
-  // Register four manual actions; do not run the task at installation/startup.
+  // The journal never starts TASK or replaces a manual report.
   L.SettingsApi.addComponent({component:component,name:'Диагностика',before:'interface',
     icon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/></svg>'});
   if (L.Settings && L.Settings.listener && typeof L.Settings.listener.follow === 'function') {
     L.Settings.listener.follow('open', pinDiagnosticsFirst);
   }
+  L.SettingsApi.addParam({component:component,param:{type:'button',name:'diagnostics_errors'},
+    field:{name:issueLabel(),description:'Ошибки Lampa tvOS Glass за текущий сеанс. Выберите запись для просмотра и передачи через QR.'},
+    onRender:function (item) { paintIssueLabel(item && (item[0] || item)); },onChange:openJournal});
+  L.SettingsApi.addParam({component:component,param:{type:'button',name:'diagnostics_clear_errors'},
+    field:{name:'Очистить журнал',description:'Удалить ошибки текущего сеанса и сохранить ручной отчёт'},onChange:clearJournal});
+  win.__lampautilsGlassIssue = function (site, error, version, read) {
+    if (recording) return;
+    recording = true;
+    try { recordIssue(site,error,version,read); } finally { recording = false; }
+  };
   L.SettingsApi.addParam({component:component,param:{type:'button',name:'diagnostics_capture'},
     field:{name:'Собрать отчёт',description:TASK.title+' · '+TASK.id+' · v'+VERSION},onChange:collectReport});
   L.SettingsApi.addParam({component:component,param:{type:'button',name:'diagnostics_copy'},

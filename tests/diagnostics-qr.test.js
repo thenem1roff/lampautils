@@ -41,8 +41,8 @@ test('QR action uses saved report and pages with native modal buttons',()=>{
   const document={createElement(tag){const n={tag,style:{},setAttribute(){},getContext(){return {fillRect(){}};}};nodes.push(n);return n;}};
   const code=src.replace(/    run: function \(ctx\) \{[\s\S]*?\n    \}\n  \};/, '    run: testRun\n  };');
   new Function('window','document','testRun',code)(window,document,()=>{calls++;return JSON.parse(report);});
-  actions[3].onChange();assert.equal(modals.length,0);
-  actions[0].onChange();actions[3].onChange();assert.equal(calls,1);assert.equal(modals.length,1);
+  actions.find(p=>p.param.name==='diagnostics_qr').onChange();assert.equal(modals.length,0);
+  actions.find(p=>p.param.name==='diagnostics_capture').onChange();actions.find(p=>p.param.name==='diagnostics_qr').onChange();assert.equal(calls,1);assert.equal(modals.length,1);
   const label=nodes.find(x=>x.tag==='div'),modal=modals[0];
   assert.ok(label.textContent.startsWith('QR 1 /'));
   modal.buttons.find(b=>b.name==='Далее').onSelect();assert.ok(label.textContent.startsWith('QR 2 /'));

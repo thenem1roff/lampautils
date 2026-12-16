@@ -12,13 +12,14 @@ function fixture(run){
   let code=source;
   if(run) code=code.replace(/    run: function \(ctx\) \{[\s\S]*?\n    \}\n  \};/, '    run: testRun\n  };');
   new Function('window','document','testRun',code)(window,document,run);
-  return {tasks,notices,copied,timers,component,settingsOpen,collect:()=>tasks[0].onChange(),copy:()=>tasks[1].onChange(),view:()=>tasks[2].onChange()};
+  return {tasks,notices,copied,timers,component,settingsOpen,collect:()=>tasks.find(p=>p.param.name==='diagnostics_capture').onChange(),copy:()=>tasks.find(p=>p.param.name==='diagnostics_copy').onChange(),view:()=>tasks.find(p=>p.param.name==='diagnostics_view').onChange()};
 }
-test('exactly four buttons and no task or timer at startup',()=>{
+test('two journal and four manual buttons with no task or timer at startup',()=>{
   let count=0;const f=fixture(()=>++count);
-  assert.equal(f.component.name,'Диагностика');assert.equal(f.tasks.length,4);
+  assert.equal(f.component.name,'Диагностика');assert.deepEqual(f.tasks.map(t=>t.param.name),
+    ['diagnostics_errors','diagnostics_clear_errors','diagnostics_capture','diagnostics_copy','diagnostics_view','diagnostics_qr']);
   assert.equal(count,0);assert.equal(f.timers.length,0);
-  f.copy();f.view();f.tasks[3].onChange();assert.equal(f.copied.length,0);
+  f.copy();f.view();f.tasks.find(p=>p.param.name==='diagnostics_qr').onChange();assert.equal(f.copied.length,0);
   f.collect();f.copy();f.copy();assert.equal(count,1);
   assert.equal(f.copied.length,2);assert.equal(f.copied[0].result,1);
 });
@@ -65,7 +66,7 @@ function copyFixture(opts={}){
   const code=source.replace(/    run: function \(ctx\) \{[\s\S]*?\n    \}\n  \};/, '    run: testRun\n  };');
   new Function('window','document','testRun',code)(win,doc,()=>({run:++runCount}));
   function gesture(fn){inGesture=true;try{fn();}finally{inGesture=false;}}
-  return {actions,notices,writes,modals,areas,collect:()=>actions[0].onChange(),copy:()=>gesture(actions[1].onChange),view:()=>gesture(actions[2].onChange),
+  return {actions,notices,writes,modals,areas,collect:()=>actions.find(p=>p.param.name==='diagnostics_capture').onChange(),copy:()=>gesture(actions.find(p=>p.param.name==='diagnostics_copy').onChange),view:()=>gesture(actions.find(p=>p.param.name==='diagnostics_view').onChange),
     retry:()=>gesture(modals[0].buttons[0].onSelect),select:()=>gesture(modals[0].buttons[1].onSelect),
     reject:()=>reject(),execCount:()=>execCalls,runCount:()=>runCount};
 }
