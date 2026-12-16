@@ -30,6 +30,7 @@ function fixture() {
     'setTimeout','clearTimeout','setInterval','clearInterval',
     source.replace('    var startupRequested = false', `
       window.testApi = {
+        beginActivityCards,trackCards(fn){switchCardToBackdrop=fn;switchEpisodeCardToBackdrop=fn;},
         resolveCardPoster,syncEpisodeCards,queueDepth(){return posterQueue.length;},
         episodes(level){graphicsRuntimeValues={episodes:level};},
         requestVisibleLogo,setCardImage,fetchCleanPoster,fetchTitledBackdrop,removePluginUi,observeCards,
@@ -293,4 +294,61 @@ test('episode graphics switch restores the number and reapplies on the existing 
     assert.equal(num.parentNode,level==='ultra'?body:full);
     assert.equal(card.getAttribute('data-nfx-ep-switched'),level==='ultra'?null:'1');
   }
+});
+
+function scanFixture(){
+  const {api,observers,timers,disable}=fixture();
+  const scans=[],visits=[];
+  const root={connected:true,nodeType:1,firstElementChild:true,contains:c=>c.connected,
+    classList:{contains:()=>false},querySelectorAll:s=>{
+      if(s!=='.card,.card-episode')return [];
+      scans.push(root);return cards;
+    }};
+  const cards=['card','card-episode'].map(type=>({
+    connected:true,nodeType:1,parentNode:root,ready:true,done:false,
+    classList:{contains:k=>k===type},querySelectorAll:()=>[]
+  }));
+  api.trackCards(card=>{visits.push(card);if(card.ready)card.done=true;});
+  cards.forEach(c=>{c.hasAttribute=()=>c.done;});
+  api.observeCards();
+  function fire(id){const fn=timers.get(id);timers.delete(id);fn();}
+  function add(...nodes){observers[0].fn([{addedNodes:nodes,removedNodes:[]}]);}
+  function start(){api.beginActivityCards({activity:{render:()=>({length:1,0:root})}});}
+  return {root,cards,scans,visits,fire,add,start,timers,disable};
+}
+
+test('activity and overlapping DOM insertions share one scan in either order',()=>{
+  for(const reverse of [false,true]){
+    const {root,cards,scans,visits,fire,add,start,timers}=scanFixture();
+    start();
+    add(...(reverse?[...cards,root]:[root,...cards]),root);
+    const [batch,late]=timers.keys();
+    fire(batch);fire(late);
+    assert.deepEqual(scans,[root]);
+    assert.deepEqual(visits,cards);
+    assert.equal(timers.size,0);
+  }
+});
+
+test('delayed activity recovery revisits only cards missing their data',()=>{
+  const {cards,scans,visits,fire,start,timers}=scanFixture();
+  cards[0].ready=false;start();
+  const [batch,late]=timers.keys();
+  fire(batch);cards[0].ready=true;fire(late);
+  assert.equal(scans.length,1);
+  assert.deepEqual(visits,[...cards,cards[0]]);
+  assert.equal(cards[0].done,true);
+});
+
+test('a late mount is recovered while detached cards and cancelled batches are ignored',()=>{
+  const {root,cards,scans,visits,fire,add,start,timers,disable}=scanFixture();
+  root.connected=false;start();
+  const [batch,late]=timers.keys();
+  fire(batch);assert.equal(scans.length,0);
+  root.connected=true;fire(late);assert.deepEqual(visits,cards);
+  cards[1].connected=false;
+  add(...cards);fire(timers.keys().next().value);
+  assert.deepEqual(visits,[...cards,cards[0]]);
+  start();disable();
+  assert.equal(timers.size,0);
 });

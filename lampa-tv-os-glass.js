@@ -82,7 +82,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.8.21 (бета)';
+  const PLUGIN_VERSION = '0.8.22 (бета)';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
   const PLUGIN_UPSTREAM = 'Llowmikee/AppleTVAGNativeNG';
 
@@ -1075,6 +1075,7 @@
 
     var flexGapSupport = null;
     var cardPatchTimer = 0;
+    var queueCardRoot = null, activityWork = null, startupMissing = null, cardsDirty = false;
 
     function qs(sel, root) {
       return (root || document).querySelector(sel);
@@ -1986,7 +1987,8 @@
     function stopCardWork() {
       window.removeEventListener && window.removeEventListener('online', resumeOnlinePosters);
       if (cardObserver) cardObserver.disconnect();
-      cardObserver = null;
+      cardObserver = queueCardRoot = activityWork = startupMissing = null;
+      cardsDirty = false;
       clearTimeout(cardPatchTimer);
       clearTimeout(scheduled);
       clearTimeout(startTimer);
@@ -2456,6 +2458,7 @@
     }
 
     function resetCardSwitches(root) {
+      if (!root) cardsDirty = true;
       qsa('.card[data-nfx-switched]',root).forEach(resetOneCard);
       qsa('.card-episode[data-nfx-ep-switched]',root).forEach(resetEpisode);
     }
@@ -3460,17 +3463,7 @@
             }
             clearTimeout(activityTimer);
             cancelRowRender();
-            activityTimer = setTimeout(function () {
-              if (!pluginEnabled()) return;
-              try {
-                var render = e.object && e.object.activity ? e.object.activity.render() : null;
-                if (!render || !render.length) return;
-                var body = render.find ? (render.find('.activity__body')[0] || render[0]) : render[0];
-                if (!body || !document.body.contains(body)) return;
-                resumeFullCards(body);
-                processCards(body);
-              } catch (err) { }
-            }, 500);
+            beginActivityCards(e.object);
             if (isMobile()) scrollTimer = setTimeout(triggerExtraRowRender, 900);
             schedulePatch();
           }
@@ -3493,7 +3486,10 @@
             try { decorateCinematicFull(e); } catch (err) { }
             try {
               var render = e.object.activity.render();
-              if (render && render.length) processCards(render[0]);
+              if (render && render.length) {
+                if (queueCardRoot && document.body.contains(render[0])) queueCardRoot(render[0]);
+                else processCards(render[0]);
+              }
             } catch (err) { }
           }
         });
@@ -8336,12 +8332,59 @@
       }
     }
 
+    function activityBody(object) {
+      try {
+        var render = object && object.activity && object.activity.render();
+        if (!render || !render.length) return null;
+        var body = render.find ? (render.find('.activity__body')[0] || render[0]) : render[0];
+        return body && document.body.contains(body) ? body : null;
+      } catch (err) { return null; }
+    }
+
+    function beginActivityCards(object) {
+      var work = activityWork = {object:object, root:null, missing:[]};
+      // Resolve the current screen in the same batch as its DOM additions.
+      if (queueCardRoot) queueCardRoot();
+      activityTimer = setTimeout(function () {
+        if (activityWork !== work) return;
+        activityWork = null;
+        activityTimer = 0;
+        if (!pluginEnabled()) return;
+        var body = activityBody(object) || work.root;
+        if (!body || !document.body.contains(body)) return;
+        resumeFullCards(body);
+        // Keep the delayed fallback for late mounts and older WebViews.
+        if (!cardObserver || body !== work.root) return processCards(body);
+        retryMissingCards(body, work.missing);
+      }, 500);
+    }
+
+    function retryMissingCards(body, missing) {
+      for (var i = 0; i < missing.length; i++) {
+        var card = missing[i];
+        if (body.contains(card) && !card.hasAttribute('data-nfx-switched') &&
+            !card.hasAttribute('data-nfx-ep-switched')) processCardNode(card);
+      }
+    }
+
+    function processCardNode(card) {
+      var missing = activityWork ? activityWork.missing : startupMissing;
+      if (card.classList.contains('card-episode')) {
+        switchEpisodeCardToBackdrop(card);
+        if (!missing || card.hasAttribute('data-nfx-ep-switched') ||
+            isMobile() || graphicsRuntimeLevel('episodes') === 'ultra') return;
+      } else {
+        switchCardToBackdrop(card);
+        if (!missing || card.hasAttribute('data-nfx-switched')) return;
+      }
+      missing.push(card);
+    }
+
     function processCards(container) {
       if (!container || !pluginEnabled()) return;
-      var cards = container.querySelectorAll('.card');
-      for (var i = 0; i < cards.length; i++) switchCardToBackdrop(cards[i]);
-      var eps = container.querySelectorAll('.card-episode');
-      for (var j = 0; j < eps.length; j++) switchEpisodeCardToBackdrop(eps[j]);
+      if (container === document.body) cardsDirty = false;
+      var cards = container.querySelectorAll('.card,.card-episode');
+      for (var i = 0; i < cards.length; i++) processCardNode(cards[i]);
     }
 
     function injectExplorerBackButton(scope) {
@@ -8375,38 +8418,58 @@
       if (!window.MutationObserver) return;
       if (cardObserver || !pluginEnabled()) return;
 
-      var pendingNodes = [];
-      var flushing = false;
+      // Older WebViews can have MutationObserver without ES6 Set.
+      function newBatch() {
+        if (typeof Set === 'function') return new Set();
+        var list = [];
+        return {
+          size:0,
+          has:function (node) { return list.indexOf(node) !== -1; },
+          add:function (node) { if (!this.has(node)) this.size = list.push(node); },
+          forEach:function (fn) { list.forEach(fn); }
+        };
+      }
+      var pendingNodes = newBatch();
 
       function flushPending() {
-        flushing = false;
         cardPatchTimer = 0;
         if (cardObserver !== observer || !pluginEnabled()) return;
         var nodes = pendingNodes;
-        pendingNodes = [];
-        for (var i = 0; i < nodes.length; i++) {
-          var node = nodes[i];
-          if (!node || node.nodeType !== 1 || !document.body.contains(node)) continue;
-          if (node.classList && node.classList.contains('card')) {
-            switchCardToBackdrop(node);
-          } else if (node.classList && node.classList.contains('card-episode')) {
-            switchEpisodeCardToBackdrop(node);
-          } else if (node.querySelectorAll) {
-            var cards = node.querySelectorAll('.card');
-            for (var k = 0; k < cards.length; k++) switchCardToBackdrop(cards[k]);
-            var eps = node.querySelectorAll('.card-episode');
-            for (var m = 0; m < eps.length; m++) switchEpisodeCardToBackdrop(eps[m]);
+        pendingNodes = newBatch();
+        if (activityWork && !activityWork.root) {
+          var root = activityBody(activityWork.object) || qs('.activity--active .scroll__content');
+          if (root) {
+            activityWork.root = root;
+            nodes.add(root);
+            cardsDirty = false;
           }
-          injectExplorerBackButton(node);
         }
-
+        // A newly appended row and its children can appear in the same batch.
+        // Walk only the outermost connected roots, regardless of insertion order.
+        nodes.forEach(function (node) {
+          if (!document.body.contains(node)) return;
+          for (var parent = node.parentNode; parent; parent = parent.parentNode) {
+            if (nodes.has(parent)) return;
+          }
+          if (node.classList && (node.classList.contains('card') || node.classList.contains('card-episode'))) {
+            processCardNode(node);
+          } else if (node.firstElementChild) processCards(node);
+          injectExplorerBackButton(node);
+        });
       }
+
+      queueCardRoot = function (node) {
+        if (node) pendingNodes.add(node);
+        if (cardPatchTimer) return;
+        var delay = graphicsRuntimeLevel('patch_delay') === 'ultra' ? 160 : 60;
+        cardPatchTimer = setTimeout(flushPending, delay);
+      };
 
       var observer = cardObserver = new MutationObserver(function (mutations) {
         if (cardObserver !== observer || !pluginEnabled()) return;
         for (var i = 0; i < mutations.length; i++) {
           var added = mutations[i].addedNodes, removed = mutations[i].removedNodes;
-          for (var j = 0; j < added.length; j++) if (added[j].nodeType === 1) pendingNodes.push(added[j]);
+          for (var j = 0; j < added.length; j++) if (added[j].nodeType === 1) pendingNodes.add(added[j]);
           if (logoObserver) for (var k = 0; k < removed.length; k++) {
             var node = removed[k];
             if (node.nodeType !== 1 || document.body.contains(node)) continue;
@@ -8416,10 +8479,7 @@
             });
           }
         }
-        if (flushing || !pendingNodes.length) return;
-        flushing = true;
-        var delay = graphicsRuntimeLevel('patch_delay') === 'ultra' ? 160 : 60;
-        cardPatchTimer = setTimeout(flushPending, delay);
+        if (pendingNodes.size) queueCardRoot();
       });
       observer.observe(document.body, { childList: true, subtree: true });
     }
@@ -8437,12 +8497,21 @@
       syncPerfMode();
       syncCinemaLayer(false);
 
-      var content = qs('.activity--active .scroll__content') || qs('.scroll__content');
       patchTopnav();
       buildLeftdock();
       syncLeftdockActive();
       observeMenuChanges();
-      if (content) processCards(content);
+      var missing = startupMissing;
+      startupMissing = null;
+      if (missing && !activityWork && cardObserver) retryMissingCards(document.body, missing);
+      var pendingActivity = activityWork && !activityWork.root;
+      if (!cardObserver || (pendingActivity ? !cardPatchTimer : cardsDirty)) {
+        var content = qs('.activity--active .scroll__content') || qs('.scroll__content');
+        if (content) {
+          cardsDirty = false;
+          processCards(content);
+        }
+      }
       injectExplorerBackButton(document.body);
 
     }
@@ -8609,6 +8678,7 @@
       watchSettingsLifecycle();
       initializeCatalogSource();
       resumeFullCards(document.body);
+      startupMissing = [];
       processCards(document.body);
       schedulePatch();
     }
