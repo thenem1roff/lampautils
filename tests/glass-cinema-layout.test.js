@@ -48,6 +48,30 @@ test('full description opens as plain text in a native modal and preserves focus
  f.show(movie,button,item);assert.equal(opened.html.textContent,movie.overview);assert.equal(item.last,button);
  assert.equal(opened.buttons_position,'outside');opened.onBack();assert.equal(closed,1);
 });
+test('description close button and Back restore native full-card focus exactly once',()=>{
+ for(const key of ['button','back']){
+  let opened,closed=0,current='full_start',focused,restored=0;
+  const activity={},button={},item={toggle(){restored++;current='full_start';focused=this.last;}};
+  const Lampa={Activity:{active:()=>activity},Controller:{enabled:()=>({name:current}),toggle:n=>current=n},
+   Modal:{open(v){opened=v;current='modal';},close(){closed++;}}};
+  const f=api({$:true},Lampa,{createElement:()=>({}),body:{contains:n=>n===button}});
+  f.show({overview:'text'},button,item);
+  const close=key==='button'?opened.buttons[0].onSelect:opened.onBack;
+  close();close();
+  assert.equal(closed,1);assert.equal(restored,1);assert.equal(current,'full_start');assert.equal(focused,button);
+ }
+});
+test('description close does not steal focus after activity change or native restore',()=>{
+ for(const scenario of ['activity','restored','detached']){
+  let opened,current='full_start',activity={},restored=0;
+  const item={toggle(){restored++;}};
+  const Lampa={Activity:{active:()=>activity},Controller:{enabled:()=>({name:current}),toggle(){restored++;}},
+   Modal:{open(v){opened=v;current='modal';},close(){if(scenario==='restored')current='full_start';}}};
+  api({$:true},Lampa,{createElement:()=>({}),body:{contains:()=>scenario!=='detached'}}).show({overview:'text'},{},item);
+  if(scenario==='activity')activity={};
+  opened.onBack();assert.equal(restored,0);
+ }
+});
 test('metadata flag is reversible and drops in-flight payload before native row creation',()=>{
  const block=source.slice(source.indexOf('    var cinemaMetadataPolicy = null;'),source.indexOf('    function getUiLang()'));
  const window={lampa_settings:{disable_features:{metadata:false,reactions:false}}};
