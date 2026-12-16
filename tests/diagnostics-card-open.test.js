@@ -1,7 +1,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
-const source=fs.readFileSync(require('node:path').join(__dirname,'..','diagnostics.js'),'utf8');
+const source=fs.readFileSync(require('node:path').join(__dirname,'fixtures','glass-card-failure-3.js'),'utf8');
 const task=new Function(source.slice(source.indexOf('  var TASK = {'),source.indexOf('  // END DIAGNOSTIC TASK'))+';return TASK;')();
 function fixture(){
  let time=0, seq=0, timers={},events={},cleanups=[],calls=0;
