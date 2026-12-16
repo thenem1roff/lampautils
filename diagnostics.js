@@ -1,9 +1,9 @@
-/* LampaUtils — Диагностика 2.1.0. Manual diagnostic runner. */
+/* LampaUtils — Диагностика 2.1.1. Manual diagnostic runner. */
 (function (L, win, doc) {
   'use strict';
   if (!L || !L.SettingsApi || win.__lampautilsDiagnostics) return;
   win.__lampautilsDiagnostics = true;
-  var VERSION = '2.1.0';
+  var VERSION = '2.1.1';
   var component = 'lampautils_diagnostics', running = false, report = null;
 
   // ================================================================
@@ -306,7 +306,7 @@
     if (playing) { pendingNotice = true; return; }
     if (lastNotice && now-lastNotice < 15000) return;
     lastNotice = now;
-    notify('Lampa tvOS Glass. Обнаружена ошибка. Откройте Настройки → Диагностика → Журнал ошибок');
+    notify('Lampa tvOS Glass. Обнаружена ошибка. Откройте Настройки → '+(glassSettingsLinked?'Lampa tvOS Glass → ':'')+'Диагностика → Журнал ошибок');
   }
   if (L.Player && L.Player.listener && L.Player.listener.follow) {
     try {
@@ -3058,15 +3058,40 @@ var qrcode = function() {
     }catch(e){notify('Не удалось подготовить QR. Используйте просмотр отчёта.');}
   }
 
-  // Account can be absent, so use the always-present Interface as a native
-  // insertion anchor, then move the existing folder before the first folder.
-  // The main settings open event precedes Controller.collectionSet.
+  // Register only once, after the theme's own final row. Works regardless
+  // of plugin load order; keep the standalone folder if no theme is present.
+  var glassSettingsLinked = false;
+  function linkGlassSettings() {
+    if (glassSettingsLinked) return true;
+    var api = L.SettingsApi, settings = L.Settings;
+    if (!api.getParam || !settings || typeof settings.create !== 'function') return false;
+    var params = api.getParam('agnative');
+    if (!params || !params.some(function (p) { return p.param && p.param.name === 'agnative_open_service'; })) return false;
+    api.addParam({component:'agnative',param:{type:'button',name:'agnative_open_diagnostics'},
+      field:{name:'Диагностика',description:'Журнал ошибок и ручной сбор отчётов.'},
+      onChange:function () {
+        var rows = doc.querySelectorAll ? doc.querySelectorAll('.settings__body .selector') : [];
+        var index = 0;
+        for (var i=0;i<rows.length;i++) if (rows[i].getAttribute('data-name') === 'agnative_open_diagnostics') { index=i; break; }
+        win.setTimeout(function () {
+          settings.create(component,{onBack:function () { settings.create('agnative',{last_index:index}); }});
+        },0);
+      }});
+    glassSettingsLinked = true;
+    return true;
+  }
+  // Main settings open precedes native focus collection. Remove the duplicate
+  // DOM folder only when its nested entry is registered; otherwise keep it first.
   function pinDiagnosticsFirst(event) {
     if (event && event.name === component) { updateIssueLabel(); return; }
     if (!event || event.name !== 'main' || !event.body) return;
     var root = event.body.nodeType === 1 ? event.body : event.body[0];
     if (!root || !root.querySelector) return;
     var item = root.querySelector('.settings-folder[data-component="' + component + '"]');
+    if (linkGlassSettings()) {
+      if (item && item.parentNode) item.parentNode.removeChild(item);
+      return;
+    }
     var first = root.querySelector('.settings-folder');
     if (item && first && item !== first && item.parentNode && item.parentNode === first.parentNode) {
       item.parentNode.insertBefore(item, first);
@@ -3097,4 +3122,6 @@ var qrcode = function() {
     field:{name:'Просмотреть отчёт',description:'Открыть полный текст последнего отчёта с прокруткой'},onChange:viewReport});
   L.SettingsApi.addParam({component:component,param:{type:'button',name:'diagnostics_qr'},
     field:{name:'Передать отчёт через QR',description:'Показать сжатый отчёт в одном или нескольких QR-кодах'},onChange:showQRReport});
+  win.__lampautilsLinkGlassDiagnostics = linkGlassSettings;
+  linkGlassSettings();
 })(window.Lampa, window, document);

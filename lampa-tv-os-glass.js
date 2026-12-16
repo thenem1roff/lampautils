@@ -82,7 +82,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.8.25 (бета)';
+  const PLUGIN_VERSION = '0.8.26 (бета)';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
   const PLUGIN_UPSTREAM = 'Llowmikee/AppleTVAGNativeNG';
 
@@ -3243,6 +3243,7 @@
           }
         });
         registerGraphicsSettings();
+        if (typeof window.__lampautilsLinkGlassDiagnostics === 'function') window.__lampautilsLinkGlassDiagnostics();
       } catch (e) { reportGlassIssue('registerSettings', e); }
     }
 

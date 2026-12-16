@@ -3,16 +3,17 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const source=fs.readFileSync(require('node:path').join(__dirname,'..','diagnostics.js'),'utf8');
-function fixture(run){
+function fixture(run,withTheme=false){
   let tasks=[], notices=[], copied=[], timers=[], cleanups=[], component, settingsOpen;
-  const Lampa={Settings:{listener:{follow:(name,fn)=>{if(name==='open')settingsOpen=fn;}}},SettingsApi:{addComponent:c=>component=c,addParam:p=>tasks.push(p)},Noty:{show:m=>notices.push(m)}};
+  const calls=[], themeParams=withTheme?[{param:{name:'agnative_open_service'}}]:[];
+  const Lampa={Settings:{create:(name,params)=>calls.push({name,params}),listener:{follow:(name,fn)=>{if(name==='open')settingsOpen=fn;}}},SettingsApi:{addComponent:c=>component=c,addParam:p=>{tasks.push(p);if(p.component==='agnative')themeParams.push(p);},getParam:name=>name==='agnative'?themeParams:undefined},Noty:{show:m=>notices.push(m)}};
   const window={Lampa,navigator:{clipboard:{writeText:t=>{copied.push(JSON.parse(t));return {then:ok=>ok()};}}},
     setTimeout:fn=>{timers.push(fn);return timers.length;},clearTimeout:()=>{}};
-  const document={};
+  const document={querySelectorAll:()=>['about','enable','agnative_open_service','agnative_open_diagnostics'].map(name=>({getAttribute:()=>name}))};
   let code=source;
   if(run) code=code.replace(/    run: function \(ctx\) \{[\s\S]*?\n    \}\n  \};/, '    run: testRun\n  };');
   new Function('window','document','testRun',code)(window,document,run);
-  return {tasks,notices,copied,timers,component,settingsOpen,collect:()=>tasks.find(p=>p.param.name==='diagnostics_capture').onChange(),copy:()=>tasks.find(p=>p.param.name==='diagnostics_copy').onChange(),view:()=>tasks.find(p=>p.param.name==='diagnostics_view').onChange()};
+  return {tasks,notices,copied,timers,component,settingsOpen,calls,themeParams,window,collect:()=>tasks.find(p=>p.param.name==='diagnostics_capture').onChange(),copy:()=>tasks.find(p=>p.param.name==='diagnostics_copy').onChange(),view:()=>tasks.find(p=>p.param.name==='diagnostics_view').onChange()};
 }
 test('two journal and four manual buttons with no task or timer at startup',()=>{
   let count=0;const f=fixture(()=>++count);
@@ -132,5 +133,32 @@ test('diagnostics is first in main settings with or without account and preserve
     assert.deepEqual(nodes.slice(1).map(n=>n.name),names.filter(n=>n!=='lampautils_diagnostics'));
   }
   f.settingsOpen({name:'main',body:[]});
+  assert.equal(f.timers.length,0);
+});
+
+test('theme installed first: nested diagnostics is last, no duplicate, back restores focus',()=>{
+  const f=fixture(()=>({ok:true}),true);
+  assert.deepEqual(f.themeParams.map(p=>p.param.name),['agnative_open_service','agnative_open_diagnostics']);
+  let removed=0;
+  const item={parentNode:{removeChild(n){assert.equal(n,item);removed++;}}};
+  const root={nodeType:1,querySelector:()=>item};
+  f.settingsOpen({name:'main',body:root});
+  assert.equal(removed,1);
+  f.window.__lampautilsLinkGlassDiagnostics();
+  assert.equal(f.themeParams.length,2);
+  assert.equal(f.timers.length,0);
+  f.themeParams[1].onChange();
+  f.timers.shift()();
+  assert.equal(f.calls[0].name,'lampautils_diagnostics');
+  f.calls[0].params.onBack();
+  assert.deepEqual(f.calls[1],{name:'agnative',params:{last_index:3}});
+});
+test('diagnostics installed first links after the theme finishes settings, exactly once',()=>{
+  const f=fixture(()=>({ok:true}));
+  assert.equal(f.window.__lampautilsLinkGlassDiagnostics(),false);
+  f.themeParams.push({param:{name:'agnative_open_service'}});
+  assert.equal(f.window.__lampautilsLinkGlassDiagnostics(),true);
+  assert.equal(f.window.__lampautilsLinkGlassDiagnostics(),true);
+  assert.deepEqual(f.themeParams.map(p=>p.param.name),['agnative_open_service','agnative_open_diagnostics']);
   assert.equal(f.timers.length,0);
 });
