@@ -82,7 +82,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.8.27 (бета)';
+  const PLUGIN_VERSION = '0.8.28 (бета)';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
   const PLUGIN_UPSTREAM = 'Llowmikee/AppleTVAGNativeNG';
 
@@ -5328,7 +5328,7 @@
         'body.' + BODY_CLASS + ' .agnative-topnav-shell { position:absolute; left:50%; top:.46em; transform:translateX(-50%); z-index:20; width:max-content; max-width:none; height:2.6em; display:inline-flex; align-items:center; box-sizing:border-box; font-size:1em; }',
         'body.' + BODY_CLASS + ' .agnative-topnav-shell, body.' + BODY_CLASS + ' .agnative-topnav-rightdock, body.' + BODY_CLASS + ' .head__menu-icon { font-size:var(--glass-nav-unit, .9em) !important; }',
         'body.' + BODY_CLASS + ' .agnative-topnav-shell__inner { height:2.6em; box-sizing:border-box; display:inline-flex; align-items:center; gap:.18em; padding:.21em .32em; border-radius:999px; background:rgba(22,24,30,.28); border:1px solid rgba(255,255,255,.10); box-shadow:inset 0 1px 0 rgba(255,255,255,.10), 0 8px 18px rgba(0,0,0,.12); backdrop-filter:blur(18px) saturate(140%); -webkit-backdrop-filter:blur(18px) saturate(140%); }',
-        'body.' + BODY_CLASS + ' .agnative-topnav-shell__items { display:flex; align-items:center; justify-content:center; gap:.08em; }',
+        'body.' + BODY_CLASS + ' .agnative-topnav-shell__items { display:flex; flex-direction:row-reverse; align-items:center; justify-content:center; gap:.08em; }',
         'body.' + BODY_CLASS + ' .agnative-topnav-shell__right { display:flex; align-items:center; gap:.08em; margin-left:.12em; padding-left:.18em; }',
         'body.' + BODY_CLASS + ' .agnative-topnav-shell__item.selector { appearance:none; -webkit-appearance:none; border:0; background:none; color:rgba(255,255,255,.92); height:2.16em; display:inline-flex; align-items:center; justify-content:center; text-align:center; padding:0 .96em; border-radius:999px; font-size:.83em; font-weight:700; line-height:1; white-space:nowrap; transition:background .2s ease, transform .2s ease, box-shadow .2s ease; }',
         'body.' + BODY_CLASS + ' .agnative-topnav-shell__item--icon.selector { width:2.16em; min-width:2.16em; padding:0; }',
@@ -5670,7 +5670,7 @@
         'body.' + BODY_CLASS + '[' + FLEX_GAP_ATTR + '="no"] .agnative-topnav-shell__inner { gap: 0 !important; }',
         'body.' + BODY_CLASS + '[' + FLEX_GAP_ATTR + '="no"] .agnative-topnav-shell__inner > * + * { margin-left: .18em !important; }',
         'body.' + BODY_CLASS + '[' + FLEX_GAP_ATTR + '="no"] .agnative-topnav-shell__items { gap: 0 !important; }',
-        'body.' + BODY_CLASS + '[' + FLEX_GAP_ATTR + '="no"] .agnative-topnav-shell__items > * + * { margin-left: .08em !important; }',
+        'body.' + BODY_CLASS + '[' + FLEX_GAP_ATTR + '="no"] .agnative-topnav-shell__items > * + * { margin-right: .08em !important; }',
         'body.' + BODY_CLASS + '[' + FLEX_GAP_ATTR + '="no"] .agnative-topnav-shell__right { gap: 0 !important; }',
         'body.' + BODY_CLASS + '[' + FLEX_GAP_ATTR + '="no"] .agnative-topnav-shell__right > * + * { margin-left: .08em !important; }',
         'body.' + BODY_CLASS + '[' + FLEX_GAP_ATTR + '="no"] .agnative-topnav-rightdock { gap: 0 !important; }',
@@ -7343,6 +7343,22 @@
       clearTimeout(resizeTimer);
       resizeTimer = setTimeout(syncTopnavSize, 160);
     }
+    // Keep DOM order for head.toggle(). Only the section buttons grow left.
+    function centerTopnavEntry(shell, dock, width, unit) {
+      var entry = qs('.agnative-topnav-shell__item.selector', shell);
+      if (!entry) return;
+      var bar = shell.getBoundingClientRect();
+      var button = entry.getBoundingClientRect();
+      var center = (bar.left + bar.right) / 2;
+      var shift = center - (button.left + button.right) / 2;
+      // Long menus can shift off center to keep both ends and the clock visible.
+      var room = (width - bar.width) / 2;
+      var left = unit - room;
+      var right = dock.getBoundingClientRect().left - unit * .5 - width + room;
+      var margin = Math.round(Math.max(left, Math.min(right, shift))) + 'px';
+      if (shell.style.marginLeft !== margin) shell.style.marginLeft = margin;
+    }
+
     function syncTopnavSize() {
       if (!document.body || !pluginEnabled()) return;
       var size = 'auto';
@@ -7363,7 +7379,7 @@
       }
       setUnit(unit);
       var shell = qs('.agnative-topnav-shell'), dock = qs('.agnative-topnav-rightdock'), menu = qs('.head__menu-icon');
-      // Keep centered shell and independent clock disjoint even with long labels
+      // Keep the shell and independent clock disjoint even with long labels
       // or a manually large scale. No per-frame measurements.
       if (width >= 768 && shell && dock && shell.offsetWidth && dock.offsetWidth) {
         var needed = shell.offsetWidth + 2 * (dock.offsetWidth + unit * 1.65);
@@ -7371,6 +7387,7 @@
           unit *= width / needed * .98;
           setUnit(unit);
         }
+        centerTopnavEntry(shell, dock, width, unit);
       }
       var reserve = unit * 3.5;
       var head = qs('.head__body');

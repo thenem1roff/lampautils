@@ -85,3 +85,25 @@ test('menu visibility follows native input setting, not device or width',()=>{
   assert.match(source,/e\.name === 'navigation_type'\) \{\s*schedulePatch\(\)/);
   assert.match(source,/removeAttribute\('data-glass-touch-nav'\)/);
 });
+
+test('only sections grow left, keeping first configured item first for head focus',()=>{
+  assert.match(source,/shell__items \{ display:flex; flex-direction:row-reverse;/);
+  assert.match(source,/shell__items > \* \+ \* \{ margin-right: .08em/);
+  assert.match(source,/getSelectedTopnavItems\(\)\.forEach[\s\S]*?itemsWrap\.appendChild\(btn\)/);
+  assert.doesNotMatch(source,/shell__right \{[^}]*row-reverse/);
+});
+
+test('header centers entry without drift and respects screen and clock limits',()=>{
+  const code=source.slice(source.indexOf('    function centerTopnavEntry('),source.indexOf('    function syncTopnavSize('));
+  for(const [offset,expected] of [[420,-120],[180,120],[590,-180],[20,140]]){
+    const shift=()=>parseFloat(shell.style.marginLeft)||0;
+    const shell={style:{},getBoundingClientRect:()=>({left:200+shift(),right:800+shift(),width:600})};
+    const dock={getBoundingClientRect:()=>({left:950})};
+    const entry={getBoundingClientRect:()=>({left:190+offset+shift(),right:210+offset+shift()})};
+    const center=new Function('qs',code+';return centerTopnavEntry;')(()=>entry);
+    for(let i=0;i<2;i++){
+      center(shell,dock,1000,20);
+      assert.equal(shift(),expected);
+    }
+  }
+});
