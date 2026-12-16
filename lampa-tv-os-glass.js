@@ -82,7 +82,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.8.26 (бета)';
+  const PLUGIN_VERSION = '0.8.27 (бета)';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
   const PLUGIN_UPSTREAM = 'Llowmikee/AppleTVAGNativeNG';
 
@@ -3245,6 +3245,47 @@
         registerGraphicsSettings();
         if (typeof window.__lampautilsLinkGlassDiagnostics === 'function') window.__lampautilsLinkGlassDiagnostics();
       } catch (e) { reportGlassIssue('registerSettings', e); }
+    }
+
+    // The native settings main controller builds its navigation collection
+    // after Settings.listener 'open'. CSS alone does not exclude hidden rows.
+    var hiddenSettingsSelectors = [], hiddenSettingsListener = null;
+
+    function restoreHiddenSettingsSelectors() {
+      hiddenSettingsSelectors.forEach(function (row) { row.classList.add('selector'); });
+      hiddenSettingsSelectors = [];
+    }
+
+    function onHiddenSettingsOpen(event) {
+      restoreHiddenSettingsSelectors();
+      if (!pluginEnabled() || !event || event.name !== 'main' || !event.body) return;
+      var root = event.body.nodeType === 1 ? event.body : event.body[0];
+      if (!root || !root.querySelectorAll) return;
+      var hidden = getHiddenSettingsSections();
+      qsa('.settings-folder.selector[data-component], .settings__item.selector[data-component]', root).forEach(function (row) {
+        if (hidden.indexOf(row.getAttribute('data-component')) === -1) return;
+        row.classList.remove('selector');
+        row.classList.remove('focus');
+        hiddenSettingsSelectors.push(row);
+      });
+    }
+
+    function bindHiddenSettingsNavigation() {
+      if (hiddenSettingsListener || !window.Lampa || !Lampa.Settings) return;
+      var listener = Lampa.Settings.listener;
+      if (!listener || typeof listener.follow !== 'function') return;
+      listener.follow('open', onHiddenSettingsOpen);
+      listener.follow('close', restoreHiddenSettingsSelectors);
+      hiddenSettingsListener = listener;
+    }
+
+    function unbindHiddenSettingsNavigation() {
+      restoreHiddenSettingsSelectors();
+      if (hiddenSettingsListener && typeof hiddenSettingsListener.remove === 'function') {
+        hiddenSettingsListener.remove('open', onHiddenSettingsOpen);
+        hiddenSettingsListener.remove('close', restoreHiddenSettingsSelectors);
+        hiddenSettingsListener = null;
+      }
     }
 
     function applyHiddenSettingsSectionsCSS() {
@@ -6799,6 +6840,7 @@
     }
 
     function watchSettingsLifecycle() {
+      bindHiddenSettingsNavigation();
       if (settingsLifecycleObserver || typeof MutationObserver !== 'function' || !document.body) return;
 
       var attachInner = function () {
@@ -6846,6 +6888,7 @@
     }
 
     function disconnectSettingsLifecycle() {
+      unbindHiddenSettingsNavigation();
       if (settingsLifecycleObserver) {
         settingsLifecycleObserver.disconnect();
         settingsLifecycleObserver = null;
