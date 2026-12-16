@@ -82,7 +82,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.8.23 (бета)';
+  const PLUGIN_VERSION = '0.8.24 (бета)';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
   const PLUGIN_UPSTREAM = 'Llowmikee/AppleTVAGNativeNG';
 
@@ -1066,7 +1066,6 @@
     var topnavControllerReady = false;
     var leftdockAuthorized = false;
     var leftdockReturnHead = false;
-    var topnavFocusMenu = false;
     var activityPushPatched = false;
     var activityPushOriginal = null;
     var leftdockControllerReady = false;
@@ -1406,8 +1405,26 @@
       var content=document.createElement('div');
       content.className='glass-cinema-description-dialog';
       content.textContent=movie.overview||'';
+      var controller=Lampa.Controller;
+      var previous=controller&&controller.enabled&&controller.enabled();
+      var activity=Lampa.Activity&&Lampa.Activity.active&&Lampa.Activity.active();
+      var closed=false;
       if(item)item.last=button;
-      function close(){Lampa.Modal.close();}
+      function close(){
+        if(closed)return;
+        closed=true;
+        Lampa.Modal.close();
+        // Native Modal.close does not restore the underlying content controller.
+        // Never steal focus from another screen or a window restored by Lampa.
+        if(!controller||!controller.toggle||!controller.enabled)return;
+        var current=controller.enabled();
+        if(!current||current.name!=='modal')return;
+        if(activity&&Lampa.Activity.active()!==activity)return;
+        if(document.body&&button&&!document.body.contains(button))return;
+        if(item)item.last=button;
+        if(item&&typeof item.toggle==='function')item.toggle();
+        else controller.toggle(previous&&previous.name!=='modal'&&previous.name||'content');
+      }
       Lampa.Modal.open({title:labels[0],size:'medium',align:'center',html:$(content),
         buttons_position:'outside',buttons:[{name:labels[1],onSelect:close}],onBack:close});
     }
@@ -2097,7 +2114,6 @@
 
         leftdockAuthorized = false;
         leftdockReturnHead = false;
-        topnavFocusMenu = false;
         var leftdock = document.querySelector('.agnative-leftdock');
         if (leftdock && leftdock.__agnativeAutoScrollObserver) leftdock.__agnativeAutoScrollObserver.disconnect();
         if (leftdock) leftdock.remove();
@@ -6664,6 +6680,13 @@
       head.addEventListener('wheel', forwardWheelBelowTopnav, { passive: false });
     }
 
+    function mainLeftdockAllowed() {
+      try {
+        var active=Lampa.Activity&&Lampa.Activity.active&&Lampa.Activity.active();
+        return !!(active&&active.component==='main');
+      } catch(e){return false;}
+    }
+
     function patchActivityPushForMenu() {
       if (activityPushPatched) return;
       if (!window.Lampa || !Lampa.Activity || typeof Lampa.Activity.push !== 'function') return;
@@ -6671,7 +6694,10 @@
       try {
         var original = activityPushOriginal = Lampa.Activity.push;
         function wrapped(params) {
-          if (activityPushPatched === wrapped && pluginEnabled() && params && params.component === 'menu') return;
+          if (activityPushPatched === wrapped && pluginEnabled() && params && params.component === 'menu') {
+            if(mainLeftdockAllowed())triggerLeftdock();
+            return;
+          }
           return original.apply(Lampa.Activity, arguments);
         }
         Lampa.Activity.push = activityPushPatched = wrapped;
@@ -6691,18 +6717,14 @@
             var headEl = qs('.head__body') || qs('.head');
             if (!headEl) return;
             var view = $(headEl);
-            var firstItem = topnavFocusMenu ? qs('.agnative-topnav-shell__item[data-role="menu"]', headEl) : null;
-            topnavFocusMenu = false;
-            if (!firstItem || firstItem.offsetParent === null) {
-              firstItem = qsa('.selector', headEl).filter(function (item) { return item.offsetParent !== null; })[0];
-            }
+            var firstItem = qsa('.selector', headEl).filter(function (item) { return item.offsetParent !== null; })[0];
             Lampa.Controller.collectionSet(view, false, true);
             Lampa.Controller.collectionFocus(firstItem || false, view, true);
           },
           update: function () { },
           left: function () {
             if (window.Navigator && Navigator.canmove && !Navigator.canmove('left')) {
-              if (!pluginEnabled()) Lampa.Controller.toggle('menu');
+              if (!pluginEnabled() || mainLeftdockAllowed()) Lampa.Controller.toggle('menu');
               return;
             }
             if (window.Navigator && Navigator.move) Navigator.move('left');
@@ -6877,8 +6899,12 @@
         var original = controllerToggleOriginal = Lampa.Controller.toggle;
         function wrapped(name) {
           if (controllerTogglePatched !== wrapped || !pluginEnabled()) return original.apply(Lampa.Controller, arguments);
-          // Block implicit edge navigation before the native controller loses focus.
-          if (name === 'menu' || (name === 'agnative_leftdock' && !leftdockAuthorized)) return;
+          // Route the native left-edge transition on Home into the themed menu.
+          if (name === 'menu') {
+            if(mainLeftdockAllowed())triggerLeftdock();
+            return;
+          }
+          if (name === 'agnative_leftdock' && !leftdockAuthorized) return;
           if (name && name !== 'agnative_leftdock') {
             leftdockAuthorized = false;
             hideLeftdock(true, true);
@@ -6892,12 +6918,11 @@
       }
     }
 
-    // The top-bar button (and its narrow-screen fallback) is the only opener.
+    // Home edge navigation and the narrow-screen touch icon open the same dock.
     function closeLeftdock() {
       leftdockAuthorized = false;
       var toHead = leftdockReturnHead;
       leftdockReturnHead = false;
-      topnavFocusMenu = toHead;
       hideLeftdock(true, true);
       Lampa.Controller.toggle(toHead ? 'head' : 'content');
     }
@@ -7393,8 +7418,7 @@
       var favoriteDef = { role: 'favorite', svg: iconFavorite(), handler: triggerFavorite };
 
       // Reload follows settings.
-      var menuDef = { role: 'menu', svg: iconMenu(), handler: triggerLeftdock, label: t('nav_menu') };
-      var endDefs = [searchDef, menuDef, favoriteDef];
+      var endDefs = [searchDef, favoriteDef];
       endDefs.push({ role: 'settings', svg: iconSettings(), handler: triggerSettings });
       endDefs.push({ role: 'reload', svg: iconReload(), handler: triggerReload, label: t('nav_reload') });
 
