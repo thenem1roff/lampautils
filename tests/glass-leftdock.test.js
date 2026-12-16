@@ -61,10 +61,11 @@ test('no source items prevents opening; native head transition remains',()=>{
   const f=fixture();f.noItems();f.api.triggerLeftdock();assert.equal(f.current(),'content');assert.equal(f.visible(),false);
   f.Lampa.Controller.toggle('head');assert.equal(f.current(),'head');
 });
-test('central menu icon removed; old desktop icon hidden and narrow fallback retained',()=>{
+test('touch-only central icon and narrow fallback; remote routing unchanged',()=>{
   assert.equal((source.match(/Lampa\.Controller\.toggle\('agnative_leftdock'\)/g)||[]).length,1);
-  assert.doesNotMatch(source,/var menuDef =/);
-  assert.match(source,/@media \(min-width: 768px\)[\s\S]*?\.head__menu-icon \{ display:none/);
+  assert.match(source,/if \(touchNavigationSelected\(\)\) endDefs.push\(\{ role: 'menu'/);
+  assert.match(source,/\.head__menu-icon \{',[\s\S]*?'  display: none !important;'/);
+  assert.match(source,/@media \(max-width: 767px\)[\s\S]*?\[data-glass-touch-nav="true"\] \.head__menu-icon \{ display:inline-flex/);
   assert.match(source,/function bindHeadMenuIconClick\(\)[\s\S]*?try \{ triggerLeftdock\(\);/);
   assert.match(source,/\.agnative-leftdock \{[\s\S]*?visibility: hidden/);
   assert.match(source,/\.agnative-leftdock\.is-visible \{[\s\S]*?visibility: visible/);

@@ -33,7 +33,7 @@ test('both submenus restore their own parent row',()=>{
 });
 test('removed topnav controls and obsolete helpers are absent',()=>{
   assert.equal(/TOPNAV_ENABLE_KEY|TOPNAV_ICONS_ORDER_KEY|topnavEnabled\(|getTopnavIconsOrder\(|removeTopnavUi\(/.test(source),false);
-  assert.equal(source.includes('var endDefs = [searchDef, favoriteDef];'),true);
+  assert.equal(source.includes('var endDefs = [searchDef];'),true);
 });
 
 test('profile icon and its dedicated handlers are removed',()=>{
@@ -41,12 +41,13 @@ test('profile icon and its dedicated handlers are removed',()=>{
 });
 test('reload always ends top navigation actions, after settings when present',()=>{
   const code=source.slice(source.indexOf("      var searchDef ="),source.indexOf("      syncTopnavSize();\n      registerTopnavController(shell);"));
-  for(const panel of [false,true]){
+  for(const touch of [false,true]){
     const buttons=[], calls=[];
     const handler=new Function('window',source.slice(source.indexOf('    function triggerReload('),source.indexOf('    function triggerSettings('))+';return triggerReload;')({location:{reload:()=>calls.push('reload')}});
-    new Function('iconSearch','iconMenu','iconFavorite','iconSettings','iconReload','triggerSearch','triggerLeftdock','triggerFavorite','triggerSettings','triggerReload','controlPanelEnabled','t','rightWrap','buildIconButton',code)(
-      ()=>'',()=>'',()=>'',()=>'',()=>'',()=>{},()=>calls.push('menu'),()=>{},()=>{},handler,()=>panel,x=>x,{appendChild:b=>buttons.push(b)},d=>d);
-    assert.deepEqual(buttons.map(b=>b.role),['search','favorite','settings','reload']);
+    new Function('iconSearch','iconMenu','iconFavorite','iconSettings','iconReload','triggerSearch','triggerLeftdock','triggerFavorite','triggerSettings','triggerReload','touchNavigationSelected','t','rightWrap','buildIconButton',code)(
+      ()=>'',()=>'',()=>'',()=>'',()=>'',()=>{},()=>calls.push('menu'),()=>{},()=>{},handler,()=>touch,x=>x,{appendChild:b=>buttons.push(b)},d=>d);
+    assert.deepEqual(buttons.map(b=>b.role),touch?['search','menu','favorite','settings','reload']:['search','favorite','settings','reload']);
+    if(touch){buttons[1].handler();assert.deepEqual(calls,['menu']);calls.length=0;}
     buttons[buttons.length-1].handler();assert.deepEqual(calls,['reload']);
   }
 });
@@ -69,4 +70,18 @@ test('intentionally empty saved menu stays empty',()=>{
     f.funcs.syncTopnavPositions();
     assert.equal(f.map.agnative_topnav_item_main,'off');
   }
+});
+
+test('menu visibility follows native input setting, not device or width',()=>{
+  const code=source.slice(source.indexOf('    function touchNavigationSelected('),source.indexOf('    function patchTopnav('));
+  const read=storage=>new Function('Lampa',code+';return touchNavigationSelected();')({Storage:storage});
+  for(const mode of ['touch','controll','mouse','',undefined]){
+    assert.equal(read({field:()=>mode,get:()=>mode}),mode==='touch');
+    assert.equal(read({get:()=>mode}),mode==='touch');
+  }
+  assert.equal(read({field:()=> 'controll',get:()=> 'touch'}),false);
+  assert.equal(read({field:()=> '',get:()=> 'touch'}),true);
+  assert.equal(read(null),false);
+  assert.match(source,/e\.name === 'navigation_type'\) \{\s*schedulePatch\(\)/);
+  assert.match(source,/removeAttribute\('data-glass-touch-nav'\)/);
 });

@@ -82,7 +82,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.8.24 (бета)';
+  const PLUGIN_VERSION = '0.8.25 (бета)';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
   const PLUGIN_UPSTREAM = 'Llowmikee/AppleTVAGNativeNG';
 
@@ -2096,6 +2096,7 @@
           document.body.removeAttribute(FLEX_GAP_ATTR);
           document.body.removeAttribute(CARD_IMAGE_MODE_ATTR);
           document.body.removeAttribute(TOPNAV_SIZE_ATTR);
+          document.body.removeAttribute('data-glass-touch-nav');
           document.body.style.removeProperty('--glass-nav-unit');
           document.body.style.removeProperty('--glass-header-reserve');
           ['--glass-row-unit','--glass-portrait-cols','--glass-landscape-cols','--glass-portrait-width','--glass-landscape-width','--glass-portrait-unit','--glass-landscape-unit'].forEach(function (key) { document.body.style.removeProperty(key); });
@@ -3559,6 +3560,10 @@
           }
 
           if (!pluginEnabled()) return;
+          if (e.name === 'navigation_type') {
+            schedulePatch();
+            return;
+          }
           if (e.name === LEFTDOCK_HIDE_SERVICE_KEY) {
             if (pluginEnabled()) buildLeftdock();
             return;
@@ -5240,7 +5245,7 @@
         '  min-width: 2.6em !important;',
         '  margin: 0 !important;',
         '  padding: 0 !important;',
-        '  display: inline-flex !important;',
+        '  display: none !important;',
         '  align-items: center !important;',
         '  justify-content: center !important;',
         '  border-radius: 999px !important;',
@@ -6196,10 +6201,8 @@
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .settings-folder.hover { outline: 2px solid rgba(86,141,255,.92) !important; outline-offset: -2px !important; box-shadow: none !important; transform: none !important; }',
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .selectbox-item__checkbox { transition: none !important; }',
 
-        '@media (min-width: 768px) {',
-        '  body.' + BODY_CLASS + ' .head__menu-icon { display:none !important; }',
-        '}',
         '@media (max-width: 767px) {',
+        '  body.' + BODY_CLASS + '[data-glass-touch-nav="true"] .head__menu-icon { display:inline-flex !important; }',
         '  body.' + BODY_CLASS + ' .agnative-topnav-shell { display: none !important; }',
         '  body.' + BODY_CLASS + ' .head__menu-icon, body.' + BODY_CLASS + ' .agnative-topnav-rightdock { min-height:44px !important; }',
         '  body.' + BODY_CLASS + ' .head__menu-icon { min-width:44px !important; }',
@@ -6918,7 +6921,7 @@
       }
     }
 
-    // Home edge navigation and the narrow-screen touch icon open the same dock.
+    // Home edge navigation and both touch-mode menu buttons open the same dock.
     function closeLeftdock() {
       leftdockAuthorized = false;
       var toHead = leftdockReturnHead;
@@ -7361,10 +7364,19 @@
       }
     }
 
+    function touchNavigationSelected() {
+      var storage = Lampa.Storage;
+      if (!storage) return false;
+      var mode = typeof storage.field === 'function' ? storage.field('navigation_type') : '';
+      if (!mode && typeof storage.get === 'function') mode = storage.get('navigation_type', '');
+      return mode === 'touch';
+    }
+
     function patchTopnav() {
       var head = qs('.head__body') || qs('.head');
       if (!head) return false;
 
+      document.body.setAttribute('data-glass-touch-nav', touchNavigationSelected() ? 'true' : 'false');
       attachTopnavWheelForwarding();
       bindHeadMenuIconClick();
       ensureClock(head);
@@ -7418,7 +7430,9 @@
       var favoriteDef = { role: 'favorite', svg: iconFavorite(), handler: triggerFavorite };
 
       // Reload follows settings.
-      var endDefs = [searchDef, favoriteDef];
+      var endDefs = [searchDef];
+      if (touchNavigationSelected()) endDefs.push({ role: 'menu', svg: iconMenu(), handler: triggerLeftdock, label: t('nav_menu') });
+      endDefs.push(favoriteDef);
       endDefs.push({ role: 'settings', svg: iconSettings(), handler: triggerSettings });
       endDefs.push({ role: 'reload', svg: iconReload(), handler: triggerReload, label: t('nav_reload') });
 
