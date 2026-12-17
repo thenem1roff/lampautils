@@ -82,7 +82,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.8.29 (бета)';
+  const PLUGIN_VERSION = '0.8.30 (бета)';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
   const PLUGIN_UPSTREAM = 'Llowmikee/AppleTVAGNativeNG';
 
@@ -1302,6 +1302,53 @@
       return url.replace(/(\/t\/p\/)(?:w\d+|original)(?=\/)/i, '$1' + size);
     }
 
+    // A single decoded image follows the focused title into its detail page.
+    var homeBackdrop=null, homeBackdropHost=null;
+    function useCinemaBackdrop(data){
+      return !!(homeBackdropHost && window.innerWidth>=791 && window.innerWidth>window.innerHeight &&
+        cinemaArtworkEligible(data) && qs('.background'));
+    }
+    function matchingBackdrop(data){
+      if(!homeBackdrop || !data || data.adult || homeBackdrop.quality!==getFocusBackgroundQuality()) return null;
+      var id=logoIdOf(data);
+      return id && homeBackdrop.key===logoTypeOf(data)+'/'+id ? homeBackdrop.image : null;
+    }
+    function detachBridge(){
+      if(homeBackdrop && homeBackdrop.image.className==='glass-backdrop-bridge') homeBackdrop.image.remove();
+    }
+    function bridgeBackdrop(page){
+      detachBridge();
+      var layer=qs('.background');
+      var image=layer && page && matchingBackdrop(page.card);
+      if(!image || !image.naturalWidth) return;
+      image.className='glass-backdrop-bridge';
+      image.style.opacity='1';
+      layer.appendChild(image);
+    }
+    function showHomeBackdrop(panel,data,current){
+      var img=matchingBackdrop(data);
+      var quality=getFocusBackgroundQuality();
+      var id=logoIdOf(data);
+      var fresh=!img;
+      if(fresh){
+        img=new Image();
+        homeBackdrop={image:img,key:id ? logoTypeOf(data)+'/'+id : '',quality:quality};
+      }
+      function attach(){
+        if(!current()) return;
+        img.onload=img.onerror=null;
+        img.className=fresh?'glass-home-art':'glass-home-art glass-reused';
+        img.style.display='';
+        img.style.opacity='1';
+        panel.textContent='';
+        panel.appendChild(img);
+      }
+      if(img.naturalWidth) return attach();
+      img.onload=attach;
+      img.onerror=function(){if(homeBackdrop && homeBackdrop.image===img) homeBackdrop=null;};
+      if(fresh) img.src=Lampa.TMDB.image('t/p/'+(quality==='low'?'w780':quality==='medium'?'w1280':'original')+data.backdrop_path);
+    }
+
     var focusBackgroundHook = null;
     function installFocusBackgroundHook() {
       try {
@@ -1311,6 +1358,7 @@
         var hook = function (data) {
           var url = native.apply(this, arguments);
           if (!pluginEnabled() || !data || !data.backdrop_path) return url;
+          if(homeBackdropHost && document.body.contains(homeBackdropHost) && mainLeftdockAllowed() && !data.adult) return '';
           return resizeFocusBackgroundUrl(url, data.backdrop_path, getFocusBackgroundQuality());
         };
         utils.cardImgBackground = hook;
@@ -1358,7 +1406,7 @@
       if (!sharedFullHook || !e || !e.data || !e.data.movie ||
           !isSharedFullActive(e.object) || sharedFullMovies.get(e.data.movie) !== e.object) return;
       var url = sharedFullUrl(e.data.movie);
-      if (url !== null) Lampa.Background.change(url);
+      if (url !== null && !useCinemaBackdrop(e.data.movie)) Lampa.Background.change(url);
     }
 
     // Mount the loaded artwork in the viewport background, not the scroll box.
@@ -1366,7 +1414,7 @@
     function clearCinemaLayer() {
       if(cinemaLayerRoot){
         [cinemaLayerRoot.__glassCinemaArt,cinemaLayerRoot.__glassCinemaShade].forEach(function(node){
-          if(node&&node.parentNode)node.parentNode.removeChild(node);
+          if(node&&node.parentNode && !(node.parentNode.classList && node.parentNode.classList.contains('glass-home-preview')))node.parentNode.removeChild(node);
         });
         cinemaLayerRoot=null;
       }
@@ -1377,9 +1425,11 @@
       var bottom=Math.min(viewportHeight,scrollBottom)-Math.max(0,bottomReserve);
       return Math.max(0,Math.floor(bottom-top));
     }
-    function cinemaTextUnit(base, height, tv) {
-      base=Number(base)||18;
-      return Math.max(15,Math.min(base*(tv ? 1.25 : .95),height*(tv ? .033 : .0215),tv ? Infinity : 28));
+    function cinemaFormat(w,h,tv){
+      var ratio=w/h;
+      if(ratio>=2.05) return {width:'42%',unit:Math.min(32,h*.0205),gap:.05};
+      if(ratio<1.6) return {width:'61%',unit:h*.0205,gap:.045};
+      return {width:tv?'54%':'50%',unit:h*(tv ? .026:.021),gap:tv ? .06:.045};
     }
     function cinemaInitialInset(root, scroll, sr) {
       // Both native scrollTop and TV translate3d move the scroll body.
@@ -1487,10 +1537,13 @@
       if(!layer||!root.__glassCinemaArt||!root.__glassCinemaShade)clearCinemaLayer();
       else if(changed){
         clearCinemaLayer();
+        detachBridge();
+        root.__glassCinemaArt.className='glass-cinema-art';
         layer.appendChild(root.__glassCinemaArt);
         layer.appendChild(root.__glassCinemaShade);
         cinemaLayerRoot=root;
         document.body.classList.add('glass-cinema-active');
+        document.body.classList.remove('glass-full-loading');
       }
       if(resize||!root.__glassCinemaMeasured){
         var scroll=root.closest&&root.closest('.scroll');
@@ -1500,17 +1553,19 @@
         if(nav&&nav.offsetHeight){
           var nr=nav.getBoundingClientRect();
           if(nr.top>=h*.6&&nr.bottom<=h+2)
-            reserve=Math.max(0,Math.min(h,sr.bottom)-nr.top+8);
+            reserve=Math.max(0,h-nr.top+8);
         }
-        var height=cinemaAvailableHeight(h,sr.top,sr.bottom,root.__glassCinemaInset,reserve);
-        var base=0,tv=false;
-        try{base=parseFloat(window.getComputedStyle(document.body).fontSize);}catch(e){}
+        // The native scroll height may still belong to the previous layout during activity.toggle.
+        var height=cinemaAvailableHeight(h,sr.top,h,root.__glassCinemaInset,reserve);
+        var tv=false;
         try{tv=!!(Lampa.Platform&&Lampa.Platform.tv&&Lampa.Platform.tv());}catch(e){}
-        var unit=cinemaTextUnit(base||w/84.17,h,tv);
-        var bottom=Math.round(h*(tv ? .06 : .045));
+        var format=cinemaFormat(w,h,tv);
+        var unit=Math.max(15,format.unit);
+        var bottom=Math.round(h*format.gap);
         if(height>0){
           var key=[w,h,height,unit,bottom,tv].join(':');
           if(root.__glassCinemaLayoutKey!==key){
+            root.style.setProperty('--glass-cinema-width',format.width);
             root.style.setProperty('--glass-cinema-height',height+'px');
             root.style.setProperty('--glass-cinema-unit',unit.toFixed(2)+'px');
             root.style.setProperty('--glass-cinema-bottom',bottom+'px');
@@ -1613,7 +1668,13 @@
       var revealed=false,bgDone=false,logoDone=false;
       var release=wide?holdCinemaActivity(e.object&&e.object.activity||e.link&&e.link.activity,function(){
         revealed=true;
+        var full=e.link;
+        if(current() && full && full.active===0 && full.scroll && full.scroll.reset &&
+           root===qs('.activity--active .full-start-new.glass-cinematic')) full.scroll.reset();
         syncCinemaLayer(true);
+        if(window.requestAnimationFrame) window.requestAnimationFrame(function(){
+          if(current() && root===qs('.activity--active .full-start-new.glass-cinematic')) syncCinemaLayer(true);
+        });
       }):function(){revealed=true;};
       root.__glassReleaseCinema=release;
       function current(){return pluginEnabled()&&root.__glassCinematic===key&&document.body.contains(root);}
@@ -1623,10 +1684,21 @@
       function finishBg(){bgDone=true;ready();}
       try{syncCinemaLayer(true);}catch(err){reportGlassIssue('syncCinemaLayer',err,movie);}
       try{
-        var bg=document.createElement('img');
+        var reused=wide && isSharedFullActive(e.object) && matchingBackdrop(movie);
+        var bg=reused || document.createElement('img');
+        // Opening before the preview debounce has elapsed starts the one shared request here.
+        if(!reused && homeBackdropHost && wide && isSharedFullActive(e.object) && logoIdOf(movie)){
+          detachBridge();
+          homeBackdrop={image:bg,key:logoTypeOf(movie)+'/'+logoIdOf(movie),quality:getFocusBackgroundQuality()};
+        }
         bg.className='glass-cinema-art';bg.alt='';bg.style.display='none';
         var shade=document.createElement('div');shade.className='glass-cinema-shade';shade.style.display='none';
-        bg.onerror=function(){bg.onload=bg.onerror=null;finishBg();};
+        bg.onerror=function(){
+          bg.onload=bg.onerror=null;
+          if(homeBackdrop && homeBackdrop.image===bg) homeBackdrop=null;
+          if(current() && root===qs('.activity--active .full-start-new.glass-cinematic')) document.body.classList.remove('glass-full-loading');
+          finishBg();
+        };
         bg.onload=function(){
           bg.onload=bg.onerror=null;
           if(current()){
@@ -1635,8 +1707,13 @@
           }
           finishBg();
         };
-        var url=Lampa.TMDB.image('t/p/'+(getFocusBackgroundQuality()==='low'?'w780':getFocusBackgroundQuality()==='medium'?'w1280':'original')+movie.backdrop_path);
-        if(url)bg.src=url;else finishBg();
+        if(reused){
+          if(bg.naturalWidth) bg.onload();
+          else if(bg.complete) bg.onerror();
+        }else{
+          var url=Lampa.TMDB.image('t/p/'+(getFocusBackgroundQuality()==='low'?'w780':getFocusBackgroundQuality()==='medium'?'w1280':'original')+movie.backdrop_path);
+          if(url)bg.src=url;else bg.onerror();
+        }
       }catch(err){reportGlassIssue('cinemaBackground',err,movie);finishBg();}
       // Load logo in parallel with backdrop, rather than starting it afterwards.
       try{
@@ -1685,7 +1762,7 @@
           if (movie && sharedFullMovies.has(movie) && isSharedFullActive(sharedFullMovies.get(movie))) {
             var url = sharedFullUrl(movie);
             if (url !== null) {
-              var token = {url:url};
+              var token = {url:url,shared:useCinemaBackdrop(movie)};
               sharedFullImmediate = token;
               // Native full:onStart immediately calls Background.immediately
               // with this result. Never redirect a later unrelated invocation.
@@ -1701,6 +1778,7 @@
           var token = sharedFullImmediate;
           sharedFullImmediate = null;
           if (pluginEnabled() && token && token.url === url) {
+            if(token.shared) return;
             // change() retains the main-screen tint and skips the same URL.
             return bg.change(url);
           }
@@ -1966,6 +2044,7 @@
     }
 
     function cancelArtworkWork() {
+      if(typeof homeBackdrop!=='undefined' && homeBackdrop){detachBridge();homeBackdrop=null;}
       resetImageWrites();
       clearTimeout(posterRetryTimer);
       posterRetryTimer = posterWakeAt = 0;
@@ -2083,6 +2162,7 @@
         clearCinemaLayer();
         invalidateGraphicsSnapshot();
         if (document.body) {
+          document.body.classList.remove('glass-full-loading');
           document.body.classList.remove(BODY_CLASS);
           document.body.classList.remove(GLARE_CLASS);
           GRAPHICS.forEach(function(def){document.body.removeAttribute('data-glass-opt-'+def.id.replace(/_/g,'-'));});
@@ -2556,7 +2636,7 @@
         if(Lampa.Activity && Lampa.Activity.active) syncHome(Lampa.Activity.active());
         Lampa.Storage.set(CARD_SIZE_KEY, 'auto2');
         Lampa.Storage.set(CARD_SIZE_KEY + '_rows', '2');
-        Lampa.Storage.set(TOPNAV_SIZE_KEY, 'auto');
+        Lampa.Storage.set(TOPNAV_SIZE_KEY, 'md');
         Lampa.Storage.set(LEFTDOCK_HIDE_SERVICE_KEY, 'true');
         Lampa.Storage.set(PLAYER_AUDIO_REMEMBER_KEY, true);
         setHiddenSettingsSections(['account']);
@@ -2671,6 +2751,7 @@
 
         // Preserve the saved manual preset, or migrate the old separate auto-row choice.
         try {
+          if (Lampa.Storage.get(TOPNAV_SIZE_KEY,'') === 'auto') Lampa.Storage.set(TOPNAV_SIZE_KEY,'md');
           var savedCardSize = Lampa.Storage.get(CARD_SIZE_KEY, 'auto');
           if (!savedCardSize || savedCardSize === 'auto') Lampa.Storage.set(CARD_SIZE_KEY, 'auto' + getCardRows());
         } catch (e) {}
@@ -2762,14 +2843,13 @@
             name: TOPNAV_SIZE_KEY,
             type: 'select',
             values: {
-              auto: t('val_auto'),
               xs: t('val_size_xs'),
               sm: t('val_size_sm'),
               md: t('val_size_md'),
               lg: t('val_size_lg'),
               xl: t('val_size_xl')
             },
-            default: 'auto'
+            default: 'md'
           },
           field: {
             name: t('set_topnav_size_name'),
@@ -3575,6 +3655,12 @@
         activityListenerBound = true;
         Lampa.Listener.follow('activity', function (e) {
           if (!pluginEnabled()) return;
+          if(e.type==='start' && document.body){
+            var full=e.object && e.object.component==='full' && window.innerWidth>=791 && window.innerWidth>window.innerHeight &&
+              Lampa.Storage.field('background') && !Lampa.Storage.field('light_version') && !qs('.activity--active .glass-cinema-host .glass-cinematic');
+            document.body.classList.toggle('glass-full-loading',!!full);
+            if(homeBackdrop) bridgeBackdrop(full ? e.object : null);
+          }
           if (e.type === 'init' || e.type === 'start') syncHome(e.object);
           if (e.type === 'start' && isStaleCatalogPage(e.object)) queueCatalogRefresh();
           if (e.type === 'start' || e.type === 'activity') {
@@ -3607,6 +3693,10 @@
             try { installDirectWatchButtons(e); } catch (err) { reportGlassIssue('installDirectWatchButtons', err, e.data && (e.data.movie || e.data)); }
             try { showSharedFullBackground(e); } catch (err) { reportGlassIssue('showSharedFullBackground', err, e.data && (e.data.movie || e.data)); }
             try { decorateCinematicFull(e); } catch (err) { reportGlassIssue('decorateCinematicFull', err, e.data && (e.data.movie || e.data)); }
+            if(isSharedFullActive(e.object) && !qs('.activity--active .glass-cinematic')){
+              detachBridge();
+              document.body.classList.remove('glass-full-loading');
+            }
             try {
               var render = e.object && e.object.activity && e.object.activity.render && e.object.activity.render();
               if (render && render.length) {
@@ -4912,9 +5002,12 @@
 
     function homeCSS(){
       return [
-        '.glass-home{position:relative;isolation:isolate;height:calc(100vh - var(--glass-header-reserve,4em) - var(--home-foot,0px));--poster-h:calc(var(--poster-w) * 1.5)}',
-        '.glass-home-preview{position:absolute;top:calc(-1 * var(--glass-header-reserve,4em));left:0;right:0;bottom:0;background:#0b0c10;pointer-events:none;overflow:hidden}',
+        '.glass-home{position:relative;isolation:isolate;height:calc(100vh - var(--home-top,var(--glass-header-reserve,4em)) - var(--home-foot,0px));--poster-h:calc(var(--poster-w) * 1.5)}',
+        '.glass-home-preview{position:fixed;top:0;left:0;right:0;bottom:0;z-index:1;background:#0b0c10;pointer-events:none;overflow:hidden}',
         '.glass-home-art,.glass-home-preview:after{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;object-position:50% 25%;transition:opacity .16s ease}',
+        'body .background.glass-home-open > canvas{visibility:hidden!important}',
+        'body .background > .glass-backdrop-bridge{display:block!important;position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover;object-position:50% 25%;z-index:1;pointer-events:none}',
+        'body .glass-home-art.glass-reused{animation:none!important}',
         '.glass-home-preview:after{content:"";background:linear-gradient(90deg,rgba(0,0,0,.94),rgba(0,0,0,.62) 34%,transparent 73%),linear-gradient(0deg,#08090c 3%,rgba(8,9,12,.84) 37%,transparent 65%)}',
         '.glass-home-info{position:absolute;left:3vw;bottom:calc(var(--poster-h) + 10vh);width:45%;max-height:calc(100% - var(--poster-h) - 11vh);overflow:hidden;color:white;font-size:2.08vh;line-height:1.3;text-shadow:0 1px 5px #000;pointer-events:none}',
         '.glass-home-title{font-size:4.7vh;font-weight:700;line-height:1.08;max-height:2.16em;overflow:hidden}',
@@ -4932,7 +5025,7 @@
         '.glass-home .items-line.glass-current{top:0;visibility:visible!important;pointer-events:auto}',
         'body .glass-home .items-line.glass-current .items-line__head{height:5.7vh!important;padding:0 2vw!important;margin:0!important;font-size:2vh!important}',
         'body .glass-home .items-line.glass-current .items-line__title{font-size:2.85vh!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
-        'body .glass-home .items-line.glass-current .items-line__more{position:static!important;font-size:1.8vh!important;transform:none!important}',
+        'body .glass-home .items-line .items-line__head .items-line__more{display:none!important}',
         'body .glass-home .items-line .items-line__body .scroll__content{padding:0 2vw!important;overflow:visible!important}',
         'body .glass-home .items-line .items-line__body .scroll__body{display:flex!important;flex-wrap:nowrap!important;padding:0!important;gap:0!important}',
         'body .glass-home .items-line .items-line__body .scroll__body .card.card,body .glass-home .items-line .items-line__body .scroll__body .card-more{box-sizing:border-box!important;transform:none!important;width:var(--poster-w)!important;flex:0 0 var(--poster-w)!important;margin:0 var(--poster-space) 0 0!important;padding:0!important}',
@@ -4980,11 +5073,19 @@
       var panel = document.createElement('div'), info = document.createElement('div');
       panel.className='glass-home-preview';
       info.className='glass-home-info';
-      root.insertBefore(panel,root.firstChild);
-      root.insertBefore(info,panel.nextSibling);
-      var selected, revision=0, timer, request, cancel, cache={}, keys=[];
+      var layer=document.querySelector && document.querySelector('.background');
+      if(layer) layer.appendChild(panel);
+      else root.insertBefore(panel,root.firstChild);
+      root.insertBefore(info,root.firstChild);
+      function visible(on){
+        if(!layer) return;
+        panel.style.display=on?'block':'none';
+        layer.classList.toggle('glass-home-open',on);
+      }
+      var selected, revision=0, timer, titleTimer, request, cancel, cache={}, keys=[];
       function stop(){
         revision++;
+        clearTimeout(titleTimer);
         clearTimeout(timer);
         selected=null;
         if(cancel) cancel();
@@ -4995,6 +5096,7 @@
         if(!data || selected===data) return;
         stop();
         selected=data;
+        visible(true);
         var stamp=revision;
         function current(){return revision===stamp && pluginEnabled() && document.body.contains(root);}
         var type=logoTypeOf(data), id=logoIdOf(data), lang=Lampa.Storage.field('tmdb_lang') || getUiLang();
@@ -5002,7 +5104,14 @@
         var title=data.title || data.name || data.original_title || '';
         info.innerHTML='<div class="glass-home-title"></div><div></div><div></div><div class="glass-home-description"></div><div></div>';
         var nodes=info.children;
-        nodes[0].textContent=title;
+        var titleDone=false;
+        function fallbackTitle(){
+          if(titleDone || !current()) return;
+          titleDone=true;
+          clearTimeout(titleTimer);
+          nodes[0].textContent=title;
+        }
+        if(!id || !type || data.adult) nodes[0].textContent=title;
         function update(details){
           var fields=homeFields(data,details);
           nodes[1].textContent=fields.caption;
@@ -5014,23 +5123,27 @@
           nodes[4].textContent=fields.facts;
         }
         update(cache[key]);
-        if(panel.firstChild) panel.firstChild.style.opacity='0';
+        var useArt=data.backdrop_path && !data.adult && Lampa.Storage.field('background') && !Lampa.Storage.field('light_version');
+        var reuse=useArt && matchingBackdrop(data);
+        if(reuse) showHomeBackdrop(panel,data,current);
+        else if(panel.firstChild) panel.firstChild.style.opacity='0';
         timer=setTimeout(function(){
           if(!current()) return;
           try {
-            if(data.backdrop_path && !data.adult && Lampa.Storage.field('background') && !Lampa.Storage.field('light_version')){
-              var image=new Image(), quality=getFocusBackgroundQuality();
-              image.className='glass-home-art';
-              image.onload=function(){if(current()){panel.textContent='';panel.appendChild(image);}};
-              image.src=Lampa.TMDB.image('t/p/'+(quality==='low'?'w780':quality==='medium'?'w1280':'original')+data.backdrop_path);
-            }
+            if(useArt && !reuse) showHomeBackdrop(panel,data,current);
             if(!id || !type || data.adult) return;
+            titleTimer=setTimeout(fallbackTitle,1600);
             fetchLogo(id,type,function(logos){
-              if(!current() || !logos || !logos.length) return;
+              if(!current() || titleDone) return;
+              if(!logos || !logos.length) return fallbackTitle();
               var logo=new Image(); logo.className='glass-home-logo'; logo.alt=title;
-              cancel=renderLogo(logo,logos,current,function(){
-                if(current()){nodes[0].style.maxHeight='none';nodes[0].textContent='';nodes[0].appendChild(logo);}
-              },null,'w500');
+              cancel=renderLogo(logo,logos,function(){return current() && !titleDone;},function(){
+                if(!current() || titleDone) return;
+                titleDone=true;
+                clearTimeout(titleTimer);
+                nodes[0].style.maxHeight='none';
+                nodes[0].appendChild(logo);
+              },fallbackTitle,'w500');
             },null,data.original_language);
             if(cache[key] || !Lampa.Reguest || (data.overview && data.genres && data.production_countries &&
                (type==='movie' ? data.runtime : data.number_of_seasons && data.number_of_episodes))) return;
@@ -5044,22 +5157,31 @@
                 vote_average:m.vote_average,first_air_date:m.first_air_date,release_date:m.release_date};
               update(m);
             },function(){},false,{timeout:5000,dataType:'json'});
-          }catch(err){reportGlassIssue('homePreview',err,data);}
+          }catch(err){fallbackTitle();reportGlassIssue('homePreview',err,data);}
         },180);
       }
-      return {show:show,stop:stop,destroy:function(){stop();panel.remove();info.remove();}};
+      function pause(){stop();visible(false);}
+      return {show:show,stop:pause,destroy:function(){
+        stop();
+        if(panel.style.display!=='none') visible(false);
+        panel.remove();info.remove();
+      }};
     }
 
     function mountHome(main){
       if(!main || main.__glassHome || !main.html || !main.scroll || !main.use || !main.unuse ||
           !Array.isArray(main.items) || !Array.isArray(main.loaded) || !main.scroll.render) return;
       var root=main.html, sc=main.scroll, rows=main.items;
-      var live=true, paused=false, loading=false, exhausted=false, waiting=false, picked=null, near=[], bound=[];
+      var live=true, paused=!!(main.activity && main.activity.is_started===false), loading=false, exhausted=false, waiting=false, picked=null, near=[], bound=[];
       var oldUpdate=sc.update, oldImmediate=sc.immediate, preview, touch, wheelAt=0;
       function hold(){}
       function size(){
         var foot=qs('.navigation-bar');
         var metrics=homeMetrics(window.innerWidth,window.innerHeight);
+        if(root.getBoundingClientRect && root.parentNode){
+          var top=root.getBoundingClientRect().top;
+          if(top>0 && top<window.innerHeight*.35) root.style.setProperty('--home-top',top+'px');
+        }
         root.style.setProperty('--poster-w',metrics.width+'px');
         root.style.setProperty('--poster-space',metrics.gap+'px');
         root.style.setProperty('--home-foot',(foot && foot.offsetHeight ? foot.offsetHeight+16 : 0)+'px');
@@ -5098,6 +5220,7 @@
           root.classList.add('glass-home');
           size();
           preview=homePreview(root);
+          homeBackdropHost=root;
           sc.update=sc.immediate=hold;
           resetCardSwitches(root);
         }
@@ -5153,11 +5276,15 @@
         main.unuse(module);
         bound.forEach(function(r){r.unuse(events);});
         if(preview) preview.destroy();
+        if(homeBackdropHost===root){
+          homeBackdropHost=null;
+          if(typeof homeBackdrop!=='undefined' && homeBackdrop){detachBridge();homeBackdrop=null;}
+        }
         if(sc.update===hold) sc.update=oldUpdate;
         if(sc.immediate===hold) sc.immediate=oldImmediate;
         near.forEach(function(r){r.html.classList.remove('glass-current','glass-near','glass-step');});
         root.classList.remove('glass-home');
-        ['--poster-w','--poster-space','--row-enter','--home-foot'].forEach(function(k){root.style.removeProperty(k);});
+        ['--poster-w','--poster-space','--row-enter','--home-foot','--home-top'].forEach(function(k){root.style.removeProperty(k);});
         root.removeEventListener('mouseover',hover);
         root.removeEventListener('wheel',wheel,true);
         root.removeEventListener('mousewheel',wheel,true);
@@ -5171,9 +5298,9 @@
         onlyLoadNext:load,
         onBuild:function(){paint(0);},
         onInsertLines:function(){if(!paused) paint(0);},
-        onStart:function(){paused=false;paint(0);},
+        onStart:function(){paused=false;if(preview) size();paint(0);},
         onPause:function(){paused=true;waiting=false;if(preview) preview.stop();},
-        onResize:function(){if(preview) size();},
+        onResize:function(){if(preview && !paused) size();},
         onlyDown:function(){move(1);},
         onlyUp:function(){move(-1);},
         onlyBack:function(){waiting=false;Lampa.Controller.toggle('head');},
@@ -6690,6 +6817,7 @@
         'body.' + BODY_CLASS + ' .shots-view-button, body.' + BODY_CLASS + ' .shots-player-button, body.' + BODY_CLASS + ' .shots-player-segments, body.' + BODY_CLASS + ' .full-episode__shot-icon, body.' + BODY_CLASS + ' .settings [data-component="shots"], body.' + BODY_CLASS + ' .menu-edit-list__item[data-row="shots_main"] { display:none !important; }',
         'body.' + BODY_CLASS + ' .activity--load .glass-cinematic { pointer-events:none !important; }',
         'body.' + BODY_CLASS + ' .glass-cinema-art, body.' + BODY_CLASS + ' .glass-cinema-shade, body.' + BODY_CLASS + ' .glass-cinema-overview, body.' + BODY_CLASS + ' .glass-cinema-logo { display:none !important; }',
+        'body.' + BODY_CLASS + '.glass-full-loading .background > canvas, body.' + BODY_CLASS + '.glass-full-loading .activity:not(.activity--active) {visibility:hidden!important;}',
         'body.' + BODY_CLASS + ' .glass-cinema-more { display:none !important; }',
         'body.' + BODY_CLASS + ' .glass-cinema-more:not(.hide).focus, body.' + BODY_CLASS + ' .glass-cinema-more:not(.hide).hover { background:rgba(255,255,255,.18); color:#fff; }',
         'body.' + BODY_CLASS + ' .glass-cinema-description-dialog { font-size:1.05em; font-size:clamp(16px,2.1vh,28px); line-height:1.55; white-space:pre-wrap; overflow-wrap:break-word; }',
@@ -6698,13 +6826,15 @@
         'body.' + BODY_CLASS + ' .full-start-new .glass-cinema-more { order:4; align-items:center; font-size:.86em; line-height:1.2; color:rgba(255,255,255,.9); border-radius:.6em; padding:.35em .6em; margin:0 0 .5em; background:rgba(0,0,0,.24); cursor:pointer; }',
         '@media (min-width: 791px) and (orientation: landscape) {',
         'body.' + BODY_CLASS + ' .full-start-new.glass-cinematic { position:relative !important; min-height:var(--glass-cinema-height, calc(100vh - var(--glass-header-reserve, 3.8em) - 2.5em)) !important; box-sizing:border-box !important; padding:0 2.8vw var(--glass-cinema-bottom, 6vh) !important; overflow:visible !important; display:flex !important; flex-direction:column !important; }',
-        'body.' + BODY_CLASS + '.glass-cinema-active .background > .glass-cinema-art { display:block !important; position:absolute; top:0; left:0; width:100%; height:100%; object-fit:cover; object-position:center; z-index:1; pointer-events:none; }',
+        'body.' + BODY_CLASS + '.glass-cinema-active .background > .glass-cinema-art { display:block !important; position:absolute; top:0; left:0; width:100%; height:100%; object-fit:cover; object-position:50% 25%; z-index:1; pointer-events:none; }',
         'body.' + BODY_CLASS + '.glass-cinema-active .background > .glass-cinema-shade { display:block !important; position:absolute; top:0; left:0; right:0; bottom:0; z-index:2; pointer-events:none; background:linear-gradient(90deg,rgba(0,0,0,.92),rgba(0,0,0,.58) 35%,transparent 78%),linear-gradient(0deg,rgba(0,0,0,.86),rgba(0,0,0,0) 58%) !important; }',
         'body.' + BODY_CLASS + '.glass-cinema-active .activity--active .glass-cinema-host .full-start__background { display:none !important; }',
         'body.' + BODY_CLASS + ' .full-start-new.glass-cinematic .full-start-new__body { position:relative !important; z-index:2; min-height:calc(var(--glass-cinema-height, calc(100vh - var(--glass-header-reserve, 3.8em) - 2.5em)) - var(--glass-cinema-bottom, 6vh)) !important; flex:0 0 auto !important; align-items:flex-end !important; justify-content:flex-start !important; display:flex !important; }',
         'body.' + BODY_CLASS + ' .full-start-new.glass-cinematic .full-start-new__left { display:none !important; }',
         'body.' + BODY_CLASS + ' .full-start-new.glass-cinematic .full-start-new__right { display:flex !important; flex-direction:column; align-items:flex-start; flex:0 1 54%; width:54%; max-width:48em; font-size:var(--glass-cinema-unit, 1.25em) !important; min-width:0 !important; overflow:visible !important; background:transparent !important; padding:0 !important; margin:0 !important; }',
         'body.' + BODY_CLASS + ' .full-start-new.glass-cinematic.glass-cinema-compact .full-start-new__right { flex-basis:50%; width:50%; max-width:39em; }',
+        'body.' + BODY_CLASS + ' .glass-cinema-host .scroll, body.' + BODY_CLASS + ' .full-start-new.glass-cinematic { overflow-anchor:none; }',
+        'body.' + BODY_CLASS + ' .full-start-new.glass-cinematic .full-start-new__right { flex-basis:var(--glass-cinema-width,50%) !important; width:var(--glass-cinema-width,50%) !important; }',
         'body.' + BODY_CLASS + ' .full-start-new.glass-cinematic.glass-cinema-compact.glass-cinema-has-logo .glass-cinema-logo { width:82%; max-width:82%; max-height:15vh; }',
         'body.' + BODY_CLASS + ' .full-start-new.glass-cinematic .glass-cinema-more:not(.hide) { display:inline-flex !important; }',
         'body.' + BODY_CLASS + ' .full-start-new.glass-cinematic .full-start-new__title { order:0; font-size:2.9em !important; text-shadow:0 2px 10px rgba(0,0,0,.8); max-height:3.3em !important; -webkit-line-clamp:3 !important; }',
@@ -7667,9 +7797,9 @@
       adaptiveRowHook = true;
     }
 
-    function topnavUnit(size, width, height, base, desktop) {
+    function topnavUnit(size, width, height, base) {
       var scales = {xs:.78,sm:.88,md:.98,lg:1.06,xl:1.14};
-      var scale = size === 'auto' ? (desktop || width / Math.max(height,1) > 2.1 ? .78 : .90) : (scales[size] || .90);
+      var scale = scales[size] || scales.md;
       var ceiling = Math.max(1, height / 1440);
       var normal = Math.max(16, Math.min(base, height * .028, 38 * ceiling));
       return Math.max(14, Math.min(normal * scale, height * .032, 42 * ceiling));
@@ -7701,17 +7831,15 @@
 
     function syncTopnavSize() {
       if (!document.body || !pluginEnabled()) return;
-      var size = 'auto';
-      try { size = Lampa.Storage.get(TOPNAV_SIZE_KEY, 'auto'); } catch (e) { }
-      if (!/^(auto|xs|sm|md|lg|xl)$/.test(size)) size = 'auto';
+      var size = 'md';
+      try { size = Lampa.Storage.get(TOPNAV_SIZE_KEY, 'md'); } catch (e) { }
+      if (!/^(xs|sm|md|lg|xl)$/.test(size)) size = 'md';
       document.body.setAttribute(TOPNAV_SIZE_ATTR, size);
       var width = window.innerWidth || 1280, height = window.innerHeight || 720;
       var base = 0;
       try { base = parseFloat(window.getComputedStyle(document.body).fontSize); } catch (e) {}
       base = base || width / 84.17;
-      var desktop = false;
-      try { desktop = !!(Lampa.Platform && Lampa.Platform.desktop && Lampa.Platform.desktop()); } catch (e) {}
-      var unit = topnavUnit(size,width,height,base,desktop);
+      var unit = topnavUnit(size,width,height,base);
       var style = document.body.style;
       function setUnit(n) {
         var px = n.toFixed(2) + 'px';
@@ -7756,6 +7884,7 @@
       var changed = style.getPropertyValue('--glass-header-reserve') !== px;
       if (changed) style.setProperty('--glass-header-reserve', px);
       syncCinemaLayer(true);
+      if(changed && typeof homeScreens!=='undefined') homeScreens.forEach(function(m){m.__glassHome.onResize();});
       if (changed || layoutChanged) {
         try { if (Lampa.Layer && Lampa.Layer.update) Lampa.Layer.update(); } catch (e) {}
       }

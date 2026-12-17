@@ -52,7 +52,7 @@ test('portrait devices and extreme row values remain bounded and finite',()=>{
 });
 test('header sizing is bounded; resize and row changes update geometry without polling',()=>{
   const f=fixture({width:3440,height:1440}),u=f.api.topnavUnit;
-  assert.equal(u('auto',3440,1440,40.87,true),u('xs',3440,1440,40.87,true));
+  assert.equal(u('auto',3440,1440,40.87,true),u('md',3440,1440,40.87,true));
   assert.ok(u('xl',3440,1440,40.87,true)<=42);
   f.api.syncTopnavSize();const initial=f.values['--glass-portrait-width'];
   assert.equal(f.calls.length,1);f.api.syncTopnavSize();assert.equal(f.calls.length,1);assert.equal(f.events.length,1);

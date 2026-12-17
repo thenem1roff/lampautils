@@ -2,16 +2,16 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const source=fs.readFileSync(require('node:path').join(__dirname,'..','lampa-tv-os-glass.js'),'utf8');
-const code=source.slice(source.indexOf('    function cinemaTextUnit('),source.indexOf('    function cinemaArtworkEligible('));
+const code=source.slice(source.indexOf('    function cinemaFormat('),source.indexOf('    function cinemaArtworkEligible('));
 function api(window={},Lampa={},document={},dollar=x=>x){
- return new Function('window','Lampa','document','pluginEnabled','getUiLang','$',code+';return {unit:cinemaTextUnit,inset:cinemaInitialInset,measure:measureCinemaOverview,show:showCinemaOverview};')(window,Lampa,document,()=>true,()=> 'ru',dollar);
+ return new Function('window','Lampa','document','pluginEnabled','getUiLang','$',code+';return {format:cinemaFormat,inset:cinemaInitialInset,measure:measureCinemaOverview,show:showCinemaOverview};')(window,Lampa,document,()=>true,()=> 'ru',dollar);
 }
-test('TV typography retained while desktop and tablet use a readable height-based limit',()=>{
- const f=api();
- assert.equal(f.unit(24,1080,true),30);
- assert.equal(f.unit(45,1440,false),28);
- assert.equal(f.unit(18,768,false),16.512);
- assert.equal(f.unit(12,600,false),15);
+test('full card presets follow the viewport shape and retain TV spacing',()=>{
+ const f=api().format;
+ assert.equal(f(3440,1440,false).width,'42%');
+ assert.equal(f(1920,1080,false).width,'50%');
+ assert.equal(f(1920,1080,true).gap,.06);
+ for(const [w,h] of [[1408,938],[1366,1024],[1180,820]]) assert.equal(f(w,h,false).width,'61%');
 });
 test('native scrolling and TV translated scroll bodies produce the same initial inset',()=>{
  let offset=0;

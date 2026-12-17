@@ -113,3 +113,31 @@ test('full:start prepares before loading and full:complite updates shared render
   assert.match(source,/if \(e.type === 'complite'\) \{\s*try \{ installDirectWatchButtons\(e\)[^\n]*\n\s*try \{ showSharedFullBackground\(e\)/);
   assert.match(source,/installFocusBackgroundHook\(\);\s*installSharedFullBackgroundHook\(\);/);
 });
+test('the same decoded backdrop follows a title into details and back, never a different movie or series',()=>{
+ const block=source.slice(source.indexOf('    var homeBackdrop=null,'),source.indexOf('    var focusBackgroundHook'));
+ let requests=0,quality='medium';
+ const layer={appendChild(img){img.parentNode=this;this.child=img;}};
+ const panel={appendChild:layer.appendChild};
+ class Image{
+   constructor(){this.style={};}
+   set src(url){requests++;this.url=url;}
+   remove(){this.parentNode=null;}
+ }
+ const api=new Function('Image','getFocusBackgroundQuality','logoTypeOf','logoIdOf','qs','Lampa',block+
+   ';return {show:showHomeBackdrop,match:matchingBackdrop,open:bridgeBackdrop};')(
+   Image,()=>quality,d=>d.type,d=>d.id,()=>layer,{TMDB:{image:x=>x}});
+ const d={id:123,type:'movie',backdrop_path:'/a.jpg'};
+ api.show(panel,d,()=>true);
+ const art=api.match(d);
+ assert.ok(art);assert.equal(requests,1);
+ assert.equal(api.match({...d,id:124}),null);
+ assert.equal(api.match({...d,type:'tv'}),null);
+ assert.equal(api.match({...d,adult:true}),null);
+ art.naturalWidth=1280;art.onload();
+ assert.equal(panel.child,art);
+ api.open({card:d});assert.equal(layer.child,art);
+ assert.equal(api.match({...d,backdrop_path:'/other.jpg'}),art);
+ api.show(panel,d,()=>true);assert.equal(art.parentNode,panel);
+ assert.equal(requests,1);
+ quality='original';assert.equal(api.match(d),null);
+});

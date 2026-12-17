@@ -107,3 +107,10 @@ test('header centers entry without drift and respects screen and clock limits',(
     }
   }
 });
+test('top bar defaults to normal and keeps all five manual preset choices',()=>{
+ const block=source.slice(source.indexOf('name: TOPNAV_SIZE_KEY,'),source.indexOf("name: t('set_topnav_size_name')"));
+ assert.match(block,/default: 'md'/);
+ for(const size of ['xs','sm','md','lg','xl'])assert.ok(block.includes(size+':'));
+ assert.doesNotMatch(block,/auto/);
+ assert.match(source,/get\(TOPNAV_SIZE_KEY,''\) === 'auto'\) Lampa.Storage.set\(TOPNAV_SIZE_KEY,'md'\)/);
+});

@@ -62,17 +62,17 @@ test('cinema height uses visible scroll bounds',()=>{
   assert.equal(height(100,80,90,30,0),0);
 });
 test('cinema art mounts once in viewport background and is removed on activity changes',()=>{
-  let active=true, root=null, removed=0, attrs={}, mounted=[];
+  let scrollBottom=880, active=true, root=null, removed=0, attrs={}, mounted=[];
   const body={classList:{add:k=>attrs[k]=true,remove:k=>delete attrs[k]}};
   const layer={appendChild(n){mounted.push(n);n.parentNode=this;},removeChild(n){mounted=mounted.filter(x=>x!==n);n.parentNode=null;removed++;}};
   const doc={body}, win={innerWidth:1920,innerHeight:1080};
   const Lampa={Storage:{field:k=>k==='background'}};
-  const makeRoot=()=>({__glassCinemaArt:{},__glassCinemaShade:{},style:{setProperty(k,v){this[k]=v;}},closest:()=>({getBoundingClientRect:()=>({top:80,bottom:1080})}),getBoundingClientRect:()=>({top:120})});
+  const makeRoot=()=>({__glassCinemaArt:{},__glassCinemaShade:{},style:{setProperty(k,v){this[k]=v;}},closest:()=>({getBoundingClientRect:()=>({top:80,bottom:scrollBottom})}),getBoundingClientRect:()=>({top:120})});
   const qs=q=>q==='.background'?layer:q==='.navigation-bar'?null:root;
-  const block=source.slice(source.indexOf('    var cinemaLayerRoot = null;'),source.indexOf('    // Cinematic full card, inspired by Tvigl'));
+  const block=source.slice(source.indexOf('    var homeBackdrop=null,'),source.indexOf('    // Cinematic full card, inspired by Tvigl'));
   const api=new Function('document','window','Lampa','qs','pluginEnabled',block+';return {sync:syncCinemaLayer,clear:clearCinemaLayer};')(doc,win,Lampa,qs,()=>active);
   root=makeRoot();api.sync(false);assert.equal(mounted.length,2);assert.equal(root.style['--glass-cinema-height'],'960px');
-  api.sync(false);assert.equal(mounted.length,2);
+  scrollBottom=1080;api.sync(true);assert.equal(root.style['--glass-cinema-height'],'960px');assert.equal(mounted.length,2);
   root=makeRoot();api.sync(false);assert.equal(removed,2);assert.equal(mounted.length,2);
   root=null;api.sync(false);assert.equal(mounted.length,0);assert.equal(attrs['glass-cinema-active'],undefined);
   root=makeRoot();api.sync(false);active=false;api.sync(false);assert.equal(mounted.length,0);

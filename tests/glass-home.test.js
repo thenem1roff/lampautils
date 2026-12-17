@@ -101,3 +101,27 @@ test('preview ignores stale replies, cancels work and reuses metadata for the sa
   p.show({id:42,type:'tv'});timer();assert.equal(requests.length,3);
   p.destroy();logos[3]([{}]);assert.equal(renders,0);assert.ok(cleared>=2);
 });
+test('home title waits for a logo and commits a single fallback on timeout or absence',()=>{
+  let timers=[],recv,finish,info;
+  function element(){return {textContent:'',style:{},children:[],appendChild(v){this.children.push(v)},remove(){},set innerHTML(v){this.children=Array.from({length:5},element)}}}
+  const doc={createElement:element,body:{contains:()=>true}};
+  const run=new Function('document','Lampa','getGenreNames','getUiLang','logoIdOf','logoTypeOf','pluginEnabled','setTimeout','clearTimeout','fetchLogo','renderLogo','Image','reportGlassIssue',
+    layout+range('    function homePreview(', '    function mountHome(')+'return homePreview;')(
+    doc,{Storage:{field:()=>false}},()=>[],()=>'ru',d=>d.id,()=>'movie',()=>true,fn=>timers.push(fn),()=>{},(id,type,done)=>recv=done,(img,logos,current,ready)=>finish=ready,element,(k,e)=>{throw e});
+  const p=run({insertBefore(n){info=n}});
+  function select(id){
+    timers=[];p.show({id,title:'Movie '+id});timers[0]();
+    assert.equal(info.children[0].textContent,'');return info.children[0];
+  }
+  let title=select(1);recv([{}]);finish();timers[1]();assert.equal(title.children.length,1);assert.equal(title.textContent,'');
+  title=select(2);recv([]);assert.equal(title.textContent,'Movie 2');
+  title=select(3);recv([{}]);timers[1]();finish();assert.equal(title.children.length,0);assert.equal(title.textContent,'Movie 3');
+  p.destroy();
+});
+test('preview covers the viewport independently of content offset and only hides header More',()=>{
+ const css=new Function(range('    function homeCSS(', '    function homeMetrics(')+'return homeCSS()')();
+ assert.match(css,/\.glass-home-preview\{position:fixed;top:0;left:0;right:0;bottom:0/);
+ assert.match(css,/\.background\.glass-home-open > canvas\{visibility:hidden/);
+ assert.match(css,/\.items-line__head \.items-line__more\{display:none/);
+ assert.doesNotMatch(css,/\.card-more\s*\{[^}]*display:none/);
+});
