@@ -10,16 +10,18 @@ test('startup migrates legacy profile and starts once without measurement',()=>{
  assert.deepEqual(calls,['mainRowsHook']);ready({type:'ready'});ready({type:'ready'});assert.equal(mode,'common');assert.deepEqual(calls,['mainRowsHook','migrate','settings','start']);
 });
 
-function launch(db,initial='items_line'){
+function launch(db,initial='items_line',plugins){
  const code=source.slice(source.indexOf('    var profileDescriptions='),source.indexOf('    function detectFlexGapSupport()'))+
    source.slice(source.indexOf('    var startupRequested = false'),source.lastIndexOf('  })();'));
  const keys='PERF_MODE_KEY CATALOG_SOURCE_INITIALIZED homeModeKey TOPNAV_SIZE_KEY BACKDROP_KEY CARD_IMAGE_MODE_KEY CARD_SIZE_KEY OVERLAY_ALIGN_KEY BADGE_KEY RATING_KEY RATING_STYLE_KEY LOGO_LANG_KEY LOGO_TITLE_KEY POSTER_QUALITY_KEY CLOCK_SECONDS_KEY FOCUS_BG_PROFILE_KEY'.split(' ');
- let name=initial,hook,menu,starts=[],jobs=[],shows=0,loading=false;
+ let name=initial,hook,menu,starts=[],jobs=[],shows=0,loading=false,events,saves=0;
  const Lampa={Storage:{get:(k,d)=>db[k]??d,set:(k,v)=>db[k]=v},Select:{show(o){menu=o;shows++;name='select'}},
   Controller:{enabled:()=>({name}),toggle(v){name=v;hook?.()},listener:{follow:(n,fn)=>hook=fn,remove:()=>hook=null}}};
- new Function('window','Lampa','registerSettings','startPlugin','pluginEnabled','qs','qsa','setTimeout','reportGlassIssue','applyGraphicsChanges',...keys,code)(
-  {appready:true},Lampa,()=>starts.push(db.PERF_MODE_KEY),()=>starts.push(db.PERF_MODE_KEY),()=>true,()=>loading,()=>[],fn=>jobs.push(fn),(k,e)=>{throw e},()=>{},...keys);
- return {starts,flush(){while(jobs.length)jobs.shift()()},toggle(v,wait=false){loading=wait;Lampa.Controller.toggle(v)},get menu(){return menu},state:()=>[name,shows,!!hook]};
+ if(plugins)Lampa.Plugins={get:()=>plugins.slice(),save(){saves++;events.changed()}};
+ const helpers=['syncCardFlags','syncCardSize','syncOverlayAlign','syncTopnavSize','restartClock','resetCardSwitches'];
+ events=new Function('window','Lampa','registerSettings','startPlugin','pluginEnabled','qs','qsa','setTimeout','reportGlassIssue','applyGraphicsChanges',...helpers,...keys,'var posterCache,logoCache,titledBackdropCache;'+code+';return {changed:onGlassListChanged};')(
+  {appready:true},Lampa,()=>starts.push(db.PERF_MODE_KEY),()=>starts.push(db.PERF_MODE_KEY),()=>true,()=>loading,()=>[],fn=>jobs.push(fn),(k,e)=>{throw e},()=>{},...helpers.map(()=>()=>{}),...keys);
+ return {starts,changed:events.changed,saves:()=>saves,flush(){while(jobs.length)jobs.shift()()},toggle(v,wait=false){loading=wait;Lampa.Controller.toggle(v)},get menu(){return menu},state:()=>[name,shows,!!hook]};
 }
 test('first install applies TV settings before registration and keeps them on back without another prompt',()=>{
  const db={},f=launch(db,'modal');
@@ -58,4 +60,42 @@ test('manual selection of TV profile applies the catalog once and refreshes the 
  assert.deepEqual(calls,deps);
  assert.deepEqual(keys.slice(0,-1).map(k=>db[k]),['min','cinema','md','off','poster','auto2','start','on','on','color','ru','false','w500','off']);
  assert.equal(db.CARD_SIZE_KEY_rows,'2');
+});
+
+const local=()=>({url:'https://thenem1roff.github.io/lampautils/lampa-tv-os-glass.js?reset=1',status:1});
+test('migration prompts on unmarked install, Back keeps prior settings, plugin save survives restart',()=>{
+ const db={PERF_MODE_KEY:'custom',CATALOG_SOURCE_INITIALIZED:true,homeModeKey:'classic',PERF_MODE_KEY_pending:false};
+ const other={url:'https://example.org/lampa-tv-os-glass.js',status:1},list=[other,local()];
+ const f=launch(db,'items_line',list);f.flush();
+ assert.equal(f.menu.items.find(i=>i.selected).value,'custom');
+ assert.equal(db.PERF_MODE_KEY_pending,true);
+ assert.equal(f.saves(),0);
+ f.menu.onBack();assert.equal(f.saves(),1);
+ assert.equal(db.PERF_MODE_KEY,'custom');assert.equal(db.homeModeKey,'classic');
+ assert.equal(other.tvosGlassProfileDone,undefined);
+ const next=launch(db,'content',JSON.parse(JSON.stringify(list)));next.flush();
+ assert.equal(next.menu,undefined);assert.equal(next.saves(),0);
+});
+test('reinstall with stale saved max resets to TV before start and interruption retries until answered',()=>{
+ const db={},list=[local()];
+ const first=launch(db,'items_line',list);first.flush();first.menu.onSelect(first.menu.items[2]);
+ assert.equal(db.PERF_MODE_KEY,'max');
+ const added=[local()],second=launch(db,'content',added);second.flush();
+ assert.deepEqual(second.starts,['min','min']);assert.ok(second.menu.items[0].selected);
+ const retry=launch(db,'items_line',added);retry.flush();retry.menu.onSelect(retry.menu.items[1]);
+ assert.equal(db.PERF_MODE_KEY,'common');assert.equal(retry.saves(),1);
+ const again=launch(db,'items_line',added);again.flush();assert.equal(again.menu,undefined);
+});
+test('remove and re-add in one session reopens once after extension manager closes',()=>{
+ const db={PERF_MODE_KEY:'max'},list=[local()];
+ const f=launch(db,'content',list);f.flush();f.menu.onBack();
+ f.toggle('extensions_line');list.length=0;f.changed();list.push(local());f.changed();f.changed();f.flush();
+ assert.equal(db.PERF_MODE_KEY,'min');assert.deepEqual(f.state(),['extensions_line',1,true]);
+ f.toggle('items_line');f.flush();assert.deepEqual(f.state(),['select',2,false]);f.menu.onBack();
+ assert.equal(f.saves(),2);
+});
+test('no local entry uses device acknowledgement without writing synced lists',()=>{
+ const db={PERF_MODE_KEY:'common',PERF_MODE_KEY_pending:false};
+ const f=launch(db,'content',[]);f.flush();f.menu.onBack();assert.equal(f.saves(),0);
+ const next=launch(db,'content',[]);next.flush();assert.equal(next.menu,undefined);
 });

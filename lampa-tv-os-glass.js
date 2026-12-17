@@ -82,7 +82,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.8.33 (бета)';
+  const PLUGIN_VERSION = '0.8.34 (бета)';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
   const PLUGIN_UPSTREAM = 'Llowmikee/AppleTVAGNativeNG';
 
@@ -1999,13 +1999,16 @@
         });
       }catch(e){}
     }
-    function graphicsSelect(title,values,current,changed,descriptions){
+    function graphicsSelect(title,values,current,changed,descriptions,done){
       var prev=Lampa.Controller.enabled().name;
       Lampa.Select.show({title:title,items:Object.keys(values).map(function(v){return {title:values[v],subtitle:descriptions&&descriptions[v]||'',value:v,selected:v===current};}),
-        onBack:function(){Lampa.Controller.toggle(prev);},
+        onBack:function(){try{if(done)done();}finally{Lampa.Controller.toggle(prev);}},
         onSelect:function(item){
           try{
-            if(item&&Object.prototype.hasOwnProperty.call(values,item.value))changed(item.value);
+            if(item&&Object.prototype.hasOwnProperty.call(values,item.value)){
+              changed(item.value);
+              if(done)done();
+            }
             refreshGraphicsLabels();
           }finally{Lampa.Controller.toggle(prev);}
         }});
@@ -2748,8 +2751,7 @@
         var changed = false;
         Lampa.Plugins.get().forEach(function(entry){
           if (!entry || typeof entry !== 'object' || !/^Lampa tv os glass$/i.test(entry.name || '')) return;
-          var url=String(entry.url||'').replace(/[?#].*$/,'');
-          if (!/^https?:\/\/(?:thenem1roff\.github\.io\/lampautils\/|raw\.githubusercontent\.com\/thenem1roff\/lampautils\/(?:refs\/heads\/)?main\/|github\.com\/thenem1roff\/lampautils\/(?:blob|raw)\/main\/)lampa-tv-os-glass\.js$/i.test(url)) return;
+          if (!glassPluginUrl(entry)) return;
           entry.name='Lampa tvOS Glass';changed=true;
         });
         if(changed)Lampa.Plugins.save();
@@ -3724,6 +3726,10 @@
       if (!storageListenerBound) {
         storageListenerBound = true;
         Lampa.Storage.listener.follow('change', function (e) {
+          if (e.name === 'plugins') {
+            try{onGlassListChanged();}catch(err){reportGlassIssue('profileInstall',err);}
+            return;
+          }
           if (e.name === 'source') {
             onCatalogSourceChanged();
             return;
@@ -3733,8 +3739,10 @@
             syncCinemaMetadataPolicy(pluginEnabled());
             if (pluginEnabled()) {
               queueStart();
+              resumeProfileOffer();
               setTimeout(function () { schedulePatch(); }, 120);
             } else {
+              if(profileWait)profileWait.stop();
               removePluginUi();
             }
             return;
@@ -3823,8 +3831,10 @@
           if (e.name === 'lampac_theme' || e.name === 'lampac_interface_scene') {
             if (pluginEnabled()) {
               queueStart();
+              resumeProfileOffer();
               setTimeout(function () { schedulePatch(); }, 120);
             } else {
+              if(profileWait)profileWait.stop();
               removePluginUi();
             }
           }
@@ -9121,6 +9131,7 @@
 
     function patchInterface() {
       scheduled = 0;
+      if(profileWait)profileWait.schedule();
       if (!pluginEnabled()) {
         removePluginUi();
         return;
@@ -9320,53 +9331,110 @@
     }
 
     var startupRequested = false, startupBooted = false;
+    // Lampa keeps plugin preferences after removal, but creates a new local
+    // entry on add. Only mark our own entry, never a remote account record.
+    var profileEntryPresent=false, profileWait=null, profileOpen=false;
+    function glassPluginUrl(entry){
+      var url=String(entry.url||'').replace(/[?#].*$/,'');
+      return /^https?:\/\/(?:thenem1roff\.github\.io\/lampautils\/|raw\.githubusercontent\.com\/thenem1roff\/lampautils\/(?:refs\/heads\/)?main\/|github\.com\/thenem1roff\/lampautils\/(?:blob|raw)\/main\/)lampa-tv-os-glass\.js$/i.test(url);
+    }
+    function localGlassEntry(){
+      var api=Lampa.Plugins;
+      if(!api||!api.get||!api.save)return null;
+      var list=api.get()||[];
+      for(var i=0;i<list.length;i++){
+        var entry=list[i];
+        if(entry && typeof entry==='object' && glassPluginUrl(entry))return entry;
+      }
+      return null;
+    }
+    function finishProfileOffer(){
+      profileOpen=false;
+      try{
+        var entry=localGlassEntry();
+        if(entry && !entry.tvosGlassProfileDone){
+          entry.tvosGlassProfileDone=true;
+          Lampa.Plugins.save();
+        }
+        Lampa.Storage.set(PERF_MODE_KEY+'_setup',entry?'local':'external');
+        Lampa.Storage.set(PERF_MODE_KEY+'_pending',false);
+      }catch(err){reportGlassIssue('profileSave',err);}
+    }
+    function onGlassListChanged(){
+      var entry=localGlassEntry(),wasPresent=profileEntryPresent;
+      profileEntryPresent=!!entry;
+      if(wasPresent && !entry && profileWait)profileWait.stop();
+      // Plugins.push deduplicates URLs for the session, so re-adding the same
+      // URL may never execute this script again until a restart.
+      if(!wasPresent && entry && !entry.tvosGlassProfileDone && Number(entry.status)===1 && pluginEnabled()){
+        Lampa.Storage.set(PERF_MODE_KEY+'_pending',true);
+        chooseProfile('min');
+        offerInitialProfile();
+      }
+    }
     function offerInitialProfile(){
       var ctl=Lampa.Controller, events=ctl&&ctl.listener, queued=false, finished=false;
-      if(!ctl||!ctl.enabled||!Lampa.Select||!Lampa.Select.show)return;
+      if(profileWait||profileOpen||!ctl||!ctl.enabled||!Lampa.Select||!Lampa.Select.show)return;
       function stop(){
         finished=true;
+        profileWait=null;
         if(events&&events.remove)events.remove('toggle',schedule);
       }
       function offer(){
         queued=false;
         if(finished)return;
-        if(!pluginEnabled()||getPerfMode()!=='min'){stop();return;}
+        if(!pluginEnabled()){stop();return;}
         var current=ctl.enabled()||{};
-        // Wait for a real page. Do not steal focus from setup, dialogs or playback.
         if(!/^(content|items_line|head|full_start|category_full|items_list|menu)$/.test(current.name)||
            qs('.activity--active.activity--load'))return;
         stop();
+        profileOpen=true;
         try{
-          graphicsSelect('Профиль производительности',profileLabels(),'min',function(value){
-            if(value!=='min')chooseProfile(value);
-          },profileDescriptions);
-          Lampa.Storage.set(PERF_MODE_KEY+'_pending',false);
-        }catch(err){reportGlassIssue('initialProfile',err);}
+          var mode=getPerfMode();
+          graphicsSelect('Профиль производительности',profileLabels(),mode,function(value){
+            if(value!==mode)chooseProfile(value);
+          },profileDescriptions,finishProfileOffer);
+        }catch(err){profileOpen=false;reportGlassIssue('initialProfile',err);}
       }
       function schedule(){
         if(!queued&&!finished){queued=true;setTimeout(offer,0);}
       }
+      profileWait={schedule:schedule,stop:stop};
       if(events&&events.follow&&events.remove)events.follow('toggle',schedule);
       schedule();
     }
     function bootPlugin() {
       if (startupBooted) return;
       startupBooted = true;
-      var prompt=false;
       try{
         var old=Lampa.Storage.get(PERF_MODE_KEY,'');
-        if(!old && !Lampa.Storage.get(CATALOG_SOURCE_INITIALIZED,false)){
+        var entry=localGlassEntry();
+        profileEntryPresent=!!entry;
+        var pending=Lampa.Storage.get(PERF_MODE_KEY+'_pending','');
+        var fresh=!old && !Lampa.Storage.get(CATALOG_SOURCE_INITIALIZED,false);
+        var unmarked=entry && !entry.tvosGlassProfileDone;
+        var setup=Lampa.Storage.get(PERF_MODE_KEY+'_setup','');
+        var reinstall=unmarked && setup==='local';
+        // Pre-marker installations cannot be distinguished from upgrades.
+        // Offer once with the saved profile selected, without resetting it.
+        if(fresh || unmarked || (!entry && !setup && Lampa.Plugins && Lampa.Plugins.get)){
+          Lampa.Storage.set(PERF_MODE_KEY+'_pending',true);
+        }
+        if(fresh || (reinstall && pending!==true)){
           Lampa.Storage.set(PERF_MODE_KEY,'min');
           tvCatalogSettings();
-          Lampa.Storage.set(PERF_MODE_KEY+'_pending',true);
         }else if(old!=='min'&&old!=='common'&&old!=='max'&&old!=='custom'){
           Lampa.Storage.set(PERF_MODE_KEY,'common');
         }
-        prompt=Lampa.Storage.get(PERF_MODE_KEY+'_pending',false)===true;
       }catch(e){reportGlassIssue('initialProfileDefaults',e);}
       registerSettings();
       startPlugin();
-      if(prompt && pluginEnabled())offerInitialProfile();
+      resumeProfileOffer();
+    }
+    function resumeProfileOffer(){
+      try{
+        if(pluginEnabled() && Lampa.Storage.get(PERF_MODE_KEY+'_pending',false)===true)offerInitialProfile();
+      }catch(err){reportGlassIssue('resumeProfile',err);}
     }
 
     function onStartupReady() {
