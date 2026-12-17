@@ -82,7 +82,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.8.31 (бета)';
+  const PLUGIN_VERSION = '0.8.32 (бета)';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
   const PLUGIN_UPSTREAM = 'Llowmikee/AppleTVAGNativeNG';
 
@@ -5017,6 +5017,11 @@
         'body .glass-home-art.glass-reused{animation:none!important}',
         '.glass-home-preview:after{content:"";background:linear-gradient(90deg,rgba(0,0,0,.94),rgba(0,0,0,.62) 34%,transparent 73%),linear-gradient(0deg,#08090c 3%,rgba(8,9,12,.84) 37%,transparent 65%)}',
         '.glass-home-info{position:absolute;left:3vw;bottom:calc(var(--poster-h) + 10vh);width:45%;max-height:calc(100% - var(--poster-h) - 11vh);overflow:hidden;color:white;font-size:2.08vh;line-height:1.3;text-shadow:0 1px 5px #000;pointer-events:none}',
+        // Keep the outgoing preview in the native fade even while the canvas is masked.
+        // Its opacity follows activity state only, never the artwork load callback.
+        '.glass-full-loading .activity:not(.activity--active) .glass-home-info{visibility:visible!important}',
+        '.activity:not(.activity--active) .glass-home-info{opacity:0;animation:none!important}',
+        'body:not(.no--animation) .activity:not(.activity--active) .glass-home-info{transition:opacity .1s ease-out}',
         '.glass-home-title{font-size:4.7vh;font-weight:700;line-height:1.08;max-height:2.16em;overflow:hidden}',
         '.glass-home-logo{display:block;max-height:15vh;max-width:85%;object-fit:contain;object-position:left bottom}',
         '.glass-home-info>div:not(:first-child){margin-top:.62em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
@@ -5045,7 +5050,7 @@
         'body:not(.no--animation) .glass-home .glass-current.glass-step{animation:glassRowIn .21s ease-out both}',
         'body:not(.no--animation) .glass-home-art,body:not(.no--animation) .glass-home-info{animation:glassHomeFade .2s ease-out}',
         '@media(max-aspect-ratio:3/2){.glass-home-info{width:63%;font-size:1.9vh}.glass-home-logo{max-height:12vh}}',
-        '@media(prefers-reduced-motion:reduce){.glass-home *{animation:none!important}}'
+        '@media(prefers-reduced-motion:reduce){.glass-home *{animation:none!important}.glass-home-info{transition:none!important}}'
       ].join('\n');
     }
 

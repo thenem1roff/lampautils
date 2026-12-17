@@ -141,3 +141,11 @@ test('category rows use the same fixed header budget on entry and resume',()=>{
   assert.equal(m.items.filter(i=>i.html.classList.contains('glass-current')).length,1);
   f.sync('classic','category');assert.equal(m.hooks.length,0);
 });
+
+test('outgoing preview fades independently of the full artwork loading flag',()=>{
+  const css=new Function(range('    function homeCSS(', '    function homeMetrics(')+'return homeCSS()')();
+  const outgoing='.activity:not(.activity--active) .glass-home-info';
+  assert.ok(css.includes('.glass-full-loading '+outgoing+'{visibility:visible!important}'));
+  assert.ok(css.split('\n').includes(outgoing+'{opacity:0;animation:none!important}'));
+  assert.ok(css.includes('body:not(.no--animation) '+outgoing+'{transition:opacity .1s ease-out}'));
+});
