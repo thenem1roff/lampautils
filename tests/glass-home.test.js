@@ -121,14 +121,23 @@ function fixture(){
     main.items.push(r);
   }
   ['1','2','3','4'].forEach(add);
-  const api={Storage:{get:()=>mode},Controller:{toggle:n=>route=n,own:()=>true}};
+  const api={Storage:{get:(key,fallback)=>mode??fallback},Controller:{toggle:n=>route=n,own:()=>true}};
   const sync=new Function('window','Lampa','qs','homePreview','resetCardSwitches','processCards','pluginEnabled','reportGlassIssue',
-    'var homeScreens=[],homeModeKey="mode";'+layout+range('    function mountHome(', '    function injectStyle(')+'return syncHome;')(
+    range('    var homeModeKey =','    function homeCSS(')+layout+range('    function mountHome(', '    function injectStyle(')+'return syncHome;')(
     screen,api,()=>null,()=>({show:data=>previews.push(data),stop(){},destroy(){}}),()=>{},()=>{},()=>true,(k,e)=>{throw e});
   return {main,screen,previews,scroll,route:()=>route,finish:batch=>pending(batch),sync(value,component='main'){
     mode=value;sync({component,activity:{component:main}});
   }};
 }
+test('a catalog without a stored mode opens in cinematic style and honors explicit classic mode',()=>{
+  const f=fixture();
+  f.sync(undefined);
+  assert.ok(f.main.__glassHome);
+  f.sync('classic');
+  assert.equal(f.main.hooks.length,0);
+  f.sync(undefined,'category');
+  assert.ok(f.main.__glassHome);
+});
 test('classic and other screens remain native, switching back releases all hooks',()=>{
   const f=fixture(),m=f.main;
   f.sync('classic');
@@ -165,7 +174,7 @@ test('waiting for the next page advances once and does not steal focus after Bac
 test('mode picker and selected label share the original beta badge',()=>{
   assert.match(source,/homeLabel='Кинематографический <b class="agnative-beta-badge">BETA<\/b>'/);
   assert.match(source,/title:homeLabel,value:'cinema'/);
-  assert.match(source,/get\(homeModeKey,'classic'\)==='cinema'\?homeLabel/);
+  assert.match(source,/getHomeMode\(\)==='cinema'\?homeLabel/);
 });
 test('preview ignores stale replies, cancels work and reuses metadata for the same type and ID',()=>{
   let timer,requests=[],logos=[],renders=0,cleared=0;

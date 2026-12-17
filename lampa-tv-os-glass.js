@@ -82,7 +82,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.8.37 (бета)';
+  const PLUGIN_VERSION = '0.8.38 (бета)';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
   const PLUGIN_UPSTREAM = 'Llowmikee/AppleTVAGNativeNG';
 
@@ -2000,7 +2000,7 @@
     function currentGraphicsProfileLabel(){return profileLabels()[getPerfMode()];}
     function tvCatalogSettings(){
       // Only theme keys. Apply once, so subsequent edits survive restarts.
-      var settings=[[homeModeKey,'cinema'],[TOPNAV_SIZE_KEY,'md'],[BACKDROP_KEY,'off'],
+      var settings=[[TOPNAV_SIZE_KEY,'md'],[BACKDROP_KEY,'off'],
         [CARD_IMAGE_MODE_KEY,'poster'],[CARD_SIZE_KEY,'auto2'],[CARD_SIZE_KEY+'_rows','2'],
         [OVERLAY_ALIGN_KEY,'start'],[BADGE_KEY,'on'],[RATING_KEY,'on'],[RATING_STYLE_KEY,'color'],
         [LOGO_LANG_KEY,'ru'],[LOGO_TITLE_KEY,'false'],[POSTER_QUALITY_KEY,'w500'],[CLOCK_SECONDS_KEY,'off']];
@@ -2011,13 +2011,6 @@
       if(!Object.prototype.hasOwnProperty.call(profileDescriptions,value))return;
       Lampa.Storage.set(FOCUS_BG_PROFILE_KEY,'');
       Lampa.Storage.set(PERF_MODE_KEY,value);
-      if(value==='min'){
-        tvCatalogSettings();
-        posterCache={};logoCache={};titledBackdropCache={};
-        syncCardFlags();syncCardSize();syncOverlayAlign();syncTopnavSize();restartClock();
-        resetCardSwitches();
-        if(Lampa.Activity && Lampa.Activity.active)syncHome(Lampa.Activity.active());
-      }
       applyGraphicsChanges();
     }
     function refreshGraphicsLabels(){
@@ -2696,6 +2689,7 @@
         Lampa.Storage.set(FONT_SIZE_KEY, 'md');
         Lampa.Storage.set(CATEGORY_SIZE_KEY, 'md');
         tvCatalogSettings();
+        Lampa.Storage.set(homeModeKey,defaultHomeMode,true);
         if(Lampa.Activity && Lampa.Activity.active) syncHome(Lampa.Activity.active());
         Lampa.Storage.set(LEFTDOCK_HIDE_SERVICE_KEY, 'true');
         Lampa.Storage.set(PLAYER_AUDIO_REMEMBER_KEY, true);
@@ -2929,7 +2923,7 @@
         Lampa.SettingsApi.addParam({component:ADVANCED_COMPONENT,param:{type:'title'},field:{name:'Главная и подборки'}});
         var homeLabel='Кинематографический <b class="agnative-beta-badge">BETA</b>';
         function homeChoice(row){
-          row.find('.settings-param__value').html(Lampa.Storage.get(homeModeKey,'classic')==='cinema'?homeLabel:'Классический');
+          row.find('.settings-param__value').html(getHomeMode()==='cinema'?homeLabel:'Классический');
         }
         Lampa.SettingsApi.addParam({
           component:ADVANCED_COMPONENT,
@@ -2941,7 +2935,7 @@
           },
           onChange:function(){
             var previous=Lampa.Controller.enabled().name;
-            var cinema=Lampa.Storage.get(homeModeKey,'classic')==='cinema';
+            var cinema=getHomeMode()==='cinema';
             function back(){Lampa.Controller.toggle(previous);}
             Lampa.Select.show({title:'Режим каталога',items:[
               {title:'Классический',value:'classic',selected:!cinema},
@@ -5061,7 +5055,12 @@
 
     // One native Main per activity. Keep Lampa's horizontal controllers and card actions.
     var homeModeKey = 'appletv_agnative_home_mode';
+    var defaultHomeMode = 'cinema';
     var homeScreens = [];
+
+    function getHomeMode(){
+      return Lampa.Storage.get(homeModeKey,defaultHomeMode);
+    }
 
     function homeCSS(){
       return [
@@ -5514,7 +5513,7 @@
       if(!page || !page.activity || (page.component!=='main' && page.component!=='category')) return;
       var main=page.activity.component;
       if(!main) return;
-      if(pluginEnabled() && Lampa.Storage.get(homeModeKey,'classic')==='cinema' && window.innerWidth>=768 && window.innerWidth>window.innerHeight){
+      if(pluginEnabled() && getHomeMode()==='cinema' && window.innerWidth>=768 && window.innerWidth>window.innerHeight){
         try {mountHome(main);}catch(err){
           if(main.__glassHome) main.__glassHome.onDestroy();
           reportGlassIssue('mountHome',err);
@@ -9565,7 +9564,12 @@
       // URL may never execute this script again until a restart.
       if(!wasPresent && entry && !entry.tvosGlassProfileDone && Number(entry.status)===1 && pluginEnabled()){
         Lampa.Storage.set(PERF_MODE_KEY+'_pending',true);
+        tvCatalogSettings();
         chooseProfile('min');
+        posterCache={};logoCache={};titledBackdropCache={};
+        syncCardFlags();syncCardSize();syncOverlayAlign();syncTopnavSize();restartClock();
+        resetCardSwitches();
+        if(Lampa.Activity && Lampa.Activity.active)syncHome(Lampa.Activity.active());
         offerInitialProfile();
       }
     }
