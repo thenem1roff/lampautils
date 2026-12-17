@@ -120,7 +120,7 @@ test('cinema skips native description before build only for supported landscape 
 });
 test('cinema has responsive typography, larger high resolution logo and glass focus',()=>{
   assert.ok(source.includes('flex:0 1 54%; width:54%; max-width:48em; font-size:var(--glass-cinema-unit, 1.25em) !important'));
-  assert.ok(source.includes('width:90%; height:auto; max-width:90%; max-height:20vh'));
+  assert.ok(source.includes('width:90%; height:auto; max-width:90%; max-height:var(--glass-cinema-logo-limit,20vh)'));
   assert.ok(source.includes("},finishLogo,'w500');"));
   assert.ok(source.includes('variants = logoImgUrls(logo.path, preferredSize)'));
   assert.ok(source.includes('.full-start__button:not(.focus):not(.hover) > svg + span { display:none !important; }'));
@@ -150,7 +150,7 @@ test('new geometry does not depend on backdrop and logo loads concurrently',()=>
  assert.ok(block.indexOf("root.classList.add('glass-cinematic')")<block.indexOf('bg.src=url'));
  assert.ok(block.indexOf('function received(logos)')>block.indexOf('bg.src=url'));
  assert.ok(!block.slice(block.indexOf('bg.onload=function(){'),block.indexOf('var url=Lampa.TMDB.image')).includes('fetchLogo('));
- assert.ok(block.includes('(!wide||!revealed)'));
+  assert.ok(block.includes("(!wide||!revealed||candidate.iso_639_1===preferredLogoLang)"));
  assert.ok(!source.includes("'.glass-cinema-active .full-start-new.glass-cinematic"));
  assert.ok(source.includes("'.glass-cinema-active .activity--active .glass-cinema-host .full-start__background"));
 });

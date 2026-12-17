@@ -4,7 +4,14 @@ const fs=require('node:fs');
 const source=fs.readFileSync(require('node:path').join(__dirname,'..','lampa-tv-os-glass.js'),'utf8');
 const range=(start,end)=>source.slice(source.indexOf(start),source.indexOf(end,source.indexOf(start)));
 const layout=range('    function homeMetrics(', '    function homePreview(');
-const {homeMetrics,homeFields}=new Function('getGenreNames',layout+'return {homeMetrics,homeFields}')(d=>d.genres||[]);
+const label=(key,fallback)=>({title_seasons:'Сезоны',title_episodes:'Серии',player_quality:'Качество'}[key]||fallback);
+const utils={secondsToTime(sec){return [Math.floor(sec/3600),Math.floor(sec/60)%60].map(n=>String(n).padStart(2,'0')).join(':')}};
+const tmdb={
+  parseCountries:({production_countries})=>production_countries.map(c=>c.iso_3166_1==='US'?'США':c.name),
+  parsePG:movie=>movie.release_dates?'13+':null
+};
+const {homeMetrics,homeFields}=new Function('Lampa','getGenreNames','langText',layout+'return {homeMetrics,homeFields}')(
+  {Utils:utils,TMDB:tmdb},d=>d.genres||[],label);
 test('home fits complete portrait posters with two equal margins',()=>{
   for(const [w,h,n] of [[1280,720,7],[1920,1080,7],[3840,2160,7],[3440,1440,9],[1408,938,6]]){
     const m=homeMetrics(w,h);
@@ -13,15 +20,39 @@ test('home fits complete portrait posters with two equal margins',()=>{
     assert.ok(m.width*1.5<h*.41);
   }
 });
-test('preview distinguishes film and series and does not invent a quality',()=>{
-  const data=Object.freeze({title:'Test',vote_average:7.32,release_date:'2026-03-01'});
-  const movie=homeFields(data,{production_countries:[{name:'Россия'}],runtime:99});
-  assert.equal(movie.caption,'2026, Россия');
-  assert.equal(movie.facts,'99 мин');
-  assert.deepEqual(movie.badges,['7.3 TMDB']);
-  const series=homeFields({quality:'4K'},{number_of_seasons:2,number_of_episodes:17,genres:['Драма']});
+test('movie preview uses full-card countries, certified age, ratings and release quality',()=>{
+  const data=Object.freeze({title:'Test',vote_average:7.32,release_date:'2026-03-01',quality:'4K',overview:'From the row'});
+  const more=Object.freeze({production_countries:[{iso_3166_1:'US',name:'United States'}],runtime:145,
+    release_dates:{},release_quality:'webdl',vote_average:8.4,imdb_rating:7.9,kp_rating:'7.9',
+    overview:'From the full card',genres:['фантастика','боевик','приключения']});
+  const movie=homeFields(data,more,'movie');
+  assert.equal(movie.caption,'2026, США');
+  assert.equal(movie.facts,'02:25  •  Фантастика | Боевик | Приключения  •  Качество: WEBDL');
+  assert.deepEqual(movie.badges,[['8.4','TMDB'],['7.9','IMDB'],['7.9','KP']]);
+  assert.equal(movie.age,'13+');
+  assert.equal(movie.description,'From the full card');
+  assert.deepEqual(homeFields({}, {kp_rating:0},'movie').badges,[]);
+  assert.equal(homeFields({origin_country:['US']},null,'movie').caption,'США');
+});
+test('series preview keeps season and episode counts without a movie quality label',()=>{
+  const series=homeFields({quality:'4K'},{number_of_seasons:2,number_of_episodes:17,genres:['Драма']},'tv');
   assert.equal(series.facts,'Сезоны: 2  •  Серии: 17  •  Драма');
-  assert.deepEqual(series.badges,['4K']);
+  assert.deepEqual(series.badges,[]);
+});
+test('preview details use the configured CUB route or native TMDB request with relevant certification',()=>{
+  const calls=[];
+  const api={Api:{sources:{cub:{list:(o,cb)=>{calls.push(o.url);cb({id:42});}}}},
+    Reguest:function(){this.native=(url,cb)=>{calls.push(url);cb({id:42});};}};
+  const details=new Function('Lampa','artworkApiQuery','artworkApiUrl',layout+'return requestHomeDetails')(
+    api,url=>url+'&api_key=test',url=>'proxy/'+url);
+  const results=[];
+  details('cub','movie',42,'ru-RU',m=>results.push(m.id));
+  details('tmdb','tv',42,'ru-RU',m=>results.push(m.id));
+  assert.deepEqual(calls,[
+    '3/movie/42?language=ru-RU&append_to_response=release_dates&api_key=test',
+    'proxy/tv/42?language=ru-RU&append_to_response=content_ratings'
+  ]);
+  assert.deepEqual(results,[42,42]);
 });
 function fixture(){
   const nodes=()=>{const set=new Set();return {style:{setProperty(){},removeProperty(){}},
@@ -92,9 +123,9 @@ test('preview ignores stale replies, cancels work and reuses metadata for the sa
   }
   const doc={createElement:element,body:{contains:()=>true}},root={insertBefore(){}};
   const api={Storage:{field:()=>false},Reguest:function(){this.native=(url,callback)=>requests.push(callback);this.clear=()=>cleared++}};
-  const run=new Function('document','Lampa','getGenreNames','getUiLang','logoIdOf','logoTypeOf','pluginEnabled','setTimeout','clearTimeout','fetchLogo','renderLogo','Image','artworkApiUrl','reportGlassIssue',
+  const run=new Function('document','Lampa','getGenreNames','getUiLang','logoIdOf','logoTypeOf','pluginEnabled','setTimeout','clearTimeout','fetchLogo','renderLogo','Image','artworkApiUrl','reportGlassIssue','langText',
     layout+range('    function homePreview(', '    function mountHome(')+'return homePreview;')(
-    doc,api,()=>[],()=>'ru',d=>d.id,d=>d.type,()=>true,fn=>timer=fn,()=>{},(id,type,done)=>logos.push(done),()=>renders++,element,x=>x,(k,e)=>{throw e});
+    doc,api,()=>[],()=>'ru',d=>d.id,d=>d.type,()=>true,fn=>timer=fn,()=>{},(id,type,done)=>logos.push(done),()=>renders++,element,x=>x,(k,e)=>{throw e},label);
   const p=run(root);
   p.show({id:42,type:'movie'});timer();
   p.show({id:42,type:'tv'});timer();

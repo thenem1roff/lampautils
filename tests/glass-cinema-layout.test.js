@@ -4,7 +4,7 @@ const fs=require('node:fs');
 const source=fs.readFileSync(require('node:path').join(__dirname,'..','lampa-tv-os-glass.js'),'utf8');
 const code=source.slice(source.indexOf('    function cinemaFormat('),source.indexOf('    function cinemaArtworkEligible('));
 function api(window={},Lampa={},document={},dollar=x=>x){
- return new Function('window','Lampa','document','pluginEnabled','getUiLang','$',code+';return {format:cinemaFormat,inset:cinemaInitialInset,measure:measureCinemaOverview,show:showCinemaOverview};')(window,Lampa,document,()=>true,()=> 'ru',dollar);
+ return new Function('window','Lampa','document','pluginEnabled','getUiLang','$',code+';return {format:cinemaFormat,scale:cinemaScale,inset:cinemaInitialInset,measure:measureCinemaOverview,show:showCinemaOverview};')(window,Lampa,document,()=>true,()=> 'ru',dollar);
 }
 test('full card presets follow the viewport shape and retain TV spacing',()=>{
  const f=api().format;
@@ -35,11 +35,34 @@ test('more control only visible for a genuinely clipped description and no repea
 test('old WebKit clamp fallback restores inline values',()=>{
  const values={};
  const style={getPropertyValue:k=>values[k]||'',getPropertyPriority:()=>'',setProperty:(k,v)=>values[k]=v,removeProperty:k=>delete values[k]};
- const text={style,get clientHeight(){return values['max-height']==='none'?160:100;},get scrollHeight(){return this.clientHeight;}};
+ const text={style,get clientHeight(){return values['max-height']==='none'?320:250;},get scrollHeight(){return this.clientHeight;}};
  let hidden=true;
  const root={__glassCinemaMore:{classList:{toggle:(k,v)=>hidden=v}},querySelector:()=>text};
  api({getComputedStyle:()=>({lineHeight:'25px'})}).measure(root,'a');
  assert.equal(hidden,false);assert.deepEqual(values,{});
+});
+test('long overview shows ten lines when they fit and leaves room for the More control',()=>{
+ const values={};
+ const style={getPropertyValue:key=>values[key]||'',getPropertyPriority:()=>'',setProperty:(key,value)=>values[key]=value,
+  removeProperty:key=>delete values[key]};
+ let hidden=true,total=20;
+ const text={style,get offsetHeight(){return 20*Math.min(total,+values['--glass-cinema-lines']||10);},
+  get clientHeight(){return this.offsetHeight;},get scrollHeight(){return total*20;}};
+ text.parentNode={get offsetHeight(){return 100+text.offsetHeight+(hidden?0:30);}};
+ const root={__glassCinemaMore:{classList:{toggle:(key,value)=>hidden=value}},querySelector:()=>text};
+ const {measure}=api({getComputedStyle:()=>({lineHeight:'20px'})});
+ measure(root,'large',340);
+ assert.equal(values['--glass-cinema-lines'],'10');assert.equal(hidden,false);
+ measure(root,'small',250);
+ assert.equal(values['--glass-cinema-lines'],'6');assert.equal(hidden,false);
+ assert.equal(text.parentNode.offsetHeight,250);
+ total=7;measure(root,'fits without button',250);
+ assert.equal(values['--glass-cinema-lines'],'7');assert.equal(hidden,true);
+});
+test('full card defaults to 92 percent and accepts supported manual scales',()=>{
+ assert.equal(api({}, {Storage:{get:(key,fallback)=>fallback}}).scale(),.92);
+ assert.equal(api({}, {Storage:{get:()=>110}}).scale(),1.1);
+ assert.equal(api({}, {Storage:{get:()=>400}}).scale(),.92);
 });
 test('full description opens as plain text in a native modal and preserves focus target',()=>{
  let opened,closed=0;
