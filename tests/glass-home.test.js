@@ -1,0 +1,103 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const source=fs.readFileSync(require('node:path').join(__dirname,'..','lampa-tv-os-glass.js'),'utf8');
+const range=(start,end)=>source.slice(source.indexOf(start),source.indexOf(end,source.indexOf(start)));
+const layout=range('    function homeMetrics(', '    function homePreview(');
+const {homeMetrics,homeFields}=new Function('getGenreNames',layout+'return {homeMetrics,homeFields}')(d=>d.genres||[]);
+test('home fits complete portrait posters with two equal margins',()=>{
+  for(const [w,h,n] of [[1280,720,7],[1920,1080,7],[3840,2160,7],[3440,1440,9],[1408,938,6]]){
+    const m=homeMetrics(w,h);
+    assert.equal(m.count,n);
+    assert.ok(Math.abs(m.width*n+m.gap*(n-1)-w*.96)<.01);
+    assert.ok(m.width*1.5<h*.41);
+  }
+});
+test('preview distinguishes film and series and does not invent a quality',()=>{
+  const data=Object.freeze({title:'Test',vote_average:7.32,release_date:'2026-03-01'});
+  const movie=homeFields(data,{production_countries:[{name:'Россия'}],runtime:99});
+  assert.equal(movie.caption,'2026, Россия');
+  assert.equal(movie.facts,'99 мин');
+  assert.deepEqual(movie.badges,['7.3 TMDB']);
+  const series=homeFields({quality:'4K'},{number_of_seasons:2,number_of_episodes:17,genres:['Драма']});
+  assert.equal(series.facts,'Сезоны: 2  •  Серии: 17  •  Драма');
+  assert.deepEqual(series.badges,['4K']);
+});
+function fixture(){
+  const nodes=()=>{const set=new Set();return {style:{setProperty(){},removeProperty(){}},
+    classList:{add:(...a)=>a.forEach(k=>set.add(k)),remove:(...a)=>a.forEach(k=>set.delete(k)),contains:k=>set.has(k)},
+    addEventListener(){},removeEventListener(){}}};
+  const moduleHost=()=>({html:nodes(),hooks:[],use(h){this.hooks.push(h)},unuse(h){this.hooks=this.hooks.filter(x=>x!==h)}});
+  let mode='classic',pending,route;
+  const previews=[],scroll=()=>{},screen={innerWidth:1920,innerHeight:1080};
+  const main={...moduleHost(),items:[],loaded:[],active:0,scroll:{render(){},update:scroll,immediate:scroll},
+    emit(event,cb){if(event==='next')pending=cb;if(event==='insertLines'){cb.forEach(add);this.__glassHome.onInsertLines()}}};
+  function add(id){
+    const r={...moduleHost(),items:[{data:id+'a'},{data:id+'b'}],active:0,view:7,
+      toggle(){this.hooks[0].onActive.call(this,null,this.items[this.active].data)},render(){return this.html}};
+    if(main.__glassHome) main.__glassHome.onInstance(r);
+    main.items.push(r);
+  }
+  ['1','2','3','4'].forEach(add);
+  const api={Storage:{get:()=>mode},Controller:{toggle:n=>route=n,own:()=>true}};
+  const sync=new Function('window','Lampa','qs','homePreview','resetCardSwitches','processCards','pluginEnabled','reportGlassIssue',
+    'var homeScreens=[],homeModeKey="mode";'+layout+range('    function mountHome(', '    function injectStyle(')+'return syncHome;')(
+    screen,api,()=>null,()=>({show:data=>previews.push(data),stop(){},destroy(){}}),()=>{},()=>{},()=>true,(k,e)=>{throw e});
+  return {main,screen,previews,scroll,route:()=>route,finish:batch=>pending(batch),sync(value,component='main'){
+    mode=value;sync({component,activity:{component:main}});
+  }};
+}
+test('classic and other screens remain native, switching back releases all hooks',()=>{
+  const f=fixture(),m=f.main;
+  f.sync('classic');f.sync('cinema','category');assert.equal(m.hooks.length,0);
+  f.sync('cinema');f.sync('cinema');assert.equal(m.hooks.length,1);
+  f.screen.innerWidth=700;f.sync('cinema');
+  assert.equal(m.hooks.length,0);assert.equal(m.scroll.update,f.scroll);
+  assert.ok(m.items.every(r=>!r.hooks.length && !r.html.classList.contains('glass-current')));
+});
+test('one visible row, adjacent rows prepared, horizontal focus restored on return',()=>{
+  const f=fixture(),m=f.main;
+  f.sync('cinema');const h=m.__glassHome;
+  h.onlyDown();m.items[1].active=1;m.items[1].toggle();h.onlyDown();h.onlyUp();
+  assert.equal(f.previews.at(-1),'2b');
+  assert.equal(m.items.filter(r=>r.html.classList.contains('glass-current')).length,1);
+  assert.equal(m.items.filter(r=>r.html.classList.contains('glass-near')).length,3);
+  h.onPause();h.onlyDown();h.onStart();assert.equal(m.active,1);
+  h.onlyBack();assert.equal(f.route(),'head');
+});
+test('waiting for the next page advances once and does not steal focus after Back',()=>{
+  for(const back of [false,true]){
+    const f=fixture(),m=f.main;
+    f.sync('cinema');const h=m.__glassHome;
+    for(let i=0;i<6;i++)h.onlyDown();
+    assert.equal(m.active,3);
+    if(back)h.onlyBack();
+    f.finish(['5','6','7']);
+    assert.equal(m.active,back?3:4);
+    h.onDestroy();assert.equal(m.scroll.immediate,f.scroll);
+  }
+});
+test('mode picker and selected label share the original beta badge',()=>{
+  assert.match(source,/homeLabel='Кинематографический <b class="agnative-beta-badge">BETA<\/b>'/);
+  assert.match(source,/title:homeLabel,value:'cinema'/);
+  assert.match(source,/get\(homeModeKey,'classic'\)==='cinema'\?homeLabel/);
+});
+test('preview ignores stale replies, cancels work and reuses metadata for the same type and ID',()=>{
+  let timer,requests=[],logos=[],renders=0,cleared=0;
+  function element(){
+    return {style:{},children:[],appendChild(){},remove(){},set innerHTML(v){this.children=Array.from({length:5},element)}};
+  }
+  const doc={createElement:element,body:{contains:()=>true}},root={insertBefore(){}};
+  const api={Storage:{field:()=>false},Reguest:function(){this.native=(url,callback)=>requests.push(callback);this.clear=()=>cleared++}};
+  const run=new Function('document','Lampa','getGenreNames','getUiLang','logoIdOf','logoTypeOf','pluginEnabled','setTimeout','clearTimeout','fetchLogo','renderLogo','Image','artworkApiUrl','reportGlassIssue',
+    layout+range('    function homePreview(', '    function mountHome(')+'return homePreview;')(
+    doc,api,()=>[],()=>'ru',d=>d.id,d=>d.type,()=>true,fn=>timer=fn,()=>{},(id,type,done)=>logos.push(done),()=>renders++,element,x=>x,(k,e)=>{throw e});
+  const p=run(root);
+  p.show({id:42,type:'movie'});timer();
+  p.show({id:42,type:'tv'});timer();
+  logos[0]([{}]);assert.equal(renders,0);
+  requests[0]({id:42,runtime:180});requests[1]({id:42,number_of_seasons:3});
+  p.show({id:42,type:'movie'});timer();assert.equal(requests.length,3);
+  p.show({id:42,type:'tv'});timer();assert.equal(requests.length,3);
+  p.destroy();logos[3]([{}]);assert.equal(renders,0);assert.ok(cleared>=2);
+});
