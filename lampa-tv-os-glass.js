@@ -82,7 +82,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.8.30 (бета)';
+  const PLUGIN_VERSION = '0.8.31 (бета)';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
   const PLUGIN_UPSTREAM = 'Llowmikee/AppleTVAGNativeNG';
 
@@ -1358,7 +1358,7 @@
         var hook = function (data) {
           var url = native.apply(this, arguments);
           if (!pluginEnabled() || !data || !data.backdrop_path) return url;
-          if(homeBackdropHost && document.body.contains(homeBackdropHost) && mainLeftdockAllowed() && !data.adult) return '';
+          if(homeBackdropHost && homeBackdropHost.closest('.activity--active') && !data.adult) return '';
           return resizeFocusBackgroundUrl(url, data.backdrop_path, getFocusBackgroundQuality());
         };
         utils.cardImgBackground = hook;
@@ -1556,7 +1556,14 @@
             reserve=Math.max(0,h-nr.top+8);
         }
         // The native scroll height may still belong to the previous layout during activity.toggle.
-        var height=cinemaAvailableHeight(h,sr.top,h,root.__glassCinemaInset,reserve);
+        // Lampa slides .activity__body from translateY(14%). Its viewport
+        // position during opening must never become part of the height budget.
+        var top=sr.top;
+        var body=scroll && scroll.closest && scroll.closest('.activity__body');
+        if(body && body.offsetParent){
+          top+=body.offsetParent.getBoundingClientRect().top+body.offsetTop-body.getBoundingClientRect().top;
+        }
+        var height=cinemaAvailableHeight(h,top,h,root.__glassCinemaInset,reserve);
         var tv=false;
         try{tv=!!(Lampa.Platform&&Lampa.Platform.tv&&Lampa.Platform.tv());}catch(e){}
         var format=cinemaFormat(w,h,tv);
@@ -2880,7 +2887,7 @@
         // 4. Карточки
         // ═══════════════════════════════════════════════════════════
 
-        Lampa.SettingsApi.addParam({component:ADVANCED_COMPONENT,param:{type:'title'},field:{name:'Главная страница'}});
+        Lampa.SettingsApi.addParam({component:ADVANCED_COMPONENT,param:{type:'title'},field:{name:'Главная и подборки'}});
         var homeLabel='Кинематографический <b class="agnative-beta-badge">BETA</b>';
         function homeChoice(row){
           row.find('.settings-param__value').html(Lampa.Storage.get(homeModeKey,'classic')==='cinema'?homeLabel:'Классический');
@@ -2888,7 +2895,7 @@
         Lampa.SettingsApi.addParam({
           component:ADVANCED_COMPONENT,
           param:{name:homeModeKey,type:'button'},
-          field:{name:'Режим главной страницы',description:'Классический каталог или один ряд постеров с описанием фильма на широком экране.'},
+          field:{name:'Режим каталога',description:'На главной и в разделах с подборками можно показывать один ряд постеров с описанием выбранного фильма или сериала.'},
           onRender:function(row){
             row.find('.settings-param__name').after('<div class="settings-param__value glass-graphics-value"></div>');
             homeChoice(row);
@@ -2897,7 +2904,7 @@
             var previous=Lampa.Controller.enabled().name;
             var cinema=Lampa.Storage.get(homeModeKey,'classic')==='cinema';
             function back(){Lampa.Controller.toggle(previous);}
-            Lampa.Select.show({title:'Режим главной страницы',items:[
+            Lampa.Select.show({title:'Режим каталога',items:[
               {title:'Классический',value:'classic',selected:!cinema},
               {title:homeLabel,value:'cinema',selected:cinema}
             ],onBack:back,onSelect:function(option){
@@ -5002,7 +5009,7 @@
 
     function homeCSS(){
       return [
-        '.glass-home{position:relative;isolation:isolate;height:calc(100vh - var(--home-top,var(--glass-header-reserve,4em)) - var(--home-foot,0px));--poster-h:calc(var(--poster-w) * 1.5)}',
+        '.glass-home{position:relative;isolation:isolate;height:calc(100vh - var(--glass-header-reserve,3.8em) - var(--home-foot,0px));--poster-h:calc(var(--poster-w) * 1.5)}',
         '.glass-home-preview{position:fixed;top:0;left:0;right:0;bottom:0;z-index:1;background:#0b0c10;pointer-events:none;overflow:hidden}',
         '.glass-home-art,.glass-home-preview:after{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;object-position:50% 25%;transition:opacity .16s ease}',
         'body .background.glass-home-open > canvas{visibility:hidden!important}',
@@ -5178,10 +5185,6 @@
       function size(){
         var foot=qs('.navigation-bar');
         var metrics=homeMetrics(window.innerWidth,window.innerHeight);
-        if(root.getBoundingClientRect && root.parentNode){
-          var top=root.getBoundingClientRect().top;
-          if(top>0 && top<window.innerHeight*.35) root.style.setProperty('--home-top',top+'px');
-        }
         root.style.setProperty('--poster-w',metrics.width+'px');
         root.style.setProperty('--poster-space',metrics.gap+'px');
         root.style.setProperty('--home-foot',(foot && foot.offsetHeight ? foot.offsetHeight+16 : 0)+'px');
@@ -5220,10 +5223,10 @@
           root.classList.add('glass-home');
           size();
           preview=homePreview(root);
-          homeBackdropHost=root;
           sc.update=sc.immediate=hold;
           resetCardSwitches(root);
         }
+        homeBackdropHost=root;
         var previous=picked;
         picked=line;
         near.forEach(function(r){r.html.classList.remove('glass-current','glass-near','glass-step');});
@@ -5284,7 +5287,7 @@
         if(sc.immediate===hold) sc.immediate=oldImmediate;
         near.forEach(function(r){r.html.classList.remove('glass-current','glass-near','glass-step');});
         root.classList.remove('glass-home');
-        ['--poster-w','--poster-space','--row-enter','--home-foot','--home-top'].forEach(function(k){root.style.removeProperty(k);});
+        ['--poster-w','--poster-space','--row-enter','--home-foot'].forEach(function(k){root.style.removeProperty(k);});
         root.removeEventListener('mouseover',hover);
         root.removeEventListener('wheel',wheel,true);
         root.removeEventListener('mousewheel',wheel,true);
@@ -5319,7 +5322,9 @@
     }
 
     function syncHome(page){
-      if(!page || page.component!=='main' || !page.activity) return;
+      // Native Main and Category contain only rows. Bookmarks also has a
+      // folder selector, and person/company/full have their own leading panels.
+      if(!page || !page.activity || (page.component!=='main' && page.component!=='category')) return;
       var main=page.activity.component;
       if(!main) return;
       if(pluginEnabled() && Lampa.Storage.get(homeModeKey,'classic')==='cinema' && window.innerWidth>=768 && window.innerWidth>window.innerHeight){
@@ -7253,7 +7258,7 @@
             try { Lampa.Controller.toggle('content'); } catch (e) { }
           },
           back: function () {
-            if ((!pluginEnabled() || (mainLeftdockAllowed() && qs('.activity--active .glass-home'))) && Lampa.Activity && Lampa.Activity.backward) Lampa.Activity.backward();
+            if ((!pluginEnabled() || qs('.activity--active .glass-home')) && Lampa.Activity && Lampa.Activity.backward) Lampa.Activity.backward();
             else Lampa.Controller.toggle('content');
           }
         });

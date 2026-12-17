@@ -49,7 +49,10 @@ function fixture(){
 }
 test('classic and other screens remain native, switching back releases all hooks',()=>{
   const f=fixture(),m=f.main;
-  f.sync('classic');f.sync('cinema','category');assert.equal(m.hooks.length,0);
+  f.sync('classic');
+  for(const name of ['category_full','full','person','company','bookmarks','favorite','myperson','search']){
+    f.sync('cinema',name);assert.equal(m.hooks.length,0);
+  }
   f.sync('cinema');f.sync('cinema');assert.equal(m.hooks.length,1);
   f.screen.innerWidth=700;f.sync('cinema');
   assert.equal(m.hooks.length,0);assert.equal(m.scroll.update,f.scroll);
@@ -124,4 +127,17 @@ test('preview covers the viewport independently of content offset and only hides
  assert.match(css,/\.background\.glass-home-open > canvas\{visibility:hidden/);
  assert.match(css,/\.items-line__head \.items-line__more\{display:none/);
  assert.doesNotMatch(css,/\.card-more\s*\{[^}]*display:none/);
+});
+
+test('category rows use the same fixed header budget on entry and resume',()=>{
+  const f=fixture(),m=f.main;
+  m.html.parentNode={};
+  m.html.getBoundingClientRect=()=>{throw Error('animated activity position sampled')};
+  f.sync('cinema','category');
+  const h=m.__glassHome;
+  h.onlyDown();h.onPause();h.onStart();
+  assert.equal(m.active,1);
+  assert.equal(f.previews.at(-1),'2a');
+  assert.equal(m.items.filter(i=>i.html.classList.contains('glass-current')).length,1);
+  f.sync('classic','category');assert.equal(m.hooks.length,0);
 });

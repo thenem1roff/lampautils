@@ -73,7 +73,15 @@ test('cinema art mounts once in viewport background and is removed on activity c
   const api=new Function('document','window','Lampa','qs','pluginEnabled',block+';return {sync:syncCinemaLayer,clear:clearCinemaLayer};')(doc,win,Lampa,qs,()=>active);
   root=makeRoot();api.sync(false);assert.equal(mounted.length,2);assert.equal(root.style['--glass-cinema-height'],'960px');
   scrollBottom=1080;api.sync(true);assert.equal(root.style['--glass-cinema-height'],'960px');assert.equal(mounted.length,2);
-  root=makeRoot();api.sync(false);assert.equal(removed,2);assert.equal(mounted.length,2);
+  let shift=158;
+  const activityBody={offsetTop:0,offsetParent:{getBoundingClientRect:()=>({top:80})},getBoundingClientRect:()=>({top:80+shift})};
+  root=makeRoot();
+  root.closest=()=>({closest:()=>activityBody,getBoundingClientRect:()=>({top:80+shift,bottom:1080+shift})});
+  root.getBoundingClientRect=()=>({top:120+shift});
+  api.sync(false);assert.equal(removed,2);
+  for(shift of [158,83,0]){
+    api.sync(true);assert.equal(root.style['--glass-cinema-height'],'960px');
+  }assert.equal(mounted.length,2);
   root=null;api.sync(false);assert.equal(mounted.length,0);assert.equal(attrs['glass-cinema-active'],undefined);
   root=makeRoot();api.sync(false);active=false;api.sync(false);assert.equal(mounted.length,0);
 });
