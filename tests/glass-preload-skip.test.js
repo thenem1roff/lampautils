@@ -71,9 +71,12 @@ test('skip occupies its own final row under all native statistics, and removes t
  assert.equal(f.stats().runs,0);
 });
 
-test('skip row takes the full width and centers the button regardless of native status width',()=>{
+test('preload capsule uses content width, aligns native groups and keeps Skip centered below them',()=>{
  const cssCode=source.slice(source.indexOf('    // BEGIN UNIFIED CONTROLS'),source.indexOf('    // END UNIFIED CONTROLS'));
  const css=new Function('BODY_CLASS',cssCode+';return unifiedControlsCSS();')('glass');
+ assert.match(css,/\.media-loading__status\{[^}]*left:0; right:0; margin:0 auto;[^}]*width:max-content; transform:none/);
+ assert.match(css,/\.media-loading__status:not\(\.media-loading__status--tworow\)\{display:grid; grid-template-columns:max-content auto max-content;/);
  assert.match(css,/\.media-loading__status > \.glass-preload-skip-row\{display:flex; flex:0 0 100%; width:100%;[^}]*justify-content:center/);
+ assert.match(css,/\.media-loading__status > \.glass-preload-skip-row\{[^}]*grid-column:1 \/ -1;/);
  assert.match(css,/\.media-loading__status--tworow > \.glass-preload-skip-row\{flex:0 0 auto;/);
 });
