@@ -82,7 +82,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.8.36 (бета)';
+  const PLUGIN_VERSION = '0.8.37 (бета)';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
   const PLUGIN_UPSTREAM = 'Llowmikee/AppleTVAGNativeNG';
 
@@ -3746,6 +3746,7 @@
           if (e.type === 'complite') {
             try { installDirectWatchButtons(e); } catch (err) { reportGlassIssue('installDirectWatchButtons', err, e.data && (e.data.movie || e.data)); }
             try { showSharedFullBackground(e); } catch (err) { reportGlassIssue('showSharedFullBackground', err, e.data && (e.data.movie || e.data)); }
+            try { showFullMovieQuality(e); } catch (err) { reportGlassIssue('showFullMovieQuality',err,e.data && e.data.movie); }
             try { decorateCinematicFull(e); } catch (err) { reportGlassIssue('decorateCinematicFull', err, e.data && (e.data.movie || e.data)); }
             if(isSharedFullActive(e.object) && !qs('.activity--active .glass-cinematic')){
               detachBridge();
@@ -5121,7 +5122,73 @@
       return {count:count, gap:gap, width:(width * .96 - gap * (count - 1)) / count};
     }
 
-    function homeFields(data,more,type){
+    var homeMovieQuality = null;
+    var movieResolutions = [
+      ['8K',/(?:\b8[kк](?![a-zа-я])|\b4320p?\b)/i],
+      ['4K',/(?:\b4[kк](?![a-zа-я])|\b2160p?\b|\bUHD\b)/i],
+      ['1440p',/\b(?:1440p?|QHD)\b/i],
+      ['2K',/\b2[kк](?![a-zа-я])/i],
+      ['Full HD',/\b(?:full[ ._-]?hd|fhd|1080[pi]?)\b/i],
+      ['HD',/\b(?:hd|720[pi]?)\b/i],
+      ['SD',/\b(?:sd|480[pi]?|576[pi]?)\b/i]
+    ];
+
+    function formatMovieQuality(data,more,remembered){
+      more=more || {};
+      var values=[more.release_quality,data.release_quality,more.quality,data.quality,remembered].filter(function(value){
+        return typeof value==='string' && value.trim();
+      });
+      if(!values.length)return '';
+      for(var i=0;i<movieResolutions.length;i++){
+        var format=movieResolutions[i];
+        if(values.some(function(value){return format[1].test(value);}))return format[0];
+      }
+      var release=values[0].trim();
+      if(/^web[ ._-]?(?:dl(?:rip)?|rip)?$/i.test(release))return getUiLang()==='ru'?'Веб-релиз':'Web release';
+      if(/^(?:blu[ ._-]?ray|bdrip|bdremux|brrip)$/i.test(release))return 'Blu-ray';
+      if(/^(?:hdcam|cam(?:rip)?|ts|telesync)$/i.test(release))return getUiLang()==='ru'?'Запись из зала':'Cinema recording';
+      return release;
+    }
+
+    function showFullMovieQuality(e){
+      var movie=e.data && e.data.movie;
+      if(!movie || movie.adult || logoTypeOf(movie)!=='movie')return;
+      var host=e.body && (e.body.nodeType===1 ? e.body : e.body[0]);
+      var details=host && host.querySelector('.full-start-new__details');
+      if(!details || details.querySelector('.glass-full-quality'))return;
+      var id=logoIdOf(movie);
+      var selected=id && homeMovieQuality && homeMovieQuality.id===id ? homeMovieQuality : null;
+      var quality=formatMovieQuality(movie,null,selected && selected.quality);
+      if(!quality)return;
+      if(selected)selected.quality=quality;
+      var prefix=langText('player_quality','Quality')+':';
+      var label=prefix+' '+quality;
+      var native=null;
+      for(var i=0;i<details.children.length;i++){
+        var child=details.children[i];
+        if(child.textContent.trim().indexOf(prefix)===0){native=child;break;}
+      }
+      if(native && native.textContent===label)return;
+      var badge=document.createElement('span');
+      badge.style.display='none';
+      badge.className='glass-full-quality';
+      badge.textContent=label;
+      if(native){
+        native.classList.add('glass-native-quality');
+        details.insertBefore(badge,native);
+      }else{
+        if(details.children.length){
+          var separator=document.createElement('span');
+          separator.style.display='none';
+          separator.className='full-start-new__split glass-quality-separator';
+          separator.textContent='●';
+          details.appendChild(separator);
+        }
+        details.appendChild(badge);
+      }
+    }
+
+    function homeFields(data,more,type,rememberedQuality){
       more = more || {};
       var tmdb=Lampa.TMDB || {}, utils=Lampa.Utils || {};
       var countries = more.production_countries || data.production_countries;
@@ -5144,7 +5211,7 @@
       var seasons = utils.countSeasons && Array.isArray(seasonData.seasons) ?
         utils.countSeasons(seasonData) : more.number_of_seasons || data.number_of_seasons;
       var episodes = more.number_of_episodes || data.number_of_episodes;
-      var quality = !series && (more.release_quality || data.release_quality || more.quality || data.quality);
+      var quality = !series && formatMovieQuality(data,more,rememberedQuality);
       var badges=[];
       function rating(value,label) {
         var number=parseFloat(value);
@@ -5166,12 +5233,13 @@
         caption:[year,country.slice(0,5).join(' | ')].filter(Boolean).join(', '),
         badges:badges,
         age:age || more.pg || data.pg || data.age_rating || data.certification,
+        quality:quality,
         status:status && langText('tv_status_'+status.toLowerCase().replace(/ /g,'_'),status),
         description:more.overview || data.overview || '',
         facts:[duration>0 && utils.secondsToTime && utils.secondsToTime(duration*60,true),
           seasons && langText('title_seasons','Seasons')+': '+seasons,
           episodes && langText('title_episodes','Episodes')+': '+episodes,
-          genres.join(' | '),typeof quality==='string' && langText('player_quality','Quality')+': '+quality.toUpperCase()].filter(Boolean).join('  •  ')
+          genres.join(' | '),quality && langText('player_quality','Quality')+': '+quality].filter(Boolean).join('  •  ')
       };
     }
 
@@ -5233,7 +5301,9 @@
         }
         if(!id || !type || data.adult) nodes[0].textContent=title;
         function update(details){
-          var fields=homeFields(data,details,type);
+          var previous=homeMovieQuality && homeMovieQuality.owner===root && homeMovieQuality.id===id;
+          var fields=homeFields(data,details,type,previous && homeMovieQuality.quality);
+          homeMovieQuality=id && type==='movie' && !data.adult ? {owner:root,id:id,quality:fields.quality} : null;
           nodes[1].textContent=fields.caption;
           nodes[2].textContent='';
           fields.badges.forEach(function(rating){
@@ -5286,6 +5356,7 @@
       function pause(){stop();visible(false);}
       return {show:show,stop:pause,destroy:function(){
         stop();
+        if(homeMovieQuality && homeMovieQuality.owner===root)homeMovieQuality=null;
         if(panel.style.display!=='none') visible(false);
         panel.remove();info.remove();
       }};
@@ -6191,6 +6262,8 @@
         'body.' + BODY_CLASS + ' .full-start-new__tagline { color:rgba(255,255,255,.78) !important; font-size:1.18em !important; font-weight:500 !important; line-height:1.35 !important; margin:0 0 .8em !important; }',
         'body.' + BODY_CLASS + ' .full-start-new__details { min-height:0 !important; margin-bottom:1.1em !important; }',
         'body.' + BODY_CLASS + ' .full-start-new__details > * { margin:.25em .45em !important; }',
+        'body.' + BODY_CLASS + ' .full-start-new__details > .glass-native-quality { display:none !important; }',
+        'body.' + BODY_CLASS + ' .full-start-new__details > .glass-full-quality, body.' + BODY_CLASS + ' .full-start-new__details > .glass-quality-separator { display:inline !important; }',
         'body.' + BODY_CLASS + ' .full-start-new__rate-line { flex-wrap:wrap !important; margin-bottom:1.15em !important; }',
         'body.' + BODY_CLASS + ' .full-start-new__rate-line > * { margin:0 .55em .4em 0 !important; }',
         'body.' + BODY_CLASS + ' .full-start-new .full-start__rate, body.' + BODY_CLASS + ' .full-start .full-start__rate, body.' + BODY_CLASS + ' .glass-home-ratings .full-start__rate { border-radius:999px !important; background:rgba(12,14,20,.68) !important; border:1px solid rgba(255,255,255,.14) !important; color:rgba(255,255,255,.96) !important; font-size:1.1em !important; font-weight:700 !important; padding:.22em .55em !important; box-sizing:border-box !important; }',

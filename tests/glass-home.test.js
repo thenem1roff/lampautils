@@ -9,8 +9,8 @@ const label=(key,fallback)=>({title_seasons:'Сезоны',title_episodes:'Се�
 const utils={secondsToTime(sec){return [Math.floor(sec/3600),Math.floor(sec/60)%60].map(n=>String(n).padStart(2,'0')).join(':')}};
 const tmdbSource={parseCountries:({production_countries})=>production_countries.map(
   c=>label('country_'+c.iso_3166_1?.toLowerCase(),c.name))};
-const makeFields=api=>new Function('Lampa','getGenreNames','langText',layout+'return {homeMetrics,homeFields}')(
-  api,d=>d.genres||[],label);
+const makeFields=api=>new Function('Lampa','getGenreNames','langText','getUiLang',layout+'return {homeMetrics,homeFields}')(
+  api,d=>d.genres||[],label,()=>'ru');
 const {homeMetrics,homeFields}=makeFields({
   Utils:utils,TMDB:{parsePG:movie=>movie.release_dates?'13+':null},Api:{sources:{tmdb:tmdbSource}}
 });
@@ -29,7 +29,7 @@ test('movie preview uses full-card countries, certified age, ratings and release
     overview:'From the full card',genres:['фантастика','боевик','приключения']});
   const movie=homeFields(data,more,'movie');
   assert.equal(movie.caption,'2026, США');
-  assert.equal(movie.facts,'02:25  •  Фантастика | Боевик | Приключения  •  Качество: WEBDL');
+  assert.equal(movie.facts,'02:25  •  Фантастика | Боевик | Приключения  •  Качество: 4K');
   assert.deepEqual(movie.badges,[['8.4','TMDB'],['7.9','IMDB'],['7.9','KP']]);
   assert.equal(movie.age,'13+');
   assert.equal(movie.description,'From the full card');
@@ -40,6 +40,44 @@ test('series preview keeps season and episode counts without a movie quality lab
   const series=homeFields({quality:'4K'},{number_of_seasons:2,number_of_episodes:17,genres:['Драма']},'tv');
   assert.equal(series.facts,'Сезоны: 2  •  Серии: 17  •  Драма');
   assert.deepEqual(series.badges,[]);
+});
+test('movie quality prefers known resolution and translates the release only when resolution is unknown',()=>{
+  assert.equal(homeFields({quality:'4k'},{release_quality:'WEB-DL'},'movie').facts,'Качество: 4K');
+  assert.equal(homeFields({release_quality:'WEB-DL 2160p'},null,'movie').facts,'Качество: 4K');
+  assert.equal(homeFields({release_quality:'1080p BluRay'},null,'movie').facts,'Качество: Full HD');
+  assert.equal(homeFields({release_quality:'WEBDL'},null,'movie').facts,'Качество: Веб-релиз');
+  assert.equal(homeFields({},null,'movie').facts,'');
+});
+test('full card reuses the known preview resolution only for the same movie',()=>{
+  const element=()=>({style:{},classList:{add(value){this.value=value;}}});
+  const makeCard=quality=>{
+    const native={...element(),textContent:quality};
+    const details={children:quality?[native]:[],querySelector(){return this.children.find(x=>x.className==='glass-full-quality');},
+      insertBefore(node,ref){this.children.splice(this.children.indexOf(ref),0,node);},
+      appendChild(node){this.children.push(node);}};
+    return {native,details,event:{body:{nodeType:1,querySelector:()=>details}}};
+  };
+  const setup=new Function('document','logoTypeOf','logoIdOf','langText','getUiLang',
+    layout+';return {show:showFullMovieQuality,remember:value=>homeMovieQuality=value};')(
+    {createElement:element},m=>m.type,m=>m.id,label,()=>'ru');
+  setup.remember({id:'42',quality:'4K'});
+  const matching=makeCard('Качество: WEBDL');
+  matching.event.data={movie:{id:'42',type:'movie',release_quality:'webdl'}};
+  setup.show(matching.event);setup.show(matching.event);
+  assert.deepEqual(matching.details.children.map(x=>x.textContent),['Качество: 4K','Качество: WEBDL']);
+  assert.equal(matching.native.classList.value,'glass-native-quality');
+  const direct=makeCard('Качество: WEBDL');
+  direct.event.data={movie:{id:'43',type:'movie',release_quality:'webdl'}};
+  setup.show(direct.event);
+  assert.equal(direct.details.children[0].textContent,'Качество: Веб-релиз');
+  const noNativeQuality=makeCard('02:06');
+  noNativeQuality.event.data={movie:{id:'42',type:'movie'}};
+  setup.show(noNativeQuality.event);
+  assert.deepEqual(noNativeQuality.details.children.map(x=>x.textContent),['02:06','●','Качество: 4K']);
+  const series=makeCard('');
+  series.event.data={movie:{id:'42',type:'tv',quality:'4K'}};
+  setup.show(series.event);
+  assert.deepEqual(series.details.children,[]);
 });
 test('Spain is localized by the native movie source, including catalog detail replies',()=>{
   const data={release_date:'2026-03-01',origin_country:['ES']};
