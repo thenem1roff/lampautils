@@ -80,7 +80,7 @@ test('normal-flow more button and common header reserve; auto widths scoped and 
   assert.match(source,/\.items-line \.card \{ width:21.2em/);
   assert.match(source,/auto2: t\('val_density_2'\),\s*auto3: t\('val_density_3'\),\s*auto4: t\('val_density_4'\)/);
   assert.doesNotMatch(source,/name: CARD_SIZE_KEY \+ '_rows', type: 'select'/);
-  assert.match(source,/Lampa\.Storage\.set\(CARD_SIZE_KEY \+ '_rows', '2'\)/);
+  assert.ok(source.includes("[CARD_SIZE_KEY+'_rows','2']"));
 });
 test('fresh install defaults and explicitly saved settings',()=>{
   const section=(a,b)=>source.slice(source.indexOf('    function '+a+'('),source.indexOf('    function '+b+'('));

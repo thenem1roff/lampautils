@@ -2,13 +2,19 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const source=fs.readFileSync(require('node:path').join(__dirname,'..','lampa-tv-os-glass.js'),'utf8');
-test('common preset matches screenshots, max keeps badge blur off',()=>{
+test('TV and common presets match screenshots, max keeps badge blur off',()=>{
  const block=source.slice(source.indexOf('    var EXPERIMENTAL_COMPONENT ='),source.indexOf('    function detectFlexGapSupport()'));
  const stored={},writes=[],attrs={};
  const Lampa={Storage:{get:(k,d)=>Object.hasOwn(stored,k)?stored[k]:d,set:(k,v)=>{writes.push(k);stored[k]=v;}}};
  const doc={body:{getAttribute:k=>attrs[k],setAttribute:(k,v)=>attrs[k]=v,removeAttribute:k=>delete attrs[k]}};
  const api=new Function('Lampa','document','pluginEnabled','PERF_MODE_KEY','FOCUS_BG_QUALITY_KEY','getFocusBackgroundQuality',block+';return {mode:getPerfMode,level:graphicsLevel,resolve:resolvePerfLevel,sync:syncGraphicsEffects,enter:enterManualGraphics,defs:GRAPHICS,invalidate:invalidateGraphicsSnapshot};')(Lampa,doc,()=>true,'mode','quality',()=> 'medium');
- assert.equal(api.mode(),'common');
+ assert.equal(api.mode(),'min');assert.equal(api.resolve(),'low');
+ const tv={panel_blur:'low',badge_blur:'low',shadows:'off',clip:'ultra',filters:'ultra',focus:'ultra',card_motion:'ultra',ui_motion:'ultra',layers:'ultra',overlay:'high',logo_quality:'high',logo_queue:'high',art_queue:'high',poster_logos:'ultra',episodes:'ultra',patch_delay:'ultra'};
+ api.sync();
+ for(const d of api.defs)assert.equal(attrs['data-glass-opt-'+d.id.replace(/_/g,'-')],tv[d.id]);
+ api.enter();assert.equal(stored.appletv_agnative_graphics_base,'min');
+ for(const d of api.defs)assert.equal(api.level(d.id),tv[d.id]);
+ stored.mode='common';
  const common={panel_blur:'high',badge_blur:'low',shadows:'low',clip:'high',filters:'ultra',focus:'high',card_motion:'high',ui_motion:'high',layers:'ultra',overlay:'ultra',logo_quality:'high',logo_queue:'high',art_queue:'high',poster_logos:'high',episodes:'high',patch_delay:'ultra'};
  assert.equal(api.defs.length,16);
  for(const d of api.defs)assert.equal(api.level(d.id),common[d.id]);

@@ -51,7 +51,7 @@ function fixture(){
 
 test('repeated errors retain only the first safe snapshot, defer the notice and export only the selection',()=>{
   const f=fixture();f.install();f.install();
-  const raw={profile:'common',card_id:'42',media_type:'movie',source:'tmdb',section:'PRIVATE',url:'PRIVATE'};
+  const raw={profile:'min',card_id:'42',media_type:'movie',source:'tmdb',section:'PRIVATE',url:'PRIVATE'};
   f.player.start();f.issue(23,()=>raw);raw.card_id='43';
   let reads=0;
   for(let i=0;i<100;i++)f.issue(23,()=>{reads++;return raw;});
@@ -64,6 +64,7 @@ test('repeated errors retain only the first safe snapshot, defer the notice and 
   assert.equal(f.modals[0].buttons[0].name,'Передать через QR');
   f.modals[0].buttons[0].onSelect();
   const item=f.decode();
+  assert.equal(item.context.profile,'min');assert.match(f.areas[0].value,/Минимальный/);
   assert.equal(item.count,101);assert.equal(item.context.card_id,'42');
   assert.equal(item.context.screen,'Tizen');assert.deepEqual(item.frames,['23:4']);
   assert.doesNotMatch(JSON.stringify(item)+f.areas[0].value,/PRIVATE|api_key|https:/);

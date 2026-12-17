@@ -82,7 +82,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.8.32 (бета)';
+  const PLUGIN_VERSION = '0.8.33 (бета)';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
   const PLUGIN_UPSTREAM = 'Llowmikee/AppleTVAGNativeNG';
 
@@ -1847,10 +1847,14 @@
       if(level==='low'&&def.lowAs)return def.lowAs;
       return Object.prototype.hasOwnProperty.call(def.values,level)?level:'high';
     }
+    var MIN_GRAPHICS={panel_blur:'low',badge_blur:'low',shadows:'off',clip:'ultra',filters:'ultra',
+      focus:'ultra',card_motion:'ultra',ui_motion:'ultra',layers:'ultra',overlay:'high',
+      logo_quality:'high',logo_queue:'high',art_queue:'high',poster_logos:'ultra',episodes:'ultra',patch_delay:'ultra'};
     var COMMON_GRAPHICS={panel_blur:'high',badge_blur:'low',shadows:'low',clip:'high',filters:'ultra',
       focus:'high',card_motion:'high',ui_motion:'high',layers:'ultra',overlay:'ultra',
       logo_quality:'high',logo_queue:'high',art_queue:'high',poster_logos:'high',episodes:'high',patch_delay:'ultra'};
     function presetGraphics(id,mode){
+      if(mode==='min')return MIN_GRAPHICS[id];
       return mode==='max' ? (id==='badge_blur'?'low':'high') : COMMON_GRAPHICS[id]||'high';
     }
     function graphicsLevel(id,mode,level){
@@ -1957,9 +1961,34 @@
         return '\n'+out.join('\n');
       });
     }
-    function currentGraphicsProfileLabel(){
-      var mode=getPerfMode();
-      return {common:'Общий',max:'Максимальный',custom:'Ручные настройки'}[mode]||'Общий';
+    var profileDescriptions={min:'Для телевизоров',common:'Для ТВ-приставок',max:'Все эффекты на максимум. Только для мощных систем.'};
+    function profileLabels(){
+      var labels={min:'Минимальный',common:'Общий',max:'Максимальный'};
+      if(getPerfMode()==='custom')labels.custom='Ручные настройки';
+      return labels;
+    }
+    function currentGraphicsProfileLabel(){return profileLabels()[getPerfMode()];}
+    function tvCatalogSettings(){
+      // Only theme keys. Apply once, so subsequent edits survive restarts.
+      var settings=[[homeModeKey,'cinema'],[TOPNAV_SIZE_KEY,'md'],[BACKDROP_KEY,'off'],
+        [CARD_IMAGE_MODE_KEY,'poster'],[CARD_SIZE_KEY,'auto2'],[CARD_SIZE_KEY+'_rows','2'],
+        [OVERLAY_ALIGN_KEY,'start'],[BADGE_KEY,'on'],[RATING_KEY,'on'],[RATING_STYLE_KEY,'color'],
+        [LOGO_LANG_KEY,'ru'],[LOGO_TITLE_KEY,'false'],[POSTER_QUALITY_KEY,'w500'],[CLOCK_SECONDS_KEY,'off']];
+      settings.forEach(function(pair){Lampa.Storage.set(pair[0],pair[1],true);});
+    }
+    function chooseProfile(value){
+      if(value==='custom')return;
+      if(!Object.prototype.hasOwnProperty.call(profileDescriptions,value))return;
+      Lampa.Storage.set(FOCUS_BG_PROFILE_KEY,'');
+      Lampa.Storage.set(PERF_MODE_KEY,value);
+      if(value==='min'){
+        tvCatalogSettings();
+        posterCache={};logoCache={};titledBackdropCache={};
+        syncCardFlags();syncCardSize();syncOverlayAlign();syncTopnavSize();restartClock();
+        resetCardSwitches();
+        if(Lampa.Activity && Lampa.Activity.active)syncHome(Lampa.Activity.active());
+      }
+      applyGraphicsChanges();
     }
     function refreshGraphicsLabels(){
       try{
@@ -1970,13 +1999,15 @@
         });
       }catch(e){}
     }
-    function graphicsSelect(title,values,current,changed){
+    function graphicsSelect(title,values,current,changed,descriptions){
       var prev=Lampa.Controller.enabled().name;
-      Lampa.Select.show({title:title,items:Object.keys(values).map(function(v){return {title:values[v],value:v,selected:v===current};}),
+      Lampa.Select.show({title:title,items:Object.keys(values).map(function(v){return {title:values[v],subtitle:descriptions&&descriptions[v]||'',value:v,selected:v===current};}),
         onBack:function(){Lampa.Controller.toggle(prev);},
         onSelect:function(item){
-          if(item&&Object.prototype.hasOwnProperty.call(values,item.value))changed(item.value);
-          refreshGraphicsLabels();Lampa.Controller.toggle(prev);
+          try{
+            if(item&&Object.prototype.hasOwnProperty.call(values,item.value))changed(item.value);
+            refreshGraphicsLabels();
+          }finally{Lampa.Controller.toggle(prev);}
         }});
     }
     function graphicsButton(id,title,description,read,values,write){
@@ -1988,21 +2019,13 @@
           node.textContent=values()[read()]||'Недоступно';
           el.insertBefore(node,el.querySelector('.settings-param__descr')||null);
         },
-        onChange:function(){graphicsSelect(title,values(),read(),write);}});
+        onChange:function(){graphicsSelect(title,values(),read(),write,id==='agnative_graphics_profile'?profileDescriptions:null);}});
     }
     function backgroundQualityLabels(){return {original:'Оригинал',medium:'w1280',low:'w780'};}
     function registerGraphicsSettings(){
       var title=function(name){Lampa.SettingsApi.addParam({component:EXPERIMENTAL_COMPONENT,param:{type:'title'},field:{name:name}});};
-      graphicsButton('agnative_graphics_profile','Профиль','Общий — баланс нагрузки; Максимальный включает больше эффектов и может заметно нагружать GPU и память. Ручное изменение переводит профиль в ручной режим.',
-        getPerfMode,function(){var v={common:'Общий',max:'Максимальный'};if(getPerfMode()==='custom')v.custom='Ручные настройки';return v;},
-        function(value){
-          if(value==='custom')enterManualGraphics();
-          else {
-            Lampa.Storage.set(FOCUS_BG_PROFILE_KEY,'');
-            Lampa.Storage.set(PERF_MODE_KEY,value);
-          }
-          applyGraphicsChanges();
-        });
+      graphicsButton('agnative_graphics_profile','Профиль','Минимальный — для телевизоров, с кинематографическим каталогом и вертикальными постерами. Общий — для ТВ-приставок. Максимальный — все эффекты на максимум. Только для мощных систем.',
+        getPerfMode,profileLabels,chooseProfile);
       graphicsButton('agnative_graphics_background_quality','Качество фонового изображения','Меняется профилем; ручной выбор сохраняется. Оригинал требует больше трафика, памяти и декодирования, чем w1280 и w780.',
         getFocusBackgroundQuality,backgroundQualityLabels,function(value){enterManualGraphics();Lampa.Storage.set(FOCUS_BG_QUALITY_KEY,value);applyGraphicsChanges();});
       title('Графика темы');
@@ -2012,13 +2035,14 @@
     }
     function getPerfMode() {
       try {
-        var v = Lampa.Storage.get(PERF_MODE_KEY, 'common');
-        return v==='max'||v==='custom' ? v : 'common';
-      } catch(e){return 'common';}
+        var v = Lampa.Storage.get(PERF_MODE_KEY, 'min');
+        return v==='min'||v==='max'||v==='custom' ? v : 'common';
+      } catch(e){return 'min';}
     }
 
     function resolvePerfLevel() {
-      return getPerfMode()==='common' ? 'low' : 'high';
+      var mode=getPerfMode();
+      return mode==='min'||mode==='common' ? 'low' : 'high';
     }
 
     function detectFlexGapSupport() {
@@ -2636,40 +2660,22 @@
         Lampa.Storage.set(CARD_ANIM_KEY, 'off');
         Lampa.Storage.set(CARD_ANIM_ORBIT_KEY, 'false');
         Lampa.Storage.set(UI_LANG_KEY, 'auto');
-        Lampa.Storage.set(LOGO_LANG_KEY, 'auto');
         Lampa.Storage.set(FONT_SIZE_KEY, 'md');
         Lampa.Storage.set(CATEGORY_SIZE_KEY, 'md');
-        Lampa.Storage.set(homeModeKey, 'classic');
+        tvCatalogSettings();
         if(Lampa.Activity && Lampa.Activity.active) syncHome(Lampa.Activity.active());
-        Lampa.Storage.set(CARD_SIZE_KEY, 'auto2');
-        Lampa.Storage.set(CARD_SIZE_KEY + '_rows', '2');
-        Lampa.Storage.set(TOPNAV_SIZE_KEY, 'md');
         Lampa.Storage.set(LEFTDOCK_HIDE_SERVICE_KEY, 'true');
         Lampa.Storage.set(PLAYER_AUDIO_REMEMBER_KEY, true);
         setHiddenSettingsSections(['account']);
         getSettingsSectionDefs().forEach(function (sec) { Lampa.Storage.set('agnative_settings_hide_' + sec.id, sec.id === 'account' ? 'true' : 'false'); });
         applyHiddenSettingsSectionsCSS();
-        Lampa.Storage.set(BACKDROP_KEY, 'off');
-        Lampa.Storage.set(BADGE_KEY, 'on');
-        Lampa.Storage.set(RATING_KEY, 'on');
-        Lampa.Storage.set(RATING_STYLE_KEY, 'color');
-        Lampa.Storage.set(CLOCK_SECONDS_KEY, 'off');
 
-        Lampa.Storage.set(PERF_MODE_KEY, 'common');
+        Lampa.Storage.set(PERF_MODE_KEY, 'min');
         GRAPHICS.forEach(function(def){Lampa.Storage.set(graphicsKey(def.id),'');Lampa.Storage.set('appletv_agnative_exp_'+def.id,'on');});
-        Lampa.Storage.set(graphicsKey('base'),'common');
+        Lampa.Storage.set(graphicsKey('base'),'min');
         Lampa.Storage.set(FOCUS_BG_QUALITY_KEY, focusBackgroundProfileQuality(resolvePerfLevel()));
         Lampa.Storage.set(LOGO_SIZE_KEY, 'md');
-        Lampa.Storage.set(POSTER_QUALITY_KEY, 'w500');
-        Lampa.Storage.set(OVERLAY_ALIGN_KEY, 'start');
-        Lampa.Storage.set(CARD_IMAGE_MODE_KEY, 'backdrop');
-        Lampa.Storage.set(LOGO_TITLE_KEY, 'false');
-
-
-
-
-
-
+        restartClock();
         setStoredTopnavActions(['main', 'movie', 'cartoon', 'tv']);
         logoCache = {};
         titledBackdropCache = {};
@@ -5045,6 +5051,10 @@
         'body .glass-home .items-line .card .card__view img{border-radius:0!important}',
         'body .glass-home .items-line .card .card__view:before,body .glass-home .items-line .card .card__view:after,.glass-home .card__age,.glass-home .card__title,.glass-home .card__quality,.glass-home .card__vote,.glass-home .card__type{display:none!important}',
         'body .glass-home .items-line .items-line__body .card.card.focus .card__view,body .glass-home .items-line .items-line__body .card.card.hover .card__view{box-shadow:0 0 0 .32vh white,0 0 1.3vh #ffffff55!important}',
+        'body[data-glass-opt-card-motion="ultra"] .glass-home .glass-current.glass-step{animation:none!important}',
+        'body[data-glass-opt-ui-motion="ultra"] .glass-home-info,body[data-glass-opt-ui-motion="ultra"] .glass-home-art{animation:none!important;transition:none!important}',
+        'body[data-glass-opt-shadows="off"] .glass-home-info{text-shadow:none!important}',
+        'body[data-glass-opt-shadows="off"] .glass-home .items-line .items-line__body .card.card .card__view{box-shadow:none!important}',
         '@keyframes glassRowIn{from{opacity:0;transform:translateY(var(--row-enter))}to{opacity:1;transform:translateY(0)}}',
         '@keyframes glassHomeFade{from{opacity:0}to{opacity:1}}',
         'body:not(.no--animation) .glass-home .glass-current.glass-step{animation:glassRowIn .21s ease-out both}',
@@ -9310,12 +9320,53 @@
     }
 
     var startupRequested = false, startupBooted = false;
+    function offerInitialProfile(){
+      var ctl=Lampa.Controller, events=ctl&&ctl.listener, queued=false, finished=false;
+      if(!ctl||!ctl.enabled||!Lampa.Select||!Lampa.Select.show)return;
+      function stop(){
+        finished=true;
+        if(events&&events.remove)events.remove('toggle',schedule);
+      }
+      function offer(){
+        queued=false;
+        if(finished)return;
+        if(!pluginEnabled()||getPerfMode()!=='min'){stop();return;}
+        var current=ctl.enabled()||{};
+        // Wait for a real page. Do not steal focus from setup, dialogs or playback.
+        if(!/^(content|items_line|head|full_start|category_full|items_list|menu)$/.test(current.name)||
+           qs('.activity--active.activity--load'))return;
+        stop();
+        try{
+          graphicsSelect('Профиль производительности',profileLabels(),'min',function(value){
+            if(value!=='min')chooseProfile(value);
+          },profileDescriptions);
+          Lampa.Storage.set(PERF_MODE_KEY+'_pending',false);
+        }catch(err){reportGlassIssue('initialProfile',err);}
+      }
+      function schedule(){
+        if(!queued&&!finished){queued=true;setTimeout(offer,0);}
+      }
+      if(events&&events.follow&&events.remove)events.follow('toggle',schedule);
+      schedule();
+    }
     function bootPlugin() {
       if (startupBooted) return;
       startupBooted = true;
-      try {var old=Lampa.Storage.get(PERF_MODE_KEY,'');if(old!=='common'&&old!=='max'&&old!=='custom')Lampa.Storage.set(PERF_MODE_KEY,'common');}catch(e){}
+      var prompt=false;
+      try{
+        var old=Lampa.Storage.get(PERF_MODE_KEY,'');
+        if(!old && !Lampa.Storage.get(CATALOG_SOURCE_INITIALIZED,false)){
+          Lampa.Storage.set(PERF_MODE_KEY,'min');
+          tvCatalogSettings();
+          Lampa.Storage.set(PERF_MODE_KEY+'_pending',true);
+        }else if(old!=='min'&&old!=='common'&&old!=='max'&&old!=='custom'){
+          Lampa.Storage.set(PERF_MODE_KEY,'common');
+        }
+        prompt=Lampa.Storage.get(PERF_MODE_KEY+'_pending',false)===true;
+      }catch(e){reportGlassIssue('initialProfileDefaults',e);}
       registerSettings();
       startPlugin();
+      if(prompt && pluginEnabled())offerInitialProfile();
     }
 
     function onStartupReady() {

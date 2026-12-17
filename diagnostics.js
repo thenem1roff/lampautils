@@ -3,7 +3,7 @@
   'use strict';
   if (!L || !L.SettingsApi || win.__lampautilsDiagnostics) return;
   win.__lampautilsDiagnostics = true;
-  var VERSION = '2.1.2';
+  var VERSION = '2.1.3';
   var component = 'lampautils_diagnostics', running = false, report = null;
 
   // ================================================================
@@ -141,7 +141,7 @@
     var media = allowed(raw.media_type,['movie','tv']);
     return {screen:active, viewport:[number(win.innerWidth),number(win.innerHeight)],
       section:allowed(raw.section,['main','category','category_full','full','favorite','search','discovery','torrents','person','settings']),
-      source:allowed(raw.source,['cub','tmdb']), profile:allowed(raw.profile,['common','max','custom']),
+      source:allowed(raw.source,['cub','tmdb']), profile:allowed(raw.profile,['min','common','max','custom']),
       image_mode:allowed(raw.image_mode,['backdrop','poster']), horizontal:raw.horizontal === true,
       media_type:media, card_id:media && /^[1-9]\d{0,11}$/.test(String(raw.card_id)) ? String(raw.card_id) : null,
       poster_queue:number(raw.poster_queue), logo_queue:number(raw.logo_queue), player:playing};
@@ -350,7 +350,7 @@
         area = doc.createElement('textarea');
         var sections = {main:'Главная', category:'Каталог', category_full:'Каталог', full:'Карточка',
         favorite:'Избранное', search:'Поиск', discovery:'Обзор', torrents:'Торренты', person:'Персона', settings:'Настройки'};
-      var profiles = {common:'Общий',max:'Максимальный',custom:'Вручную'};
+      var profiles = {min:'Минимальный',common:'Общий',max:'Максимальный',custom:'Вручную'};
       area.value = issue ? [
         issue.reason+' · '+issue.type, 'Участок кода — '+issue.site,
         'Первый сбой — '+localTime(issue.first)+' · Последний — '+localTime(issue.last),
@@ -409,7 +409,7 @@
       area.readOnly = true;
       var sections = {main:'Главная', category:'Каталог', category_full:'Каталог', full:'Карточка',
         favorite:'Избранное', search:'Поиск', discovery:'Обзор', torrents:'Торренты', person:'Персона', settings:'Настройки'};
-      var profiles = {common:'Общий',max:'Максимальный',custom:'Вручную'};
+      var profiles = {min:'Минимальный',common:'Общий',max:'Максимальный',custom:'Вручную'};
       area.value = issue ? [
         issue.reason+' · '+issue.type, 'Участок кода — '+issue.site,
         'Первый сбой — '+localTime(issue.first)+' · Последний — '+localTime(issue.last),
