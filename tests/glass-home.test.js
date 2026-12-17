@@ -4,14 +4,16 @@ const fs=require('node:fs');
 const source=fs.readFileSync(require('node:path').join(__dirname,'..','lampa-tv-os-glass.js'),'utf8');
 const range=(start,end)=>source.slice(source.indexOf(start),source.indexOf(end,source.indexOf(start)));
 const layout=range('    function homeMetrics(', '    function homePreview(');
-const label=(key,fallback)=>({title_seasons:'Сезоны',title_episodes:'Серии',player_quality:'Качество'}[key]||fallback);
+const label=(key,fallback)=>({title_seasons:'Сезоны',title_episodes:'Серии',player_quality:'Качество',
+  country_es:'Испания',country_us:'США'}[key]||fallback);
 const utils={secondsToTime(sec){return [Math.floor(sec/3600),Math.floor(sec/60)%60].map(n=>String(n).padStart(2,'0')).join(':')}};
-const tmdb={
-  parseCountries:({production_countries})=>production_countries.map(c=>c.iso_3166_1==='US'?'США':c.name),
-  parsePG:movie=>movie.release_dates?'13+':null
-};
-const {homeMetrics,homeFields}=new Function('Lampa','getGenreNames','langText',layout+'return {homeMetrics,homeFields}')(
-  {Utils:utils,TMDB:tmdb},d=>d.genres||[],label);
+const tmdbSource={parseCountries:({production_countries})=>production_countries.map(
+  c=>label('country_'+c.iso_3166_1?.toLowerCase(),c.name))};
+const makeFields=api=>new Function('Lampa','getGenreNames','langText',layout+'return {homeMetrics,homeFields}')(
+  api,d=>d.genres||[],label);
+const {homeMetrics,homeFields}=makeFields({
+  Utils:utils,TMDB:{parsePG:movie=>movie.release_dates?'13+':null},Api:{sources:{tmdb:tmdbSource}}
+});
 test('home fits complete portrait posters with two equal margins',()=>{
   for(const [w,h,n] of [[1280,720,7],[1920,1080,7],[3840,2160,7],[3440,1440,9],[1408,938,6]]){
     const m=homeMetrics(w,h);
@@ -38,6 +40,17 @@ test('series preview keeps season and episode counts without a movie quality lab
   const series=homeFields({quality:'4K'},{number_of_seasons:2,number_of_episodes:17,genres:['Драма']},'tv');
   assert.equal(series.facts,'Сезоны: 2  •  Серии: 17  •  Драма');
   assert.deepEqual(series.badges,[]);
+});
+test('Spain is localized by the native movie source, including catalog detail replies',()=>{
+  const data={release_date:'2026-03-01',origin_country:['ES']};
+  const details={production_countries:[{iso_3166_1:'ES',name:'Spain'},{iso_3166_1:'US',name:'United States'}]};
+  assert.equal(homeFields(data,null,'movie').caption,'2026, Испания');
+  assert.equal(homeFields(data,details,'movie').caption,'2026, Испания | США');
+});
+test('builds without the country parser use Lampa country translations by code',()=>{
+  const {homeFields}=makeFields({TMDB:{}});
+  const details={production_countries:[{iso_3166_1:'ES',name:'Spain'},{name:'Unknown'}]};
+  assert.equal(homeFields({},details,'movie').caption,'Испания | Unknown');
 });
 test('preview details use the configured CUB route or native TMDB request with relevant certification',()=>{
   const calls=[];

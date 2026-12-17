@@ -82,7 +82,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.8.35 (бета)';
+  const PLUGIN_VERSION = '0.8.36 (бета)';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
   const PLUGIN_UPSTREAM = 'Llowmikee/AppleTVAGNativeNG';
 
@@ -5129,7 +5129,13 @@
         var origins=more.origin_country || data.origin_country;
         countries=Array.isArray(origins) ? origins.map(function(code){return {iso_3166_1:code,name:code};}) : [];
       }
-      var country = tmdb.parseCountries ? tmdb.parseCountries({production_countries:countries}) : countries.map(function(c){return c.name;});
+      var source=Lampa.Api && Lampa.Api.sources && Lampa.Api.sources.tmdb;
+      var countryApi=source && typeof source.parseCountries==='function' ? source : tmdb;
+      var country = typeof countryApi.parseCountries==='function' ?
+        countryApi.parseCountries({production_countries:countries}) : countries.map(function(c){
+          var code=String(c.iso_3166_1 || '').toLowerCase();
+          return /^[a-z]{2}$/.test(code) ? langText('country_'+code,c.name) : c.name;
+        });
       var year = String(more.release_date || more.first_air_date || data.release_date || data.first_air_date || '').slice(0,4);
       var genres = getGenreNames(more);
       var duration = more.runtime || data.runtime;
