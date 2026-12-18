@@ -141,3 +141,41 @@ test('the same decoded backdrop follows a title into details and back, never a d
  assert.equal(requests,1);
  quality='original';assert.equal(api.match(d),null);
 });
+
+function cinemaFixture(){
+ const block=source.slice(source.indexOf('    var homeBackdrop=null,'),source.indexOf('    var focusBackgroundHook'));
+ const shots=[],timers=[],children=[];
+ const panel={get firstChild(){return children[0]},get lastChild(){return children.at(-1)},
+  set textContent(v){children.slice().forEach(i=>i.remove())},
+  appendChild(i){i.remove();children.push(i);i.parentNode=this}};
+ class Image{
+  constructor(){this.style={};shots.push(this)}
+  decode(){return {then:done=>this.ready=done}}
+  remove(){if(this.parentNode){children.splice(children.indexOf(this),1);this.parentNode=null}}
+  removeAttribute(k){delete this[k]}
+ }
+ let quality='medium',selected;
+ const screens=[{__glassHome:{refreshBackdrop(){panel.textContent='';if(selected)show(selected)}}}];
+ const api=new Function('Image','getFocusBackgroundQuality','logoTypeOf','logoIdOf','Lampa','setTimeout','homeScreens','clearCinemaLayer','syncCinemaLayer','qsa',block+
+   ';return {show:showHomeBackdrop,sync:syncBackdropQuality};')(Image,()=>quality,()=> 'movie',d=>d.id,{TMDB:{image:x=>x}},fn=>timers.push(fn),screens,()=>{},()=>{},()=>[]);
+ function show(id){selected=id;api.show(panel,{id,backdrop_path:'/'+id+'.jpg'},()=>selected===id);return shots.at(-1)}
+ api.sync();
+ return {show,children,shots,flush(){timers.splice(0).forEach(fn=>fn())},change(q){quality=q;api.sync()}};
+}
+test('cinema retains opaque backdrop until decode and releases it after the fade',()=>{
+ const f=cinemaFixture(),a=f.show(1);a.onload();a.ready();
+ const b=f.show(2);b.onload();assert.deepEqual(f.children,[a]);assert.equal(a.style.opacity,'1');
+ b.ready();assert.deepEqual(f.children,[a,b]);
+ const c=f.show(3);c.onload();c.ready();assert.deepEqual(f.children,[b,c]);f.flush();
+ assert.deepEqual(f.children,[c]);
+ const bad=f.show(4);bad.onerror();assert.deepEqual(f.children,[]);
+});
+test('quality change drops old backdrop and invalidates late decode even when quality is changed back',()=>{
+ const f=cinemaFixture(),a=f.show(1);a.onload();a.ready();
+ f.change('medium');assert.equal(f.shots.length,1);
+ f.change('original');assert.equal(a.src,undefined);assert.deepEqual(f.children,[]);
+ const b=f.shots.at(-1);assert.equal(b.src,'t/p/original/1.jpg');b.onload();
+ f.change('low');const c=f.shots.at(-1);const late=c.onload;
+ f.change('original');assert.equal(c.src,undefined);late();b.ready();assert.deepEqual(f.children,[]);
+ const final=f.shots.at(-1);final.onload();final.ready();assert.deepEqual(f.children,[final]);
+});
