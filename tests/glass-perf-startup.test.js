@@ -14,7 +14,7 @@ function launch(db,initial='items_line',plugins){
  const code=source.slice(source.indexOf('    var profileDescriptions='),source.indexOf('    function detectFlexGapSupport()'))+
    source.slice(source.indexOf('    var defaultHomeMode ='),source.indexOf('    function homeCSS('))+
    source.slice(source.indexOf('    var startupRequested = false'),source.lastIndexOf('  })();'));
- const keys='PERF_MODE_KEY CATALOG_SOURCE_INITIALIZED homeModeKey TOPNAV_SIZE_KEY BACKDROP_KEY CARD_IMAGE_MODE_KEY CARD_SIZE_KEY OVERLAY_ALIGN_KEY BADGE_KEY RATING_KEY RATING_STYLE_KEY LOGO_LANG_KEY LOGO_TITLE_KEY POSTER_QUALITY_KEY CLOCK_SECONDS_KEY FOCUS_BG_PROFILE_KEY'.split(' ');
+ const keys='PERF_MODE_KEY CATALOG_SOURCE_INITIALIZED homeModeKey TOPNAV_SIZE_KEY BACKDROP_KEY CARD_IMAGE_MODE_KEY CARD_SIZE_KEY OVERLAY_ALIGN_KEY BADGE_KEY RATING_KEY RATING_STYLE_KEY LOGO_TITLE_KEY POSTER_QUALITY_KEY CLOCK_SECONDS_KEY FOCUS_BG_PROFILE_KEY'.split(' ');
  let name=initial,hook,menu,starts=[],jobs=[],shows=0,loading=false,events,saves=0;
  const Lampa={Storage:{get:(k,d)=>db[k]??d,set:(k,v)=>db[k]=v},Select:{show(o){menu=o;shows++;name='select'}},
   Controller:{enabled:()=>({name}),toggle(v){name=v;hook?.()},listener:{follow:(n,fn)=>hook=fn,remove:()=>hook=null}}};

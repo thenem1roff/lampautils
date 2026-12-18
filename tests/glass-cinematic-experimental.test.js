@@ -148,9 +148,9 @@ test('native loader and controller wait only until artwork is ready or 900ms dea
 test('new geometry does not depend on backdrop and logo loads concurrently',()=>{
  const block=source.slice(source.indexOf('    function decorateCinematicFull('),source.indexOf('    function installSharedFullBackgroundHook('));
  assert.ok(block.indexOf("root.classList.add('glass-cinematic')")<block.indexOf('bg.src=url'));
- assert.ok(block.indexOf('function received(logos)')>block.indexOf('bg.src=url'));
+ assert.ok(block.indexOf('function received(logos,reason,ruTitle)')>block.indexOf('bg.src=url'));
  assert.ok(!block.slice(block.indexOf('bg.onload=function(){'),block.indexOf('var url=Lampa.TMDB.image')).includes('fetchLogo('));
-  assert.ok(block.includes("(!wide||!revealed||candidate.iso_639_1===preferredLogoLang)"));
+ assert.ok(block.includes('if(logoCurrent()&&ruTitle)title.textContent=ruTitle'));
  assert.ok(!source.includes("'.glass-cinema-active .full-start-new.glass-cinematic"));
  assert.ok(source.includes("'.glass-cinema-active .activity--active .glass-cinema-host .full-start__background"));
 });

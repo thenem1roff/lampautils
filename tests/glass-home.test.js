@@ -209,6 +209,7 @@ test('home title waits for a logo and commits a single fallback on timeout or ab
   }
   let title=select(1);recv([{}]);finish();timers[1]();assert.equal(title.children.length,1);assert.equal(title.textContent,'');
   title=select(2);recv([]);assert.equal(title.textContent,'Movie 2');
+  title=select(4);recv([], 'no_logo','Система');assert.equal(title.textContent,'Система');
   title=select(3);recv([{}]);timers[1]();finish();assert.equal(title.children.length,0);assert.equal(title.textContent,'Movie 3');
   p.destroy();
 });

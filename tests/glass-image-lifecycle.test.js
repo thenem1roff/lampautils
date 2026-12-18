@@ -53,7 +53,7 @@ test('logo received while detached is reused when the original card comes back',
   api.metadata((k,cb)=>cb(),()=>{});
   Lampa.Reguest=function(){this.native=(url,ok)=>replies.push(ok);};
   const target={connected:true,classList:{contains:()=>true}};
-  api.requestVisibleLogo(target,{media_type:'movie',id:10},(logos,settle)=>{
+  api.requestVisibleLogo(target,{media_type:'movie',id:10,title:'Система'},(logos,settle)=>{
     shown.push(logos[0].path);settle(true);
   });
   target.connected=false;
@@ -70,7 +70,7 @@ test('a failed logo file can retry on later focus, successful replacement stops 
   const {api}=fixture();
   const target={connected:true,classList:{contains:()=>true}};
   const events=[];
-  const data={id:1,media_type:'movie',images:{logos:[{file_path:'/logo.png'}]}};
+  const data={id:1,title:'Система',media_type:'movie',images:{logos:[{iso_639_1:'ru',file_path:'/logo.png'}]}};
   const now=Date.now;
   try {
     api.requestVisibleLogo(target,data,(logos,settle)=>{events.push(1);settle(events.length===2);});
@@ -351,4 +351,13 @@ test('a late mount is recovered while detached cards and cancelled batches are i
   assert.deepEqual(visits,[...cards,cards[0]]);
   start();disable();
   assert.equal(timers.size,0);
+});
+
+test('horizontal artwork ignores English lettering and the old bilingual cache',async()=>{
+  const {api,win}=fixture();
+  let key;
+  api.metadata((k,cb)=>{key=k;cb()},()=>{});
+  win.reply=async()=>({ok:true,json:async()=>({backdrops:[{iso_639_1:'en',file_path:'/english.jpg'}]})});
+  assert.equal(await new Promise(done=>api.fetchTitledBackdrop(42,'movie',done)),null);
+  assert.equal(key,'titled_backdrop_v2/movie/42/ru');
 });

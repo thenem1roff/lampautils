@@ -25,7 +25,6 @@
     CARD_ANIM_ATTR: 'data-agnative-card-anim',
     CARD_ANIM_ORBIT_KEY: 'appletv_agnative_card_anim_orbit',
     TOPNAV_ITEMS_KEY: 'appletv_agnative_topnav_items',
-    LOGO_LANG_KEY: 'appletv_agnative_logo_lang',
     FONT_SIZE_KEY: 'appletv_agnative_font_size',
     UI_LANG_KEY: 'appletv_agnative_ui_lang',
     BACKDROP_KEY: 'appletv_agnative_backdrop',
@@ -82,7 +81,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.8.40 (бета)';
+  const PLUGIN_VERSION = '0.8.41 (бета)';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
   const PLUGIN_UPSTREAM = 'Llowmikee/AppleTVAGNativeNG';
 
@@ -108,8 +107,6 @@
     set_topnav_name: 'Пункты верхней панели', set_topnav_desc: 'Меню вверху страницы',
     set_topnav_title: 'Пункты верхней панели',
     set_topnav_item_desc: 'Пункт menu_list: ',
-    set_logo_lang_name: 'Язык логотипов',
-    set_logo_lang_desc: 'Если логотипа на выбранном языке нет, используется английский',
     set_font_size_name: 'Размер шрифта',
     set_font_size_desc: 'Масштаб текста',
     set_ui_lang_desc: 'Язык плагина',
@@ -164,7 +161,7 @@
     val_card_image_backdrop: 'Бекдроп + Логотип',
     val_card_image_poster: 'Постер',
     set_logo_title_name: 'Название на локальном языке',
-    set_logo_title_desc: 'Показывать название на локальном языке, если логотип или постер не на локальном',
+    set_logo_title_desc: 'Показывать перевод названия на постерах иностранных фильмов и сериалов',
 
 
 
@@ -232,8 +229,6 @@
     set_topnav_name: 'Top navigation items', set_topnav_desc: 'Top page menu',
     set_topnav_title: 'Top navigation items',
     set_topnav_item_desc: 'menu_list item: ',
-    set_logo_lang_name: 'Logo language',
-    set_logo_lang_desc: 'If no logo in chosen language, English is used',
     set_font_size_name: 'Font size',
     set_font_size_desc: 'Text scale',
     set_ui_lang_desc: 'Plugin language',
@@ -288,7 +283,7 @@
     val_card_image_backdrop: 'Backdrop + Logo',
     val_card_image_poster: 'Poster',
     set_logo_title_name: 'Local language title',
-    set_logo_title_desc: 'Show title in local language when the logo or poster is not in local',
+    set_logo_title_desc: 'Show translated titles on posters of foreign films and series',
 
 
 
@@ -356,8 +351,6 @@
     set_topnav_name: 'Пункти верхньої панелі', set_topnav_desc: 'Меню вгорі сторінки',
     set_topnav_title: 'Пункти верхньої панелі',
     set_topnav_item_desc: 'Пункт menu_list: ',
-    set_logo_lang_name: 'Мова логотипів',
-    set_logo_lang_desc: 'Якщо логотип обраною мовою відсутній, використовується англійська',
     set_font_size_name: 'Розмір шрифту',
     set_font_size_desc: 'Масштаб тексту',
     set_ui_lang_desc: 'Мова плагіна',
@@ -412,7 +405,7 @@
     val_card_image_backdrop: 'Бекдроп + Логотип',
     val_card_image_poster: 'Постер',
     set_logo_title_name: 'Назва на локальній мові',
-    set_logo_title_desc: 'Показувати назву локальною мовою, якщо логотип або постер не на локальній',
+    set_logo_title_desc: 'Показувати переклад назви на постерах іноземних фільмів і серіалів',
 
 
 
@@ -480,8 +473,6 @@
     set_topnav_name: 'Пункты верхняй панэлі', set_topnav_desc: 'Меню ўверсе старонкі',
     set_topnav_title: 'Пункты верхняй панэлі',
     set_topnav_item_desc: 'Пункт menu_list: ',
-    set_logo_lang_name: 'Мова лагатыпаў',
-    set_logo_lang_desc: 'Калі лагатыпа на выбранай мове няма, выкарыстоўваецца англійская',
     set_font_size_name: 'Памер шрыфту',
     set_font_size_desc: 'Маштаб тэксту',
     set_ui_lang_desc: 'Мова плагіна',
@@ -536,7 +527,7 @@
     val_card_image_backdrop: 'Бэкдроп + Лагатып',
     val_card_image_poster: 'Постэр',
     set_logo_title_name: 'Назва на мясцовай мове',
-    set_logo_title_desc: 'Паказваць назву на мясцовай мове, калі лагатып або плакат не на мясцовай',
+    set_logo_title_desc: 'Паказваць пераклад назвы на постарах замежных фільмаў і серыялаў',
 
 
 
@@ -983,7 +974,6 @@
       CARD_ANIM_ATTR,
       CARD_ANIM_ORBIT_KEY,
       TOPNAV_ITEMS_KEY,
-      LOGO_LANG_KEY,
       FONT_SIZE_KEY,
       UI_LANG_KEY,
       BACKDROP_KEY,
@@ -1182,15 +1172,6 @@
         if (!v || v === 'auto') return detectLampaLang();
         if (hasI18nCode(v)) return v;
         return 'ru';
-      } catch (e) { return 'ru'; }
-    }
-
-    function getLogoLang() {
-      try {
-        if (!window.Lampa || !Lampa.Storage) return 'ru';
-        var v = Lampa.Storage.get(LOGO_LANG_KEY, 'auto');
-        if (!v || v === 'auto') return detectLampaLang();
-        return logoLanguage(v) || detectLampaLang();
       } catch (e) { return 'ru'; }
     }
 
@@ -1777,7 +1758,6 @@
       }):function(){revealed=true;};
       root.__glassReleaseCinema=release;
       function current(){return pluginEnabled()&&root.__glassCinematic===key&&document.body.contains(root);}
-      var preferredLogoLang=getLogoLang();
       function logoCurrent(){
         return current()&&(!wide||!revealed||root===qs('.activity--active .full-start-new.glass-cinematic'));
       }
@@ -1833,10 +1813,11 @@
       try{
         var logo=document.createElement('img');logo.className='glass-cinema-logo';logo.alt=movie.title||movie.name||'';logo.style.display='none';
         title.parentNode.insertBefore(logo,title);
-        function received(logos){
+        function received(logos,reason,ruTitle){
+          if(logoCurrent()&&ruTitle)title.textContent=ruTitle;
           if(!logoCurrent()||!logos||!logos.length){finishLogo();return;}
-          root.__glassCancelCinemaLogo=renderLogo(logo,logos,logoCurrent,function(candidate){
-            if(logoCurrent()&&(!wide||!revealed||candidate.iso_639_1===preferredLogoLang)){
+          root.__glassCancelCinemaLogo=renderLogo(logo,logos,logoCurrent,function(){
+            if(logoCurrent()){
               root.classList.add('glass-cinema-has-logo');
               root.__glassCinemaOverviewKey=null;
               if(wide&&revealed)syncCinemaLayer(true);
@@ -2081,7 +2062,7 @@
       var settings=[[TOPNAV_SIZE_KEY,'md'],[BACKDROP_KEY,'off'],
         [CARD_IMAGE_MODE_KEY,'poster'],[CARD_SIZE_KEY,'auto2'],[CARD_SIZE_KEY+'_rows','2'],
         [OVERLAY_ALIGN_KEY,'start'],[BADGE_KEY,'on'],[RATING_KEY,'on'],[RATING_STYLE_KEY,'color'],
-        [LOGO_LANG_KEY,'ru'],[LOGO_TITLE_KEY,'false'],[POSTER_QUALITY_KEY,'w500'],[CLOCK_SECONDS_KEY,'off']];
+        [LOGO_TITLE_KEY,'false'],[POSTER_QUALITY_KEY,'w500'],[CLOCK_SECONDS_KEY,'off']];
       settings.forEach(function(pair){Lampa.Storage.set(pair[0],pair[1],true);});
     }
     function chooseProfile(value){
@@ -3197,30 +3178,7 @@
         // 5. Логотипы и постеры
         // ═══════════════════════════════════════════════════════════
 
-        Lampa.SettingsApi.addParam({component:ADVANCED_COMPONENT,param:{type:'title'},field:{name:'Логотипы'}});
-        Lampa.SettingsApi.addParam({
-          component: ADVANCED_COMPONENT,
-          param: {
-            name: LOGO_LANG_KEY,
-            type: 'select',
-            values: {
-              auto: t('val_auto'),
-              ru: langText('filter_lang_ru', t('val_ru')),
-              en: langText('filter_lang_en', t('val_en')),
-              uk: langText('filter_lang_uk', t('val_uk')),
-              be: langText('filter_lang_be', t('val_be'))
-            },
-            default: 'auto'
-          },
-          field: {
-            name: t('set_logo_lang_name'),
-            description: t('set_logo_lang_desc')
-          },
-          onChange: function () {
-            resetCardSwitches();
-            setTimeout(function () { schedulePatch(); }, 80);
-          }
-        });
+        Lampa.SettingsApi.addParam({component:ADVANCED_COMPONENT,param:{type:'title'},field:{name:'Подписи постеров'}});
 
         try {
           if (window.Lampa && Lampa.Storage) {
@@ -3896,14 +3854,6 @@
           if (e.name === FONT_SIZE_KEY || e.name === CATEGORY_SIZE_KEY) {
             syncFontSize();
             syncTopnavSize();
-            return;
-          }
-
-          if (e.name === LOGO_LANG_KEY) {
-            logoCache = {};
-            titledBackdropCache = {};
-            resetCardSwitches();
-            setTimeout(function () { schedulePatch(); }, 80);
             return;
           }
 
@@ -5422,8 +5372,13 @@
             if(!requested)reloadArt();
             if(!id || !type || data.adult) return;
             titleTimer=setTimeout(fallbackTitle,1600);
-            fetchLogo(id,type,function(logos){
-              if(!current() || titleDone) return;
+            fetchLogo(id,type,function(logos,reason,ruTitle){
+              if(!current()) return;
+              if(ruTitle){
+                title=ruTitle;
+                if(titleDone&&!nodes[0].children.length)nodes[0].textContent=title;
+              }
+              if(titleDone) return;
               if(!logos || !logos.length) return fallbackTitle();
               var logo=new Image(); logo.className='glass-home-logo'; logo.alt=title;
               cancel=renderLogo(logo,logos,function(){return current() && !titleDone;},function(){
@@ -5433,7 +5388,7 @@
                 nodes[0].style.maxHeight='none';
                 nodes[0].appendChild(logo);
               },fallbackTitle,'w500');
-            },null,data.original_language);
+            },null,title);
             if(cache[key]) return;
             request=requestHomeDetails(source,type,id,lang,function(m){
               if(!current() || !m || String(m.id)!==String(id)) return;
@@ -8304,22 +8259,12 @@
       return code==='ua' ? 'uk' : /^[a-z]{2}$/.test(code) ? code : '';
     }
 
-    function rankLogos(logos, lang, original) {
-      lang=logoLanguage(lang);
-      original=logoLanguage(original);
-      function rank(l) {
-        if (l && l === lang) return 0;
-        if (l === 'en') return 1;
-        if (original && l === original) return 2;
-        if (!l) return 3;
-        return 4;
-      }
+    function rankLogos(logos) {
       var seen = {};
       return logos.filter(function (l) {
-        return l && /^\/[\w.-]+\.(?:png|svg|webp|jpe?g)$/i.test(l.file_path || '');
+        return l && logoLanguage(l.iso_639_1)==='ru' && /^\/[\w.-]+\.(?:png|svg|webp|jpe?g)$/i.test(l.file_path || '');
       }).sort(function (a,b) {
-        return rank(logoLanguage(a.iso_639_1)) - rank(logoLanguage(b.iso_639_1)) ||
-          ((Number(b.vote_average)||0) - (Number(a.vote_average)||0)) ||
+        return ((Number(b.vote_average)||0) - (Number(a.vote_average)||0)) ||
           ((Number(b.vote_count)||0) - (Number(a.vote_count)||0)) ||
           ((Number(b.width)||0) - (Number(a.width)||0));
       }).filter(function(l) {
@@ -8331,27 +8276,14 @@
       });
     }
 
-    function hasPreferredLogo(logos, language) {
-      return logos.some(function(logo){return logo.iso_639_1===language;});
-    }
-
     function fetchCinemaLogo(movie,callback,target) {
-      var lang=getLogoLang(), supplied=movie.images&&movie.images.logos;
-      var ranked=Array.isArray(supplied)?rankLogos(supplied,lang,movie.original_language):[];
-      if(hasPreferredLogo(ranked,lang))return callback(ranked);
-      // The full response can filter images by the TMDB metadata language.
-      // Only a matching logo in that response can replace the unfiltered lookup.
-      fetchLogo(logoIdOf(movie),logoTypeOf(movie),function(logos){
-        if(!ranked.length || hasPreferredLogo(logos,lang))return callback(logos);
-        var merged=logos.concat(ranked).map(function(logo){
-          return {file_path:logo.path,iso_639_1:logo.iso_639_1,width:logo.width,height:logo.height};
-        });
-        callback(rankLogos(merged,lang,movie.original_language));
-      },target,movie.original_language);
+      var supplied=movie.images&&movie.images.logos;
+      var ranked=Array.isArray(supplied)?rankLogos(supplied):[];
+      fetchLogo(logoIdOf(movie),logoTypeOf(movie),callback,target,movie.title||movie.name,ranked);
     }
 
     function validLogoEntry(entry) {
-      return entry && Array.isArray(entry.logos) && entry.until > Date.now();
+      return entry && Array.isArray(entry.logos) && entry.logos.every(function(l){return l && l.iso_639_1==='ru';}) && entry.until > Date.now();
     }
 
     function rememberLogoEntry(key, entry) {
@@ -8387,19 +8319,19 @@
         try { if (nativeRequest) nativeRequest.clear(); } catch (e) {}
         try { if (xhr) xhr.abort(); } catch (e) {}
       };
-      function finish(logos, cacheable, reason) {
+      function finish(logos, cacheable, reason, ruTitle) {
         if (finished) return;
         finished = true;
         clearTimeout(lookupTimer);
         if (cacheable) {
-          var entry = {logos:logos, until:Date.now() + (hasPreferredLogo(logos,job.lang) ? 7 : 1)*86400000};
+          var entry = {logos:logos, title:ruTitle, until:Date.now() + (logos.length ? 7 : 1)*86400000};
           rememberLogoEntry(key, entry);
           try { metaSet(key, entry); } catch (e) { reportGlassIssue('metaSet', e); }
         }
         delete logoPending[key];
         logoActive--;
         job.waiters.forEach(function (w) {
-          try { w.callback(logos || [], reason || (logos.length ? 'ok' : 'no_logo')); } catch (e) { reportGlassIssue('loadLogoJob', e, job); }
+          try { w.callback(logos || [], reason || (logos.length ? 'ok' : 'no_logo'), ruTitle); } catch (e) { reportGlassIssue('loadLogoJob', e, job); }
         });
         pumpLogoQueue();
       }
@@ -8407,7 +8339,7 @@
         if (finished) return;
         clearTimeout(lookupTimer);
         var url;
-        try { url = artworkApiUrl(job.type + '/' + job.id + '/images'); }
+        try { url = artworkApiUrl(job.type + '/' + job.id + (job.needTitle ? '?language=ru-RU&append_to_response=images&include_image_language=ru' : '/images?include_image_language=ru')); }
         catch (e) { reportGlassIssue('logoRoute', e, job); return finish([], false, 'route'); }
         var attempt = 0;
         function request() {
@@ -8421,9 +8353,11 @@
             if (!error && typeof data === 'string') {
               try { data = JSON.parse(data); } catch (e) { error = 'response'; }
             }
-            if (!error && data && data.success !== false && Array.isArray(data.logos)) {
-              var logos = rankLogos(data.logos, job.lang, job.original);
-              return finish(logos, true, logos.length ? 'ok' : 'no_logo');
+            var images = job.needTitle && data ? data.images : data;
+            if (!error && data && data.success !== false && images && Array.isArray(images.logos)) {
+              var logos = rankLogos(images.logos);
+              var localized = job.needTitle && (data.title || data.name);
+              return finish(logos, true, logos.length ? 'ok' : 'no_logo', typeof localized==='string' && /[а-яё]/i.test(localized) ? localized : '');
             }
             // Native Lampa networking supports Android and CUB mirror handling.
             // If that transport fails, try the old working XHR transport once.
@@ -8471,24 +8405,31 @@
         lookupStarted = true;
         if (validLogoEntry(entry)) {
           rememberLogoEntry(key, entry);
-          finish(entry.logos, false);
+          finish(entry.logos, false, null, entry.title);
         } else network();
       }
       lookupTimer = setTimeout(function () { lookup(null); }, 350);
       try { metaGet(key, lookup); } catch (e) { lookup(null); }
     }
 
-    function fetchLogo(id, type, callback, target, original) {
+    function fetchLogo(id, type, callback, target, title, supplied) {
+      // Keep embedded Russian artwork even if a separate localized title lookup fails.
+      if (supplied && supplied.length) {
+        if (/[а-яё]/i.test(title || '')) return callback(supplied, 'ok');
+        var deliver = callback;
+        callback = function (logos, reason, ruTitle) {
+          deliver(supplied, 'ok', ruTitle);
+        };
+      }
       if (imageCacheClearing || !pluginEnabled()) return callback([], 'disabled');
       if (!/^\d+$/.test(String(id || '')) || !/^(movie|tv)$/.test(type || '')) return callback([], 'id');
-      var lang = getLogoLang();
-      original=logoLanguage(original);
-      var key = 'logo-v4/' + type + '/' + id + '/' + lang + '/' + original;
+      var needTitle = !/[а-яё]/i.test(title || '');
+      var key = 'logo-v5/ru/' + type + '/' + id + (needTitle ? '/title' : '');
       var entry = logoCache[key];
-      if (validLogoEntry(entry)) return callback(entry.logos, entry.logos.length ? 'ok' : 'no_logo');
+      if (validLogoEntry(entry)) return callback(entry.logos, entry.logos.length ? 'ok' : 'no_logo', entry.title);
       var waiter = {callback:callback, target:target};
       if (logoPending[key]) { logoPending[key].waiters.push(waiter); return; }
-      var job = logoPending[key] = {key:key, id:id, type:type, lang:lang, original:original, waiters:[waiter]};
+      var job = logoPending[key] = {key:key, id:id, type:type, needTitle:needTitle, waiters:[waiter]};
       if (!target || target.classList.contains('focus') || target.classList.contains('hover')) logoQueue.unshift(job);
       else logoQueue.push(job);
       pumpLogoQueue();
@@ -8504,9 +8445,9 @@
       target.__glassCancelLogo = null;
     }
 
-    function requestVisibleLogo(target, data, callback, typeOverride) {
+    function requestVisibleLogo(target, data, callback, typeOverride, titleNode) {
       var type = typeOverride || logoTypeOf(data), id = logoIdOf(data);
-      var lang = getLogoLang(), epoch = imageEpoch, attempts = 0, state = 'waiting', retryAt = 0;
+      var epoch = imageEpoch, attempts = 0, state = 'waiting', retryAt = 0;
       if (!id || !type) return;
       forgetLogo(target);
       function retry(detached) {
@@ -8518,14 +8459,15 @@
         if (detached && document.body.contains(target)) resume();
       }
       function start() {
-        if (epoch !== imageEpoch || !document.body.contains(target) || !pluginEnabled() || getLogoLang() !== lang ||
+        if (epoch !== imageEpoch || !document.body.contains(target) || !pluginEnabled() ||
             target.__glassLogoRequest !== start || state !== 'waiting' ||
             attempts >= 2 || Date.now() < retryAt) return;
         attempts++;
         state = 'loading';
-        function received(logos, reason) {
+        function received(logos, reason, ruTitle) {
           if (target.__glassLogoRequest !== start) return;
           if (!document.body.contains(target) || reason === 'detached') return retry(true);
+          if (ruTitle && titleNode && target.contains(titleNode)) titleNode.textContent=ruTitle;
           if (!logos.length) {
             if (reason === 'no_logo') return forgetLogo(target);
             return retry(false);
@@ -8543,10 +8485,9 @@
         }
         var supplied = data.images && data.images.logos;
         if (Array.isArray(supplied) && supplied.length) {
-          var ranked = rankLogos(supplied, lang, data.original_language);
-          if (ranked.length) return received(ranked, 'ok');
+          var ranked = rankLogos(supplied);
         }
-        fetchLogo(id, type, received, target, data.original_language);
+        fetchLogo(id, type, received, target, data.title || data.name, ranked);
       }
       function resume() {
         if (state !== 'waiting' || attempts >= 2 || Date.now() < retryAt) return;
@@ -8591,6 +8532,7 @@
         if (!variants.length) {
           if (index >= logos.length) { if (failed) failed(); return; }
           logo = logos[index++];
+          if (!logo || logo.iso_639_1 !== 'ru') return next();
           try { variants = logoImgUrls(logo.path, preferredSize); } catch (e) { return next(); }
         }
         url = variants.shift();
@@ -8726,7 +8668,7 @@
     }
 
     function fetchTitledBackdrop(id, type, callback) {
-      requestPoster(id, type, getLogoLang(), callback);
+      requestPoster(id, type, 'ru', callback);
     }
 
     function fetchCleanPoster(id, type, callback) {
@@ -8735,7 +8677,7 @@
 
     function requestPoster(id, type, lang, callback) {
       if (!id || imageCacheClearing || !pluginEnabled()) return callback(null);
-      var key = (lang ? 'titled_backdrop/' : 'poster/') + type + '/' + id + (lang ? '/' + lang : '');
+      var key = (lang ? 'titled_backdrop_v2/' : 'poster/') + type + '/' + id + (lang ? '/' + lang : '');
       var cache = lang ? titledBackdropCache : posterCache, hit = cache[key];
       if (hit && hit.until > Date.now()) return callback(hit.value);
       if (posterPending[key]) { posterPending[key].waiters.push(callback); return; }
@@ -8774,7 +8716,7 @@
       metaGet(key, function (persisted) {
         if (posterPending[key] !== job) return;
         if (persisted === null || artworkPath(persisted)) return finish(persisted, true, false);
-        var langs = !lang ? 'null' : lang === 'en' ? lang : lang + ',en';
+        var langs = lang || 'null';
         var url;
         try { url = artworkApiUrl(job.type + '/' + job.id + '/images?include_image_language=' + langs); }
         catch (e) { reportGlassIssue('posterRoute', e, job); return finish(null, false, false, true); }
@@ -8788,7 +8730,7 @@
           var valid = images.filter(function (img) { return img && artworkPath(img.file_path); });
           if (images.length && !valid.length) return finish(null, false);
           var preferred = valid.filter(function (img) { return lang ? img.iso_639_1 === lang : !img.iso_639_1; });
-          if (!preferred.length) preferred = !lang ? valid : valid.filter(function (img) { return img.iso_639_1 === 'en'; });
+          if (!preferred.length && !lang) preferred = valid;
           if (lang) preferred.sort(function (a,b) { return (b.vote_average || 0) - (a.vote_average || 0); });
           // Only a valid API response can mean "no alternative".
           finish(preferred.length ? preferred[0].file_path : null, true, true);
@@ -9035,6 +8977,19 @@
             return;
           }
           cardEl.setAttribute('data-glass-art-path', path);
+          var label = pView && alternative && path === alternative && pView.querySelector('.nfx-card-overlay__local-title');
+          if (label && imgEl.tagName === 'IMG') {
+            function loaded() {
+              cleanup();
+              if (isCurrentArt() && lastUrl === url && imgEl.getAttribute('src') === imgEl.__glassSource) label.style.display='none';
+            }
+            function cleanup() {
+              imgEl.removeEventListener('load',loaded);
+              imgEl.removeEventListener('error',cleanup);
+            }
+            imgEl.addEventListener('load',loaded);
+            imgEl.addEventListener('error',cleanup);
+          } else if (label) label.style.display='none';
           setCardImage(imgEl, src, url, isCurrentArt, discard);
         });
       }
@@ -9083,10 +9038,9 @@
         function buildPosterOverlay() {
           if (!pView || pView.querySelector('.nfx-card-overlay')) return;
           var pVote = art.vote_average || 0, pMetaHtml = cardMetaHtml(data, pVote);
-          var pLocalLang = getLogoLang();
           var pTitleText = data.title || data.name || '';
-          var pPosterNonLocal = pTitleText && pLocalLang !== 'en' && data.original_language && data.original_language !== pLocalLang;
-          var pTitleHtml = (logoTitleEnabled() && pPosterNonLocal) ? '<div class="nfx-card-overlay__local-title">' + escapeHtml(pTitleText) + '</div>' : '';
+          var pPosterNonLocal = pTitleText && data.original_language && data.original_language !== 'ru';
+          var pTitleHtml = (useHorizontal && !isUltra && pTmdbId && pTmdbType ? pTitleText : logoTitleEnabled() && pPosterNonLocal) ? '<div class="nfx-card-overlay__local-title">' + escapeHtml(pTitleText) + '</div>' : '';
           if (pTitleHtml || pMetaHtml) {
             var pOverlay = document.createElement('div');
             pOverlay.className = 'nfx-card-overlay';
@@ -9150,19 +9104,12 @@
         img.className = 'nfx-card-overlay__logo';
         img.alt = title;
         img.decoding = 'async';
-        return renderLogo(img, logos, current, function (logo) {
+        return renderLogo(img, logos, current, function () {
           if (!current()) return;
           titleDiv.parentNode.replaceChild(img, titleDiv);
-          var logoLang = getLogoLang();
-          if (logoTitleEnabled() && logo.iso_639_1 && logo.iso_639_1 !== logoLang && title) {
-            var localTitle = document.createElement('div');
-            localTitle.className = 'nfx-card-overlay__local-title';
-            localTitle.textContent = title;
-            img.parentNode.insertBefore(localTitle, img.nextSibling);
-          }
           settled(true);
         }, function () { settled(false); });
-      });
+      }, null, titleDiv);
 
       if (badgeEnabled() && (data.title || data.name)) {
         var badge = document.createElement('div');
@@ -9252,7 +9199,7 @@
             else if (!host.querySelector('.nfx-episode-logo')) host.insertBefore(img, host.firstChild);
             settled(true);
           }, function () { settled(false); });
-        }, 'tv');
+        }, 'tv', titleEl);
       }
     }
 

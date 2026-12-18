@@ -19,7 +19,7 @@ test('SVG tries raster version first and original second',()=>{
 });
 test('failed cached blob retries direct URL before original size',()=>{
   const f=fixture(true);
-  f.api.render(f.img,[{path:'/a.png'}],()=>true,()=>f.events.push('ready'),()=>f.events.push('failed'));
+  f.api.render(f.img,[{path:'/a.png',iso_639_1:'ru'}],()=>true,()=>f.events.push('ready'),()=>f.events.push('failed'));
   assert.equal(f.sources[0],'blob:old');f.img.onerror();
   assert.equal(f.sources[1],'https://images/t/p/w185/a.png');f.img.onerror();
   assert.equal(f.sources[2],'blob:old');f.img.onerror();
@@ -28,7 +28,14 @@ test('failed cached blob retries direct URL before original size',()=>{
 });
 test('all image variants exhausted reports failure',()=>{
   const f=fixture(false);
-  f.api.render(f.img,[{path:'/a.png'}],()=>true,()=>f.events.push('ready'),()=>f.events.push('failed'));
+  f.api.render(f.img,[{path:'/a.png',iso_639_1:'ru'}],()=>true,()=>f.events.push('ready'),()=>f.events.push('failed'));
   f.img.onerror();f.img.onerror();
   assert.deepEqual(f.events,['failed']);
+});
+test('no English or untagged file gets loaded after a broken Russian logo',()=>{
+  const f=fixture(false);
+  f.api.render(f.img,[{path:'/a.png',iso_639_1:'ru'},{path:'/english.png',iso_639_1:'en'},{path:'/unknown.png'}],()=>true,()=>f.events.push('ready'),()=>f.events.push('text'));
+  f.img.onerror();f.img.onerror();
+  assert.deepEqual(f.events,['text']);
+  assert.equal(f.sources.length,2);
 });
