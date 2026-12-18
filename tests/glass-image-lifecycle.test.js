@@ -30,6 +30,7 @@ function fixture() {
     'setTimeout','clearTimeout','setInterval','clearInterval',
     source.replace('    var startupRequested = false', `
       window.testApi = {
+        switchCardToBackdrop,resetOneCard,grid(load){imgLoad=load;getCardImageMode=()=>"poster";badgeEnabled=()=>false;},
         beginActivityCards,trackCards(fn){switchCardToBackdrop=fn;switchEpisodeCardToBackdrop=fn;},
         resolveCardPoster,syncEpisodeCards,queueDepth(){return posterQueue.length;},
         episodes(level){graphicsRuntimeValues={episodes:level};},
@@ -360,4 +361,65 @@ test('horizontal artwork ignores English lettering and the old bilingual cache',
   win.reply=async()=>({ok:true,json:async()=>({backdrops:[{iso_639_1:'en',file_path:'/english.jpg'}]})});
   assert.equal(await new Promise(done=>api.fetchTitledBackdrop(42,'movie',done)),null);
   assert.equal(key,'titled_backdrop_v2/movie/42/ru');
+});
+
+function gridCard(id) {
+  const events={}, attrs={}, view={querySelector:()=>null};
+  const image=()=>({tagName:'IMG',style:{},src:'',naturalWidth:0,complete:true,
+    getAttribute(k){return this[k];},removeAttribute(k){delete this[k];},closest:()=>true});
+  return {connected:true,card_data:{id,media_type:'movie',title:'Film',poster_path:'/p'+id+'.jpg'},
+    classList:{contains:()=>false},closest:s=>s==='.mapping--grid',events,img:image(),
+    replace(){this.img=image();},querySelector(s){return s==='.card__img'?this.img:view;},
+    querySelectorAll:()=>[],getAttribute:k=>attrs[k],setAttribute:(k,v)=>attrs[k]=v,removeAttribute:k=>delete attrs[k],
+    addEventListener(k,f){assert.ok(!events[k]);events[k]=f;},
+    removeEventListener(k,f){assert.equal(events[k],f);delete events[k];}};
+}
+
+test('deep grid restores cleared and replaced posters after return without reloading healthy rows',()=>{
+  const {api}=fixture();
+  let calls=0;
+  api.grid((url,done)=>{calls++;done(url);});
+  const cards=Array.from({length:200},(_,i)=>gridCard(i+1));
+  cards.forEach(c=>{api.switchCardToBackdrop(c);c.img.naturalWidth=500;});
+  for(const start of [120,140,160,180]){
+    const rows=cards.slice(start,start+10);
+    rows.forEach((c,j)=>{if(j%2)c.replace();else {c.img.src='';c.img.naturalWidth=0;}});
+    cards.forEach(api.switchCardToBackdrop);
+    rows.forEach(c=>{
+      assert.ok(c.img.src.endsWith(c.card_data.poster_path));
+      c.img.naturalWidth=500;
+      c.events.load({type:'load',target:c.img});
+      c.events.visible();
+    });
+  }
+  assert.equal(calls,240);
+  api.resetOneCard(cards[120]);
+  assert.deepEqual(cards[120].events,{});
+});
+
+test('grid visibility respects pending, detached and stale cards and bounds failed retries',()=>{
+  const {api}=fixture(),c=gridCard(8),requests=[];
+  api.grid((url,done)=>requests.push(()=>done(url)));
+  api.switchCardToBackdrop(c);
+  c.events.visible();
+  c.replace();
+  requests[0]();
+  assert.ok(c.img.src.endsWith('/p8.jpg'));
+  c.img.complete=false;
+  c.events.visible();
+  c.img.complete=true;
+  c.connected=false;
+  c.events.visible();
+  assert.equal(requests.length,1);
+  c.connected=true;
+  c.events.visible();
+  requests[1]();
+  c.events.visible();
+  assert.equal(requests.length,2);
+  c.img.naturalWidth=500;
+  c.events.load({type:'load',target:c.img});
+  c.img.src='';c.img.naturalWidth=0;
+  c.card_data.id=9;
+  c.events.visible();
+  assert.equal(requests.length,2);
 });

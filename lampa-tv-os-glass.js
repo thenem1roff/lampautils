@@ -81,7 +81,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.8.41 (бета)';
+  const PLUGIN_VERSION = '0.8.42 (бета)';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
   const PLUGIN_UPSTREAM = 'Llowmikee/AppleTVAGNativeNG';
 
@@ -2656,7 +2656,7 @@
       }
       if (isImg) {
         img.__glassSource = src;
-        if (img.getAttribute('src') !== src) img.src = src;
+        if (img.getAttribute('src') !== src || (img.complete && !img.naturalWidth && img.closest && img.closest('.mapping--grid'))) img.src = src;
       } else {
         style.backgroundImage = 'url(' + src + ')';
         img.__glassSource = style.backgroundImage;
@@ -2685,6 +2685,11 @@
     function resetOneCard(c) {
       forgetLogo(c);
       clearPosterWait(c);
+      if (c.__glassCheckGrid) {
+        c.removeEventListener('visible', c.__glassCheckGrid);
+        c.removeEventListener('load', c.__glassCheckGrid, true);
+      }
+      c.__glassCheckGrid = null;
       c.__glassArtToken = c.__glassApplyArtwork = c.__glassResumeArt = null;
       c.removeAttribute('data-glass-art-key');
       c.removeAttribute('data-glass-art-path');
@@ -6167,8 +6172,11 @@
         'body.' + BODY_CLASS + ' .card.hover .card__view { transform: translateY(-.04em) scale(1.03) !important; filter: saturate(1.02) brightness(1.01) !important; box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 10px 24px rgba(0,0,0,.16) !important; }',
         'body.' + BODY_CLASS + ' .card.focus::after, body.' + BODY_CLASS + ' .card.hover::after, body.' + BODY_CLASS + ' .card__view::before, body.' + BODY_CLASS + ' .card__view::after { display:none !important; content:none !important; }',
         'body.' + BODY_CLASS + ' .card { transition: transform .28s cubic-bezier(.34,1.4,.64,1) !important; will-change: transform !important; transform-style: flat !important; }',
+        // Long grids scroll as one surface. Keep rounding via overflow + border-radius.
+        'body.' + BODY_CLASS + ' .mapping--grid .card { will-change:auto !important; }',
+        'body.' + BODY_CLASS + ' .mapping--grid .card .card__view { clip-path:none !important; -webkit-clip-path:none !important; }',
         'body.' + BODY_CLASS + ' .card.focus, body.' + BODY_CLASS + ' .card.hover, body.' + BODY_CLASS + ' .card.traverse { transform: scale(1.07) translateY(-6px) !important; z-index: 10 !important; position: relative !important; }',
-        'body.' + BODY_CLASS + ' .card.focus ~ .card, body.' + BODY_CLASS + ' .card.hover ~ .card { transform: translateX(4px) !important; transition: transform .22s ease !important; }',
+        'body.' + BODY_CLASS + ' .items-line .card.focus ~ .card, body.' + BODY_CLASS + ' .items-line .card.hover ~ .card { transform: translateX(4px) !important; transition: transform .22s ease !important; }',
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="low"] .card.focus, body.' + BODY_CLASS + '[' + PERF_ATTR + '="low"] .card.hover, body.' + BODY_CLASS + '[' + PERF_ATTR + '="low"] .card.traverse { transform: scale(1.05) translateY(-3px) !important; }',
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .card { transition: none !important; will-change: auto !important; }',
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .card.focus, body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .card.hover, body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .card.traverse { transform: none !important; }',
@@ -8929,6 +8937,7 @@
           var latest = artworkRecords[key];
           if (latest && cardEl.__glassApplyArtwork) cardEl.__glassApplyArtwork(latest);
           if (cardEl.__glassResumeArt) cardEl.__glassResumeArt();
+          else if (cardEl.__glassCheckGrid) cardEl.__glassCheckGrid();
           if (cardEl.__glassPosterResume) cardEl.__glassPosterResume();
           if (cardEl.__glassLogoResume) cardEl.__glassLogoResume();
           return;
@@ -8963,14 +8972,52 @@
         if (src && src.indexOf('blob:') === 0) try { URL.revokeObjectURL(src); } catch (e) {}
       }
 
+      // lastUrl tracks the requested artwork, not the current DOM image.
+      // Recheck on native visibility and reattachment, never on a polling timer.
+      var pendingArt = false, retriedUrl = null;
+      function gridImage() {
+        var live = cardEl.querySelector('.card__img');
+        if (!live || live.tagName !== 'IMG') return null;
+        if (live !== imgEl) {
+          if (imgEl.__glassRelease) imgEl.__glassRelease();
+          imgEl = live;
+          retriedUrl = null;
+        }
+        return live;
+      }
+      if (imgEl && imgEl.tagName === 'IMG' && cardEl.closest && cardEl.closest('.mapping--grid')) {
+        cardEl.__glassCheckGrid = function (event) {
+          if (event && event.type === 'load') {
+            if (event.target === imgEl && imgEl.naturalWidth) retriedUrl = null;
+            return;
+          }
+          if (!lastUrl || pendingArt || !document.body.contains(cardEl) || !isCurrentArt()) return;
+          var live = gridImage();
+          if (!live) return;
+          var src = live.getAttribute('src');
+          if (src && (!live.complete || live.naturalWidth)) {
+            if (live.naturalWidth) retriedUrl = null;
+            return;
+          }
+          if (retriedUrl === lastUrl) return;
+          retriedUrl = lastUrl;
+          lastUrl = null;
+          applyArtImage();
+        };
+        cardEl.addEventListener('visible', cardEl.__glassCheckGrid);
+        cardEl.addEventListener('load', cardEl.__glassCheckGrid, true);
+      }
+
       function setImgUrl(url, path) {
         if (!imgEl || lastUrl === url || !isCurrentArt()) return;
         if (!document.body.contains(cardEl)) { cardEl.__glassResumeArt = applyArtImage; return; }
         cardEl.__glassResumeArt = null;
         lastUrl = url;
+        pendingArt = true;
         imgLoad(url, function (src, discard) {
           if (!isCurrentArt() || lastUrl !== url) { releaseArt(src); return; }
-          if (!document.body.contains(cardEl)) {
+          pendingArt = false;
+          if (!document.body.contains(cardEl) || (cardEl.__glassCheckGrid && !gridImage())) {
             lastUrl = null;
             cardEl.__glassResumeArt = applyArtImage;
             releaseArt(src);
