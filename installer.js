@@ -1,4 +1,4 @@
-/* LampaUtils v1.5.1 — personal plugin installer, thenem1roff */
+/* LampaUtils v1.5.2 — personal plugin installer, thenem1roff */
 (function () {
     'use strict';
     if (!window.Lampa || window.lampautils_installer_ready) return;
@@ -7,7 +7,7 @@
     var COMPONENT = 'lampautils_installer';
     var CATALOG = [
         {id:'parser', restart:false, name:'Автопарсер', author:'thenem1roff', url:'https://thenem1roff.github.io/lampautils/autoparser.js', info:'При ошибке поиска автоматически переходит к следующему парсеру. Можно менять порядок, проверять пинг или выбрать один парсер вручную.'},
-        {id:'glass_test', restart:true, name:'Lampa tvOS Glass', author:'thenem1roff / Llowmikee et al.', url:'https://thenem1roff.github.io/lampautils/lampa-tv-os-glass.js', info:'Основная тема оформления в стиле tvOS. Форк Llowmikee/AppleTVAGNativeNG.'},
+        {id:'glass_test', restart:true, name:'Lampa tvOS Glass', author:'', url:'https://thenem1roff.github.io/lampautils/lampa-tv-os-glass.js', info:'Тема оформления Lampa в стиле tvOS.'},
         {id:'diagnostics', restart:false, name:'Диагностика', author:'thenem1roff', url:'https://thenem1roff.github.io/lampautils/diagnostics.js', info:'Ручной сбор диагностических отчётов. Не выполняет проверки при запуске. Не устанавливайте без необходимости.'},
         {id:'ts', restart:false, name:'TorrServer Settings', author:'pavelpikta', url:'https://lampaplugins.github.io/store/pavelpikta/torrserver-settings.js', info:'Позволяет менять настройки TorrServer прямо в Lampa. Например, можно задать размер кэша и сохранить изменения на сервере.'},
     ];

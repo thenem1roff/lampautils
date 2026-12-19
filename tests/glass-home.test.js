@@ -123,7 +123,7 @@ function fixture(){
   ['1','2','3','4'].forEach(add);
   const api={Storage:{get:(key,fallback)=>mode??fallback},Controller:{toggle:n=>route=n,own:()=>true}};
   const sync=new Function('window','Lampa','qs','homePreview','resetCardSwitches','processCards','pluginEnabled','reportGlassIssue',
-    range('    var homeModeKey =','    function homeCSS(')+layout+range('    function mountHome(', '    function injectStyle(')+'return syncHome;')(
+    range('    var homeModeKey =','    function homeCSS(')+layout+'var homeDragKey="drag";function optionalGlassFlag(){return false;}'+range('    function bindHomeMouseDrag(', '    function injectStyle(')+'return syncHome;')(
     screen,api,()=>null,()=>({show:data=>previews.push(data),stop(){},destroy(){}}),()=>{},()=>{},()=>true,(k,e)=>{throw e});
   return {main,screen,previews,scroll,route:()=>route,finish:batch=>pending(batch),sync(value,component='main'){
     mode=value;sync({component,activity:{component:main}});

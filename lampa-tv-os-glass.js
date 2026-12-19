@@ -81,7 +81,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.8.42 (бета)';
+  const PLUGIN_VERSION = '0.8.43 (бета)';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
   const PLUGIN_UPSTREAM = 'Llowmikee/AppleTVAGNativeNG';
 
@@ -89,8 +89,6 @@
     nav_feed: 'Лента',
     badge_movie: 'ФИЛЬМ', badge_tv: 'СЕРИАЛ',
     set_about_version: 'Версия',
-    set_about_authors: 'Авторы',
-    set_about_fork: 'форк GitHub',
     set_focus_bg_quality: 'Качество фонового изображения',
     set_focus_bg_quality_desc: 'Разрешение фона при фокусе на карточке. Смена режима производительности снова выбирает качество автоматически.',
     val_focus_bg_original: 'Оригинал', val_focus_bg_medium: 'Средний', val_focus_bg_low: 'Низкий',
@@ -211,8 +209,6 @@
     nav_feed: 'Feed',
     badge_movie: 'MOVIE', badge_tv: 'TV SHOW',
     set_about_version: 'Version',
-    set_about_authors: 'Authors',
-    set_about_fork: 'GitHub fork',
     set_focus_bg_quality: 'Background image quality',
     set_focus_bg_quality_desc: 'Background resolution when focusing a card. Changing the performance mode selects quality again.',
     val_focus_bg_original: 'Original', val_focus_bg_medium: 'Medium', val_focus_bg_low: 'Low',
@@ -333,8 +329,6 @@
     nav_feed: 'Стрічка',
     badge_movie: 'ФІЛЬМ', badge_tv: 'СЕРІАЛ',
     set_about_version: 'Версія',
-    set_about_authors: 'Автори',
-    set_about_fork: 'форк GitHub',
     set_focus_bg_quality: 'Якість фонового зображення',
     set_focus_bg_quality_desc: 'Роздільна здатність фону при фокусі на картці. Зміна режиму продуктивності знову вибирає якість.',
     val_focus_bg_original: 'Оригінал', val_focus_bg_medium: 'Середня', val_focus_bg_low: 'Низька',
@@ -455,8 +449,6 @@
     nav_feed: 'Стужка',
     badge_movie: 'ФІЛЬМ', badge_tv: 'СЕРЫЯЛ',
     set_about_version: 'Версія',
-    set_about_authors: 'Аўтары',
-    set_about_fork: 'форк GitHub',
     set_focus_bg_quality: 'Якасць фонавай выявы',
     set_focus_bg_quality_desc: 'Раздзяляльнасць фону пры фокусе на картцы. Змена рэжыму прадукцыйнасці зноў выбірае якасць.',
     val_focus_bg_original: 'Арыгінал', val_focus_bg_medium: 'Сярэдняя', val_focus_bg_low: 'Нізкая',
@@ -1908,6 +1900,7 @@
     var EXPERIMENTAL_COMPONENT = 'agnative_performance';
     var ADVANCED_COMPONENT = 'agnative_advanced';
     var SERVICE_COMPONENT = 'agnative_service';
+    var homeDragKey='appletv_agnative_home_mouse_drag', seasonCollapseKey='appletv_agnative_season_collapse';
     var GRAPHICS = [
       {id:'panel_blur',name:'Стекло панелей и меню',desc:'Размытие и прозрачность верхней панели, бокового меню и окон. Размытие повышает нагрузку на GPU, особенно на слабых ТВ.',values:{high:'Размытие',low:'Без размытия, плотнее',ultra:'Непрозрачные'}},
       {id:'badge_blur',name:'Стекло плашек',desc:'Размытие и фон рейтинга, типа фильма и номера серии. Размытие множества плашек заметно увеличивает нагрузку GPU; без размытия предпочтительнее.',values:{high:'Размытие',low:'Без размытия',ultra:'Плотный фон'}},
@@ -2273,6 +2266,7 @@
           stopCardWork();
         }
         restorePlayerLayout();
+        restoreSeasonLists();
         clearTorrentPreloadSkip(true);
         playerAudioState=null;
         try { var playerRender=Lampa.Player&&Lampa.Player.render(); var cacheNode=playerRender&&playerRender.find('.value--pieces')[0]; if(cacheNode){cacheNode.removeAttribute('data-glass-cache');cacheNode.removeAttribute('data-glass-cache-compact');} if(playerRender){playerRender.find('.value--stat').removeAttr('data-glass-peers data-glass-peers-label');playerRender.find('.value--speed').removeAttr('data-glass-speed');} } catch(e) {}
@@ -2759,6 +2753,8 @@
         if(Lampa.Activity && Lampa.Activity.active) syncHome(Lampa.Activity.active());
         Lampa.Storage.set(LEFTDOCK_HIDE_SERVICE_KEY, 'true');
         Lampa.Storage.set(PLAYER_AUDIO_REMEMBER_KEY, true);
+        Lampa.Storage.set(homeDragKey,false);
+        Lampa.Storage.set(seasonCollapseKey,false);
         setHiddenSettingsSections(['account']);
         getSettingsSectionDefs().forEach(function (sec) { Lampa.Storage.set('agnative_settings_hide_' + sec.id, sec.id === 'account' ? 'true' : 'false'); });
         applyHiddenSettingsSectionsCSS();
@@ -2841,9 +2837,9 @@
         if (!Lampa.Plugins || typeof Lampa.Plugins.get !== 'function' || typeof Lampa.Plugins.save !== 'function') return;
         var changed = false;
         Lampa.Plugins.get().forEach(function(entry){
-          if (!entry || typeof entry !== 'object' || !/^Lampa tv os glass$/i.test(entry.name || '')) return;
-          if (!glassPluginUrl(entry)) return;
-          entry.name='Lampa tvOS Glass';changed=true;
+          if (!entry || typeof entry !== 'object' || !glassPluginUrl(entry)) return;
+          if (/^Lampa tv os glass$/i.test(entry.name || '')) {entry.name='Lampa tvOS Glass';changed=true;}
+          if (entry.author) {entry.author='';changed=true;}
         });
         if(changed)Lampa.Plugins.save();
       }catch(e){}
@@ -2884,7 +2880,7 @@
           param: { name: 'agnative_about_info', type: 'static' },
           field: {
             name: 'Lampa tvOS Glass',
-            description: t('set_about_version') + ' ' + PLUGIN_VERSION + '. ' + t('set_about_authors') + ': thenem1roff | ' + t('set_about_fork') + ' ' + PLUGIN_UPSTREAM
+            description: t('set_about_version') + ' ' + PLUGIN_VERSION
           }
         });
 
@@ -3368,7 +3364,7 @@
           });
         });
         Lampa.SettingsApi.addParam({component: SETTINGS_COMPONENT,param:{name:'agnative_open_service',type:'button'},
-          field:{name:'Дополнительно',description:'Язык, кэш, скрытие разделов и сброс настроек.'},
+          field:{name:'Дополнительно',description:'Управление, язык, кэш, скрытие разделов и сброс настроек.'},
           onChange:function(){openSettingsSection(SERVICE_COMPONENT,'agnative_open_service');}});
 
 
@@ -3411,6 +3407,13 @@
             openSettingsHideSection();
           }
         });
+        Lampa.SettingsApi.addParam({component:SERVICE_COMPONENT,param:{type:'title'},field:{name:'Управление'}});
+        Lampa.SettingsApi.addParam({component:SERVICE_COMPONENT,param:{name:homeDragKey,type:'trigger',default:'false'},
+          field:{name:'Перелистывание мышью',description:'Зажмите левую кнопку мыши и тяните ряд постеров в кинематографическом режиме.'},
+          onChange:function(){homeScreens.forEach(function(m){m.__glassHome.syncMouseDrag();});}});
+        Lampa.SettingsApi.addParam({component:SERVICE_COMPONENT,param:{name:seasonCollapseKey,type:'trigger',default:'false'},
+          field:{name:'Сворачивать сезоны',description:'В списке файлов раздачи нажмите на заголовок сезона. При открытии раскрыт текущий сезон.'},
+          onChange:function(){if(!optionalGlassFlag(seasonCollapseKey))restoreSeasonLists();else bindSeasonGroups();}});
         Lampa.SettingsApi.addParam({component:SERVICE_COMPONENT,param:{type:'title'},field:{name:'Кэш изображений'}});
         Lampa.SettingsApi.addParam({
           component: SERVICE_COMPONENT,
@@ -3826,6 +3829,15 @@
           }
 
           if (!pluginEnabled()) return;
+          if (e.name === homeDragKey) {
+            homeScreens.forEach(function(m){m.__glassHome.syncMouseDrag();});
+            return;
+          }
+          if (e.name === seasonCollapseKey) {
+            if(optionalGlassFlag(seasonCollapseKey))bindSeasonGroups();
+            else restoreSeasonLists();
+            return;
+          }
           if (e.name === 'navigation_type') {
             schedulePatch();
             return;
@@ -4994,6 +5006,169 @@
     }
     // END PRELOAD SKIP
 
+    // Native TorrServer file modal. Preserve file nodes, their handlers and playlist.
+    var seasonGroupsBound=false, seasonRows=typeof WeakMap==='function'?new WeakMap():null;
+    function optionalGlassFlag(key){
+      try{
+        var value=Lampa.Storage && Lampa.Storage.get(key,false);
+        return value===true || value==='true' || value==='on';
+      }catch(e){return false;}
+    }
+    function seasonNumber(label){
+      var match=String(label||'').trim().match(/(?:^|[\s._/-])(?:s(?:eason)?|сезон)[\s._-]*(\d{1,3})(?=$|[\s._/-])/i);
+      return match ? Number(match[1]) : null;
+    }
+    function seasonListGroups(list){
+      var groups=[], current=null;
+      Array.prototype.slice.call(list.children).forEach(function(node){
+        if(node.classList.contains('torrnet-folder-name') || node.classList.contains('torrent-folder-name')){
+          current={header:node,rows:[],season:seasonNumber(node.textContent)};
+          groups.push(current);
+        }else if(node.classList.contains('torrent-serial') || node.classList.contains('torrent-file')){
+          if(!current){current={header:null,rows:[],season:null};groups.push(current);}
+          current.rows.push(node);
+        }else current=null;
+      });
+      var result=[];
+      groups.forEach(function(group){
+        if(!group.rows.length)return;
+        // A named folder can be a season or merely a directory. Only use
+        // recognized season labels or a consistent native parsed season.
+        var parsed=group.rows.map(function(row){return seasonRows && seasonRows.get(row);});
+        if(group.header){
+          if(group.season===null && parsed.every(function(v){return v && v.season===parsed[0].season;})) group.season=parsed[0].season;
+          if(group.season!==null){
+            if(parsed.every(function(v){return !v || v.season===group.season;})) result.push(group);
+            return;
+          }
+        }
+        // Unlabelled or generic folders: generate season headings only when
+        // the native file parser identified every episode in the group.
+        if(parsed.every(function(v){return !!v;})){
+          var part=null;
+          group.rows.forEach(function(row,i){
+            if(!part || part.season!==parsed[i].season){part={header:null,rows:[],season:parsed[i].season};result.push(part);}
+            part.rows.push(row);
+          });
+        }
+      });
+      var distinct={};
+      result.forEach(function(g){distinct[g.season]=true;});
+      return Object.keys(distinct).length>1 ? result : [];
+    }
+    function refreshSeasonNavigation(list,target){
+      var m=Lampa.Modal, c=Lampa.Controller;
+      if(!m || !m.render || !m.scroll || !c || !c.enabled || c.enabled().name!=='modal')return;
+      var modal=m.render(), root=modal && (modal.nodeType===1?modal:modal[0]);
+      if(!root || !root.contains(list))return;
+      var scroll=m.scroll(), area=scroll && scroll.render(true);
+      if(!area)return;
+      c.collectionSet(area);
+      c.collectionFocus(target||false,area);
+      if(Lampa.Layer && Lampa.Layer.visible)Lampa.Layer.visible(area);
+    }
+    function prepareSeasonList(list){
+      if(!list || !list.classList || !list.classList.contains('torrent-files') || list.__glassSeasonCleanup)return null;
+      var groups=seasonListGroups(list);
+      if(!groups.length)return null;
+      var current=groups[0], lastViewed=null;
+      groups.forEach(function(group){
+        group.rows.forEach(function(row){
+          var v=seasonRows && seasonRows.get(row);
+          if(v && v.viewed){current=group;lastViewed=row;}
+        });
+      });
+      function apply(group,collapsed){
+        group.collapsed=collapsed;
+        group.header.setAttribute('aria-expanded',String(!collapsed));
+        group.rows.forEach(function(row,i){
+          row.classList.toggle('glass-season-hidden',collapsed);
+          if(group.selectors[i])row.classList.toggle('selector',!collapsed);
+          if(collapsed)row.classList.remove('focus','hover');
+        });
+      }
+      groups.forEach(function(group){
+        if(!group.header){
+          group.header=document.createElement('div');
+          group.header.className='torrnet-folder-name';
+          group.header.textContent='S'+(group.season<10?'0':'')+group.season;
+          list.insertBefore(group.header,group.rows[0]);
+          group.created=true;
+        }
+        var header=group.header;
+        group.originalSelector=header.classList.contains('selector');
+        group.originalExpanded=header.getAttribute('aria-expanded');
+        group.originalRole=header.getAttribute('role');
+        group.selectors=group.rows.map(function(row){return row.classList.contains('selector');});
+        header.classList.add('selector','glass-season-toggle');
+        header.setAttribute('aria-expanded','true');
+        header.setAttribute('role','button');
+        group.toggle=function(){
+          if(!pluginEnabled() || !optionalGlassFlag(seasonCollapseKey))return;
+          apply(group,!group.collapsed);
+          refreshSeasonNavigation(list,header);
+        };
+        // Lampa dispatches hover:enter for mouse, touch and remote.
+        $(header).on('hover:enter.glassSeason',group.toggle);
+      });
+      list.__glassSeasonCleanup=function(){
+        groups.forEach(function(g){
+          apply(g,false);
+          $(g.header).off('hover:enter.glassSeason',g.toggle);
+          if(g.created)g.header.remove();
+          else{
+            g.header.classList.remove('glass-season-toggle');
+            g.header.classList.toggle('selector',g.originalSelector);
+            if(g.originalRole===null)g.header.removeAttribute('role');
+            else g.header.setAttribute('role',g.originalRole);
+            if(g.originalExpanded===null)g.header.removeAttribute('aria-expanded');
+            else g.header.setAttribute('aria-expanded',g.originalExpanded);
+          }
+        });
+        delete list.__glassSeasonCleanup;
+      };
+      return function(){
+        if(!list.__glassSeasonCleanup || !document.body.contains(list) || !pluginEnabled() || !optionalGlassFlag(seasonCollapseKey))return;
+        // The native observer must first bind click handlers for every file,
+        // and native list() must be able to restore its last-viewed target.
+        var focus=list.querySelector('.selector.focus');
+        if(focus && !focus.classList.contains('glass-season-toggle')){
+          groups.forEach(function(g){if(g.rows.indexOf(focus)>=0)current=g;});
+        }else if(lastViewed)focus=lastViewed;
+        groups.forEach(function(g){apply(g,g.season!==current.season);});
+        refreshSeasonNavigation(list,focus && !focus.classList.contains('glass-season-hidden')?focus:lastViewed||current.header);
+      };
+    }
+    function restoreSeasonLists(){
+      qsa('.torrent-files').forEach(function(list){
+        if(!list.__glassSeasonCleanup)return;
+        var focus=list.querySelector('.selector.focus');
+        list.__glassSeasonCleanup();
+        refreshSeasonNavigation(list,focus && list.contains(focus) && focus.classList.contains('selector')?focus:null);
+      });
+    }
+    function bindSeasonGroups(){
+      if(seasonGroupsBound || !Lampa.Modal || typeof Lampa.Modal.update!=='function' || !Lampa.Listener || typeof Lampa.Listener.follow!=='function' || typeof $!=='function' || !Lampa.Controller || !Lampa.Controller.collectionSet || !Lampa.Controller.collectionFocus)return;
+      seasonGroupsBound=true;
+      Lampa.Listener.follow('torrent_file',function(e){
+        if(!pluginEnabled() || !optionalGlassFlag(seasonCollapseKey) || e.type!=='render')return;
+        var item=e.item && (e.item.nodeType===1?e.item:e.item[0]), file=e.element, movie=e.params && e.params.movie;
+        if(!item || !file || !movie || !(movie.name || movie.media_type==='tv') || file.season===null || file.season===undefined || file.season==='' || !Number(file.episode))return;
+        var season=Number(file.season);
+        if(seasonRows && season>=0 && season%1===0)seasonRows.set(item,{season:season,viewed:!!(file.timeline && file.timeline.percent>0)});
+      });
+      var native=Lampa.Modal.update;
+      Lampa.Modal.update=function(html){
+        var finish, list=html && (html.nodeType===1?html:html[0]);
+        if(pluginEnabled() && optionalGlassFlag(seasonCollapseKey)){
+          try{finish=prepareSeasonList(list);}catch(err){reportGlassIssue('prepareSeasonList',err);}
+        }
+        var result=native.apply(this,arguments);
+        if(finish)Promise.resolve().then(function(){try{finish();}catch(err){reportGlassIssue('seasonNavigation',err);}});
+        return result;
+      };
+    }
+
     // BEGIN UNIFIED CONTROLS
     function unifiedControlsCSS(){
       var root='body.'+BODY_CLASS,rules=[];
@@ -5003,6 +5178,11 @@
       var focus='background:rgba(255,255,255,.14) !important; border-color:transparent !important; box-shadow:inset 0 1px 0 rgba(255,255,255,.10) !important; color:#fff !important; outline:none !important; transform:none !important;';
       function controls(sel){add(sel,button);add(sel.split(',').map(function(x){return x+'.focus,'+x+'.hover';}).join(','),focus);add(sel.split(',').map(function(x){return x+':focus-visible';}).join(','),focus);}
       // Height-based sizing, independent of catalogue typography.
+      add('.torrent-files .glass-season-hidden','display:none !important;');
+      add('.torrent-files .glass-season-toggle','cursor:pointer; padding:.65em .8em; border-radius:.6em;');
+      add('.torrent-files .glass-season-toggle.focus,.torrent-files .glass-season-toggle.hover','background:rgba(255,255,255,.14);');
+      rules.push(root+' .glass-season-toggle:before{content:"▾";display:inline-block;width:1.4em;}');
+      rules.push(root+' .glass-season-toggle[aria-expanded="false"]:before{content:"▸";}');
       var lists='.explorer__files,.torrent-files,.torrent-list';
       add(lists,'font-size:1.55vh !important; font-size:clamp(14px,min(1.55vh,1.35vw),22px) !important;');
       rules.push('@media (max-height:900px){');add(lists,'font-size:14px !important; font-size:clamp(14px,min(1.55vh,1.35vw),22px) !important;');rules.push('}');
@@ -5127,6 +5307,8 @@
         '.glass-home>.scroll{position:absolute!important;bottom:0;left:0;width:100%;height:calc(var(--poster-h) + 8.5vh)!important;overflow:hidden!important;touch-action:pan-x}',
         '.glass-home .scroll,.glass-home .scroll__content,.glass-home .scroll__body{mask-image:none!important;-webkit-mask-image:none!important}',
         '.glass-home>.scroll>.scroll__content,.glass-home>.scroll>.scroll__content>.scroll__body{padding:0!important;height:100%!important;transform:none!important;position:relative;overflow:hidden!important}',
+        '.glass-home.glass-mouse-drag .glass-current .card,.glass-home.glass-mouse-drag .glass-current .card-more{cursor:grab;user-select:none;-webkit-user-select:none}',
+        '.glass-home.glass-dragging .glass-current .card,.glass-home.glass-dragging .glass-current .card-more{cursor:grabbing}',
         '.glass-home .items-line{position:absolute!important;width:100%!important;top:400vh;left:0;padding:0!important;margin:0!important;visibility:hidden!important;pointer-events:none}',
         '.glass-home .items-line.glass-near{top:0}',
         '.glass-home .items-line:not(.glass-current) *{visibility:hidden!important;pointer-events:none!important}',
@@ -5414,12 +5596,92 @@
       }};
     }
 
+    // Mouse-only swipe: translate distance into native row navigation steps.
+    // Keep temporary window handlers only for the lifetime of a pressed button.
+    function bindHomeMouseDrag(root,getLine){
+      var gesture=null, suppressUntil=0, enabled=false;
+      function stopEvent(e){e.preventDefault();e.stopImmediatePropagation();}
+      function cancel(){
+        if(gesture && gesture.moved)suppressUntil=Date.now()+500;
+        gesture=null;
+        root.classList.remove('glass-dragging');
+        window.removeEventListener('mousemove',move,true);
+        window.removeEventListener('mouseup',up,true);
+        window.removeEventListener('blur',cancel);
+        window.removeEventListener('mouseenter',hover,true);
+        window.removeEventListener('mouseover',hover,true);
+        window.removeEventListener('mouseleave',hover,true);
+        window.removeEventListener('mouseout',hover,true);
+      }
+      function hover(e){if(gesture && gesture.moved && e.target && e.target.nodeType && root.contains(e.target))e.stopImmediatePropagation();}
+      function down(e){
+        suppressUntil=0;
+        var line=getLine(), card=e.target.closest && e.target.closest('.card,.card-more');
+        if(e.button!==0 || !line || !line.wheel || !card || !line.html.contains(card))return;
+        if(gesture)cancel();
+        suppressUntil=0;
+        gesture={line:line,x:e.clientX,y:e.clientY,last:e.clientX,moved:false,stride:Math.max(32,(card.offsetWidth||120)*.75)};
+        // A real click still reaches Lampa. Avoid selection, native img drag
+        // and its long-press timer while the left button is held.
+        stopEvent(e);
+        window.addEventListener('mousemove',move,true);
+        window.addEventListener('mouseup',up,true);
+        window.addEventListener('blur',cancel);
+        window.addEventListener('mouseenter',hover,true);
+        window.addEventListener('mouseover',hover,true);
+        window.addEventListener('mouseleave',hover,true);
+        window.addEventListener('mouseout',hover,true);
+      }
+      function move(e){
+        if(!gesture)return;
+        if(e.buttons===0 || getLine()!==gesture.line){cancel();return;}
+        var g=gesture, dx=e.clientX-g.x,dy=e.clientY-g.y;
+        if(!g.moved){
+          if(Math.abs(dx)<9 && Math.abs(dy)<9)return;
+          g.moved=true;
+          root.classList.add('glass-dragging');
+          if(Math.abs(dy)>Math.abs(dx)){g.vertical=true;}
+        }
+        stopEvent(e);
+        if(g.vertical)return;
+        var delta=e.clientX-g.last;
+        var steps=Math.min(8,Math.floor(Math.abs(delta)/g.stride));
+        var step=delta<0?1:-1;
+        while(steps-- && gesture===g){
+          g.last-=step*g.stride;
+          g.line.wheel(step);
+        }
+      }
+      function up(e){if(!gesture || e.button!==0)return;if(gesture.moved)stopEvent(e);cancel();}
+      function click(e){if(suppressUntil>Date.now() && e.detail!==0){suppressUntil=0;stopEvent(e);}}
+      function dragstart(e){if(gesture)stopEvent(e);}
+      function sync(on){
+        if(on===enabled)return;
+        enabled=on;
+        root.classList.toggle('glass-mouse-drag',on);
+        if(on){
+          root.addEventListener('mousedown',down,true);
+          root.addEventListener('click',click,true);
+          root.addEventListener('dragstart',dragstart,true);
+        }else{
+          cancel();
+          root.removeEventListener('mousedown',down,true);
+          root.removeEventListener('click',click,true);
+          root.removeEventListener('dragstart',dragstart,true);
+          suppressUntil=0;
+        }
+      }
+      return {sync:sync,cancel:cancel};
+    }
+
     function mountHome(main){
       if(!main || main.__glassHome || !main.html || !main.scroll || !main.use || !main.unuse ||
           !Array.isArray(main.items) || !Array.isArray(main.loaded) || !main.scroll.render) return;
       var root=main.html, sc=main.scroll, rows=main.items;
       var live=true, paused=!!(main.activity && main.activity.is_started===false), loading=false, exhausted=false, waiting=false, picked=null, near=[], bound=[];
       var oldUpdate=sc.update, oldImmediate=sc.immediate, preview, touch, wheelAt=0;
+      var mouseDrag=bindHomeMouseDrag(root,function(){return live && !paused && preview ? picked : null;});
+      function syncMouseDrag(){mouseDrag.sync(!paused && optionalGlassFlag(homeDragKey));}
       function hold(){}
       function size(){
         var foot=qs('.navigation-bar');
@@ -5515,6 +5777,7 @@
       function destroy(){
         if(!live) return;
         live=false;
+        mouseDrag.sync(false);
         main.unuse(module);
         bound.forEach(function(r){r.unuse(events);});
         if(preview) preview.destroy();
@@ -5537,12 +5800,13 @@
       }
       var module={
         refreshBackdrop:function(){if(preview)preview.refreshBackdrop();},
+        syncMouseDrag:syncMouseDrag,
         onInstance:attach,
         onlyLoadNext:load,
         onBuild:function(){paint(0);},
         onInsertLines:function(){if(!paused) paint(0);},
-        onStart:function(){paused=false;if(preview) size();paint(0);},
-        onPause:function(){paused=true;waiting=false;if(preview) preview.stop();},
+        onStart:function(){paused=false;syncMouseDrag();if(preview) size();paint(0);},
+        onPause:function(){paused=true;mouseDrag.sync(false);waiting=false;if(preview) preview.stop();},
         onResize:function(){if(preview && !paused) size();},
         onlyDown:function(){move(1);},
         onlyUp:function(){move(-1);},
@@ -5558,6 +5822,7 @@
       root.addEventListener('touchstart',startTouch);
       root.addEventListener('touchend',endTouch);
       rows.forEach(attach);
+      syncMouseDrag();
       paint(0);
     }
 
@@ -9572,6 +9837,7 @@
       bindPlayerLayout();
       bindPlayerAudioMemory();
       bindTorrentPreloadSkip();
+      if(optionalGlassFlag(seasonCollapseKey))bindSeasonGroups();
       if (!pluginEnabled()) {
         removePluginUi();
         return;

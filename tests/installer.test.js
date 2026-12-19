@@ -109,3 +109,8 @@ test('catalog warning and new displayed name',()=>{
  assert.match(d.field.description,/Не устанавливайте без необходимости/);
  assert.equal(f.params.find(p=>p.param.name==='lampautils_installer_glass_test').field.name,'Lampa tvOS Glass');
 });
+test('theme catalog has no displayed author or fork credit in its description',()=>{
+  const f=fixture(),p=f.params.find(p=>p.param.name==='lampautils_installer_glass_test');
+  assert.equal(p.field.description,'Тема оформления Lampa в стиле tvOS.');
+  assert.match(src,/id:'glass_test', restart:true, name:'Lampa tvOS Glass', author:''/);
+});
