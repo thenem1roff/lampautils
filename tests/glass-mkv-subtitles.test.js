@@ -89,16 +89,16 @@ test('late native TextTrack with missing menu is handed to Lampa without parsing
  const f=fixture();f.start();await f.advance(1000);
  const track={kind:'subtitles',mode:'disabled',label:'Native'};
  f.video.textTracks.push(track);f.trackHandlers.get('addtrack')();
- await f.advance(21000);
+ await f.advance(2000);
  assert.deepEqual(f.list(),[track]);assert.equal(f.requests.length,0);assert.equal(track.mode,'disabled');
 });
-test('native /subs response up to 20 seconds cancels discovery without overwriting tracks',async()=>{
- const f=fixture();f.start();await f.advance(20000);
+test('native /subs response before 3 seconds cancels discovery without overwriting tracks',async()=>{
+ const f=fixture();f.start();await f.advance(2999);
  assert.equal(f.requests.length,0);const tracks=[{index:0,label:'TorrServer'}];f.native(tracks);await f.advance(5000);
  assert.equal(f.requests.length,0);assert.equal(f.list(),tracks);assert.equal(f.trackHandlers.size,0);
 });
 test('no native subtitles: discover only index, restore menu, fetch selected text, disable and seek',async()=>{
- const f=fixture();f.start();await f.advance(21999);assert.equal(f.requests.length,0);
+ const f=fixture();f.start();await f.advance(2999);assert.equal(f.requests.length,0);
  await f.advance(1);assert.equal(f.requests.length,2);assert.equal(f.list().length,1);assert.equal(f.list()[0].label,'Russian');
  assert.equal(f.box.children.length,0);assert.equal(f.handlers.size,0);assert.equal(f.requests[0].url,f.video.currentSrc+'&glass_subs=1');
  f.selectTrack();await tick();assert.equal(f.box.children[0].textContent,'First line');assert.ok(f.requests.length>=3);
@@ -107,40 +107,45 @@ test('no native subtitles: discover only index, restore menu, fetch selected tex
  f.selectTrack(0);assert.equal(f.box.children.length,0);assert.equal(f.handlers.size,0);
  f.selectTrack();await tick();f.disable();assert.equal(f.list().length,0);assert.equal(f.handlers.size,0);assert.equal(f.trackHandlers.size,0);
 });
+test('native /subs at 20 seconds replaces the early MKV menu',async()=>{
+ const f=fixture();f.start();await f.advance(3000);assert.ok(f.list()[0]._glassMkv);
+ await f.advance(17000);const tracks=[{index:0,label:'TorrServer'}];f.native(tracks);
+ await f.advance(3000);assert.equal(f.list(),tracks);assert.equal(f.requests.length,2);
+});
 test('late native tracks abort probe or selected fallback and preserve exact native list',async()=>{
- const f=fixture({defer:true});f.start();await f.advance(22000);assert.equal(f.requests.length,1);
+ const f=fixture({defer:true});f.start();await f.advance(3000);assert.equal(f.requests.length,1);
  const real=[{index:0,label:'Native'}];f.native(real);assert.equal(f.requests[0].signal.aborted,true);f.pending.shift()();await tick();
  assert.equal(f.requests.length,1);assert.equal(f.list(),real);
- const g=fixture();g.start();await g.advance(22000);const m=g.selectTrack();await tick();assert.ok(g.box.children.length);
+ const g=fixture();g.start();await g.advance(3000);const m=g.selectTrack();await tick();assert.ok(g.box.children.length);
  g.native(real);assert.equal(g.box.children.length,0);assert.equal(g.list(),real);assert.equal(g.handlers.size,0);
  const old=g.nativeSelects();m.onSelect(m.items[1]);assert.equal(g.nativeSelects(),old);
 });
 test('native response while a selected fallback block is in flight aborts it and never paints stale text',async()=>{
- const f=fixture();f.start();await f.advance(22000);f.setDefer(true);
+ const f=fixture();f.start();await f.advance(3000);f.setDefer(true);
  f.selectTrack();await tick();assert.equal(f.pending.length,1);
  const real=[{index:0,label:'Native late'}];f.native(real);
  assert.equal(f.requests.at(-1).signal.aborted,true);
  f.pending.shift()();await tick();assert.equal(f.list(),real);assert.equal(f.box.children.length,0);assert.equal(f.handlers.size,0);
 });
 test('native text track arrives without a subs event and takes precedence',async()=>{
- const f=fixture();f.start();await f.advance(22000);f.selectTrack();await tick();
+ const f=fixture();f.start();await f.advance(3000);f.selectTrack();await tick();
  const real={kind:'subtitles',mode:'disabled'};f.video.textTracks.push(real);f.trackHandlers.get('addtrack')();
  assert.deepEqual(f.list(),[real]);assert.equal(f.handlers.size,0);assert.equal(f.box.children.length,0);
 });
 test('no cues, bitmap tracks, missing Range support, and stale episode are safe',async()=>{
  for(const options of [{file:make('S_HDMV/PGS')},{file:make('S_TEXT/UTF8',false)},{range:false}]){
-  const f=fixture(options);f.start();await f.advance(22000);
+  const f=fixture(options);f.start();await f.advance(3000);
   assert.ok(f.requests.length<=2);assert.deepEqual(f.list(),[]);assert.equal(f.handlers.size,0);
  }
- const f=fixture({defer:true});f.start();await f.advance(22000);f.destroy();f.pending.shift()();await tick();
+ const f=fixture({defer:true});f.start();await f.advance(3000);f.destroy();f.pending.shift()();await tick();
  assert.equal(f.requests[0].signal.aborted,true);assert.equal(f.published.length,0);
 });
-test('legacy mode has shorter grace and ASS falls back as plain text',async()=>{
+test('legacy mode retains its 3 second grace and ASS falls back as plain text',async()=>{
  const f=fixture({legacy:true,file:make('S_TEXT/ASS')});f.start();await f.advance(2999);assert.equal(f.requests.length,0);
  await f.advance(1);f.selectTrack();await tick();assert.equal(f.box.children[0].textContent,'First\nline');
 });
 if(process.env.MKV_TEST_FILE)test('FFmpeg-produced MKV with actual subtitle cue index',async()=>{
- const f=fixture({file:fs.readFileSync(process.env.MKV_TEST_FILE)});f.start();await f.advance(22000);
+ const f=fixture({file:fs.readFileSync(process.env.MKV_TEST_FILE)});f.start();await f.advance(3000);
  assert.equal(f.list().length,1);f.selectTrack();await tick();assert.match(f.box.children[0].textContent,/Test subtitle/);
  f.video.currentTime=3.5;f.handlers.get('timeupdate')();await tick();assert.match(f.box.children[0].textContent,/Second line/);
 });

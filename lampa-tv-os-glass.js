@@ -81,7 +81,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.8.44 (бета)';
+  const PLUGIN_VERSION = '0.8.45 (бета)';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
   const PLUGIN_UPSTREAM = 'Llowmikee/AppleTVAGNativeNG';
 
@@ -5308,10 +5308,8 @@
         if(!valid(s) || s.scheduled || s.video.readyState<2)return;
         if(nativeText(s) || !s.button.classList.contains('hide')){nativeBlockedVideo=s.video;stop(null,true);return;}
         s.scheduled=true;
-        // Recent Lampa versions allow /subs up to 20 seconds to finish.
-        // Never race that request, even if a file has supported embedded text.
-        var delay=L.Storage.get('subtitles_source','torserver')==='legacy'?3000:22000;
-        s.timer=setTimeout(function(){s.timer=null;s.graceExpired=true;discover(s);},delay);
+        // A late native /subs response still takes priority over MKV discovery.
+        s.timer=setTimeout(function(){s.timer=null;s.graceExpired=true;discover(s);},3000);
       }
       function ready(data){
         if(!enabled() || !data || !data.torrent_hash || data.iptv || data.iptv_player || data.tv)return;
