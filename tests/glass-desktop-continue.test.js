@@ -1,17 +1,35 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const src=f=>fs.readFileSync(path.join(__dirname,'..',f),'utf8');
-function probe(db={},state={}){
- let actions=[],hooks={},out=[],time=[],win={localStorage:{getItem:k=>db[k],removeItem:k=>delete db[k],setItem:(k,v)=>db[k]=v},navigator:{clipboard:{writeText:s=>{out.push(JSON.parse(s));return {then:ok=>ok()};}}},setTimeout:f=>{time.push(f);return 1},clearTimeout(){}};
- let card={id:'private-id-77',original_title:'private-title',source:'unknown-private'},other={id:'private-second'},L={Manifest:{app_version:'3.5.3'},SettingsApi:{addComponent(){},addParam:p=>actions.push(p)},Noty:{show(){}},Listener:{follow:(n,fn)=>hooks[n]=fn,remove:(n,fn)=>{if(hooks[n]===fn)delete hooks[n]}},Lang:{translate:()=> 'Continue'},Storage:{get:(k,d)=>k==='content_rows_continue_watch'?true:d},Favorite:{check:()=>({history:true}),get:()=>[other,card],continues:t=>t==='movie'?[card]:[]},Timeline:{watched:(c,detail)=>detail?{percent:94,time:5640,duration:6000}:94},Account:{Permit:{sync:false}},Activity:{all:()=>[{component:'main',source:'tmdb',activity:{component:{items:[{data:{row_name:'continue_watch',results:[other]}}]}}}]}};
- Object.assign(L,state);win.Lampa=L;new Function('window','document',src('diagnostics.js'))(win,{body:{classList:{contains:()=>true}}});const act=n=>actions.find(x=>x.param.name==='diagnostics_'+n).onChange();return {act,card,L,hooks,time,out,fire:()=>hooks.full?.({type:'complite',data:{movie:card}})};
+function probe(opts={}){
+ const actions=[],out=[],calls=[],legacy='lampautils_continue_probe_until_v1',local=opts.local||{},card={id:'private-id-77',original_title:'private-title',source:'unknown-private'},other={id:'private-second'};
+ const main={component:'main',source:'tmdb',activity:{component:{items:[{data:{row_name:'continue_watch',results:[other]}}]}}};
+ let active=opts.active||main, tasks=0;
+ const L={Manifest:{app_version:'3.5.3'},SettingsApi:{addComponent(){},addParam:p=>actions.push(p)},Noty:{show(){}},Listener:{follow:(n,fn)=>calls.push('follow:'+n)},Lang:{translate:()=> 'Continue'},Storage:{get:(k,d)=>k==='content_rows_continue_watch'?true:d},
+   Favorite:{check:()=>{calls.push('check');return {history:true}},get:()=>{calls.push('history');return [other,card]},continues:t=>{calls.push('list:'+t);return t==='movie'?[card]:[]}},Timeline:{watched:(c,detail)=>{calls.push('timeline');return detail?{percent:94,time:5640,duration:6000}:94}},
+   Account:{Permit:{sync:false}},Activity:{active:()=>active,all:()=>[main]}};
+ const win={Lampa:L,localStorage:{getItem:k=>local[k],removeItem:k=>delete local[k],setItem:(k,v)=>local[k]=v},navigator:{clipboard:{writeText:s=>{out.push(JSON.parse(s));return {then:ok=>ok()};}}},setTimeout:()=>1,clearTimeout(){}};
+ const doc={body:{classList:{contains:()=>true}}};
+ let code=src('diagnostics.js');if(opts.task)code=code.replace(/    run: function \(ctx\) \{[\s\S]*?\n    \}\n  \};/,'    run: testRun\n  };');
+ new Function('window','document','testRun',code)(win,doc,()=>{tasks++;return opts.task()});
+ const act=n=>actions.find(x=>x.param.name==='diagnostics_'+n).onChange();
+ return {act,card,L,calls,out,local,legacy,main,active:p=>active=p,tasks:()=>tasks};
 }
-test('one selected card after reload: actual component entry, clock vs membership and mounted row; no private data exported',()=>{
- const local={},a=probe(local);assert.equal(a.hooks.full,undefined);a.act('continue_card');assert.equal(Object.keys(local).length,1);const b=probe(local);assert.ok(b.hooks.full);b.fire();assert.equal(b.hooks.full,undefined);assert.equal(Object.keys(local).length,0);b.act('copy');const r=b.out[0].result;
- assert.equal(r.favorite_history,true);assert.equal(r.progress.percent,94);assert.equal(r.progress.remaining_min,6);assert.deepEqual(r.native_continue,{main_tv:false,movies:true,anime:false});assert.equal(r.retained_main.row_found,true);assert.ok(r.findings.includes('native_main_requests_tv_not_movies'));assert.doesNotMatch(JSON.stringify(r),/private-/);
+test('one Collect action keeps the regular TASK and explicit open-card facts together for export',()=>{
+ const f=probe();f.active({component:'full',card:f.card});assert.deepEqual(f.calls,[]);f.act('capture');const calls=f.calls.slice();f.act('copy');f.act('copy');assert.deepEqual(f.calls,calls);
+ const r=f.out[0],s=r.context.continue_watch;assert.equal(r.test,'glass-left-menu-status-1');assert.ok(Array.isArray(r.result.items));assert.equal(s.status,'captured');assert.equal(s.result.favorite_history,true);assert.equal(s.result.progress.percent,94);assert.equal(s.result.progress.remaining_min,6);assert.deepEqual(s.result.native_continue,{main_tv:false,movies:true,anime:false});assert.equal(s.result.retained_main.row_found,true);assert.ok(s.result.findings.includes('native_main_requests_tv_not_movies'));assert.doesNotMatch(JSON.stringify(r),/private-/);assert.deepEqual(f.local,{});assert.deepEqual(f.out[1],r);
 });
-test('probe cancellation, expiry and unavailable APIs never misreport a private card',()=>{
- const db={},f=probe(db);f.act('continue_card');f.act('continue_card');assert.equal(f.hooks.full,undefined);f.act('continue_card');f.time.at(-1)();assert.equal(f.hooks.full,undefined);
- const g=probe({}, {Favorite:undefined,Timeline:undefined});g.act('continue_card');g.fire();g.act('copy');assert.equal(g.out[0].result.favorite_history,null);assert.equal(g.out[0].result.native_continue.main_tv,null);
+test('Collect with no open full card never reads history or chooses a previous subject, even after upgrading',()=>{
+ const f=probe({local:{lampautils_continue_probe_until_v1:String(Date.now()+590000)}});assert.deepEqual(f.calls,[]);assert.deepEqual(f.local,{});
+ for(const page of [f.main,{component:'settings',card:f.card},{component:'full',card:{}},null]){f.active(page);f.act('capture');f.act('copy');assert.equal(f.out.at(-1).status,'ok');assert.match(f.out.at(-1).context.continue_watch.status,/^(no_open_card|card_unavailable)$/);}
+ assert.deepEqual(f.calls,[]);f.active({component:'full',card:f.card});f.act('capture');f.active(f.main);f.act('capture');f.act('copy');assert.equal(f.out.at(-1).context.continue_watch.status,'no_open_card');
+});
+test('card context is fixed at Collect; async TASK failure or unavailable source does not erase the other section',()=>{
+ let fail;const f=probe({task:()=>({then:(ok,bad)=>{fail=bad;}})});f.L.Favorite=undefined;f.L.Timeline=undefined;f.active({component:'full',card:f.card});f.act('capture');f.active(f.main);f.act('capture');assert.equal(f.tasks(),1);fail(new Error('private-error'));f.act('copy');
+ const r=f.out[0];assert.equal(r.status,'error');assert.equal(r.context.continue_watch.status,'captured');assert.equal(r.context.continue_watch.result.favorite_history,null);assert.equal(r.context.continue_watch.result.native_continue.main_tv,null);assert.doesNotMatch(JSON.stringify(r),/private-/);
+});
+test('same-number series cannot supply movie history details or rendered-row membership',()=>{
+ const f=probe(),series={id:f.card.id,first_air_date:'2020-04-04',original_name:'private-other-title'};f.L.Favorite.get=()=>[series];f.L.Favorite.continues=t=>t==='tv'?[series]:[];f.main.activity.component.items[0].data.results=[series];f.active({component:'full',card:f.card});f.act('capture');f.act('copy');const s=f.out[0].context.continue_watch.result;
+ assert.equal(s.history_record,null);assert.equal(s.retained_main.target_in_rendered_row,false);assert.equal(s.native_continue.main_tv,false);assert.ok(s.findings.includes('history_id_type_mismatch'));assert.doesNotMatch(JSON.stringify(f.out[0]),/private-/);
 });
 function inputs(){
  const s=src('lampa-tv-os-glass.js'),start=s.indexOf('    function attachDesktopPlayerInput('),end=s.indexOf('    function restorePlayerLayout()',start);

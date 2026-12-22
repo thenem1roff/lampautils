@@ -18,7 +18,7 @@ function fixture(run,withTheme=false){
 test('two journal and four manual buttons with no task or timer at startup',()=>{
   let count=0;const f=fixture(()=>++count);
   assert.equal(f.component.name,'Диагностика');assert.deepEqual(f.tasks.map(t=>t.param.name),
-    ['diagnostics_errors','diagnostics_clear_errors','diagnostics_capture','diagnostics_copy','diagnostics_view','diagnostics_qr','diagnostics_continue_card']);
+    ['diagnostics_errors','diagnostics_clear_errors','diagnostics_capture','diagnostics_copy','diagnostics_view','diagnostics_qr']);
   assert.equal(count,0);assert.equal(f.timers.length,0);
   f.copy();f.view();f.tasks.find(p=>p.param.name==='diagnostics_qr').onChange();assert.equal(f.copied.length,0);
   f.collect();f.copy();f.copy();assert.equal(count,1);

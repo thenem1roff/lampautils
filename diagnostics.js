@@ -1,9 +1,9 @@
-/* LampaUtils — Диагностика 2.2.0. Manual diagnostic runner. */
+/* LampaUtils — Диагностика 2.2.1. Manual diagnostic runner. */
 (function (L, win, doc) {
   'use strict';
   if (!L || !L.SettingsApi || win.__lampautilsDiagnostics) return;
   win.__lampautilsDiagnostics = true;
-  var VERSION = '2.2.0';
+  var VERSION = '2.2.1';
   var component = 'lampautils_diagnostics', running = false, report = null;
 
   // ================================================================
@@ -18,6 +18,8 @@
     id: 'glass-left-menu-status-1',
     title: 'Пункты левого меню Apple TV',
     timeoutMs: 5000,
+    hint:'Для проверки «Продолжить просмотр» откройте настройки из полной карточки. На других экранах история не проверяется.',
+    context:function(){return {continue_watch:selectedShelfContext()};},
     run: function (ctx) {
       var L=ctx.Lampa,w=ctx.window,d=ctx.document,config=w.lampa_settings||{};
       var defs=[['relise','menu_relises','Релизы',['release','releases']],
@@ -274,16 +276,15 @@
     } catch (e) { return {error:'Result is not JSON-compatible'}; }
   }
 
-  // Explicit one-card investigation. Persist only the arm deadline so a restart
-  // is testable; never persist a card identifier, a title, history, or timecodes.
-  var shelfArmKey='lampautils_continue_probe_until_v1', shelfHandler=null, shelfTimer=null;
+  // Manual context only: no per-card listener, no retained subject and no lookup at startup.
   function shelfTry(fn){try{return fn();}catch(e){return null;}}
   function shelfFlag(v){return v===true||v===1||v==='true'||v==='on'?true:
     v===false||v===0||v==='false'||v==='off'?false:null;}
   function shelfSource(v){return v==='cub'||v==='tmdb'?v:v?'other':null;}
   function shelfType(c){return !c?null:c.number_of_seasons||c.first_air_date?'tv':'movie';}
   function shelfHas(c){return c && c.id!=null && c.id!=='';}
-  function shelfSame(a,b){return !!(shelfHas(a)&&shelfHas(b)&&String(a.id)===String(b.id));}
+  function shelfSameId(a,b){return !!(shelfHas(a)&&shelfHas(b)&&String(a.id)===String(b.id));}
+  function shelfSame(a,b){return shelfSameId(a,b)&&shelfType(a)===shelfType(b);}
   function shelfReport(card){
     var fav=L.Favorite||{},tl=L.Timeline||{},get=function(k){return shelfTry(function(){return L.Storage.get(k,null);});};
     var marks=shelfTry(function(){return fav.check(card);}),hist=shelfTry(function(){return fav.get({type:'history'});});
@@ -330,7 +331,8 @@
     }
     var facts=flags(stored||card),why=[];
     if(!shelfHas(card))why.push('missing_id');
-    if(mark('history')===false || Array.isArray(hist)&&!stored)why.push('no_native_history_entry');
+    if(!stored && Array.isArray(hist) && hist.some(function(x){return shelfSameId(x,card);}))why.push('history_id_type_mismatch');
+    else if(mark('history')===false || Array.isArray(hist)&&!stored)why.push('no_native_history_entry');
     if(mark('viewed'))why.push('marked_viewed');if(mark('thrown'))why.push('marked_thrown');
     if(facts.shelf_type==='movie')why.push('native_main_requests_tv_not_movies');
     else if(facts.japanese_rule)why.push('native_main_excludes_anime');
@@ -348,37 +350,26 @@
         duration_min:minutes(duration),position_min:minutes(position),remaining_min:minutes(duration&&position!=null?Math.max(0,duration-position):null)},
       native_continue:members,row_switch:field,hidden_in_profile:hidden,retained_main:screen,findings:why};
   }
-  function stopShelfProbe(){
-    if(shelfHandler&&L.Listener&&L.Listener.remove)shelfTry(function(){L.Listener.remove('full',shelfHandler);});
-    shelfHandler=null;if(shelfTimer!==null)win.clearTimeout(shelfTimer);shelfTimer=null;
-    shelfTry(function(){win.localStorage.removeItem(shelfArmKey);});
-  }
-  function armShelfProbe(deadline,resume){
-    if(running)return notify('Дождитесь окончания текущей проверки');
-    if(!L.Listener||!L.Listener.follow||!L.Listener.remove)return notify('Клиент не поддерживает выбор карточки');
-    if(shelfHandler){if(!resume){stopShelfProbe();notify('Выбор карточки отменён');}return;}
-    var until=resume?deadline:Date.now()+600000;
-    if(!(until>Date.now()&&until<=Date.now()+600000)){stopShelfProbe();return;}
-    if(!resume){report=null;shelfTry(function(){win.localStorage.setItem(shelfArmKey,String(until));});}
-    shelfHandler=function(e){
-      if(!shelfHandler||!e||e.type!=='complite'||!e.data||!e.data.movie)return;
-      stopShelfProbe();
-      if(Date.now()>until||running)return;
-      try{report=JSON.stringify({plugin:'LampaUtils — Диагностика',version:VERSION,test:'continue-watch-card-1',result:shelfReport(e.data.movie)},null,2);
-        notify('Отчёт по карточке готов. Вернитесь в диагностику и скопируйте его.');
-      }catch(err){report=null;notify('Не удалось проверить карточку в этом клиенте');}
-    };
-    L.Listener.follow('full',shelfHandler);
-    shelfTimer=win.setTimeout(stopShelfProbe,until-Date.now());
-    if(!resume)notify('Откройте нужную карточку в течение 10 минут. Проверка переживёт перезапуск.');
+  function selectedShelfContext(){
+    // In Lampa Settings is an overlay: Activity.active() is still the screen underneath.
+    // Never use another activity, history[0] or a previously opened card as the subject.
+    var page=shelfTry(function(){return L.Activity.active();});
+    if(!page||page.component!=='full')return {status:'no_open_card'};
+    if(!shelfHas(page.card))return {status:'card_unavailable'};
+    var result=shelfTry(function(){return shelfReport(page.card);});
+    return result?{status:'captured',result:result}:{status:'card_unavailable'};
   }
 
   function collectReport() {
-    if(shelfHandler)stopShelfProbe();
     if (running) return notify('Диагностика уже выполняется');
     running = true;
     report = null;
     var start = Date.now(), ended = false, timer, logs = [], cleanups = [];
+    // Freeze optional TASK context at the user gesture, including for errors/timeouts.
+    var context;
+    if(typeof TASK.context==='function') {
+      try { context=serializable(TASK.context()); } catch(e) { context={status:'unavailable'}; }
+    }
     var timeout = Number(TASK.timeoutMs);
     if (!isFinite(timeout) || timeout <= 0) timeout = 30000;
     timeout = Math.min(timeout, 120000);
@@ -397,7 +388,7 @@
         test:TASK.id, title:TASK.title,
         started_at:new Date(start).toISOString(),
         duration_ms:Date.now()-start, status:status,
-        log:logs, result:result
+        log:logs, result:result, context:context
       }, null, 2);
       running = false;
       notify(status === 'ok' ? 'Отчёт собран. Можно скопировать или передать через QR' :
@@ -3096,17 +3087,15 @@ var qrcode = function() {
     try { recordIssue(site,error,version,read); } finally { recording = false; }
   };
   L.SettingsApi.addParam({component:component,param:{type:'button',name:'diagnostics_capture'},
-    field:{name:'Собрать отчёт',description:TASK.title+' · '+TASK.id+' · v'+VERSION},onChange:collectReport});
+    field:{name:'Собрать отчёт',description:TASK.title+' · '+TASK.id+' · v'+VERSION+(TASK.hint?'. '+TASK.hint:'')},onChange:collectReport});
   L.SettingsApi.addParam({component:component,param:{type:'button',name:'diagnostics_copy'},
     field:{name:'Скопировать отчёт',description:'Скопировать последний результат без повторного запуска'},onChange:copyReport});
   L.SettingsApi.addParam({component:component,param:{type:'button',name:'diagnostics_view'},
     field:{name:'Просмотреть отчёт',description:'Открыть полный текст последнего отчёта с прокруткой'},onChange:viewReport});
   L.SettingsApi.addParam({component:component,param:{type:'button',name:'diagnostics_qr'},
     field:{name:'Передать отчёт через QR',description:'Показать сжатый отчёт в одном или нескольких QR-кодах'},onChange:showQRReport});
-  L.SettingsApi.addParam({component:component,param:{type:'button',name:'diagnostics_continue_card'},
-    field:{name:'Проверить «Продолжить просмотр»',description:'Нажмите, затем откройте нужный фильм или сериал. Только одна карточка, без названия и ID; повторное нажатие отменяет выбор.'},onChange:function(){armShelfProbe(0,false);}});
-  var shelfDeadline=shelfTry(function(){return Number(win.localStorage.getItem(shelfArmKey));});
-  if(shelfDeadline)armShelfProbe(shelfDeadline,true);
+  // 2.2.0 may have left an opt-in expiry. Remove it; never resume it or read a card.
+  shelfTry(function(){win.localStorage.removeItem('lampautils_continue_probe_until_v1');});
   win.__lampautilsLinkGlassDiagnostics = linkGlassSettings;
   linkGlassSettings();
 })(window.Lampa, window, document);
