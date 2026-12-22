@@ -1,4 +1,5 @@
 /* QR protocol, independent pixel decoder, lossless recovery and modal paging. */
+const {withTestTask}=require('./fixtures/with-test-task');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
@@ -9,6 +10,20 @@ const codec=new Function(lib+';return diagnosticQRCodec();')();
 const jsQR=require('../vendor/jsQR.js');
 const report=JSON.stringify({title:'Диагностика 🎬',log:Array.from({length:80},(_,i)=>({id:i,caption:'Фильм '+i,metric:Math.sin(i),fps:60,screen:[1920,1080]})),result:{valid:true}},null,2);
 test('embedded codec equals independently served decoder codec',()=>{assert.ok(src.includes(lib));});
+test('vendored QR dependencies match the documented pinned source snapshots',()=>{
+  const normalized=s=>s.replace(/\r\n/g,'\n');
+  const hash=s=>require('node:crypto').createHash('sha256').update(s).digest('hex');
+  const codec=normalized(lib);
+  function dependency(begin,end){
+    const start=codec.indexOf(begin),stop=codec.indexOf(end,start);
+    assert.ok(start>=0&&stop>start,'vendored dependency boundary missing');
+    return codec.slice(start,stop);
+  }
+  // pako has one final LF; QR Generator is normalized only for its CRLF/LF source format.
+  assert.equal(hash(dependency('!function(t){','\n\n  var zip=module.exports;')+'\n'),'29cfa0542b9864b6640cfdcc8f15b184db6431b532db2702a3ce97e5f2a7fc1c');
+  assert.equal(hash(dependency('//---------------------------------------------------------------------','\n\n  var makeQR=qrcode;')+'\n'),'79ec86f82856005b1c887905cfccfcfbec3821ca61c7fd5a952faa5f778f791c');
+  assert.equal(hash(normalized(fs.readFileSync(path.join(__dirname,'..','vendor/jsQR.js'),'utf8'))),'3325b0888fa4745c4e6940897d8c4f426fbaae76901fcbfe1871a04e90a51655');
+});
 test('all pages are decoded by jsQR and reconstruct exact JSON, even in reverse order',()=>{
   const parts=codec.pack(report);
   assert.ok(parts.length>1);
@@ -39,7 +54,7 @@ test('QR action uses saved report and pages with native modal buttons',()=>{
   const Lampa={SettingsApi:{addComponent(){},addParam:p=>actions.push(p)},Noty:{show:m=>notes.push(m)},Modal:{open:m=>modals.push(m),close(){}},Controller:{enabled:()=>({name:'settings'}),toggle(){}}};
   const window={Lampa,setTimeout:()=>1,clearTimeout(){},$:()=>({append(){return this;}})};
   const document={createElement(tag){const n={tag,style:{},setAttribute(){},getContext(){return {fillRect(){}};}};nodes.push(n);return n;}};
-  const code=src.replace(/    run: function \(ctx\) \{[\s\S]*?\n    \}\n  \};/, '    run: testRun\n  };');
+  const code=withTestTask(src);
   new Function('window','document','testRun',code)(window,document,()=>{calls++;return JSON.parse(report);});
   actions.find(p=>p.param.name==='diagnostics_qr').onChange();assert.equal(modals.length,0);
   actions.find(p=>p.param.name==='diagnostics_capture').onChange();actions.find(p=>p.param.name==='diagnostics_qr').onChange();assert.equal(calls,1);assert.equal(modals.length,1);

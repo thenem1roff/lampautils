@@ -1,4 +1,5 @@
 /* Diagnostics shell: manual invocation, async completion, timeout and copying. */
+const {withTestTask}=require('./fixtures/with-test-task');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
@@ -11,7 +12,7 @@ function fixture(run,withTheme=false){
     setTimeout:fn=>{timers.push(fn);return timers.length;},clearTimeout:()=>{}};
   const document={querySelectorAll:()=>['about','enable','agnative_open_service','agnative_open_diagnostics'].map(name=>({getAttribute:()=>name}))};
   let code=source;
-  if(run) code=code.replace(/    run: function \(ctx\) \{[\s\S]*?\n    \}\n  \};/, '    run: testRun\n  };');
+  if(run) code=withTestTask(code);
   new Function('window','document','testRun',code)(window,document,run);
   return {tasks,notices,copied,timers,component,settingsOpen,calls,themeParams,window,collect:()=>tasks.find(p=>p.param.name==='diagnostics_capture').onChange(),copy:()=>tasks.find(p=>p.param.name==='diagnostics_copy').onChange(),view:()=>tasks.find(p=>p.param.name==='diagnostics_view').onChange()};
 }
@@ -64,7 +65,7 @@ function copyFixture(opts={}){
   const nav={userAgent:opts.ua||'Mozilla/5.0 (Macintosh; Intel Mac OS X)',platform:'MacIntel',maxTouchPoints:opts.touch===undefined?5:opts.touch};
   if(!opts.noClipboard)nav.clipboard={writeText(text){assert.equal(inGesture,true);writes.push(text);return {then(ok,fail){if(opts.reject)reject=fail;else ok();}};}};
   const win={Lampa,navigator:nav,$:()=>({append(){return this;}}),setTimeout:()=>1,clearTimeout(){}};
-  const code=source.replace(/    run: function \(ctx\) \{[\s\S]*?\n    \}\n  \};/, '    run: testRun\n  };');
+  const code=withTestTask(source);
   new Function('window','document','testRun',code)(win,doc,()=>({run:++runCount}));
   function gesture(fn){inGesture=true;try{fn();}finally{inGesture=false;}}
   return {actions,notices,writes,modals,areas,collect:()=>actions.find(p=>p.param.name==='diagnostics_capture').onChange(),copy:()=>gesture(actions.find(p=>p.param.name==='diagnostics_copy').onChange),view:()=>gesture(actions.find(p=>p.param.name==='diagnostics_view').onChange),

@@ -1,3 +1,4 @@
+const {withTestTask}=require('./fixtures/with-test-task');
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const src=f=>fs.readFileSync(path.join(__dirname,'..',f),'utf8');
 function probe(opts={}){
@@ -9,7 +10,7 @@ function probe(opts={}){
    Account:{Permit:{sync:false}},Activity:{active:()=>active,all:()=>[main]}};
  const win={Lampa:L,localStorage:{getItem:k=>local[k],removeItem:k=>delete local[k],setItem:(k,v)=>local[k]=v},navigator:{clipboard:{writeText:s=>{out.push(JSON.parse(s));return {then:ok=>ok()};}}},setTimeout:()=>1,clearTimeout(){}};
  const doc={body:{classList:{contains:()=>true}}};
- let code=src('diagnostics.js');if(opts.task)code=code.replace(/    run: function \(ctx\) \{[\s\S]*?\n    \}\n  \};/,'    run: testRun\n  };');
+ let code=src('diagnostics.js');if(opts.task)code=withTestTask(code);
  new Function('window','document','testRun',code)(win,doc,()=>{tasks++;return opts.task()});
  const act=n=>actions.find(x=>x.param.name==='diagnostics_'+n).onChange();
  return {act,card,L,calls,out,local,legacy,main,active:p=>active=p,tasks:()=>tasks};

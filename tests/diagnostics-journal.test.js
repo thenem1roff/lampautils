@@ -1,4 +1,5 @@
 /* Integration of the optional session journal with Glass, the manual TASK and QR. */
+const {withTestTask}=require('./fixtures/with-test-task');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
@@ -29,7 +30,7 @@ function fixture(){
     clipboard:{writeText:s=>{copied.push(JSON.parse(s));return {then:f=>f()};}}},
     $:()=>({append(){return this;}}),setTimeout:()=>1,clearTimeout(){}};
   function install(){
-    const script=diag.replace(/    run: function \(ctx\) \{[\s\S]*?\n    \}\n  \};/,'    run: testRun\n  };')
+    const script=withTestTask(diag)
       .replace('codec.draw(canvas,parts[index]);','packets.push(parts[index]);');
     new Function('window','document','testRun','packets',script)(win,doc,()=>({run:++runs}),packets);
   }

@@ -40,7 +40,10 @@ test('profile icon and its dedicated handlers are removed',()=>{
   assert.equal(/ensureProfileButton|triggerProfile|iconProfile|getProfileButtonHtml|agnative-topnav-right__profile/.test(source),false);
 });
 test('reload always ends top navigation actions, after settings when present',()=>{
-  const code=source.slice(source.indexOf("      var searchDef ="),source.indexOf("      syncTopnavSize();\n      registerTopnavController(shell);"));
+  const start=source.indexOf('      var searchDef =');
+  const end=source.search(/      syncTopnavSize\(\);\r?\n      registerTopnavController\(shell\);/);
+  assert.ok(start>=0&&end>start,'top navigation action block not found');
+  const code=source.slice(start,end);
   for(const touch of [false,true]){
     const buttons=[], calls=[];
     const handler=new Function('window',source.slice(source.indexOf('    function triggerReload('),source.indexOf('    function triggerSettings('))+';return triggerReload;')({location:{reload:()=>calls.push('reload')}});

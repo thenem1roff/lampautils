@@ -121,11 +121,11 @@ function fixture(){
     main.items.push(r);
   }
   ['1','2','3','4'].forEach(add);
-  const api={Storage:{get:(key,fallback)=>mode??fallback},Controller:{toggle:n=>route=n,own:()=>true}};
+  const visible=[];const api={Layer:{visible:root=>visible.push(root)},Storage:{get:(key,fallback)=>mode??fallback},Controller:{toggle:n=>route=n,own:()=>true}};
   const sync=new Function('window','Lampa','qs','homePreview','resetCardSwitches','processCards','pluginEnabled','reportGlassIssue',
     range('    var homeModeKey =','    function homeCSS(')+layout+'var homeDragKey="drag";function optionalGlassFlag(){return false;}'+range('    function bindHomeMouseDrag(', '    function injectStyle(')+'return syncHome;')(
     screen,api,()=>null,()=>({show:data=>previews.push(data),stop(){},destroy(){}}),()=>{},()=>{},()=>true,(k,e)=>{throw e});
-  return {main,screen,previews,scroll,route:()=>route,finish:batch=>pending(batch),reject:reason=>reject(reason),attempts:()=>attempts,sync(value,component='main'){
+  return {main,screen,previews,scroll,visible,route:()=>route,finish:batch=>pending(batch),reject:reason=>reject(reason),attempts:()=>attempts,sync(value,component='main'){
     mode=value;sync({component,activity:{component:main}});
   }};
 }
@@ -251,4 +251,28 @@ test('outgoing preview fades independently of the full artwork loading flag',()=
   assert.ok(css.includes('.glass-full-loading '+outgoing+'{visibility:visible!important}'));
   assert.ok(css.split('\n').includes(outgoing+'{opacity:0;animation:none!important}'));
   assert.ok(css.includes('body:not(.no--animation) '+outgoing+'{transition:opacity .1s ease-out}'));
+});
+
+test('cinema restores only its own row preparation limits, including inherited values and late rows',()=>{
+  const f=fixture(),m=f.main;
+  m.items[0].view=3; m.items[1].view=24;
+  delete m.items[2].view;Object.setPrototypeOf(m.items[2],{view:2});
+  m.items[3].view=3;
+  f.sync('cinema');
+  assert.equal(m.items[0].view,8);
+  assert.equal(m.items[1].view,24);
+  assert.equal(m.items[2].view,8);
+  m.items[3].view=5; // a later native/plugin change must survive
+  const late={...m.items[0],view:4,hooks:[]};
+  m.__glassHome.onInstance(late);m.items.push(late);
+  assert.equal(late.view,8);
+  f.sync('classic');
+  assert.equal(m.items[0].view,3);
+  assert.equal(m.items[1].view,24);
+  assert.equal(m.items[2].view,2);
+  assert.equal(Object.hasOwn(m.items[2],'view'),false);
+  assert.equal(m.items[3].view,5);
+  assert.equal(late.view,4);
+  assert.ok(m.items.every(r=>!r.hooks.length));
+  assert.equal(f.visible.at(-1),m.html);
 });

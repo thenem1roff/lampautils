@@ -85,7 +85,7 @@ test('touch-only central icon and narrow fallback; remote routing unchanged',()=
 });
 
 test('leftdock uses exact screenshot order, no other menu or third party items',()=>{
-  const select=new Function(section('leftdockSourceItems','buildLeftdock')+';return leftdockSourceItems;')();
+  const select=new Function(section('normalizeTopnavAction','clickNode')+section('leftdockSourceItems','buildLeftdock')+';return leftdockSourceItems;')();
   const item=(action,hidden)=>({classList:{contains:k=>k===hidden},getAttribute:k=>k==='data-action'?action:null});
   const all=['main','feed','movie','cartoon','tv','myperson','catalog','filter','relise','anime','favorite','history','subscribes','timetable','achievements','mytorrents','settings','about','console','edit','plugin',null,'feed'].map(a=>item(a));
   const order=['relise','feed','myperson','catalog','filter','anime','favorite','history','subscribes','mytorrents'];
@@ -105,7 +105,7 @@ test('service switch defaults to hidden and is independent of performance profil
   assert.ok(source.includes("Lampa.Storage.set(LEFTDOCK_HIDE_SERVICE_KEY, 'true')"));
 });
 test('leftdock rebuild reuses native elements and restores focus after permitted rows change',()=>{
-  const code=section('leftdockHidesService','scrollLeftdockItemIntoView');
+  const code=section('normalizeTopnavAction','clickNode')+section('leftdockHidesService','scrollLeftdockItemIntoView');
   function node(cls,action){
     const attrs={};if(action)attrs['data-action']=action;
     const n={className:cls||'',children:[],getAttribute:k=>attrs[k]||null,setAttribute:(k,v)=>attrs[k]=v,
@@ -135,4 +135,20 @@ test('leftdock rebuild reuses native elements and restores focus after permitted
   open=true;focus=buttons()[1];hide=false;build();assert.equal(collection,1);assert.equal(focus.getAttribute('data-action'),'feed');
   focus=buttons()[3];hide=true;build();assert.equal(collection,2);assert.equal(focus.getAttribute('data-action'),'relise');
   native.length=0;build();assert.equal(closed,1);
+});
+
+test('native aliases are ordered once, with canonical local nodes preferred and no fabricated entry',()=>{
+  const code=section('normalizeTopnavAction','clickNode')+section('getMenuItem','triggerMenuAction')+section('leftdockSourceItems','buildLeftdock');
+  const item=(action,hidden)=>({classList:{contains:k=>k===hidden},getAttribute:k=>k==='data-action'?action:null});
+  const canonical=item('relise'),alias=item('releases'),bookmark=item('bookmarks'),collection=item('collections'),hidden=item('favorite','hide');
+  const items=[bookmark,hidden,collection,alias,canonical,item('release'),item('third-party')];
+  const fn=new Function('qsa',code+';return {getMenuItem,leftdockSourceItems};')(()=>items);
+  assert.deepEqual(fn.leftdockSourceItems(items,true),[canonical,collection,bookmark]);
+  assert.equal(fn.getMenuItem('release'),canonical);
+  assert.equal(fn.getMenuItem('bookmarks'),bookmark);
+  assert.equal(fn.getMenuItem('catalog'),collection);
+  items.splice(items.indexOf(canonical),1);
+  assert.deepEqual(fn.leftdockSourceItems(items,true),[alias,collection,bookmark]);
+  assert.equal(fn.getMenuItem('relise'),alias);
+  assert.equal(fn.getMenuItem('feed'),null);
 });

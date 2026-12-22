@@ -1,10 +1,14 @@
 # Third-party components — diagnostics QR
 
-Vendored locally, no runtime CDN. pako 1.0.11, QR Code Generator for JavaScript (Kazuhiko Arase, repository snapshot), jsQR (repository snapshot). Source URLs:
+Vendored locally; no runtime CDN or runtime version lookup. The existing bytes were verified against these full commit references on 2026-12-22 (no dependency upgrades):
 
-- https://raw.githubusercontent.com/nodeca/pako/1.0.11/dist/pako.min.js
-- https://raw.githubusercontent.com/kazuhikoarase/qrcode-generator/master/js/dist/qrcode.js
-- https://raw.githubusercontent.com/cozmo/jsQR/master/dist/jsQR.js
+| Component | Exact source | SHA-256 of source (LF) |
+|---|---|---|
+| pako 1.0.11 | [dist/pako.min.js](https://raw.githubusercontent.com/nodeca/pako/a718e4f6e5ce87b0964d8f84541d92a23263365b/dist/pako.min.js) | `29cfa0542b9864b6640cfdcc8f15b184db6431b532db2702a3ce97e5f2a7fc1c` |
+| QR Code Generator, Kazuhiko Arase | [js/dist/qrcode.js](https://raw.githubusercontent.com/kazuhikoarase/qrcode-generator/83b7e8fe3fddd3b0368dbafd6ce56995bd25e3c8/js/dist/qrcode.js) | `79ec86f82856005b1c887905cfccfcfbec3821ca61c7fd5a952faa5f778f791c` |
+| jsQR | [dist/jsQR.js](https://raw.githubusercontent.com/cozmo/jsQR/8e6a036beafa7053dd44b1b76ac578d22b1b3311/dist/jsQR.js) | `3325b0888fa4745c4e6940897d8c4f426fbaae76901fcbfe1871a04e90a51655` |
+
+pako and QR Code Generator are embedded in `diagnostics-qr-codec.js` and copied into the self-contained `diagnostics.js`; jsQR is `vendor/jsQR.js`. CI verifies the embedded copy and these source hashes, allowing only CRLF/LF checkout differences. Update pins, hashes and license notices together if a vendored library is intentionally changed.
 
 ## pako MIT
 

@@ -1,0 +1,43 @@
+name: JavaScript checks
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        line-endings: [LF, CRLF]
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: '24.24.0'
+          package-manager-cache: false
+      - name: Simulate Windows checkout line endings
+        if: matrix.line-endings == 'CRLF'
+        run: |
+          git ls-files -z '*.js' '*.html' | xargs -0 -r node -e '
+            const fs = require("node:fs");
+            for (const file of process.argv.slice(1)) {
+              const source = fs.readFileSync(file, "utf8");
+              fs.writeFileSync(file, source.replace(/\r?\n/g, "\r\n"));
+            }'
+      - name: Check JavaScript syntax
+        run: |
+          git ls-files -z '*.js' | while IFS= read -r -d '' file; do
+            node --check "$file"
+          done
+      - name: Run tests (including QR interoperability)
+        run: node --test tests/*.test.js

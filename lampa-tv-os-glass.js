@@ -81,7 +81,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.8.50 (бета)';
+  const PLUGIN_VERSION = '0.8.51 (бета)';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
   const PLUGIN_UPSTREAM = 'Llowmikee/AppleTVAGNativeNG';
 
@@ -854,12 +854,12 @@
   // Separate queues for metadata and cache copies. The actual <img> remains
   // usable when storage, fetch or a remote server is unavailable.
   function fetchAsset(url, binary, done) {
-    var ended = false, controller, timer, status = 0, retryAt = 0;
+    var ended = false, controller, timer, status = 0, retryAt = 0, cacheable = false;
     function finish(value) {
       if (ended) return;
       ended = true;
       clearTimeout(timer);
-      done(value, status, retryAt);
+      done(value, status, retryAt, cacheable);
     }
     function cancel() {
       if (ended) return;
@@ -869,13 +869,20 @@
     try {
       controller = typeof AbortController === 'function' ? new AbortController() : null;
       timer = setTimeout(cancel, 8000);
-      fetch(url, controller ? {signal:controller.signal} : {}).then(function (response) {
+      var options=controller?{signal:controller.signal}:{};
+      if(binary)options.credentials='omit'; // The optional public image cache never needs account cookies.
+      fetch(url, options).then(function (response) {
         if (ended) return null;
         status = response.status || 0;
         if (!response.ok) {
           var wait = response.headers && response.headers.get('Retry-After');
           if (wait) retryAt = /^\d+$/.test(wait) ? Date.now() + Number(wait) * 1000 : Date.parse(wait) || 0;
           return null;
+        }
+        if (binary) {
+          var policy = response.headers && response.headers.get('Cache-Control');
+          // Do not turn private/non-cacheable HTTP responses into persistent copies.
+          cacheable = !!response.headers && !/\b(?:no-store|no-cache|private)\b/i.test(policy || '');
         }
         return binary ? response.blob() : response.json();
       }).then(finish, function () { finish(null); });
@@ -921,28 +928,59 @@
       activeWrites--;
       pumpImageWrites();
     }
-    job.cancel = fetchAsset(job.url, true, function (blob) {
-      if (_fetchTried[job.key] !== job || !blob || !blob.size || !/^image\//i.test(blob.type)) return release();
-      updateImageStore({key:job.key,v:blob,t:Date.now(),s:blob.size}, release);
+    job.cancel = fetchAsset(job.url, true, function (blob, status, retryAt, cacheable) {
+      var live = _fetchTried[job.key] === job && !imageCacheClearing;
+      var valid = live && blob && blob.size && /^image\//i.test(blob.type);
+      var stamp = Date.now();
+      // A foreground request uses the fetched bytes; never follow a successful
+      // fetch with a second unconditional request to the same image URL.
+      job.delivered = true;
+      if (live) job.waiters.forEach(function (cb) { try { cb(valid ? blob : null, stamp); } catch (e) { reportGlassIssue('cacheRead',e); } });
+      if (!valid || !cacheable || !publicImage(job.url)) return release();
+      updateImageStore({key:job.key,v:blob,t:stamp,s:blob.size,cacheable:true}, release);
     });
   }
 
-  function attemptStore(url, key) {
-    if (imageCacheClearing || _fetchTried[key] || imageWrites.length >= 96 || typeof fetch !== 'function') return;
-    var job = _fetchTried[key] = {key:key,url:url};
-    imageWrites.push(job);
-    pumpImageWrites();
+  function publicImage(url) {
+    // Only the public TMDB image path, not URLs with credentials or queries.
+    return typeof url === 'string' && !/[?#@]/.test(url) && /\/t\/p\/(?:w\d+|h\d+|original)\/[^/]+$/.test(url);
   }
 
-  function imgLoad(url, callback) {
+  function attemptStore(url, key, waiter) {
+    if (imageCacheClearing || typeof fetch !== 'function') return false;
+    var existing = _fetchTried[key];
+    if (existing) {
+      if (!waiter || existing.url !== url || existing.waiters.length >= 24) return false;
+      if (existing.cancel && !existing.delivered) { existing.waiters.push(waiter); return true; }
+      return false;
+    }
+    // Rendering must not wait behind the optional-cache background queue.
+    if (waiter ? activeWrites >= 3 || imageWrites.length : imageWrites.length >= 96) return false;
+    var job = _fetchTried[key] = {key:key,url:url,waiters:waiter?[waiter]:[]};
+    imageWrites.push(job);
+    pumpImageWrites();
+    return true;
+  }
+
+  function imgLoad(url, callback, foreground) {
     var key = imgKey(url), epoch = imageEpoch;
-    getImgEntry(key, function (entry, available) {
+    if (!publicImage(url)) return callback(url);
+    function render(blob, stamp) {
+      if (epoch !== imageEpoch) return;
       var src;
-      if (entry) {
-        try { src = URL.createObjectURL(entry.v); } catch (e) {}
-        if (src) return callback(src, function () {
-          if (epoch === imageEpoch) updateImageStore({key:key,t:entry.t});
-        });
+      if (blob) { try { src = URL.createObjectURL(blob); } catch (e) {} }
+      if (!src) return callback(url);
+      callback(src, function () {
+        if (epoch === imageEpoch) updateImageStore({key:key,t:stamp});
+      });
+    }
+    getImgEntry(key, function (entry, available) {
+      if (entry && entry.cacheable === true) return render(entry.v, entry.t);
+      // Older records lack an HTTP cache-policy check; do not reuse them.
+      if (entry) updateImageStore({key:key,t:entry.t});
+      if (foreground) {
+        if (available && epoch === imageEpoch && attemptStore(url, key, render)) return;
+        return callback(url);
       }
       callback(url);
       if (available && epoch === imageEpoch) attemptStore(url, key);
@@ -1817,7 +1855,7 @@
             finishLogo();
           },finishLogo,'w500');
         }
-        fetchCinemaLogo(movie,received,root);
+        root.__glassCinemaLookup=fetchCinemaLogo(movie,received,root);
       }catch(err){reportGlassIssue('cinemaLogo',err,movie);finishLogo();}
     }
 
@@ -1925,10 +1963,6 @@
     GRAPHICS.forEach(function(def){graphicsDefs[def.id]=def;});
     function graphicsKey(id){return 'appletv_agnative_graphics_'+id;}
     function graphicsDef(id){return graphicsDefs[id];}
-    function normalizedGraphicsLevel(def,level){
-      if(level==='low'&&def.lowAs)return def.lowAs;
-      return Object.prototype.hasOwnProperty.call(def.values,level)?level:'high';
-    }
     var MIN_GRAPHICS={panel_blur:'low',badge_blur:'low',shadows:'off',clip:'ultra',filters:'ultra',
       focus:'ultra',card_motion:'ultra',ui_motion:'ultra',layers:'ultra',overlay:'high',
       logo_quality:'high',logo_queue:'high',art_queue:'high',poster_logos:'ultra',episodes:'ultra',patch_delay:'ultra'};
@@ -2161,6 +2195,7 @@
       if (logoObserver) logoObserver.disconnect();
       logoObserver = null;
       var logos = logoPending, posters = posterPending;
+      logoOverflow=false;
       logoQueue.length = posterQueue.length = 0;
       logoPending = {};
       posterPending = Object.create(null);
@@ -2193,6 +2228,8 @@
       qsa('.full-start-new',root).forEach(function (el) {
         if (!el.__glassCinematic && !el.__glassCinemaMore) return;
         if (el.__glassReleaseCinema) el.__glassReleaseCinema();
+        if (typeof el.__glassCinemaLookup==='function') el.__glassCinemaLookup();
+        el.__glassCinemaLookup=null;
         if (el.__glassCancelCinemaLogo) el.__glassCancelCinemaLogo();
         el.__glassCancelCinemaLogo = el.__glassReleaseCinema = null;
         if (el.__glassCinemaMore) el.__glassCinemaMore.remove();
@@ -2222,6 +2259,7 @@
       if(typeof homeScreens!=='undefined') homeScreens.slice().forEach(function(m){
         m.__glassHome.onDestroy();
         if(m.items[m.active]) m.scroll.update(m.items[m.active].render(true));
+        if(Lampa.Layer && Lampa.Layer.visible && document.body.contains(m.html))Lampa.Layer.visible(m.html);
       });
       window.removeEventListener && window.removeEventListener('online', resumeOnlinePosters);
       if (cardObserver) cardObserver.disconnect();
@@ -2611,6 +2649,7 @@
 
     // Lampa owns onload/onerror and uses both in its own retry timer. Listen
     // only for our temporary Blob and let all direct URL events reach Lampa.
+    var cardBlobLeases=0;
     function setCardImage(img, src, url, current, discard) {
       if (img.__glassRelease) img.__glassRelease();
       var isImg = img.tagName === 'IMG', style = img.style;
@@ -2628,9 +2667,14 @@
         style.backgroundPosition = 'center';
       }
       if (src !== url) {
+        // A DIV background must retain its URL while painted, but not after
+        // removal/replacement. Use the existing card observer, not a new scan.
+        cardBlobLeases++;
+        if (img.setAttribute) img.setAttribute('data-glass-blob-image','');
         function release() {
           if (img.__glassRelease !== release) return;
-          img.__glassRelease = null;
+          img.__glassRelease = null;cardBlobLeases--;
+          if (img.removeAttribute) img.removeAttribute('data-glass-blob-image');
           if (isImg) {
             img.removeEventListener('load', release, true);
             img.removeEventListener('error', fallback, true);
@@ -2658,6 +2702,13 @@
         style.backgroundImage = 'url(' + src + ')';
         img.__glassSource = style.backgroundImage;
       }
+    }
+
+    function releaseDetachedCardImage(img) {
+      if (!img.__glassRelease || document.body.contains(img)) return;
+      var card = img.closest && img.closest('.card[data-nfx-switched]');
+      if (card && !document.body.contains(card)) resetOneCard(card);
+      else img.__glassRelease();
     }
 
     function restoreOriginalImg(cardEl) {
@@ -2756,6 +2807,10 @@
         if(Lampa.Activity && Lampa.Activity.active) syncHome(Lampa.Activity.active());
         Lampa.Storage.set(LEFTDOCK_HIDE_SERVICE_KEY, 'true');
         Lampa.Storage.set(PLAYER_AUDIO_REMEMBER_KEY, true);
+        Lampa.Storage.set(CACHE_SIZE_KEY, '100');
+        prune(getCacheMaxBytes());
+        Lampa.Storage.set('glass_mkv_subtitles', false);
+        if(integratedMkvSubtitles) integratedMkvSubtitles.stop();
         Lampa.Storage.set(homeDragKey,false);
         Lampa.Storage.set(seasonCollapseKey,false);
         setHiddenSettingsSections(['account']);
@@ -2806,20 +2861,6 @@
       }
 
       // Preserve user-defined order, no auto-sorting
-      setStoredTopnavActions(current);
-    }
-
-    function moveTopnavAction(action, direction) {
-      var current = getStoredTopnavActions().filter(function (item, index, arr) {
-        return item && arr.indexOf(item) === index;
-      });
-      var idx = current.indexOf(action);
-      if (idx === -1) return;
-      var newIdx = direction === 'up' ? idx - 1 : idx + 1;
-      if (newIdx < 0 || newIdx >= current.length) return;
-      var tmp = current[idx];
-      current[idx] = current[newIdx];
-      current[newIdx] = tmp;
       setStoredTopnavActions(current);
     }
 
@@ -6069,12 +6110,43 @@
       };
     }
 
+    // CUB.list has only a shared clear(): keep one old + one current request and at most one waiting URL.
+    var cubPreviewRunning=[],cubPreviewNext=null;
+    function cubPreviewDetails(cub,path,done,fail){
+      var all=cubPreviewRunning.concat(cubPreviewNext||[]),job,waiter={done:done,fail:fail};
+      for(var i=0;i<all.length;i++)if(all[i].cub===cub&&all[i].path===path){job=all[i];break;}
+      if(!job){
+        job={cub:cub,path:path,wait:[],start:start};
+        if(cubPreviewNext)cubPreviewNext.wait.length=0;
+        cubPreviewNext=job;
+      }
+      job.wait.push(waiter);
+      if(cubPreviewNext===job&&cubPreviewRunning.length<2)job.start();
+      function start(){
+        cubPreviewNext=null;cubPreviewRunning.push(job);
+        var ended=false;
+        // A shared native clear can suppress both callbacks. Native requests normally time out by 30s.
+        var timer=setTimeout(function(){finish(null,true);},31000);
+        function finish(value,error){
+          if(ended)return;ended=true;clearTimeout(timer);
+          cubPreviewRunning.splice(cubPreviewRunning.indexOf(job),1);
+          var wait=job.wait.splice(0);
+          try{wait.forEach(function(w){var cb=error?w.fail:w.done;if(cb)cb(value);});}
+          finally{if(cubPreviewNext&&cubPreviewRunning.length<2)cubPreviewNext.start();}
+        }
+        try{cub.list({url:path},function(v){finish(v,false);},function(e){finish(e,true);});}
+        catch(e){finish(e,true);}
+      }
+      return {clear:function(){
+        var n=job.wait.indexOf(waiter);if(n>=0)job.wait.splice(n,1);
+        if(cubPreviewNext===job&&!job.wait.length)cubPreviewNext=null;
+      }};
+    }
     function requestHomeDetails(source,type,id,lang,done,fail) {
       var path=type+'/'+id+'?language='+encodeURIComponent(lang)+'&append_to_response='+(type==='movie'?'release_dates':'content_ratings');
       var cub=Lampa.Api && Lampa.Api.sources && Lampa.Api.sources.cub;
       if(source==='cub'&&cub&&typeof cub.list==='function'){
-        cub.list({url:artworkApiQuery('3/'+path)},done,fail);
-        return null;
+        return cubPreviewDetails(cub,artworkApiQuery('3/'+path),done,fail);
       }
       if(!Lampa.Reguest)return null;
       var request=new Lampa.Reguest();
@@ -6095,7 +6167,7 @@
         panel.style.display=on?'block':'none';
         layer.classList.toggle('glass-home-open',on);
       }
-      var selected, revision=0, timer, titleTimer, request, cancel, cache={}, keys=[], reloadArt;
+      var selected, revision=0, timer, titleTimer, request, cancel, cancelLookup, cache={}, keys=[], reloadArt;
       function refreshBackdrop(){
         panel.textContent='';
         if(reloadArt)reloadArt();
@@ -6105,6 +6177,8 @@
         clearTimeout(titleTimer);
         clearTimeout(timer);
         selected=reloadArt=null;
+        if(typeof cancelLookup==='function')cancelLookup();
+        cancelLookup=null;
         if(cancel) cancel();
         if(request && request.clear) try{request.clear();}catch(err){reportGlassIssue('homeCancel',err);}
         cancel=request=null;
@@ -6165,7 +6239,7 @@
             if(!requested)reloadArt();
             if(!id || !type || data.adult) return;
             titleTimer=setTimeout(fallbackTitle,1600);
-            fetchLogo(id,type,function(logos,reason,ruTitle){
+            cancelLookup=fetchLogo(id,type,function(logos,reason,ruTitle){
               if(!current()) return;
               if(ruTitle){
                 title=ruTitle;
@@ -6284,7 +6358,7 @@
       if(!main || main.__glassHome || !main.html || !main.scroll || !main.use || !main.unuse ||
           !Array.isArray(main.items) || !Array.isArray(main.loaded) || !main.scroll.render) return;
       var root=main.html, sc=main.scroll, rows=main.items;
-      var live=true, paused=!!(main.activity && main.activity.is_started===false), loading=false, exhausted=false, waiting=false, picked=null, near=[], bound=[];
+      var live=true, paused=!!(main.activity && main.activity.is_started===false), loading=false, exhausted=false, waiting=false, picked=null, near=[], bound=[], viewChanges=[];
       var retryPending=false, unknownEnd=false, retriedUnknown=false, lastRetry=null;
       var oldUpdate=sc.update, oldImmediate=sc.immediate, preview, touch, wheelAt=0;
       var mouseDrag=bindHomeMouseDrag(root,function(){return live && !paused && preview ? picked : null;});
@@ -6302,7 +6376,11 @@
         // Before the native first Layer.visible pass, keep distant rows outside its viewport.
         root.classList.add('glass-home');
         bound.push(line);
-        line.view=Math.max(line.view || 1,homeMetrics(window.innerWidth,window.innerHeight).count+1);
+        var prepared=Math.max(line.view || 1,homeMetrics(window.innerWidth,window.innerHeight).count+1);
+        if(line.view!==prepared){
+          viewChanges.push({line:line,original:line.view,own:Object.prototype.hasOwnProperty.call(line,'view'),prepared:prepared});
+          line.view=prepared;
+        }
         line.use(events);
       }
       function load(manual){
@@ -6375,7 +6453,10 @@
         rows[index].toggle();
       }
       var events={
-        onDestroy:function(){var i=bound.indexOf(this);if(i>=0)bound.splice(i,1);},
+        onDestroy:function(){
+          var i=bound.indexOf(this);if(i>=0)bound.splice(i,1);
+          for(var n=viewChanges.length-1;n>=0;n--)if(viewChanges[n].line===this)viewChanges.splice(n,1);
+        },
         onActive:function(card,data){
           if(preview && !paused && this===picked) preview.show(data || card.data);
         }
@@ -6402,6 +6483,14 @@
         mouseDrag.sync(false);
         main.unuse(module);
         bound.forEach(function(r){r.unuse(events);});
+        viewChanges.forEach(function(change){
+          // Restore only the value this mount wrote. Preserve later changes
+          // from other plugins, even for an originally inherited property.
+          if(change.line.view!==change.prepared)return;
+          if(change.own)change.line.view=change.original;else delete change.line.view;
+        });
+        viewChanges=[];
+        bound=[];
         if(preview) preview.destroy();
         if(homeBackdropHost===root){
           homeBackdropHost=null;
@@ -6463,6 +6552,7 @@
       } else if(main.__glassHome){
         main.__glassHome.onDestroy();
         if(main.items[main.active]) main.scroll.update(main.items[main.active].render(true));
+        if(Lampa.Layer && Lampa.Layer.visible)Lampa.Layer.visible(main.html);
         if(pluginEnabled()) processCards(main.html);
       }
     }
@@ -8037,10 +8127,6 @@
     }
 
 
-    function iconBackward() {
-      return '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M15 18L9 12L15 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>';
-    }
-
     function iconEdit() {
       return '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17V21H7L17 11L13 7L3 17Z"/><path d="M14 6L18 10"/></svg>';
     }
@@ -8054,16 +8140,12 @@
     }
 
     function pickLeftdockIcon(action, label) {
-      var a = (action || '').toLowerCase();
+      var a = normalizeTopnavAction(action);
       if (a === 'search') return iconSearch();
-      if (a === 'favorite' || a === 'bookmarks') return iconFavorite();
+      if (a === 'favorite') return iconFavorite();
       if (a === 'settings') return iconSettings();
       if (a === 'edit' || a === 'more') return iconEdit();
       return iconCircleLetter(label);
-    }
-
-    function iconHome() {
-      return '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M3 9L12 2L21 9V20C21 20.5304 20.7893 21.0391 20.4142 21.4142C20.0391 21.7893 19.5304 22 19 22H5C4.46957 22 3.96086 21.7893 3.58579 21.4142C3.21071 21.0391 3 20.5304 3 20V9Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path><path d="M9 22V12H15V22" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>';
     }
 
     function triggerSelectorEvent(node, eventName) {
@@ -8104,7 +8186,14 @@
 
     function getMenuItem(action) {
       action = normalizeTopnavAction(action);
-      return qs('.menu .menu__item.selector[data-action="' + action + '"]');
+      var items=qsa('.menu .menu__item.selector[data-action]'),alias=null;
+      for(var i=0;i<items.length;i++){
+        var item=items[i],nativeAction=item.getAttribute('data-action');
+        if(item.classList.contains('hidden')||item.classList.contains('hide'))continue;
+        if(nativeAction===action)return item;
+        if(!alias&&normalizeTopnavAction(nativeAction)===action)alias=item;
+      }
+      return alias;
     }
 
     function triggerMenuAction(action) {
@@ -8686,8 +8775,8 @@
       var byAction=Object.create(null);
       items.forEach(function(item){
         if(!item||!item.classList||item.classList.contains('hidden')||item.classList.contains('hide'))return;
-        var action=item.getAttribute('data-action');
-        if(order.indexOf(action)>=0&&!byAction[action])byAction[action]=item;
+        var nativeAction=item.getAttribute('data-action'),action=normalizeTopnavAction(nativeAction);
+        if(order.indexOf(action)>=0&&(!byAction[action]||byAction[action].getAttribute('data-action')!==action&&nativeAction===action))byAction[action]=item;
       });
       return order.map(function(action){return byAction[action];}).filter(Boolean);
     }
@@ -8716,7 +8805,7 @@
         return dock;
       }
       var focused=isOpen&&qs('.agnative-leftdock__item.focus, .agnative-leftdock__item.hover',dock);
-      var focusedAction=focused&&focused.getAttribute('data-action');
+      var focusedAction=focused&&normalizeTopnavAction(focused.getAttribute('data-action'));
 
       var inner=document.createElement('div');
       inner.className='agnative-leftdock__inner';
@@ -8724,7 +8813,7 @@
       caseEl.className='agnative-leftdock__case';
       var nextFocus=null;
       items.forEach(function(item){
-        var action=item.getAttribute('data-action');
+        var action=normalizeTopnavAction(item.getAttribute('data-action'));
         var btn=document.createElement('div');
         btn.className='agnative-leftdock__item selector';
         btn.setAttribute('data-selector','true');
@@ -9209,7 +9298,7 @@
     function fetchCinemaLogo(movie,callback,target) {
       var supplied=movie.images&&movie.images.logos;
       var ranked=Array.isArray(supplied)?rankLogos(supplied):[];
-      fetchLogo(logoIdOf(movie),logoTypeOf(movie),callback,target,movie.title||movie.name,ranked);
+      return fetchLogo(logoIdOf(movie),logoTypeOf(movie),callback,target,movie.title||movie.name,ranked);
     }
 
     function validLogoEntry(entry) {
@@ -9228,6 +9317,21 @@
       return level === 'ultra' ? 1 : level === 'low' ? 2 : 4;
     }
 
+    var logoOverflow=false;
+    function logoUrgent(w){
+      var c=w.target&&w.target.classList;
+      return !w.target||c&&(c.contains('focus')||c.contains('hover')||c.contains('glass-cinematic'));
+    }
+    function detachLogoWaiter(job,w){
+      if(logoPending[job.key]!==job)return;
+      var i=job.waiters.indexOf(w);if(i>=0)job.waiters.splice(i,1);
+      if(job.waiters.length)return;
+      delete logoPending[job.key];
+      i=logoQueue.indexOf(job);
+      if(i>=0)logoQueue.splice(i,1);
+      else if(job.cancel){job.cancel();logoActive--;}
+      pumpLogoQueue();
+    }
     function pumpLogoQueue() {
       while (logoActive < logoLimit() && logoQueue.length) {
         var job = logoQueue.shift();
@@ -9238,6 +9342,16 @@
         }
         logoActive++;
         loadLogoJob(job);
+      }
+      // Overflow is remembered by cards, not by a second queue of DOM references.
+      if(logoOverflow&&logoQueue.length<=64){
+        logoOverflow=false;
+        var cards=qsa('[data-glass-logo-wait]');
+        for(var i=0;i<cards.length;i++){
+          if(logoQueue.length>=128){logoOverflow=true;break;}
+          cards[i].removeAttribute('data-glass-logo-wait');
+          if(cards[i].__glassLogoResume)cards[i].__glassLogoResume();
+        }
       }
     }
 
@@ -9357,12 +9471,31 @@
       var key = 'logo-v5/ru/' + type + '/' + id + (needTitle ? '/title' : '');
       var entry = logoCache[key];
       if (validLogoEntry(entry)) return callback(entry.logos, entry.logos.length ? 'ok' : 'no_logo', entry.title);
-      var waiter = {callback:callback, target:target};
-      if (logoPending[key]) { logoPending[key].waiters.push(waiter); return; }
-      var job = logoPending[key] = {key:key, id:id, type:type, needTitle:needTitle, waiters:[waiter]};
-      if (!target || target.classList.contains('focus') || target.classList.contains('hover')) logoQueue.unshift(job);
-      else logoQueue.push(job);
-      pumpLogoQueue();
+      if(target)target.__glassLogoKey=key;
+      var waiter={callback:callback,target:target},urgent=logoUrgent(waiter),job=logoPending[key],i;
+      if(job){
+        // Coalescing must also bound consumers of one popular ID (24 is the widest native row).
+        if(job.waiters.length>=24){
+          if(!urgent){logoOverflow=true;callback([], 'deferred');return;}
+          for(i=job.waiters.length-1;i>=0&&logoUrgent(job.waiters[i]);i--){}
+          var old=job.waiters.splice(i<0?job.waiters.length-1:i,1)[0];logoOverflow=true;old.callback([], 'deferred');
+        }
+        job.waiters.push(waiter);
+        if(urgent&&(i=logoQueue.indexOf(job))>0){logoQueue.splice(i,1);logoQueue.unshift(job);}
+      }else{
+        // Reuse the poster queue budget. A focused title should not wait behind a screenful of old cards.
+        if(logoQueue.length>=128){
+          if(!urgent){logoOverflow=true;callback([], 'deferred');return;}
+          for(i=logoQueue.length-1;i>=0&&logoQueue[i].waiters.some(logoUrgent);i--){}
+          var dropped=logoQueue.splice(i<0?logoQueue.length-1:i,1)[0];
+          delete logoPending[dropped.key];logoOverflow=true;
+          dropped.waiters.forEach(function(w){w.callback([], 'deferred');});
+        }
+        job=logoPending[key]={key:key,id:id,type:type,needTitle:needTitle,waiters:[waiter]};
+        if(urgent)logoQueue.unshift(job);else logoQueue.push(job);
+        pumpLogoQueue();
+      }
+      return function(){detachLogoWaiter(job,waiter);};
     }
 
     function forgetLogo(target) {
@@ -9371,13 +9504,16 @@
       if (window.$) try { $(target).off('.glassLogo'); } catch (e) {}
       target.__glassLogoRequest = null;
       target.__glassLogoResume = null;
+      if(target.removeAttribute)target.removeAttribute('data-glass-logo-wait');
+      if(typeof target.__glassLogoLookup==='function')target.__glassLogoLookup();
+      target.__glassLogoLookup=target.__glassLogoKey=target.__glassPauseLogo=null;
       if (target.__glassCancelLogo) target.__glassCancelLogo();
       target.__glassCancelLogo = null;
     }
 
     function requestVisibleLogo(target, data, callback, typeOverride, titleNode) {
       var type = typeOverride || logoTypeOf(data), id = logoIdOf(data);
-      var epoch = imageEpoch, attempts = 0, state = 'waiting', retryAt = 0;
+      var epoch = imageEpoch, attempts = 0, state = 'waiting', retryAt = 0, looking=false;
       if (!id || !type) return;
       forgetLogo(target);
       function retry(detached) {
@@ -9389,13 +9525,23 @@
         if (detached && document.body.contains(target)) resume();
       }
       function start() {
+        if(state==='loading'&&target.__glassLogoKey){
+          var queued=logoPending[target.__glassLogoKey],i=queued?logoQueue.indexOf(queued):-1;
+          if(i>0&&logoUrgent({target:target})){logoQueue.splice(i,1);logoQueue.unshift(queued);}
+        }
         if (epoch !== imageEpoch || !document.body.contains(target) || !pluginEnabled() ||
             target.__glassLogoRequest !== start || state !== 'waiting' ||
             attempts >= 2 || Date.now() < retryAt) return;
         attempts++;
-        state = 'loading';
+        state = 'loading';looking=true;
         function received(logos, reason, ruTitle) {
           if (target.__glassLogoRequest !== start) return;
+          looking=false;target.__glassLogoLookup=null;
+          if(reason==='deferred'){
+            state='waiting';attempts--;retryAt=0;
+            if(target.setAttribute)target.setAttribute('data-glass-logo-wait','1');
+            return;
+          }
           if (!document.body.contains(target) || reason === 'detached') return retry(true);
           if (ruTitle && titleNode && target.contains(titleNode)) titleNode.textContent=ruTitle;
           if (!logos.length) {
@@ -9417,7 +9563,8 @@
         if (Array.isArray(supplied) && supplied.length) {
           var ranked = rankLogos(supplied);
         }
-        fetchLogo(id, type, received, target, data.title || data.name, ranked);
+        var lookup=fetchLogo(id,type,received,target,data.title||data.name,ranked);
+        if(target.__glassLogoRequest===start&&looking)target.__glassLogoLookup=lookup;
       }
       function resume() {
         if (state !== 'waiting' || attempts >= 2 || Date.now() < retryAt) return;
@@ -9439,6 +9586,12 @@
       }
       target.__glassLogoRequest = start;
       target.__glassLogoResume = resume;
+      target.__glassPauseLogo=function(){
+        if(logoObserver)logoObserver.unobserve(target);
+        var cancel=target.__glassLogoLookup;
+        if(!looking||typeof cancel!=='function')return;
+        looking=false;target.__glassLogoLookup=null;attempts--;state='waiting';retryAt=0;cancel();
+      };
       if (window.$) {
         try { $(target).on('hover:focus.glassLogo hover:hover.glassLogo', start); } catch (e) {}
       }
@@ -9785,7 +9938,17 @@
       if (!record) {
         record = artworkRecords[key] = {key:key, values:incoming, revision:0};
         artworkOrder.push(key);
-        if (artworkOrder.length > 800) delete artworkRecords[artworkOrder.shift()];
+        if(artworkOrder.length>800){
+          var index=0,old=artworkRecords[artworkOrder[0]];
+          // Keep work with a live copy. There are far fewer pending checks than records.
+          if(old.pending&&qsa('.card[data-glass-art-key="'+old.key+'"]').length){
+            while(index<artworkOrder.length-1&&artworkRecords[artworkOrder[index]].pending)index++;
+          }
+          old=artworkRecords[artworkOrder.splice(index,1)[0]];
+          delete artworkRecords[old.key];
+          var queued=artworkQueue.indexOf(old);if(queued>=0)artworkQueue.splice(queued,1);
+          if(old.cancel)old.cancel();
+        }
         return record;
       }
       var result = mergeArtworkValues(record.values, incoming, false);
@@ -9936,7 +10099,7 @@
         cardEl.__glassResumeArt = null;
         lastUrl = url;
         pendingArt = true;
-        imgLoad(url, function (src, discard) {
+        function applySource(src, discard) {
           if (!isCurrentArt() || lastUrl !== url) { releaseArt(src); return; }
           pendingArt = false;
           if (!document.body.contains(cardEl) || (cardEl.__glassCheckGrid && !gridImage())) {
@@ -9960,7 +10123,12 @@
             imgEl.addEventListener('error',cleanup);
           } else if (label) label.style.display='none';
           setCardImage(imgEl, src, url, isCurrentArt, discard);
-        });
+        }
+        // Lampa may already be loading this exact poster. Let that request
+        // finish rather than issuing a copy just for the optional cache.
+        if ((imgEl.tagName === 'IMG' && imgEl.getAttribute('src') === url && (!imgEl.complete || imgEl.naturalWidth)) ||
+            (imgEl.tagName !== 'IMG' && (!cardObserver || imgEl.style.backgroundImage === 'url(\"' + url + '\")' || imgEl.style.backgroundImage === 'url(' + url + ')'))) return applySource(url);
+        imgLoad(url, applySource, true);
       }
 
       function applyArtImage() {
@@ -10317,13 +10485,17 @@
         for (var i = 0; i < mutations.length; i++) {
           var added = mutations[i].addedNodes, removed = mutations[i].removedNodes;
           for (var j = 0; j < added.length; j++) if (added[j].nodeType === 1) pendingNodes.add(added[j]);
-          if (logoObserver) for (var k = 0; k < removed.length; k++) {
+          for (var k = 0; k < removed.length; k++) {
             var node = removed[k];
             if (node.nodeType !== 1 || document.body.contains(node)) continue;
-            if (node.__glassLogoRequest) logoObserver.unobserve(node);
-            if (node.firstElementChild) qsa('[data-nfx-switched],[data-nfx-ep-switched]',node).forEach(function (el) {
-              if (el.__glassLogoRequest) logoObserver.unobserve(el);
-            });
+            if (node.__glassPauseLogo) node.__glassPauseLogo();
+            if (node.__glassRelease) releaseDetachedCardImage(node);
+            if (node.firstElementChild) {
+              if(cardBlobLeases) qsa('[data-glass-blob-image]',node).forEach(releaseDetachedCardImage);
+              if(logoObserver||logoActive||logoQueue.length) qsa('[data-nfx-switched],[data-nfx-ep-switched]',node).forEach(function (el) {
+                if (el.__glassPauseLogo) el.__glassPauseLogo();
+              });
+            }
           }
         }
         if (pendingNodes.size) queueCardRoot();

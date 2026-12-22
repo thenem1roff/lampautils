@@ -423,3 +423,14 @@ test('grid visibility respects pending, detached and stale cards and bounds fail
   c.events.visible();
   assert.equal(requests.length,2);
 });
+
+test('a removed card releases its owned metadata request and resumes on reattachment',()=>{
+ const {api,Lampa}=fixture();const requests=[],shown=[];
+ api.metadata((key,done)=>done(),()=>{});Lampa.Reguest=function(){const r={cleared:0};this.native=(url,ok)=>{r.ok=ok;requests.push(r)};this.clear=()=>r.cleared++;};
+ const target={connected:true,classList:{contains:()=>true}};
+ api.requestVisibleLogo(target,{media_type:'movie',id:10,title:'Система'},(logos,settle)=>{shown.push(logos[0].path);settle(true);});
+ target.connected=false;target.__glassPauseLogo();assert.equal(requests[0].cleared,1);
+ target.connected=true;target.__glassLogoResume();assert.equal(requests.length,2);
+ requests[0].ok({logos:[{iso_639_1:'ru',file_path:'/stale.png'}]});assert.deepEqual(shown,[]);
+ requests[1].ok({logos:[{iso_639_1:'ru',file_path:'/current.png'}]});assert.deepEqual(shown,['/current.png']);
+});
