@@ -30,7 +30,7 @@ const make=(codec='S_TEXT/UTF8',withCues=true)=>{
 const bus=()=>{const listeners=new Map();return {follow(k,f){const l=listeners.get(k)||[];l.push(f);listeners.set(k,l);},send(k,e={}){for(const f of listeners.get(k)||[])f(e);}};};
 const classList=(...x)=>{const s=new Set(x);return {contains:k=>s.has(k),add:k=>s.add(k),remove:k=>s.delete(k)};};
 const tick=async()=>{for(let i=0;i<8;i++)await new Promise(r=>setImmediate(r));};
-function fixture({file=make(),ua='Mozilla Windows NT Electron/45',electron=true,platform='',legacy=false,range=true,defer=false}={}){
+function fixture({remember=false,store={},file=make(),ua='Mozilla Windows NT Electron/45',electron=true,platform='',legacy=false,range=true,defer=false}={}){
  let seq=0,clock=0,enabled=true,visible=true,list=[],nativeSelects=0;
  const timers=new Map(),requests=[],pending=[],published=[],player=bus(),videoBus=bus(),panel=bus(),select=bus(),handlers=new Map(),trackHandlers=new Map();
  function timeout(fn,ms){timers.set(++seq,{fn,at:clock+ms});return seq;}
@@ -46,7 +46,7 @@ function fixture({file=make(),ua='Mozilla Windows NT Electron/45',electron=true,
  let current,opened=0,backs=0;
  const notices=[];
  const L={Controller:{enabled:()=>({name:'player_panel'})},Noty:{show:m=>notices.push(m)},Player:{listener:player,playdata:()=>current},PlayerVideo:{listener:videoBus,video:()=>video},PlayerPanel:{listener:panel},Select:{listener:select},Lang:{translate:k=>k},
-  Platform:{is:p=>p===platform},Storage:{get:(k,d)=>k==='subtitles_source'?(legacy?'legacy':'torserver'):d}};
+  Platform:{is:p=>p===platform},Storage:{set:(k,v)=>{store[k]=v;},get:(k,d)=>k==='subtitles_source'?(legacy?'legacy':'torserver'):(k in store?store[k]:d)}};
  const doc={body:{contains:n=>visible&&n===video},createElement(){return {style:{},textContent:'',remove(){box.children.splice(box.children.indexOf(this),1);}};}};
  const win={navigator:{userAgent:ua},electronAPI:electron?{}:null,URL,TextDecoder,AbortController,fetch(u,opts){
   const [,start,end]=/bytes=(\d+)-(\d+)/.exec(opts.headers.Range).map(Number);
@@ -63,11 +63,20 @@ function fixture({file=make(),ua='Mozilla Windows NT Electron/45',electron=true,
   const actions=active.items.filter(i=>i.method==='glass_mkv_search');
   assert.ok(actions.length<=1);return actions[0];
  }
- function search(){action()?.onSelect();}
- const api=create(timeout,clear)(L,win,doc,()=>enabled);
+ let nativeRequests=0;
+ player.follow('ready',()=>{if(L.Storage.get('subtitles_source','torserver')!=='legacy')nativeRequests++;});
+ function search(checked=true){const a=action();if(a){assert.equal(a.checkbox,true);a.checked=checked;a.onCheck(a);}}
+ let api;
+ if(remember){
+  L.PlayerPanel.setTracks=()=>{};
+  const memory=src.slice(src.indexOf('    // Remember explicit audio choices'),src.indexOf('    // Reuse the native /cache'));
+  const bind=new Function('Lampa','pluginEnabled','getUiLang','init','win','doc',memory+
+   ';var integratedMkvSubtitles;bindPlayerAudioMemory();return integratedMkvSubtitles=init(Lampa,win,doc,pluginEnabled);');
+  api=bind(L,()=>enabled,()=> 'ru',create(timeout,clear),win,doc);
+ }else api=create(timeout,clear)(L,win,doc,()=>enabled);
  function start(override={}){const d=current={...data,...override};player.send('start',d);player.send('ready',d);videoBus.send('loadeddata');return d;}
  function menu(){const active={title:'player_subs',items:[{index:-1},...list],onSelect(a){nativeSelects++;panel.send('subsview',{status:a.index>=0});}};select.send('preshow',{active});return active;}
- return {action,search,notices,opened:()=>opened,backs:()=>backs,api,L,win,video,data,button,box,nativeText,requests,pending,published,handlers,trackHandlers,timers,advance,start,menu,list:()=>list,
+ return {action,search,nativeRequests:()=>nativeRequests,notices,opened:()=>opened,backs:()=>backs,api,L,win,video,data,button,box,nativeText,requests,pending,published,handlers,trackHandlers,timers,advance,start,menu,list:()=>list,
   selectTrack(i=1){const m=menu();m.onSelect(m.items[i]);return m;},native(tracks){videoBus.send('subs',{subs:tracks});},setVisible(v){visible=v;},setDefer(v){defer=v;},disable(){enabled=false;api.stop();},destroy(){player.send('destroy');},nativeSelects:()=>nativeSelects};
 }
 test('integrated MKV fallback binds only once',()=>{
@@ -76,35 +85,37 @@ test('integrated MKV fallback binds only once',()=>{
   assert.equal(create(()=>{},()=>{})(f.L,f.win,{},()=>true),null);
   assert.match(src,/bindPlayerMkvFallback\(\);/);
 });
-test('native caption, custom track, visible native menu, non-video player and GST never start range requests',async()=>{
- for(const mode of ['text','custom','button','object','gst','mp4','wrongFile','noTorrent']){
-  const f=fixture(mode==='TV'?{platform:'webos'}:{});
-  let extra={};
-  if(mode==='text')f.video.textTracks.push({kind:'captions',mode:'disabled'});
-  if(mode==='custom')f.video.customSubs=[{index:0,label:'Native'}];
-  if(mode==='button')f.button.classList.remove('hide');
+test('default uses native search; preference survives new files, new sessions and switching off',async()=>{
+ const store={},f=fixture({store});f.start();await f.advance(60000);
+ assert.equal(f.nativeRequests(),1);assert.equal(f.requests.length,0);assert.equal(f.action().checked,false);
+ f.search();await tick();assert.equal(f.requests.length,2);assert.equal(f.action().checked,true);
+ assert.equal(f.opened(),0);assert.equal(f.button.classList.contains('hide'),false);
+ f.destroy();f.video.currentSrc=f.video.currentSrc.replace('index=7','index=8');
+ f.start({url:f.video.currentSrc});await tick();assert.equal(f.requests.length,4);assert.equal(f.nativeRequests(),1);
+ assert.match(f.requests[2].url,/index=8/);f.destroy();
+ const g=fixture({store}),get=g.L.Storage.get;
+ g.video.readyState=0;g.start();await tick();assert.equal(g.nativeRequests(),0);
+ assert.equal(g.L.Storage.get,get);assert.equal(g.L.Storage.get('subtitles_source'),'torserver');
+ assert.equal(g.requests.length,2);assert.equal(g.timers.size,0);assert.equal(g.opened(),0);
+ g.search(false);assert.equal(g.action().checked,false);assert.equal(g.list().length,0);
+ const h=fixture({store});h.start();await tick();assert.equal(h.nativeRequests(),1);assert.equal(h.requests.length,0);
+});
+test('unrelated streams never suppress native source or fetch a range',async()=>{
+ for(const mode of ['object','gst','mp4','wrongFile','noTorrent','iptv','tv','otherOrigin']){
+  const f=fixture({store:{glass_mkv_subtitles:true}}),extra={};
   if(mode==='object')f.video.tagName='OBJECT';
-  if(mode==='gst')f.video.currentSrc='http://local:8090/gst/h/master.m3u8?index=7';
-  if(mode==='mp4'){f.video.currentSrc=f.video.currentSrc.replace('.mkv','.mp4');extra={url:f.data.url.replace('.mkv','.mp4')};}
+  if(mode==='gst')extra.url=f.video.currentSrc='http://local:8090/gst/h/master.m3u8?index=7';
+  if(mode==='mp4')extra.url=f.video.currentSrc=f.video.currentSrc.replace('.mkv','.mp4');
   if(mode==='wrongFile')f.video.currentSrc=f.video.currentSrc.replace('index=7','index=8');
-  if(mode==='noTorrent')extra={torrent_hash:''};
-  f.start(extra);f.search();await f.advance(30000);
-  assert.equal(f.requests.length,0,mode);
-  if(mode==='text'||mode==='custom'){assert.equal(f.list().length,1);assert.equal(f.list()[0]._glassMkv,undefined);}
-  else assert.equal(f.published.length,0,mode);
+  if(mode==='otherOrigin')f.video.currentSrc=f.video.currentSrc.replace('local','other');
+  if(mode==='noTorrent')extra.torrent_hash='';
+  if(mode==='iptv'||mode==='tv')extra[mode]=true;
+  f.start(extra);await tick();assert.equal(f.requests.length,0,mode);assert.equal(f.nativeRequests(),1,mode);
  }
 });
-test('late native TextTrack with missing menu is handed to Lampa without parsing the file',async()=>{
- const f=fixture();f.start();await f.advance(1000);
- const track={kind:'subtitles',mode:'disabled',label:'Native'};
- f.video.textTracks.push(track);f.search();
- await f.advance(2000);
- assert.deepEqual(f.list(),[track]);assert.equal(f.requests.length,0);assert.equal(track.mode,'disabled');
-});
-test('native /subs response before manual search prevents discovery without overwriting tracks',async()=>{
- const f=fixture();f.start();await f.advance(2999);
- assert.equal(f.requests.length,0);const tracks=[{index:0,label:'TorrServer'}];f.native(tracks);f.search();await f.advance(5000);
- assert.equal(f.requests.length,0);assert.equal(f.list(),tracks);assert.equal(f.trackHandlers.size,0);
+test('settings menu remains usable when native subtitles exist',async()=>{
+ const f=fixture();f.start();const tracks=[{index:0,label:'Native'}];f.video.customSubs=tracks;f.native(tracks);
+ f.search();await tick();assert.ok(f.list()[0]._glassMkv);f.search(false);assert.deepEqual(f.list(),tracks);
 });
 test('no native subtitles: discover only index, restore menu, fetch selected text, disable and seek',async()=>{
  const f=fixture();f.start();await f.advance(2999);assert.equal(f.requests.length,0);
@@ -116,30 +127,24 @@ test('no native subtitles: discover only index, restore menu, fetch selected tex
  f.selectTrack(0);assert.equal(f.box.children.length,0);assert.equal(f.handlers.size,0);
  f.selectTrack();await tick();f.disable();assert.equal(f.list().length,0);assert.equal(f.handlers.size,0);assert.equal(f.trackHandlers.size,0);
 });
-test('native /subs at 20 seconds replaces the early MKV menu',async()=>{
- const f=fixture();f.start();f.search();await tick();assert.ok(f.list()[0]._glassMkv);
- await f.advance(17000);const tracks=[{index:0,label:'TorrServer'}];f.native(tracks);
- await f.advance(3000);assert.equal(f.list(),tracks);assert.equal(f.requests.length,2);
+test('late native event cannot displace Glass; disabling restores tracks and cancels stale menu',async()=>{
+ const f=fixture();f.start();f.search();await tick();const m=f.selectTrack();await tick();
+ const real=[{index:0,label:'Native'}];f.native(real);assert.ok(f.list()[0]._glassMkv);assert.ok(f.box.children.length);
+ f.search(false);assert.deepEqual(f.list(),real);assert.equal(f.handlers.size,0);assert.equal(f.box.children.length,0);
+ const old=f.nativeSelects();m.onSelect(m.items[1]);assert.equal(f.nativeSelects(),old);
 });
-test('late native tracks abort probe or selected fallback and preserve exact native list',async()=>{
- const f=fixture({defer:true});f.start();f.search();await tick();assert.equal(f.requests.length,1);
- const real=[{index:0,label:'Native'}];f.native(real);assert.equal(f.requests[0].signal.aborted,true);f.pending.shift()();await tick();
- assert.equal(f.requests.length,1);assert.equal(f.list(),real);
- const g=fixture();g.start();g.search();await tick();const m=g.selectTrack();await tick();assert.ok(g.box.children.length);
- g.native(real);assert.equal(g.box.children.length,0);assert.equal(g.list(),real);assert.equal(g.handlers.size,0);
- const old=g.nativeSelects();m.onSelect(m.items[1]);assert.equal(g.nativeSelects(),old);
+test('disabling during discovery or block read aborts and never paints stale text',async()=>{
+ for(const duringSearch of [true,false]){
+  const f=fixture({defer:duringSearch});f.start();f.search();await tick();
+  if(!duringSearch){f.setDefer(true);f.selectTrack();await tick();}
+  assert.equal(f.pending.length,1);f.search(false);assert.equal(f.requests.at(-1).signal.aborted,true);
+  f.pending.shift()();await tick();assert.equal(f.list().length,0);assert.equal(f.box.children.length,0);
+ }
 });
-test('native response while a selected fallback block is in flight aborts it and never paints stale text',async()=>{
- const f=fixture();f.start();f.search();await tick();f.setDefer(true);
- f.selectTrack();await tick();assert.equal(f.pending.length,1);
- const real=[{index:0,label:'Native late'}];f.native(real);
- assert.equal(f.requests.at(-1).signal.aborted,true);
- f.pending.shift()();await tick();assert.equal(f.list(),real);assert.equal(f.box.children.length,0);assert.equal(f.handlers.size,0);
-});
-test('native text track arrives without a subs event and takes precedence',async()=>{
- const f=fixture();f.start();f.search();await tick();f.selectTrack();await tick();
- const real={kind:'subtitles',mode:'disabled'};f.video.textTracks.push(real);f.trackHandlers.get('addtrack')();
- assert.deepEqual(f.list(),[real]);assert.equal(f.handlers.size,0);assert.equal(f.box.children.length,0);
+test('ready listener exception cannot leave a global storage override',()=>{
+ const f=fixture({store:{glass_mkv_subtitles:true}}),get=f.L.Storage.get;
+ f.L.Player.listener.follow('ready',()=>{throw Error('test');});
+ assert.throws(()=>f.start(),/test/);assert.equal(f.L.Storage.get,get);f.destroy();
 });
 test('no cues, bitmap tracks, missing Range support, and stale episode are safe',async()=>{
  for(const options of [{file:make('S_HDMV/PGS')},{file:make('S_TEXT/UTF8',false)},{range:false}]){
@@ -159,20 +164,46 @@ if(process.env.MKV_TEST_FILE)test('FFmpeg-produced MKV with actual subtitle cue 
  f.video.currentTime=3.5;f.handlers.get('timeupdate')();await tick();assert.match(f.box.children[0].textContent,/Second line/);
 });
 
-test('only an explicit action reads the MKV, including HTML video on TV and iPad',async()=>{
+test('HTML video on TV and tablet starts immediately, without opening a menu',async()=>{
  for(const ua of ['Windows NT','WebOS SmartTV','iPad','Android TV']){
-  const f=fixture({ua,electron:false,platform:'webos'});f.start();
-  await f.advance(60000);assert.equal(f.requests.length,0);assert.equal(f.timers.size,0);
-  assert.equal(f.action().title,'Найти субтитры в файле');assert.equal(f.requests.length,0);
-  f.search();await tick();assert.equal(f.requests.length,2);assert.equal(f.opened(),1);assert.equal(f.backs(),1);
-  assert.equal(f.action(),undefined);f.search();await tick();assert.equal(f.requests.length,2);assert.equal(f.opened(),1);
+  const f=fixture({ua,electron:false,store:{glass_mkv_subtitles:true}});f.start();await tick();
+  assert.equal(f.action().checked,true);assert.equal(f.requests.length,2);assert.equal(f.opened(),0);
+  assert.equal(f.list().length,1);assert.equal(f.nativeRequests(),0);
  }
 });
 test('failed range can be retried, double invocation is coalesced and stale actions ignored',async()=>{
  const f=fixture({defer:true});f.start();const old=f.action();f.search();f.search();await tick();
  assert.equal(f.requests.length,1);f.pending.shift()();await tick();f.pending.shift()();await tick();
- assert.equal(f.opened(),1);f.destroy();f.button.classList.add('hide');f.start();old.onSelect();await tick();
- assert.equal(f.requests.length,2);
- const g=fixture({range:false});g.start();g.search();await tick();assert.match(g.notices.at(-1),/Повторите/);
- g.win.fetch=fixture().win.fetch;g.search();await tick();assert.equal(g.opened(),1);
+ f.search(false);f.destroy();f.start();old.onCheck({checked:true});await tick();
+ assert.equal(f.requests.length,2);assert.equal(f.action().checked,false);
+ const g=fixture({range:false});g.start();g.search();await tick();assert.match(g.notices.at(-1),/Не удалось/);
+ g.search(false);g.win.fetch=fixture().win.fetch;g.search();await tick();assert.equal(g.list().length,1);
+});
+
+const pref='appletv_agnative_player_subtitle_prefs_v1',rememberKey='appletv_agnative_player_audio_remember';
+test('Glass restores explicit subtitle, paints selected text, and remembers Off across sessions',async()=>{
+ const store={glass_mkv_subtitles:true},spawn=()=>fixture({remember:true,store});
+ const f=spawn();f.start();await tick();f.selectTrack();await tick();
+ assert.equal(store[pref][0].choice.label,'russian');assert.equal(store[pref][0].choice.codec,'utf8');f.destroy();
+ const g=spawn();g.start();await tick();assert.equal(g.list()[0].selected,true);
+ assert.equal(g.box.children[0].textContent,'First line');assert.equal(g.opened(),0);
+ g.selectTrack(0);assert.equal(g.box.children.length,0);assert.deepEqual(store[pref][0].choice,{off:true});g.destroy();
+ const h=spawn();h.start();await tick();assert.equal(h.list()[0].mode,'disabled');assert.equal(h.handlers.size,0);
+});
+test('native choices use the torrent, language, label and codec, never the menu position',()=>{
+ const store={},f=fixture({remember:true,store});
+ const sub=(index,codec,lang='rus')=>({index,label:'Full',language:lang,_glassCodec:codec,url:'https://example.invalid/private'});
+ f.start();f.native([sub(0,'S_TEXT/ASS'),sub(1,'S_TEXT/UTF8')]);f.selectTrack(2);
+ assert.ok(!JSON.stringify(store).includes('private'));f.destroy();
+ f.start();f.native([sub(0,'S_TEXT/UTF8','ru'),sub(1,'S_TEXT/ASS')]);assert.equal(f.list()[0].mode,'showing');assert.equal(f.list()[1].mode,'disabled');
+ f.start({torrent_hash:'b'.repeat(40)});f.native([sub(0,'S_TEXT/UTF8')]);assert.equal(f.list()[0].mode,undefined);
+ f.start();f.native([sub(0,'S_TEXT/UTF8'),sub(1,'S_TEXT/UTF8')]);assert.ok(f.list().every(t=>!t.selected));f.selectTrack(2);assert.equal(store[pref].length,0);
+});
+test('disabled memory, stale menus and unrelated sources cannot overwrite the saved choice',()=>{
+ const store={},f=fixture({remember:true,store}),rows=()=>[{index:0,label:'A'},{index:1,label:'B'}];
+ f.start();f.native(rows());const old=f.selectTrack(2);f.destroy();f.start();f.native(rows());old.onSelect(old.items[1]);
+ assert.equal(store[pref][0].choice.label,'b');
+ store[rememberKey]=false;f.start();f.native(rows());assert.ok(f.list().every(t=>!t.selected));f.selectTrack(1);
+ assert.equal(store[pref][0].choice.label,'b');store[rememberKey]=true;
+ f.start({iptv:true});f.native(rows());f.selectTrack(1);assert.equal(store[pref][0].choice.label,'b');
 });

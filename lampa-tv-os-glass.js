@@ -81,7 +81,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.8.46 (бета)';
+  const PLUGIN_VERSION = '0.8.47 (бета)';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
   const PLUGIN_UPSTREAM = 'Llowmikee/AppleTVAGNativeNG';
 
@@ -4694,18 +4694,92 @@
         target.selected=true;
       }catch(e){}
     }
+    // Separate records keep old audio choices intact. Never persist URLs,
+    // menu positions, track numbers, subtitle text or session references.
+    var subtitlePrefsKey='appletv_agnative_player_subtitle_prefs_v1',subtitleSession=null;
+    function subtitleScope(data){
+      if(!data || data.iptv || data.iptv_player || data.tv)return '';
+      var hash=String(data.torrent_hash||'').trim().toLowerCase();
+      return /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(hash)?hash:'';
+    }
+    function subtitleIdentity(t){
+      if(!t || t.index===-1 || t.onSelect)return null;
+      var lang=playerAudioText(t.language||t.lang).replace(/_/g,'-');
+      var aliases={rus:'ru',eng:'en',ukr:'uk',bel:'be',deu:'de',ger:'de',fra:'fr',fre:'fr',spa:'es',jpn:'ja'};
+      if(Object.prototype.hasOwnProperty.call(aliases,lang))lang=aliases[lang];
+      if(!/^[a-z]{2,3}(-[a-z0-9]+)*$/.test(lang)||lang==='und')lang='';
+      var label=playerAudioText(t.label);
+      if(/[:][/][/]|[?]|^((mkv|track|subtitles?|дорожка|субтитры) *#? *)?\d+$/.test(label))label='';
+      if(!lang&&!label)return null;
+      var codec=playerAudioText(t._glassCodec || (t.ass?'ass':'')).replace(/^s_text\//,'');
+      return {lang:lang,label:label,codec:codec};
+    }
+    function subtitleMatch(list,id){
+      if(!id || id.off)return null;
+      var matches=list.filter(function(t){
+        var a=subtitleIdentity(t);
+        return a && a.lang===id.lang && a.label===id.label && (!id.codec || !a.codec || a.codec===id.codec);
+      });
+      return matches.length===1?matches[0]:null;
+    }
+    function subtitlePrefs(){
+      var a=Lampa.Storage.get(subtitlePrefsKey,[]);
+      return Array.isArray(a)?a.filter(function(x){return x && x.choice && typeof x.hash==='string';}).slice(-100):[];
+    }
+    function rememberSubtitle(menu,data){
+      var state=subtitleSession,select=menu.onSelect;
+      if(!state || state.data!==data || !playerAudioEnabled() || menu.__glassRememberSub ||
+         typeof select!=='function' || !menu.items.some(function(t){return t && t.index!==-1 && state.items.indexOf(t)>=0;}))return;
+      menu.__glassRememberSub=true;
+      menu.onSelect=function(t){
+        var result=select.apply(this,arguments);
+        if(!t || !pluginEnabled() || state!==subtitleSession || Lampa.Player.playdata()!==data ||
+           !playerAudioEnabled() || menu.items.indexOf(t)<0)return result;
+        try{
+          var choice=t.index===-1?{off:true}:subtitleIdentity(t);
+          if(t.index!==-1 && subtitleMatch(state.items,choice)!==t)choice=null;
+          var old=subtitlePrefs(),next=old.filter(function(x){return x.hash!==state.hash;});
+          if(choice)next.push({hash:state.hash,choice:choice});
+          next=next.slice(-100);
+          if(JSON.stringify(old)!==JSON.stringify(next))Lampa.Storage.set(subtitlePrefsKey,next);
+        }catch(e){}
+        return result;
+      };
+    }
+    function restoreSubtitle(items){
+      if(!pluginEnabled() || !Array.isArray(items))return;
+      var data=Lampa.Player.playdata(),hash=subtitleScope(data);
+      if(!hash || !items.length){subtitleSession=null;return;}
+      if(subtitleSession && subtitleSession.data===data && subtitleSession.items===items)return;
+      subtitleSession={data:data,hash:hash,items:items};
+      if(!playerAudioEnabled())return;
+      var prefs=subtitlePrefs(),choice;
+      for(var i=prefs.length-1;i>=0;i--)if(prefs[i].hash===hash){choice=prefs[i].choice;break;}
+      if(!choice)return;
+      var target=subtitleMatch(items,choice);
+      if(!choice.off && !target)return;
+      items.forEach(function(t){
+        if(t && t!==target && !t.onSelect){t.mode='disabled';t.selected=t.index===-1 && !!choice.off;}
+      });
+      if(target){target.selected=true;target.mode='showing';}
+      if(Lampa.PlayerPanel.listener && Lampa.PlayerPanel.listener.send)
+        Lampa.PlayerPanel.listener.send('subsview',{status:!!target});
+      if(target && target._glassMkv && typeof integratedMkvSubtitles!=='undefined' && integratedMkvSubtitles)
+        integratedMkvSubtitles.restore(target);
+    }
     function playerAudioLabels(){
       var lang=getUiLang();
-      return lang==='ru'?['Запоминать озвучку','Только для этой раздачи']:
-        lang==='uk'?['Запам’ятовувати озвучення','Лише для цієї роздачі']:
-        lang==='be'?['Запамінаць агучванне','Толькі для гэтай раздачы']:
-        ['Remember audio track','For the same torrent only'];
+      return lang==='ru'?['Запоминать озвучку и субтитры','Только для этой раздачи']:
+        lang==='uk'?['Запам’ятовувати озвучення й субтитри','Лише для цієї роздачі']:
+        lang==='be'?['Запамінаць агучванне і субцітры','Толькі для гэтай раздачы']:
+        ['Remember audio and subtitles','For the same torrent only'];
     }
     function playerAudioSelectMenu(menu){
       if(!pluginEnabled()||!menu||!Array.isArray(menu.items)||!Lampa.Lang||typeof Lampa.Lang.translate!=='function')return;
       var data=Lampa.Player.playdata();
       if(!data||data.iptv||data.iptv_player||data.tv)return;
       var lang=Lampa.Lang;
+      if(menu.title===lang.translate('player_subs'))return rememberSubtitle(menu,data);
       if(menu.title===lang.translate('title_settings')&&['size','speed','share','subs'].every(function(method){
         return menu.items.some(function(item){return item&&item.method===method;});
       })){
@@ -4750,8 +4824,16 @@
         return result;
       };
       playerAudioBound=true;
-      Lampa.Player.listener.follow('start',function(){playerAudioState=null;});
-      Lampa.Player.listener.follow('destroy',function(){playerAudioState=null;});
+      if(Lampa.PlayerVideo && Lampa.PlayerVideo.listener && Lampa.PlayerVideo.listener.follow)
+        Lampa.PlayerVideo.listener.follow('subs',function(e){
+          try{
+            if(typeof integratedMkvSubtitles!=='undefined' && integratedMkvSubtitles && integratedMkvSubtitles.ownsMenu() && e && e.subs &&
+               !e.subs.some(function(t){return t && t._glassMkv;}))return;
+            restoreSubtitle(e && e.subs);
+          }catch(err){}
+        });
+      Lampa.Player.listener.follow('start',function(){playerAudioState=null;subtitleSession=null;});
+      Lampa.Player.listener.follow('destroy',function(){playerAudioState=null;subtitleSession=null;});
       Lampa.Select.listener.follow('preshow',function(e){try{playerAudioSelectMenu(e&&e.active);}catch(err){}});
     }
 
@@ -5008,33 +5090,28 @@
     // END PRELOAD SKIP
 
     // BEGIN MKV SUBTITLE FALLBACK
-    // Based on Lampa MKV Subtitles 1.0.0. Only use the direct torrent stream
-    // on explicit request in the internal HTML player.
+    // Opt-in MKV source for the native Lampa subtitle button.
     function createMkvSubtitleFallback(L, win, doc, enabled) {
       if(!L || win.lampaMkvSubtitles || !win.TextDecoder || !win.fetch || !win.AbortController || !win.URL ||
          !L.PlayerVideo || typeof L.PlayerVideo.video!=='function' || !L.PlayerVideo.listener ||
          !L.Player || !L.Player.listener || !L.Select || !L.Select.listener || !L.Lang || !L.Storage) return null;
-      // Test actual playback capabilities, including HTML video on TV and tablet.
+      var key='glass_mkv_subtitles',player=L.Player.listener;
+      if(typeof player.send!=='function' || typeof L.Player.playdata!=='function' ||
+         typeof L.Storage.set!=='function' || typeof L.Storage.get!=='function')return null;
       var messages={
-        ru:['Найти субтитры в файле','Проверить видео и показать доступные дорожки','Ищу субтитры…','Дорожки доступны в меню «Субтитры»','В этом файле не удалось найти текстовые субтитры','Не удалось прочитать MKV. Повторите поиск','Субтитры уже доступны'],
-        uk:['Знайти субтитри у файлі','Перевірити відео та показати доступні доріжки','Шукаю субтитри…','Доріжки доступні в меню субтитрів','Немає підтримуваних доріжок з індексом','Не вдалося прочитати MKV. Повторіть пошук','Субтитри вже доступні'],
-        be:['Знайсці субцітры ў файле','Праверыць відэа і паказаць даступныя дарожкі','Шукаю субцітры…','Дарожкі даступныя ў меню субцітраў','Няма падтрымліваных дарожак з індэксам','Не ўдалося прачытаць MKV. Паўтарыце пошук','Субцітры ўжо даступныя'],
-        en:['Find subtitles in this file','Check the video and show available tracks','Looking for subtitles…','Tracks available in the subtitles menu','No supported indexed tracks found','Could not read the MKV. Try again','Subtitles already available']
+        ru:['Искать субтитры в MKV через Glass','Для всех раздач MKV вместо штатного поиска. Язык выбирается кнопкой «Субтитры».','В файле не найдены текстовые субтитры','Не удалось прочитать субтитры MKV','Штатный поиск запустится при следующем открытии видео'],
+        uk:['Шукати субтитри в MKV через Glass','Для всіх MKV замість штатного пошуку. Мову можна вибрати кнопкою «Субтитри».','У файлі не знайдено текстових субтитрів','Не вдалося прочитати субтитри MKV','Штатний пошук запуститься під час наступного відкриття відео'],
+        be:['Шукаць субцітры ў MKV праз Glass','Для ўсіх MKV замест штатнага пошуку. Мову выбірайце кнопкай «Субцітры».','Тэкставыя субцітры не знойдзены','Не ўдалося прачытаць субцітры MKV','Штатны пошук запусціцца пры наступным адкрыцці відэа'],
+        en:['Find MKV subtitles with Glass','Replace the default search for all MKV torrents. Choose a language with the Subtitles button.','No indexed text subtitles found','Could not read MKV subtitles','Default search resumes next time you open a video']
       };
       function label(i){
         var lang=typeof getUiLang==='function'?getUiLang():L.Storage.get('language','ru');
         return (messages[lang]||messages.en)[i];
       }
-      function notify(i){
-        if(L.Noty && L.Noty.show)L.Noty.show(label(i));
-      }
-      function reveal(button){
-        if(button.classList.contains('hide')){notify(5);return;}
-        var ctrl=L.Controller && L.Controller.enabled && L.Controller.enabled();
-        var jq=win.jQuery || win.$;
-        if(ctrl && /^(player|player_panel)$/.test(ctrl.name) && typeof jq==='function'){
-          jq(button).trigger('hover:enter');
-        }else notify(3);
+      function notify(i){if(L.Noty && L.Noty.show)L.Noty.show(label(i));}
+      function preferred(){
+        var v=L.Storage.get(key,false);
+        return v===true || v==='true' || v===1 || v==='1';
       }
       var decoder=new win.TextDecoder('utf-8'), active=null, publishing=false, serial=0;
       var events=L.PlayerVideo.listener;
@@ -5150,10 +5227,6 @@
         });
         return real;
       }
-      function nativeText(s){
-        var el=s.root.querySelector('.player-video__subtitles-text:not(.lg-mkv-sub)');
-        return !!(el && el.offsetHeight && el.textContent.trim());
-      }
       function streamUrl(video,data){
         if(!data || !data.torrent_hash || data.iptv || data.iptv_player || data.tv)return '';
         try{
@@ -5213,34 +5286,19 @@
         publishing=true;
         try{events.send('subs',{subs:list.slice()});}finally{publishing=false;}
       }
-      function stop(replacement,external){
+      function stop(restore){
         var s=active;
         if(!s)return;
         active=null;
         clearChoice(s);
-        if(s.video.textTracks && s.video.textTracks.removeEventListener)s.video.textTracks.removeEventListener('addtrack',s.nativeChange);
-        // Only retract a list we own. A native subs event already replaced it.
-        if(s.published && !external)publish(replacement||[]);
+        if(restore && s.published && L.PlayerVideo.video()===s.video && doc.body.contains(s.video)){
+          publish(s.previous || nativeList(s.video));
+        }
       }
-      function nativeWins(s,repairMenu){
-        if(!valid(s)){
-          if(active===s){
-            var same=L.PlayerVideo.video()===s.video && doc.body.contains(s.video) && streamUrl(s.video,s.data)===s.url;
-            stop(same?nativeList(s.video):null,!same);
-          }
-          return true;
-        }
-        var list=nativeList(s.video);
-        if(list.length){
-          if(!s.published && repairMenu && s.button.classList.contains('hide')){
-            // Some Chromium builds expose TextTracks after loadeddata.
-            // Hand the real objects back to the native menu, no MKV reads.
-            stop(null,true);publish(list);
-          }else stop(list);
-          return true;
-        }
-        if(nativeText(s) || !s.published && !s.button.classList.contains('hide')){stop(null,true);return true;}
-        return false;
+      function stale(s){
+        if(valid(s))return false;
+        if(active===s)stop(false);
+        return true;
       }
       function loadRow(s,row,track){
         row.attempts=(row.attempts||0)+1;
@@ -5255,7 +5313,7 @@
         },function(){});
       }
       function tick(s){
-        if(!s.selected || nativeWins(s))return;
+        if(!s.selected || stale(s))return;
         if(s.video.seeking)return;
         var track=s.selected,rows=track.rows,now=(s.video.currentTime-(Number(L.Storage.get('player_subs_shift_time','0'))||0))*1000;
         if(!isFinite(now))return;
@@ -5287,10 +5345,11 @@
         }
       }
       function choose(s,item){
-        if(nativeWins(s))return;
+        if(stale(s))return;
         clearChoice(s);
         var track=s.list.find(function(t){return item && item._glassMkv && item._glassSession===s.id && t.index===item.index;});
         if(!track)return;
+        nativeList(s.video).forEach(function(t){if(t.mode==='showing' || t.selected){t.mode='disabled';t.selected=false;}});
         s.selected=track;
         s.tick=function(){tick(s);};
         s.seek=function(){stopRead(s);if(s.node){s.node.textContent='';s.node.style.display='none';}};
@@ -5302,69 +5361,96 @@
       function fail(s,reason){
         if(active!==s)return;
         var current=valid(s);
-        stop(null,true);
-        if(current)notify(reason);
+        stop(true);
+        if(current && s.manual)notify(reason);
       }
       function discover(s){
-        notify(2);
         read(s,0,65536).then(function(b){
-          if(nativeWins(s,true))return;
+          if(stale(s))return;
           var h=header(b);
-          if(!h)return fail(s,4);
+          if(!h)return fail(s,2);
           return read(s,h.offset,1048576).then(function(c){
-            if(nativeWins(s,true))return;
+            if(stale(s))return;
             s.scale=h.scale;
             s.list=parseCues(c,h);
-            if(!s.list.length)return fail(s,4);
+            if(!s.list.length)return fail(s,2);
+            s.items=s.list.map(function(t){return {index:t.index,language:t.language,label:t.label,_glassCodec:t.codec,_glassMkv:true,_glassSession:s.id};});
             s.published=true;
-            publish(s.list.map(function(t){return {index:t.index,language:t.language,label:t.label,_glassMkv:true,_glassSession:s.id};}));
-            if(!valid(s))return;
-            if(s.button.classList.contains('hide'))return fail(s,5);
-            reveal(s.button);
+            publish(s.items);
+            if(valid(s) && s.button.classList.contains('hide'))fail(s,3);
           });
-        }).catch(function(){fail(s,5);});
+        }).catch(function(){fail(s,3);});
       }
-      function search(data,video,url){
-        if(!enabled() || L.Player.playdata()!==data || L.PlayerVideo.video()!==video ||
-           !doc.body.contains(video) || streamUrl(video,data)!==url)return;
+      function candidate(data){
+        if(!enabled() || !data || L.Player.playdata()!==data)return null;
+        var video=L.PlayerVideo.video();
+        if(!video || video.tagName!=='VIDEO' || !video.closest || !doc.body.contains(video))return null;
         var root=video.closest('.player:not(.iptv)'),button=root && root.querySelector('.player-panel__subs');
-        if(!button)return notify(5);
-        if(active && !valid(active))stop(null,true);
-        if(!button.classList.contains('hide'))return reveal(button);
-        if(active && !active.published)return notify(2);
-        if(active)stop(null,true);
-        var existing=nativeList(video);
-        if(existing.length){publish(existing);return reveal(button);}
-        if(nativeText({root:root}))return notify(6);
-        var s=active={id:++serial,data:data,video:video,root:root,url:url,button:button,list:[],scale:1};
-        s.nativeChange=function(){if(active===s)nativeWins(s,true);};
-        if(video.textTracks && video.textTracks.addEventListener)video.textTracks.addEventListener('addtrack',s.nativeChange);
+        var url=streamUrl(video,data);
+        if(!url || !button)return null;
+        return {data:data,video:video,root:root,url:url,button:button,list:[],scale:1};
+      }
+      function begin(s,manual){
+        if(!s || !preferred() || active && valid(active) && active.data===s.data)return;
+        stop(false);
+        s.id=++serial;
+        s.manual=manual;
+        active=s;
         discover(s);
       }
+      // Lampa 3.5.3 reads subtitles_source synchronously inside its ready
+      // callback. Scope the legacy answer to that dispatch only. Never write
+      // the user's native setting or block audio, metadata or other requests.
+      var send=player.send;
+      player.send=function(type,data){
+        var s=null;
+        if(type==='ready'){
+          try{if(enabled() && preferred())s=candidate(data);}catch(e){}
+        }
+        if(!s)return send.apply(this,arguments);
+        var get=L.Storage.get;
+        function scopedGet(name){
+          if(name==='subtitles_source' && L.Player.playdata()===data)return 'legacy';
+          return get.apply(this,arguments);
+        }
+        try{L.Storage.get=scopedGet;}catch(e){return send.apply(this,arguments);}
+        try{
+          return send.apply(this,arguments);
+        }finally{
+          if(L.Storage.get===scopedGet)L.Storage.get=get;
+          try{if(L.Player.playdata()===data && L.PlayerVideo.video()===s.video && enabled())begin(s,false);}catch(e){stop(false);}
+        }
+      };
       function addAction(menu){
         if(!enabled() || !menu || !Array.isArray(menu.items) || menu.title!==L.Lang.translate('title_settings') ||
            typeof L.Player.playdata!=='function' || menu.items.some(function(i){return i && i.method==='glass_mkv_search';}))return;
         var pos=-1;
         menu.items.forEach(function(i,n){if(i && i.method==='subs')pos=n;});
         if(pos<0 || !menu.items.some(function(i){return i && i.method==='speed';}))return;
-        var data=L.Player.playdata(),video=L.PlayerVideo.video();
-        if(!video || video.tagName!=='VIDEO' || !video.closest || !doc.body.contains(video))return;
-        var root=video.closest('.player:not(.iptv)'),button=root && root.querySelector('.player-panel__subs');
-        var url=streamUrl(video,data);
-        if(!url || !button || !button.classList.contains('hide') || nativeText({root:root}))return;
+        var data=L.Player.playdata();
+        if(!data || !data.torrent_hash || data.iptv || data.iptv_player || data.tv)return;
         menu.items.splice(pos+1,0,{method:'glass_mkv_search',title:label(0),subtitle:label(1),
-          onSelect:function(){
-            if(typeof menu.onBack==='function')menu.onBack();
-            search(data,video,url);
+          checkbox:true,checked:preferred(),onCheck:function(item){
+            if(!enabled() || L.Player.playdata()!==data)return;
+            L.Storage.set(key,!!item.checked);
+            if(item.checked)begin(candidate(data),true);
+            else{
+              var hadSession=!!active;
+              stop(true);
+              if(hadSession)notify(4);
+            }
           }});
       }
-      L.Player.listener.follow('start',function(){stop(null,true);});
-      L.Player.listener.follow('destroy',function(){stop(null,true);});
-      events.follow('destroy',function(){stop(null,true);});
+      player.follow('start',function(){stop(false);});
+      player.follow('destroy',function(){stop(false);});
+      events.follow('destroy',function(){stop(false);});
       events.follow('subs',function(e){
-        if(publishing || !active)return;
-        var other=e && e.subs && Array.prototype.some.call(e.subs,function(t){return t && !t._glassMkv && t.index!==-1;});
-        if(other || e && e.subs && active.published)stop(null,true);
+        if(publishing || !active || !e || !e.subs || stale(active))return;
+        if(Array.prototype.some.call(e.subs,function(t){return t && t._glassMkv;}))return;
+        // A request already in flight when the switch was enabled may
+        // finish later. Keep its tracks for switching back.
+        active.previous=Array.prototype.slice.call(e.subs);
+        if(active.published)publish(active.items);
       });
       L.Select.listener.follow('preshow',function(e){
         addAction(e && e.active);
@@ -5373,7 +5459,7 @@
            !menu.items.some(function(t){return t._glassMkv && t._glassSession===s.id;}) || typeof menu.onSelect!=='function' || menu.__glassMkvSelection===s.id)return;
         var original=menu.onSelect;menu.__glassMkvSelection=s.id;
         menu.onSelect=function(item){
-          if(active!==s || nativeWins(s))return;
+          if(active!==s || stale(s))return;
           var result=original.apply(this,arguments);
           if(active===s)choose(s,item);
           return result;
@@ -5381,7 +5467,11 @@
       });
       if(L.PlayerPanel && L.PlayerPanel.listener)L.PlayerPanel.listener.follow('subsview',function(e){if(active && e && !e.status && active.selected)clearChoice(active);});
       win.lampaMkvSubtitles=true;
-      return {stop:function(){stop(nativeList(active && active.video || {}));}};
+      return {stop:function(){stop(true);},ownsMenu:function(){return !!(active && active.published);},
+        restore:function(item){
+          if(active && active.published && item._glassSession===active.id && (!active.selected || active.selected.index!==item.index))
+            choose(active,item);
+        }};
     }
     // END MKV SUBTITLE FALLBACK
 
