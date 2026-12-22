@@ -1,4 +1,4 @@
-/* AutoParser 1.3.3 | thenem1roff/lampautils */
+/* AutoParser 1.3.4 | thenem1roff/lampautils */
 (function () {
     'use strict';
     var L = window.Lampa;
@@ -7,7 +7,7 @@
         'ru.jacred.stream', 'jac.black', 'ru.jac.black', 'lampa.app'];
     var key = 'lampautils_autoparser_v1';
     var order, active, manual, mode, enabled, current, running, redraw, started;
-    var failures = {}, samples = {}, generation = 0, sampledAt = 0;
+    var failures = {}, samples = {}, pendingSearches = [], sampledAt = 0;
     var searchHook, compatible, metadata = {};
     var cooldown = 600000;
 
@@ -81,29 +81,45 @@
         }
         attempt();
     }
+    // jackett() uses Lampa's shared transport. Invalidate only searches we own;
+    // clear() belongs to the host and may also cancel unrelated native requests.
+    function cancelSearches(report) {
+        var cancelled = pendingSearches.splice(0);
+        if (report) cancelled.forEach(function (cancel) {
+            try { cancel(); } catch (e) { /* One closed view must not block the rest. */ }
+        });
+    }
     function install(parser) {
         var original = parser.get, clear = parser.clear;
         parser.clear = function () {
-            generation++;
+            cancelSearches(false);
             return clear.apply(this, arguments);
         };
         searchHook = function (params, success, error) {
             if (!enabled || !jackettMode() || !params || typeof success !== 'function' ||
                 typeof error !== 'function') return original.apply(this, arguments);
             if (running) running.stop();
-            var token = generation;
+            function cancel() { error('Автопарсер выключен.'); }
+            function settle() {
+                var i = pendingSearches.indexOf(cancel);
+                if (i < 0) return false;
+                pendingSearches.splice(i,1);
+                return true;
+            }
+            pendingSearches.push(cancel);
             dispatch(candidates(), function (h, done, fail) {
                 parser.jackett(params, 'https://' + h, apiKey(h), 0, done, fail);
-            }, function () { return token === generation; },
+            }, function () { return pendingSearches.indexOf(cancel) >= 0; },
             function (h) { failures[h] = Date.now() + cooldown; },
             function (data,h,index) {
+                if (!settle()) return;
                 delete failures[h];
                 if (mode === 'order' && (index > 1 || (current && current !== h))) {
                     notify('Переключено на ' + h);
                 }
                 current = h;
                 success(data);
-            }, error);
+            }, function (msg) { if (settle()) error(msg); });
         };
         parser.get = searchHook;
     }
@@ -336,7 +352,7 @@
             'Запустите «Проверить доступность и пинг»';
         var rows = [
             {title:'Тест переключения',subtitle:result || 'Имитация ошибки первого парсера без сети и изменения настроек.',test:true},
-            {title:'Платформа · ' + safe(platform),subtitle:'Lampa ' + safe(L.Manifest && L.Manifest.app_version) + ' · Автопарсер 1.3.3'},
+            {title:'Платформа · ' + safe(platform),subtitle:'Lampa ' + safe(L.Manifest && L.Manifest.app_version) + ' · Автопарсер 1.3.4'},
             {title:'Подключение к поиску',subtitle:!compatible ? 'Нет совместимого API Jackett' :
                 !linked ? 'Обработчик поиска изменён' : !enabled ? 'Автопарсер выключен' :
                 !jackettMode() ? 'Включите парсер и выберите Jackett' : 'Подключено · ' + (mode === 'order' ? 'По порядку' : 'Вручную')},
@@ -412,7 +428,7 @@
         }
         function deviceButton() {
             button('device','Диагностика устройства',function () {
-                return 'Автопарсер 1.3.3 · Версия Lampa, подключение, хранилище и тест переключения.';
+                return 'Автопарсер 1.3.4 · Версия Lampa, подключение, хранилище и тест переключения.';
             },function () { device(); });
         }
         if (!compatible) return deviceButton();
@@ -423,6 +439,7 @@
         },function () {
             if (!jackettMode()) return notify('Включите Jackett в настройках парсера Lampa');
             enabled = !enabled;
+            if (!enabled) cancelSearches(true);
             save();
             redraw();
         });

@@ -57,6 +57,46 @@ test('cancel prevents retries and late delivery',()=>{
     const f=fixture();f.search();f.Parser.clear();f.calls[0].fail();f.calls[0].done(ok);
     assert.equal(f.calls.length,1);assert.equal(f.results.length+f.errors.length,0);assert.equal(f.cleared(),1);
 });
+
+test('disabling stops failover and settles once; late replies cannot resume after re-enabling',()=>{
+    const f=fixture();f.search();f.calls[0].fail();const last=f.calls[1];
+    f.buttons.enabled();
+    assert.equal(f.errors.length,1);assert.match(f.errors[0],/выключен/);
+    assert.equal(f.cleared(),0);f.search();assert.equal(f.stock(),1);
+    f.buttons.enabled();f.search();const fresh=f.calls[2];assert.ok(fresh);
+    last.fail();last.done(ok);f.calls[0].done(ok);
+    assert.equal(f.calls.length,3);assert.equal(f.results.length,0);assert.equal(f.errors.length,1);
+    fresh.done(ok);f.buttons.enabled();
+    assert.equal(f.results.length,1);assert.equal(f.errors.length,1);
+});
+test('disable finishes only live AutoParser searches, without clearing the shared native transport',()=>{
+    const f=fixture(),seen=[],fields=f.context.window.Lampa.Storage;
+    f.search();f.calls[0].done(ok);
+    f.Parser.get({search:'first'},()=>assert.fail(),msg=>{
+        seen.push(msg);f.search();throw Error('closed view');
+    });
+    f.search({search:'second'});
+    const originalField=fields.field;fields.field=k=>k==='parser_torrent_type'?'prowlarr':originalField(k);
+    f.search();fields.field=originalField;
+    f.buttons.enabled();
+    assert.equal(f.stock(),2);assert.equal(f.cleared(),0);
+    assert.equal(seen.length,1);assert.equal(f.errors.length,1);assert.equal(f.results.length,1);
+    for(const c of f.calls){c.done(ok);c.fail();}
+    assert.equal(f.calls.length,3);assert.equal(f.results.length,1);assert.equal(f.errors.length,1);
+});
+test('host clear stays silent and cannot cause an old search to be finished on later disable',()=>{
+    const f=fixture();f.search();f.Parser.clear();f.buttons.enabled();f.calls[0].fail();
+    assert.equal(f.errors.length+f.results.length,0);assert.equal(f.calls.length,1);assert.equal(f.cleared(),1);
+});
+test('while explicitly enabled AutoParser overrides edited native Jackett settings without rewriting them',()=>{
+    const fields={jackett_url:'jac.red'},f=fixture({lampautils_autoparser_v1:{enabled:true}},fields);
+    Object.assign(fields,{jackett_url:'my.example',jackett_key:'private',parser_use_link:'both'});
+    f.search();assert.equal(f.calls[0].url,'https://jac.red');assert.equal(f.calls[0].key,'');
+    assert.equal(f.stock(),0);f.buttons.enabled();f.search();assert.equal(f.stock(),1);
+    assert.equal(f.db.jackett_url,undefined);assert.equal(f.db.jackett_key,undefined);
+    assert.equal(f.db.parser_use_link,undefined);
+});
+
 test('manual persists and never falls back',()=>{
     const f=fixture();f.buttons.mode();f.pick(1);f.pick(2);
     const g=fixture(f.db);g.search();assert.equal(g.calls[0].url,'https://jr.maxvol.pro');
