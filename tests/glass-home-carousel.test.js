@@ -1,19 +1,20 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const src=fs.readFileSync(path.join(__dirname,'..','lampa-tv-os-glass.js'),'utf8');
 const code=src.slice(src.indexOf('    function homeCarousel('),src.indexOf('    function homePosterProgressEnabled('));
-function fixture(mode='min',columns=7){
+function fixture(mode='min',columns=7,nativeTV=true){
   let current,clock=10000,calls=[],destroyed=0,max=0,maxFlight=0,flight=0,timers=[],labels=[];
   const map={Items:{},More:{onVisible(){},onScroll(){}}},pool=new Map();
   const doc={createElement(){const n={textContent:'',setAttribute(){},remove(){n.removed=true;}};labels.push(n);return n;}};
-  const api={Storage:{get:()=> 'max'},Maker:{map:()=>map},Layer:{visible(){}},Controller:{own:l=>l===current,collectionSet(){},collectionFocus(el){let l=el.l,i=el.it;l.last=el;l.active=l.items.indexOf(i);assert.ok(l.active>=0);l.emit('active',i);}}};
+  const api={Platform:{screen:()=>nativeTV},Storage:{get:()=> 'max'},Maker:{map:()=>map},Layer:{visible(){}},Controller:{own:l=>l===current,collectionSet(){},collectionFocus(el){let l=el.l,i=el.it;l.last=el;l.active=l.items.indexOf(i);assert.ok(l.active>=0);l.emit('active',i);}}};
   const feed=l=>l.noFeed?null:{startPage:2,load(n,ok,no){let t={n,l,ok(batch){flight--;ok(batch);},no(){flight--;no();},cancel(){t.cancelled=true;}};calls.push(t);maxFlight=Math.max(maxFlight,++flight);return t.cancel;}};
   const rail=new Function('Lampa','window','document','homeMetrics','homeRowFeed','logoTypeOf','Navigator','Date','setTimeout','clearTimeout','getPerfMode','graphicsKey',code+'return homeCarousel;')(
-    api,{innerWidth:1920,innerHeight:1080},doc,()=>({count:columns}),feed,c=>c.media_type||'movie',{remove(){}},{now:()=>clock},fn=>{timers.push(fn);return fn;},()=>{},()=>mode,id=>id)({source:'cub',component:'main'},l=>l===current);
+    api,{innerWidth:1920,innerHeight:1080},doc,()=>({count:columns,width:240,gap:1}),feed,c=>c.media_type||'movie',{remove(){}},{now:()=>clock},fn=>{timers.push(fn);return fn;},()=>{},()=>mode,id=>id)({source:'cub',component:'main'},l=>l===current);
   const card=(id,type='movie')=>({id,source:'cub',media_type:type,title:'Item '+id});
   function line(name,n=12,noFeed=false){
-    const l={noFeed,name,more:null,data:{source:'cub',results:Array.from({length:n},(_,i)=>card(i+1)),total_pages:noFeed?1:99},items:[],components:[map.Items,map.More],params:{items:{}},view:8,active:0,
+    const body={insertBefore(){},classList:new Set(),style:{setProperty(k,v){this[k]=String(v);},removeProperty(k){delete this[k];}}};
+    body.classList.remove=body.classList.delete;const l={noFeed,name,more:null,data:{source:'cub',results:Array.from({length:n},(_,i)=>card(i+1)),total_pages:noFeed?1:99},items:[],components:[map.Items,map.More],params:{items:{}},view:8,active:0,
       html:{isConnected:true,querySelector(q){return q==='.items-line__head'?{appendChild(){}}:null;}},
-      use(m){this.components.push(m);},unuse(m){this.components=this.components.filter(x=>x!==m);},has(m){return this.components.includes(m);},scroll:{shift(){},immediate(){},body(){return {insertBefore(){}};},render(){return {};}},
+      use(m){this.components.push(m);},unuse(m){this.components=this.components.filter(x=>x!==m);},has(m){return this.components.includes(m);},scroll:{shifts:0,shift(n){this.shifts++;this.lastShift=n;},immediate(){},body(){return body;},render(){return {};}},
       emit(t,x){if(t==='createAndAppend'){const it={data:x,destroy(){destroyed++;},render(){return el;}};const el={l,it,getBoundingClientRect:()=>({left:l.items.indexOf(it)*241})};l.items.push(it);max=Math.max(max,l.items.length);}
         else for(const mod of this.components){let f=mod['on'+t.charAt(0).toUpperCase()+t.slice(1)];if(f)f.call(this,x,x?.data);}}
     };l.data.results.slice(0,8).forEach(c=>l.emit('createAndAppend',c));rail.attach(l);l.control={left(){pool.set('left',1);},right(){}};l.emit('controller',l.control);return l;
@@ -69,4 +70,28 @@ test('three profile budgets, hot shrink, one viewport on inactive rows and excep
     f.select(f.line('other'));assert.equal(l.items.length,visible);assert.equal(l.items[l.active],ref);
     f.select(l);f.step(l);assert.equal(f.at(l),102);f.step(l,101,'left');assert.equal(f.at(l),1);
   }
+});
+
+test('virtual window preserves native layout coordinates in both directions without snapping an in-flight transition',()=>{
+  const f=fixture(),l=f.select(f.line('long',160,true)),track=l.scroll.body(true);
+  function check(){const start=Number(track.style['--glass-rail-base']||0);
+    l.items.forEach((card,i)=>assert.equal(start+i,card.data.id-1,'retained poster must keep its logical slot'));
+    assert.equal(l.scroll.shifts,0,'native shift disables transitions, even for an already animating next card');}
+  for(let i=0;i<130;i++){f.step(l);check();}
+  const selected=l.items[l.active];f.select(f.line('other'));check();assert.equal(l.items[l.active],selected);
+  f.select(l);for(let i=0;i<120;i++){f.step(l,1,'left');check();}
+  f.rail.destroy();assert.ok(!track.classList.has('glass-rail-window'));assert.equal(track.style['--glass-rail-base'],undefined);
+  assert.match(src,/\.glass-rail-window::before[^\n]*flex:0 0 calc\([^\n]*--glass-rail-base[^\n]*--poster-w[^\n]*--poster-space/);
+});
+
+test('free native scrolling and raw touch never pan into a long virtual prefix; discrete navigation resumes after touch',()=>{
+  const f=fixture(),l=f.select(f.line('long',280,true)),style=l.scroll.body(true).style;
+  f.step(l,180);const base=Number(style['--glass-rail-base']);assert.ok(base*241>30000);
+  f.rail.pan(l,true);assert.equal(Number(style['--glass-rail-base']),0);assert.equal(l.scroll.lastShift,-base*241);assert.ok(l.scroll.body(true).classList.has('glass-rail-panning'));
+  f.rail.pan(l,true);assert.equal(l.scroll.shifts,1);
+  f.rail.pan(l,false);assert.equal(Number(style['--glass-rail-base']),base);assert.equal(l.scroll.lastShift,base*241);assert.ok(!l.scroll.body(true).classList.has('glass-rail-panning'));
+  f.step(l,20);assert.equal(l.scroll.shifts,2);assert.equal(f.at(l),201);f.rail.destroy();
+  const g=fixture('min',7,false),m=g.select(g.line('native',280,true));
+  g.step(m,200);assert.equal(g.at(m),201);assert.ok(m.scroll.shifts>0);assert.ok(!m.scroll.body(true).style['--glass-rail-base']);
+  g.step(m,200,'left');assert.equal(g.at(m),1);g.rail.destroy();
 });

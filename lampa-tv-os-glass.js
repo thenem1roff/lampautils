@@ -81,7 +81,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.8.54 (бета)';
+  const PLUGIN_VERSION = '0.8.55 (бета)';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
   const PLUGIN_UPSTREAM = 'Llowmikee/AppleTVAGNativeNG';
 
@@ -5955,6 +5955,8 @@
         '.glass-full-loading .activity:not(.activity--active) .glass-home-info{visibility:visible!important}',
         '.activity:not(.activity--active) .glass-home-info{opacity:0;animation:none!important}',
         'body:not(.no--animation) .activity:not(.activity--active) .glass-home-info{transition:opacity .1s ease-out}',
+        '.glass-home .glass-rail-window.glass-rail-panning{-webkit-transition:none!important;transition:none!important}',
+        '.glass-home .items-line .glass-rail-window::before{content:"";flex:0 0 calc(var(--glass-rail-base,0) * (var(--poster-w) + var(--poster-space)));pointer-events:none}',
         '.glass-home .glass-rail-status{margin-inline-start:.85em;font-size:.73em;color:#e3e3e3;align-self:center;white-space:nowrap;pointer-events:none}',
         '.glass-home-info--main{left:2vw;inset-inline-start:2vw}',
         '.glass-home-title{font-size:4.7vh;font-weight:700;line-height:1.08;max-height:2.16em;overflow:hidden}',
@@ -6461,7 +6463,7 @@
     }
 
     // One bounded window of native Cards. Keep only the catalogue records behind it:
-    // no hidden image elements, duplicate scroll space or synthetic "More" tile.
+    // no hidden image elements or synthetic "More" tile.
     function homeCarousel(page,active){
       var states=[],slot=null,queued=null,dead=false;
       var map=Lampa.Maker&&Lampa.Maker.map&&Lampa.Maker.map('Line');
@@ -6500,6 +6502,22 @@
         if(front&&n){var item=items.pop();l.scroll.body(true).insertBefore(node(item),node(items[0]));items.unshift(item);}
         return true;
       }
+      // A CSS flex spacer keeps surviving Cards at the same track coordinates. Do not
+      // call Scroll.shift during discrete navigation: it snaps to the queued end of the animation.
+      function stride(){var m=homeMetrics(window.innerWidth,window.innerHeight);return m.width+m.gap;}
+      function setBase(s,previous){
+        if(previous===s.base)return;
+        if(s.free||s.panning)s.line.scroll.shift((previous-s.base)*stride());
+        else s.track.style.setProperty('--glass-rail-base',String(s.base));
+      }
+      // A raw swipe can pan independently of focus. Keep its track bounded to the live
+      // cards; Lampa itself clamps touch movement to 30,000px on its TV scroll path.
+      function pan(line,on){
+        var s=find(line);if(!s||s.free||!!s.panning===on)return;
+        s.panning=on;s.track.classList[on?'add':'remove']('glass-rail-panning');if(!s.base)return;
+        s.track.style.setProperty('--glass-rail-base',String(on?0:s.base));
+        s.line.scroll.shift((on?-1:1)*s.base*stride());
+      }
       function extend(s,dir){
         var l=s.line,items=l.items,ref=items[l.active],w=count(),pad=Math.ceil(w/2)+1;
         if(!ref||s.moving)return;
@@ -6508,23 +6526,22 @@
         if(!left&&!right)return;
         s.moving=true;
         try{
-          var el=node(ref),x=el.getBoundingClientRect().left,changedLeft=false,added=0;
+          var previous=s.base,added=0;
           // Evict before building: no temporary overshoot (including fast key repeat).
           while(added<3){
             var prepend=left&&s.base>0,tail=right&&s.base+items.length<s.data.length;
             if(!prepend&&!tail)break;
             if(items.length>=cap()){
               if(prepend&&items[items.length-1]!==ref)discard(l,items.pop());
-              else if(tail&&items[0]!==ref){discard(l,items.shift());s.base++;changedLeft=true;}
+              else if(tail&&items[0]!==ref){discard(l,items.shift());s.base++;}
               else break;
             }
-            if(prepend){if(!append(s,s.base-1,true))break;s.base--;changedLeft=true;}
+            if(prepend){if(!append(s,s.base-1,true))break;s.base--;}
             else if(!append(s,s.base+items.length,false))break;
             added++;
           }
           l.active=items.indexOf(ref);
-          // The selection remains the very same native element, also after prepending to the left.
-          if(changedLeft&&l.scroll.shift){var dx=el.getBoundingClientRect().left-x;if(dx)l.scroll.shift(dx);}
+          setBase(s,previous);
           if(added)visible(l);
         }finally{s.moving=false;}
       }
@@ -6580,10 +6597,11 @@
       function attach(l){
         if(!map||!map.Items||!map.More||!l.has||!l.has(map.Items)||l.has(map.MoreFirst)||!Array.isArray(l.components)||
            !l.scroll||!l.scroll.body||!l.scroll.shift||!l.data||!Array.isArray(l.data.results)||!Array.isArray(l.items)||find(l))return;
+        var track=l.scroll.body(true);if(!track||!track.style||!track.classList)return;
         var orig=l.data.results,feed=homeRowFeed(l,page);
-        var s={line:l,source:l.data.source||page.source,feed:feed,next:feed&&feed.startPage,end:!feed,
+        var s={line:l,track:track,free:Lampa.Platform&&Lampa.Platform.screen&&!Lampa.Platform.screen('tv'),source:l.data.source||page.source,feed:feed,next:feed&&feed.startPage,end:!feed,
           data:orig,seen:null,base:0,want:null,epoch:0,lastPos:l.active||0,lastRight:0,failedAt:0,patches:[]};
-        states.push(s);
+        track.classList.add('glass-rail-window');states.push(s);
         function patch(mod,change){
           var i=l.components.indexOf(mod);if(i<0)return;
           var local=Object.assign(Object.create(mod),change);l.components[i]=local;s.patches.push([local,mod]);
@@ -6611,27 +6629,27 @@
       }
       function trim(s,n){
         var l=s.line,items=l.items,ref=items[l.active];if(!ref||items.length<=n)return;
-        var el=node(ref),x=el.getBoundingClientRect().left;
+        var previous=s.base;
         var first=Math.max(0,Math.min(l.active-Math.floor(n/2),items.length-n));
         while(first--){discard(l,items.shift());s.base++;l.active--;}
         while(items.length>n)discard(l,items.pop());
-        var dx=el.getBoundingClientRect().left-x;if(dx)l.scroll.shift(dx);
+        setBase(s,previous);
       }
       // After rotating/resizing, fill real empty spaces from already fetched records only.
       function warm(s){
         if(!s||s.gone||dead||!active(s.line)||s.frame||s.moving)return;
         var l=s.line,items=l.items,ref=items[l.active],want=Math.min(count(),s.data.length);
         if(!ref||items.length>=want)return;
-        var el=node(ref),x=el.getBoundingClientRect().left,prepended=false,added=0;
+        var previous=s.base,added=0;
         s.moving=true;
         try{
           while(items.length<want&&added<3){
             if(s.base+items.length<s.data.length){if(!append(s,s.base+items.length,false))break;}
-            else if(s.base>0){if(!append(s,s.base-1,true))break;s.base--;prepended=true;}else break;
+            else if(s.base>0){if(!append(s,s.base-1,true))break;s.base--;}else break;
             added++;
           }
           l.active=items.indexOf(ref);
-          if(prepended){var dx=el.getBoundingClientRect().left-x;if(dx)l.scroll.shift(dx);}
+          setBase(s,previous);
           if(added)visible(l);
         }finally{s.moving=false;}
         if(added&&items.length<want&&window.requestAnimationFrame)s.frame=window.requestAnimationFrame(function(){s.frame=0;warm(s);});
@@ -6644,6 +6662,7 @@
       }
       function release(s,removed){
         if(s.gone)return;s.gone=true;leave(s.line);var l=s.line;
+        s.track.style.removeProperty('--glass-rail-base');s.track.classList.remove('glass-rail-window');s.track.classList.remove('glass-rail-panning');
         l.unuse(s.events);s.patches.forEach(function(p){var i=l.components.indexOf(p[0]);if(i>=0)l.components[i]=p[1];});
         var at=states.indexOf(s);if(at>=0)states.splice(at,1);
         // A stopped controller can still retain its old arrow handlers. Release records explicitly.
@@ -6673,7 +6692,7 @@
           if(!l.more&&l.items.length===orig.length)map.More.onScroll.call(l);
         }
       }
-      return {attach:attach,leave:leave,cap:cap,show:function(l){warm(find(l));},resize:function(){budget=profileBudget();states.forEach(function(s){trim(s,active(s.line)?cap():count());warm(s);});},has:function(l){return !!find(l);},destroy:function(){
+      return {attach:attach,pan:pan,leave:leave,cap:cap,show:function(l){warm(find(l));},resize:function(){budget=profileBudget();states.forEach(function(s){trim(s,active(s.line)?cap():count());warm(s);});},has:function(l){return !!find(l);},destroy:function(){
         dead=true;queued=null;if(slot){clearTimeout(slot.timer);if(slot.cancel)slot.cancel();slot=null;}
         states.slice().forEach(function(s){release(s,false);});
       }};
@@ -6890,7 +6909,7 @@
         }
         homeBackdropHost=root;
         var previous=picked;
-        if(previous&&previous!==line)rail.leave(previous,true);
+        if(previous&&previous!==line){stopPan();rail.leave(previous,true);}
         picked=line;
         rail.show(line);
         near.forEach(function(r){r.html.classList.remove('glass-current','glass-near','glass-step');});
@@ -6934,8 +6953,14 @@
         var card=e.target.closest && e.target.closest('.card');
         if(preview && !paused && picked && card && picked.html.contains(card) && card.card_data) preview.show(card.card_data);
       }
-      function startTouch(e){touch=e.touches.length===1 ? e.touches[0] : null;}
+      var panLine=null;
+      function stopPan(){if(panLine){rail.pan(panLine,false);panLine=null;}}
+      function startTouch(e){
+        touch=e.touches.length===1 ? e.touches[0] : null;
+        if(!panLine&&picked&&picked.scroll.render(true).contains(e.target)){panLine=picked;rail.pan(panLine,true);}
+      }
       function endTouch(e){
+        if(!e.touches||!e.touches.length)stopPan();
         if(!touch || !e.changedTouches.length) return;
         var dx=e.changedTouches[0].clientX-touch.clientX, dy=e.changedTouches[0].clientY-touch.clientY;
         touch=null;
@@ -6983,6 +7008,7 @@
         root.removeEventListener('mousewheel',wheel,true);
         root.removeEventListener('touchstart',startTouch);
         root.removeEventListener('touchend',endTouch);
+        root.removeEventListener('touchcancel',stopPan);
         homeScreens.splice(homeScreens.indexOf(main),1);
         delete main.__glassHome;
       }
@@ -6996,7 +7022,7 @@
         onBuild:function(){paint(0);},
         onInsertLines:function(){if(!paused) paint(0);},
         onStart:function(){paused=false;syncMouseDrag();if(preview) size();paint(0);},
-        onPause:function(){paused=true;rail.leave(picked);mouseDrag.sync(false);waiting=false;if(preview) preview.stop();},
+        onPause:function(){paused=true;stopPan();rail.leave(picked);mouseDrag.sync(false);waiting=false;if(preview) preview.stop();},
         onResize:function(){if(preview && !paused){size();rail.resize();}},
         onlyDown:function(){move(1);},
         onlyUp:function(){move(-1);},
@@ -7011,6 +7037,7 @@
       root.addEventListener('mousewheel',wheel,true);
       root.addEventListener('touchstart',startTouch);
       root.addEventListener('touchend',endTouch);
+      root.addEventListener('touchcancel',stopPan);
       rows.forEach(attach);
       syncMouseDrag();
       paint(0);
