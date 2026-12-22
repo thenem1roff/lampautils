@@ -8,7 +8,7 @@ const code=section(source.includes('function leftdockAllowed(')?'leftdockAllowed
 function fixture(){
   let current='content',visible=false,enabled=true,canMove=false,hasItems=true,hero=false,component='main';
   const toggleListeners=[],nativeHead={toggle(){calls.push(['nativeHead']);},left(){moves.push('native-left');}};
-  const calls=[],moves=[],page={component:'main'},doc={activeElement:null},closed={player:false,modal:false,select:false},controllers={head:nativeHead,content:{},items_line:{},full_start:{left(){moves.push('full-left');}},full_descr:{left(){moves.push('descr-left');}},search_sources:{left(){moves.push('search-left');}}},head={},menuButton={offsetParent:{}},item={},dock={},focus={isConnected:true,offsetParent:{}};
+  const calls=[],moves=[],page={component:'main'},doc={activeElement:null},closed={player:false,modal:false,select:false},controllers={head:nativeHead,select:{},content:{},items_line:{},full_start:{left(){moves.push('full-left');}},full_descr:{left(){moves.push('descr-left');}},search_sources:{left(){moves.push('search-left');}}},head={},menuButton={offsetParent:{}},item={},dock={},focus={isConnected:true,offsetParent:{}};
   const Lampa={Player:{opened:()=>closed.player},Modal:{opened:()=>closed.modal},Select:{opened:()=>closed.select},Activity:{active:()=>page,push(...args){calls.push(['push',...args]);},backward(){calls.push(['backward']);}},
     Controller:{listener:{follow:(n,fn)=>toggleListeners.push(fn),remove:(n,fn)=>toggleListeners.splice(toggleListeners.indexOf(fn),1)},add:(name,c)=>controllers[name]=c,enabled:()=>({name:current,controller:controllers[current]}),toggle(name,...args){
       calls.push(['toggle',name,...args]);if(controllers[current]&&controllers[current].gone)controllers[current].gone(name);
@@ -16,9 +16,9 @@ function fixture(){
     },collectionSet(...a){calls.push(['collectionSet',...a]);},collectionFocus(...a){calls.push(['collectionFocus',...a]);}}};
   const Navigator={canmove:()=>canMove,move:d=>moves.push(d)};
   const window={Lampa,Navigator,$:x=>x};
-  const qs=(sel,parent)=>sel==='.selector.focus'?focus:sel==='.agnative-leftdock'?dock:sel==='.agnative-leftdock__item.selector'?(hasItems?item:null):sel==='.head__body'?head:sel.includes('data-role="menu"')?menuButton:null;
+  const qs=(sel,parent)=>sel==='.selector.focus'?focus:sel.endsWith('[data-action="catalog"]')?menuButton:sel==='.agnative-leftdock'?dock:sel==='.agnative-leftdock__item.selector'?(hasItems?item:null):sel==='.head__body'?head:sel.includes('data-role="menu"')?menuButton:null;
   const api=new Function('document','window','Lampa','Navigator','$','qs','qsa','pluginEnabled','heroReadyForRouting','hideLeftdock','showLeftdock','buildLeftdock',
-    'var leftdockAuthorized=false,leftdockReturnHead=false,leftdockReturn=null,leftdockEdgePatch=null,topnavFocusMenu=false,topnavControllerReady=false,leftdockControllerReady=false,activityPushPatched=false,activityPushOriginal=null,controllerTogglePatched=false,controllerToggleOriginal=null;'+code+';return {patchControllerToggleForLeftdock,patchActivityPushForMenu,registerTopnavController,releaseHead:()=>{if(typeof releaseTopnavController==="function")releaseTopnavController()},registerLeftdockController,triggerLeftdock};')(
+    'var leftdockAuthorized=false,leftdockReturnHead=false,leftdockReturn=null,catalogReturn=null,leftdockEdgePatch=null,topnavFocusMenu=false,topnavControllerReady=false,leftdockControllerReady=false,activityPushPatched=false,activityPushOriginal=null,controllerTogglePatched=false,controllerToggleOriginal=null;'+code+';return {patchControllerToggleForLeftdock,patchActivityPushForMenu,registerTopnavController,releaseHead:()=>{if(typeof releaseTopnavController==="function")releaseTopnavController()},registerLeftdockController,triggerLeftdock,markCatalog:rememberCatalogReturn};')(
     doc,window,Lampa,Navigator,x=>x,qs,()=>[menuButton],()=>enabled,()=>hero,()=>visible=false,()=>visible=true,()=>dock);
   api.registerTopnavController({});api.registerLeftdockController(dock);api.patchControllerToggleForLeftdock();api.patchActivityPushForMenu();
   return {api,Lampa,controllers,calls,moves,menuButton,nativeHead,focus,doc,closed,page,toggleListeners,enable:()=>enabled=true,current:()=>current,visible:()=>visible,setCurrent:n=>{current=n;toggleListeners.slice().forEach(fn=>fn({name:n}));},setCanMove:v=>canMove=v,disable:()=>enabled=false,noItems:()=>hasItems=false,setHero:v=>hero=v,setComponent:v=>page.component=v};
@@ -61,6 +61,42 @@ test('full and search source controller edge opens only at true left boundary an
     f.controllers.agnative_leftdock.right();assert.equal(f.current(),name);
   }
 });
+test('closing the native genre selector returns to the exact Catalogue button then its origin',()=>{
+  for(const origin of ['items_line','content','head']){
+    const f=fixture(),ctrl=f.Lampa.Controller,btn={isConnected:true,offsetParent:{}};
+    ctrl.toggle(origin);f.api.triggerLeftdock();f.api.markCatalog('catalog',btn,true);
+    f.closed.select=true;ctrl.toggle('select');ctrl.toggle('menu');assert.equal(f.current(),'select');
+    f.closed.select=false;ctrl.toggle('menu');assert.equal(f.current(),'agnative_leftdock');
+    assert.equal(f.calls.filter(x=>x[0]==='collectionFocus').at(-1)[1],btn);
+    f.controllers.agnative_leftdock.back();assert.equal(f.current(),origin);
+    assert.equal(f.calls.filter(x=>x[0]==='collectionFocus').at(-1)[1],f.focus);
+  }
+});
+test('if the catalogue launcher was replaced, focus uses the current button instead of a detached selector',()=>{
+  for(const dock of [true,false]){
+    const f=fixture(),ctrl=f.Lampa.Controller,detached={isConnected:false,offsetParent:null};
+    if(dock)f.api.triggerLeftdock();
+    f.api.markCatalog('catalog',detached,dock);ctrl.toggle('select');ctrl.toggle('menu');
+    assert.equal(f.current(),dock?'agnative_leftdock':'head');
+    assert.equal(f.calls.filter(x=>x[0]==='collectionFocus').at(-1)[1],f.menuButton);
+  }
+});
+test('header Catalogue returns to the header; a new screen or an unrelated selector cannot reopen the dock',()=>{
+  const header=fixture(),btn={isConnected:true,offsetParent:{}};
+  header.api.markCatalog('catalog',btn,false);header.Lampa.Controller.toggle('select');header.Lampa.Controller.toggle('menu');
+  assert.equal(header.current(),'head');assert.equal(header.calls.filter(x=>x[0]==='collectionFocus').at(-1)[1],btn);
+  for(const cause of ['page','settings','modal','player','input','unrelated','replaced','disabled']){
+    const f=fixture(),c=f.Lampa.Controller;f.api.triggerLeftdock();f.api.markCatalog(cause==='unrelated'?'filter':'catalog',btn,true);c.toggle('select');
+    if(cause==='page')f.Lampa.Activity.active=()=>({component:'other'});
+    if(cause==='settings'){c.toggle('settings');c.toggle('select');}
+    if(cause==='modal'||cause==='player')f.closed[cause]=true;
+    if(cause==='replaced')c.add('select',{});
+    if(cause==='input')f.doc.activeElement={tagName:'INPUT'};
+    if(cause==='disabled')f.disable();
+    c.toggle('menu');assert.notEqual(f.current(),'agnative_leftdock',cause);
+  }
+});
+
 test('protected players, settings, input and modal states never open dock',()=>{
  for(const route of ['player','modal','settings','search','keybord','search_history']){
    const f=fixture();f.Lampa.Controller.toggle(route);f.api.triggerLeftdock();f.Lampa.Controller.toggle('menu');assert.equal(f.current(),route);
@@ -152,7 +188,7 @@ test('leftdock rebuild reuses native elements and restores focus after permitted
   body.appendChild=n=>{dock=n;};
   const Lampa={Storage:{get:()=>hide},Controller:{enabled:()=>({name:open?'agnative_leftdock':'content'}),collectionSet:()=>collection++,collectionFocus:n=>focus=n}};
   const calls=[];
-  const build=new Function('document','window','Lampa','$','LEFTDOCK_HIDE_SERVICE_KEY','qs','qsa','pickLeftdockIcon','bindAction','triggerSelectorEnter','registerLeftdockController','bindLeftdockAutoScroll','syncLeftdockActive','closeLeftdock',code+';return buildLeftdock;')(doc,{$:x=>x},Lampa,x=>x,'hide',qs,()=>native,()=>'',(btn,fn)=>btn.click=fn,item=>calls.push(item),()=>{},()=>{},()=>{},()=>closed++);
+  const build=new Function('document','window','Lampa','$','LEFTDOCK_HIDE_SERVICE_KEY','qs','qsa','pickLeftdockIcon','bindAction','triggerSelectorEnter','registerLeftdockController','bindLeftdockAutoScroll','syncLeftdockActive','closeLeftdock','rememberCatalogReturn',code+';return buildLeftdock;')(doc,{$:x=>x},Lampa,x=>x,'hide',qs,()=>native,()=>'',(btn,fn)=>btn.click=fn,item=>calls.push(item),()=>{},()=>{},()=>{},()=>closed++,()=>{});
   build();assert.deepEqual(buttons().map(b=>b.getAttribute('data-action')),['relise','feed']);
   const first=buttons()[0];build();assert.equal(buttons()[0],first);
   buttons()[1].click();assert.equal(calls[0],native[0]);

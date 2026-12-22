@@ -81,7 +81,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.8.56 (бета)';
+  const PLUGIN_VERSION = '0.8.57 (бета)';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
   const PLUGIN_UPSTREAM = 'Llowmikee/AppleTVAGNativeNG';
 
@@ -1086,6 +1086,7 @@
     var topnavControllerReady = false;
     var leftdockAuthorized = false;
     var leftdockReturn = null;
+    var catalogReturn = null;
     var leftdockEdgePatch = null;
     var activityPushPatched = false;
     var activityPushOriginal = null;
@@ -2355,7 +2356,7 @@
         if (clock) clock.remove();
 
         leftdockAuthorized = false;
-        var previousDock=leftdockReturn;leftdockReturn=null;releaseLeftdockEdge();
+        var previousDock=leftdockReturn;leftdockReturn=null;catalogReturn=null;releaseLeftdockEdge();
         var leftdock = document.querySelector('.agnative-leftdock');
         if (leftdock && leftdock.__agnativeAutoScrollObserver) leftdock.__agnativeAutoScrollObserver.disconnect();
         if (leftdock) leftdock.remove();
@@ -2424,18 +2425,28 @@
       return 0;
     }
 
+    // Each owned section remembers its own Back callback and the row that
+    // opened it. Recreating a parent after a nested menu must preserve that
+    // parent's original Back path, not silently revert to native settings root.
+    var settingsSectionFrame = null;
     function openSettingsSection(name, buttonName, beforeOpen, afterBack, parent) {
       if (!name || !window.Lampa || !Lampa.Settings || !Lampa.Settings.create) return;
-      var lastIndex = settingsReturnIndex(buttonName);
-      if (beforeOpen) beforeOpen();
-      setTimeout(function () {
-        Lampa.Settings.create(name, {
-          onBack: function () {
-            Lampa.Settings.create(parent || SETTINGS_COMPONENT, { last_index: lastIndex });
-            if (afterBack) afterBack();
-          }
-        });
-      }, 0);
+      var lastIndex=settingsReturnIndex(buttonName),parentName=parent||SETTINGS_COMPONENT;
+      var ancestor=parentName!==SETTINGS_COMPONENT&&settingsSectionFrame&&
+        settingsSectionFrame.name===parentName&&name!==parentName?settingsSectionFrame:null;
+      var frame={name:name,back:function(){
+        if(settingsSectionFrame!==frame)return;
+        settingsSectionFrame=ancestor;
+        var options={last_index:lastIndex};
+        if(ancestor)options.onBack=ancestor.back;
+        Lampa.Settings.create(parentName,options);
+        if(afterBack)afterBack();
+      }};
+      settingsSectionFrame=frame;
+      if(beforeOpen)beforeOpen();
+      setTimeout(function(){
+        if(settingsSectionFrame===frame)Lampa.Settings.create(name,{onBack:frame.back});
+      },0);
     }
 
     function openTopnavSettingsSection() {
@@ -8752,6 +8763,7 @@
         '@media (max-width: 767px) {',
         '  body.' + BODY_CLASS + ' .head__menu-icon { display:inline-flex !important; }',
         '  body.' + BODY_CLASS + ' .agnative-topnav-shell { display: none !important; }',
+        '  body.' + BODY_CLASS + ' .head__menu-icon.selector.focus { outline:2px solid rgba(86,141,255,.92)!important; outline-offset:1px!important; }',
         '  body.' + BODY_CLASS + ' .head__menu-icon, body.' + BODY_CLASS + ' .agnative-topnav-rightdock { min-height:44px !important; }',
         '  body.' + BODY_CLASS + ' .head__menu-icon { min-width:44px !important; }',
         '  body.' + BODY_CLASS + ' .head__navigator { position: absolute !important; top: 0 !important; left: 1em !important; font-size: 1.3em !important; }',
@@ -9168,6 +9180,7 @@
         setTimeout(function () { busy = false; }, 180);
         if (e && e.preventDefault) e.preventDefault();
         if (e && e.stopPropagation) e.stopPropagation();
+        rememberCatalogReturn(normalizeTopnavAction(actionName),btn,false);
         if (actionName && triggerMenuAction(actionName)) return;
         if (sourceNode) clickNode(sourceNode);
         return false;
@@ -9233,17 +9246,46 @@
       head.addEventListener('wheel', forwardWheelBelowTopnav, { passive: false });
     }
 
-    function leftdockAllowed(){
+    function leftdockAllowed(closedSelect){
       try{
         var page=Lampa.Activity&&Lampa.Activity.active&&Lampa.Activity.active();
         var ctl=Lampa.Controller&&Lampa.Controller.enabled&&Lampa.Controller.enabled();
-        if(!page||!ctl||!/^(?:head|content|items_line|items_list|category_full|full_start|full_descr|explorer|search_sources|search_results)$/.test(ctl.name))return false;
+        if(!page||!ctl)return false;
+        if(!(closedSelect&&ctl.name==='select')&&!/^(?:head|content|items_line|items_list|category_full|full_start|full_descr|explorer|search_sources|search_results)$/.test(ctl.name))return false;
         // Don't open over input, the video player, or an active native dialog.
         var focus=typeof document!=='undefined'&&document.activeElement;
         if(focus&&(/^(?:INPUT|TEXTAREA|SELECT)$/.test(focus.tagName)||focus.isContentEditable))return false;
         if([Lampa.Player,Lampa.Select,Lampa.Modal].some(function(api){return api&&typeof api.opened==='function'&&api.opened();}))return false;
         return true;
       }catch(e){return false;}
+    }
+
+    // Lampa closes the genre selector before Menu.open() asks for 'menu'.
+    // Remember only a real Catalogue action; never open under an active dialog.
+    function rememberCatalogReturn(action,button,dock){
+      catalogReturn=action==='catalog'&&Lampa.Activity&&Lampa.Activity.active&&Lampa.Controller.enabled&&(!dock||leftdockReturn)?{
+        page:Lampa.Activity.active(),button:button,origin:dock?leftdockReturn:null,select:null
+      }:null;
+    }
+
+    function restoreCatalogReturn(){
+      var entry=catalogReturn;
+      if(!entry||!entry.select)return false;
+      var current=Lampa.Controller.enabled();
+      if(current.name!=='select'||current.controller!==entry.select||
+         !Lampa.Select||typeof Lampa.Select.opened!=='function'||Lampa.Select.opened()||!leftdockAllowed(true))return false;
+      catalogReturn=null;
+      if(Lampa.Activity.active()!==entry.page){Lampa.Controller.toggle('content');return true;}
+      var name=entry.origin?'agnative_leftdock':'head';
+      if(entry.origin){leftdockReturn=entry.origin;leftdockAuthorized=true;}
+      Lampa.Controller.toggle(name);
+      if(Lampa.Controller.enabled().name===name){
+        var button=entry.button;
+        if(!button||!button.isConnected||button.offsetParent===null)
+          button=qs((entry.origin?'.agnative-leftdock__item':'.agnative-topnav-shell__item')+'[data-action="catalog"]');
+        if(button&&button.offsetParent!==null)Lampa.Controller.collectionFocus(button);
+      }
+      return true;
     }
 
     function releaseLeftdockEdge(){
@@ -9289,24 +9331,90 @@
       }
     }
 
+    // A native mouseenter can fire on the relocated history filter when its
+    // selector disappears under the stationary pointer. If Back came from the
+    // keyboard, keep the restored content focus until a real mouse movement.
+    function historyFilterBackGuard(doc,ctl,activity,enabled){
+      var ticket=null,timer=null,bus=ctl.listener;
+      function current(){return ticket&&enabled()&&activity.active()===ticket.page&&ticket.button.isConnected;}
+      function clear(){
+        if(timer!==null)clearTimeout(timer);timer=null;
+        if(!ticket)return;
+        doc.removeEventListener('keydown',key,true);
+        if(bus&&bus.follow&&bus.remove)bus.remove('toggle',toggled);
+        if(ticket.armed){ticket.button.removeEventListener('mouseenter',hover,true);
+          doc.removeEventListener('mousemove',mouse,true);doc.removeEventListener('mousedown',mouse,true);}
+        ticket=null;
+      }
+      function entered(e){
+        if(ticket)clear();
+        var node=e.target;
+        if(!node||!node.classList||!node.classList.contains('watch-history__filter')||!node.addEventListener)return;
+        var page=activity.active(),origin=ctl.enabled().name;
+        if(!enabled()||!page||page.component!=='watch_history'||!/^(?:content|items_line)$/.test(origin))return;
+        ticket={page:page,button:node,armed:false};
+        doc.addEventListener('keydown',key,true);
+        if(bus&&bus.follow&&bus.remove)bus.follow('toggle',toggled);
+      }
+      function key(e){
+        if(!current()||ctl.enabled().name!=='select'){clear();return;}
+        var back=e.key==='Escape'||e.key==='Backspace'||e.key==='BrowserBack'||e.key==='GoBack'||e.key==='ArrowLeft'||[27,8,37,461,10009].indexOf(e.keyCode)>=0;
+        if(!back){if(ticket.armed)clear();return;}
+        if(!ticket.armed){ticket.armed=true;ticket.button.addEventListener('mouseenter',hover,true);
+          doc.addEventListener('mousemove',mouse,true);doc.addEventListener('mousedown',mouse,true);}
+        if(timer!==null)clearTimeout(timer);timer=setTimeout(clear,350);
+      }
+      function toggled(){
+        if(!current()||!ticket.armed&&ctl.enabled().name!=='select'||ticket.armed&&!/^(?:select|content|items_line)$/.test(ctl.enabled().name))clear();
+      }
+      function mouse(e){if(e.type==='mousedown'||e.movementX!==0||e.movementY!==0)clear();}
+      function hover(e){
+        if(!current()){clear();return;}
+        if(ticket.armed&&e.target===ticket.button&&/^(?:content|items_line)$/.test(ctl.enabled().name))e.stopImmediatePropagation();
+      }
+      // A single cheap bootstrap; key and pointer listeners live only for this
+      // particular native filter selector and are removed on every exit path.
+      doc.addEventListener('hover:enter',entered,true);
+      return function(){clear();doc.removeEventListener('hover:enter',entered,true);};
+    }
+
     function releaseTopnavController(){
       if(typeof topnavControllerReady==='function') topnavControllerReady();
     }
 
+    function headSelection(){
+      var current=Lampa.Controller.enabled&&Lampa.Controller.enabled();
+      if(!current||current.name!=='head')return null;
+      var node=window.Navigator&&Navigator.getFocusedElement&&Navigator.getFocusedElement();
+      return node||qs('.head__body .selector.focus');
+    }
+    function refreshHeadSelection(preferred){
+      var headEl=qs('.head__body')||qs('.head');
+      if(!headEl)return false;
+      var view=$(headEl),items=qsa('.selector',headEl).filter(function(item){return item.offsetParent!==null;});
+      // Stock Controller.collectionSet deliberately leaves a previous collection
+      // intact on an empty visible list. Never leave head navigating content.
+      if(!items.length){Lampa.Controller.toggle('content');return false;}
+      var selected=items.indexOf(preferred)>=0?preferred:null;
+      if(!selected&&preferred&&preferred.getAttribute){
+        var role=preferred.getAttribute('data-role'),action=preferred.getAttribute('data-action');
+        if(role||action)selected=items.find(function(item){return role?item.getAttribute('data-role')===role:item.getAttribute('data-action')===action;});
+      }
+      Lampa.Controller.collectionSet(view,false,true);
+      Lampa.Controller.collectionFocus(selected||items[0],view,true);
+      return true;
+    }
+
     function registerTopnavController(shell) {
       if (!shell || !window.Lampa || !Lampa.Controller || !window.$ || topnavControllerReady) return;
-      var ctrl=Lampa.Controller, bus=ctrl.listener, target=null, patches=[];
+      var ctrl=Lampa.Controller, bus=ctrl.listener, target=null, patches=[],stopHistoryGuard=null;
       // Only the active controller is exposed. Never replace the registered
       // "head": the original object, its last focus, and other plugins survive.
       if(!ctrl.enabled || !bus || !bus.follow || !bus.remove) return;
+      if(typeof historyFilterBackGuard==='function'&&document.addEventListener&&Lampa.Activity&&Lampa.Activity.active)stopHistoryGuard=historyFilterBackGuard(document,ctrl,Lampa.Activity,pluginEnabled);
       var handlers={
           toggle: function () {
-            var headEl = qs('.head__body') || qs('.head');
-            if (!headEl) return;
-            var view = $(headEl);
-            var firstItem = qsa('.selector', headEl).filter(function (item) { return item.offsetParent !== null; })[0];
-            Lampa.Controller.collectionSet(view, false, true);
-            Lampa.Controller.collectionFocus(firstItem || false, view, true);
+            refreshHeadSelection(null);
           },
           update: function () { },
           left: function () {
@@ -9335,6 +9443,7 @@
       function release(){
         if(topnavControllerReady!==release)return;
         topnavControllerReady=false;
+        if(stopHistoryGuard)stopHistoryGuard();
         bus.remove('toggle',selected);
         patches.forEach(function(p){
           if(target[p.key]!==p.fn)return;
@@ -9519,15 +9628,21 @@
           if (controllerTogglePatched !== wrapped || !pluginEnabled()) return original.apply(Lampa.Controller, arguments);
           // Route the native left-edge transition from content into the themed menu.
           if (name === 'menu') {
-            if(leftdockAllowed())triggerLeftdock();
+            if(!restoreCatalogReturn()&&leftdockAllowed())triggerLeftdock();
             return;
           }
           if (name === 'agnative_leftdock' && !leftdockAuthorized) return;
+          var entry=name==='select'&&catalogReturn&&!catalogReturn.select?catalogReturn:null;
+          if(name&&!entry)catalogReturn=null;
           if (name && name !== 'agnative_leftdock') {
             leftdockAuthorized = false;leftdockReturn=null;
             hideLeftdock(true, true);
           }
           var result=original.apply(Lampa.Controller, arguments);
+          if(entry&&entry===catalogReturn){
+            var current=Lampa.Controller.enabled();
+            if(current.name==='select')entry.select=current.controller;else catalogReturn=null;
+          }
           bindLeftdockEdge();
           return result;
         }
@@ -9569,6 +9684,18 @@
       }
     }
 
+    // In the compact layout the existing native menu icon is the visible
+    // header control. Opt it into the native selector collection only while
+    // narrow, without creating or replacing any action.
+    function syncCompactHeadMenu(){
+      var btn=qs('.head__menu-icon');if(!btn)return;
+      if(pluginEnabled()&&window.innerWidth<768){
+        if(!btn.classList.contains('selector')){btn.classList.add('selector');btn.__glassCompactSelector=true;}
+      }else if(btn.__glassCompactSelector){
+        btn.classList.remove('selector','focus');delete btn.__glassCompactSelector;
+      }
+    }
+
     function bindHeadMenuIconClick() {
       var btn = qs('.head__menu-icon');
       if (!btn || btn.__agnativeMenuIconBound) return;
@@ -9588,7 +9715,11 @@
         if (e && e.preventDefault) e.preventDefault();
         if (e && e.stopPropagation) e.stopPropagation();
         if (e && e.stopImmediatePropagation) e.stopImmediatePropagation();
-        try { triggerLeftdock(); } catch (err) { reportGlassIssue('triggerLeftdock', err); }
+        try { triggerLeftdock();
+          // A mouse hover may have highlighted this icon outside the current
+          // Navigator collection; don't leave a second cursor over the dock.
+          if(btn.__glassCompactSelector&&Lampa.Controller.enabled().name==='agnative_leftdock')btn.classList.remove('focus');
+        } catch (err) { reportGlassIssue('triggerLeftdock', err); }
       };
 
       var swallow = function (e) {
@@ -9599,12 +9730,15 @@
 
       btn.addEventListener('pointerup', trigger, true);
       btn.addEventListener('click', trigger, true);
+      btn.addEventListener('hover:enter',trigger,true);
       btn.addEventListener('touchstart', swallow, { capture: true, passive: true });
       btn.addEventListener('touchend', swallow, { capture: true, passive: true });
       btn.addEventListener('mousedown', swallow, true);
       btn.__agnativeMenuIconRelease = function () {
         btn.removeEventListener('pointerup', trigger, true);
         btn.removeEventListener('click', trigger, true);
+        btn.removeEventListener('hover:enter',trigger,true);
+        if(btn.__glassCompactSelector){btn.classList.remove('selector','focus');delete btn.__glassCompactSelector;}
         ['touchstart','touchend','mousedown'].forEach(function (type) { btn.removeEventListener(type, swallow, true); });
         btn.__agnativeMenuIconRelease = null;
         btn.__agnativeMenuIconBound = false;
@@ -9675,7 +9809,7 @@
         var label=labelNode?(labelNode.textContent||'').trim():'';
         var icoEl=qs('.menu__ico',btn);
         if(icoEl)icoEl.innerHTML=pickLeftdockIcon(action,label||action);
-        bindAction(btn,function(){triggerSelectorEnter(item);});
+        bindAction(btn,function(){rememberCatalogReturn(action,btn,true);triggerSelectorEnter(item);});
         if(action===focusedAction)nextFocus=btn;
         caseEl.appendChild(btn);
       });
@@ -9921,7 +10055,11 @@
     function onTopnavResize() {
       clearTimeout(resizeTimer);
       resizeTimer = setTimeout(function(){
+        var active=Lampa.Controller&&Lampa.Controller.enabled&&Lampa.Controller.enabled();
+        var preferred=active&&active.name==='head'?headSelection():null;
+        syncCompactHeadMenu();
         syncTopnavSize();
+        if(active&&active.name==='head'&&Lampa.Controller.enabled().name==='head')refreshHeadSelection(preferred);
         if(Lampa.Activity && Lampa.Activity.active) syncHome(Lampa.Activity.active());
       }, 160);
     }
@@ -10023,6 +10161,7 @@
       document.body.setAttribute('data-glass-touch-nav', touchNavigationSelected() ? 'true' : 'false');
       attachTopnavWheelForwarding();
       bindHeadMenuIconClick();
+      syncCompactHeadMenu();
       ensureClock(head);
       startClock();
 
@@ -10040,6 +10179,7 @@
       var rightWrap = qs('.agnative-topnav-shell__right', shell);
       if (!itemsWrap || !rightWrap) return false;
 
+      var preferred=headSelection();
       itemsWrap.innerHTML = '';
       rightWrap.innerHTML = '';
 
@@ -10086,6 +10226,7 @@
 
       syncTopnavSize();
       registerTopnavController(shell);
+      if(Lampa.Controller.enabled&&Lampa.Controller.enabled().name==='head')refreshHeadSelection(preferred);
 
       qsa('.agnative-topnav-shell__item[data-action]', shell).forEach(function (btn) {
         btn.classList.remove('is-active');

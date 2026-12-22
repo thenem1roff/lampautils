@@ -6,12 +6,12 @@ const source=fs.readFileSync(require('node:path').join(__dirname,'..','lampa-tv-
 const focus=source.slice(source.indexOf('    function settingsReturnIndex('),source.indexOf('    // Standard Lampa top-level settings sections'));
 const order=source.slice(source.indexOf('    function getStoredTopnavActions('),source.indexOf('    function syncGlareClass('));
 function fixture(realStorage=false){
-  const rows=['about','performance','agnative_open_topnav_settings','size','agnative_open_hero_settings','cache','agnative_open_settings_hide'].map(name=>({getAttribute:()=>name}));
+  const rows=['about','performance','agnative_open_topnav_settings','size','agnative_open_hero_settings','cache','agnative_open_settings_hide','agnative_open_advanced','agnative_open_service'].map(name=>({getAttribute:()=>name}));
   const calls=[], map={}, tasks=[];
   let synced=0, patched=0;
   const Lampa={Settings:{create:(name,params)=>calls.push({name,params})},Storage:{get:(k,d)=>Object.hasOwn(map,k)?map[k]:(realStorage?(d||''):d),set:(k,v)=>map[k]=v}};
   const window={Lampa};
-  const funcs=new Function('window','Lampa','qsa','SETTINGS_COMPONENT','TOPNAV_SETTINGS_COMPONENT','HERO_SETTINGS_COMPONENT','SETTINGS_HIDE_COMPONENT','ADVANCED_COMPONENT','SERVICE_COMPONENT','TOPNAV_ITEMS_KEY','topnavSettingsOpen','schedulePatch','setTimeout','getAvailableTopnavItems','t',focus+order+';return {openTopnavSettingsSection,openSettingsHideSection,getStoredTopnavActions,setStoredTopnavActions,syncTopnavPositions};')(
+  const funcs=new Function('window','Lampa','qsa','SETTINGS_COMPONENT','TOPNAV_SETTINGS_COMPONENT','HERO_SETTINGS_COMPONENT','SETTINGS_HIDE_COMPONENT','ADVANCED_COMPONENT','SERVICE_COMPONENT','TOPNAV_ITEMS_KEY','topnavSettingsOpen','schedulePatch','setTimeout','getAvailableTopnavItems','t',focus+order+';return {openSettingsSection,openTopnavSettingsSection,openSettingsHideSection,getStoredTopnavActions,setStoredTopnavActions,syncTopnavPositions};')(
     window,Lampa,sel=>sel==='.settings__body .selector'?rows:[],'parent','top','hero','hide','appearance','service','items',false,()=>patched++,fn=>tasks.push(fn),
     ()=>['main','movie','cartoon','tv','anime'].map(action=>({action})),x=>x);
   return {calls,map,tasks,funcs,patched:()=>patched};
@@ -131,4 +131,44 @@ test('native watch history filter reserves its real left edge without hiding the
     assert.ok(shell.getBoundingClientRect().right<=dock.getBoundingClientRect().left);
   }
   assert.match(source,/\.head__actions \.watch-history__filter \{[\s\S]*?display: inline-flex !important;[\s\S]*?pointer-events: auto !important;/);
+});
+
+test('nested appearance/service return retains original parent Back callback and row without growing a stack',()=>{
+  for(const [parent,button,method,child,index,parentIndex] of [['appearance','agnative_open_advanced','openTopnavSettingsSection','top',2,7],['service','agnative_open_service','openSettingsHideSection','hide',6,8]]){
+    const f=fixture();
+    f.funcs.openSettingsSection(parent,button);f.tasks.shift()();
+    const originalParentBack=f.calls.at(-1).params.onBack;
+    f.funcs[method]();f.tasks.shift()();
+    const childBack=f.calls.at(-1).params.onBack;assert.equal(f.calls.at(-1).name,child);
+    childBack();const restored=f.calls.at(-1);
+    assert.equal(restored.name,parent);assert.equal(restored.params.last_index,index);assert.equal(restored.params.onBack,originalParentBack);
+    childBack();assert.equal(f.calls.at(-1),restored);
+    restored.params.onBack();assert.deepEqual(f.calls.at(-1),{name:'parent',params:{last_index:parentIndex}});
+    const definitive=f.calls.at(-1);restored.params.onBack();assert.equal(f.calls.at(-1),definitive);
+  }
+});
+test('compact header restores its existing native menu selector while refusing empty native collections',()=>{
+  const text=source.slice(source.indexOf('    function refreshHeadSelection('),source.indexOf('    function registerTopnavController('));
+  const calls=[],head={},item=(role,visible)=>({offsetParent:visible?{}:null,getAttribute:k=>k==='data-role'?role:null});
+  const old= item('settings',true),hidden=item(null,false),search=item('search',true),settings=item('settings',true);
+  let rows=[hidden,search,settings];
+  const ctl={collectionSet:(...a)=>calls.push(['set',...a]),collectionFocus:(...a)=>calls.push(['focus',...a]),toggle:name=>calls.push(['toggle',name])};
+  const restore=new Function('Lampa','qs','qsa','$',text+'return refreshHeadSelection;')({Controller:ctl},()=>head,()=>rows,x=>x);
+  restore(null);assert.equal(calls.at(-1)[1],search);
+  restore(old);assert.equal(calls.at(-1)[1],settings);
+  rows=[hidden];assert.equal(restore(null),false);assert.deepEqual(calls.at(-1),['toggle','content']);
+  assert.match(source,/\.head__menu-icon\.selector\.focus \{ outline:2px solid/);
+  assert.match(source,/@media \(max-width: 767px\)[\s\S]*?\.agnative-topnav-shell \{ display: none !important/);
+  assert.match(source,/btn.addEventListener\('hover:enter',trigger,true\)/);
+});
+
+test('compact selector ownership is narrow-only and never removes an existing native selector',()=>{
+  const text=source.slice(source.indexOf('    function syncCompactHeadMenu('),source.indexOf('    function bindHeadMenuIconClick('));
+  const classes=new Set(),btn={classList:{contains:k=>classes.has(k),add:k=>classes.add(k),remove:(...a)=>a.forEach(k=>classes.delete(k))}};
+  let enabled=true;const w={innerWidth:720};
+  const sync=new Function('window','qs','pluginEnabled',text+'return syncCompactHeadMenu;')(w,()=>btn,()=>enabled);
+  sync();assert.ok(classes.has('selector'));assert.equal(btn.__glassCompactSelector,true);
+  classes.add('focus');w.innerWidth=1920;sync();assert.equal(classes.has('selector'),false);assert.equal(classes.has('focus'),false);
+  classes.add('selector');w.innerWidth=720;sync();assert.equal(btn.__glassCompactSelector,undefined);
+  enabled=false;sync();assert.equal(classes.has('selector'),true);
 });
