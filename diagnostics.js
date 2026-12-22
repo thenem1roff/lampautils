@@ -1,9 +1,9 @@
-/* LampaUtils — Диагностика 2.1.2. Manual diagnostic runner. */
+/* LampaUtils — Диагностика 2.2.0. Manual diagnostic runner. */
 (function (L, win, doc) {
   'use strict';
   if (!L || !L.SettingsApi || win.__lampautilsDiagnostics) return;
   win.__lampautilsDiagnostics = true;
-  var VERSION = '2.1.4';
+  var VERSION = '2.2.0';
   var component = 'lampautils_diagnostics', running = false, report = null;
 
   // ================================================================
@@ -274,7 +274,107 @@
     } catch (e) { return {error:'Result is not JSON-compatible'}; }
   }
 
+  // Explicit one-card investigation. Persist only the arm deadline so a restart
+  // is testable; never persist a card identifier, a title, history, or timecodes.
+  var shelfArmKey='lampautils_continue_probe_until_v1', shelfHandler=null, shelfTimer=null;
+  function shelfTry(fn){try{return fn();}catch(e){return null;}}
+  function shelfFlag(v){return v===true||v===1||v==='true'||v==='on'?true:
+    v===false||v===0||v==='false'||v==='off'?false:null;}
+  function shelfSource(v){return v==='cub'||v==='tmdb'?v:v?'other':null;}
+  function shelfType(c){return !c?null:c.number_of_seasons||c.first_air_date?'tv':'movie';}
+  function shelfHas(c){return c && c.id!=null && c.id!=='';}
+  function shelfSame(a,b){return !!(shelfHas(a)&&shelfHas(b)&&String(a.id)===String(b.id));}
+  function shelfReport(card){
+    var fav=L.Favorite||{},tl=L.Timeline||{},get=function(k){return shelfTry(function(){return L.Storage.get(k,null);});};
+    var marks=shelfTry(function(){return fav.check(card);}),hist=shelfTry(function(){return fav.get({type:'history'});});
+    var stored=Array.isArray(hist)?hist.find(function(x){return shelfSame(x,card);}):null;
+    function membership(type){var list=shelfTry(function(){return fav.continues(type);});
+      return !Array.isArray(list)||!shelfHas(card)?null:list.some(function(x){return shelfSame(x,card);});}
+    var members={main_tv:membership('tv'),movies:membership('movie'),anime:membership('anime')};
+    function flags(c){return !c?null:{id_present:!!shelfHas(c),has_first_air_date:!!c.first_air_date,has_seasons:!!c.number_of_seasons,
+      has_original_name:!!c.original_name,has_original_title:!!c.original_title,shelf_type:shelfType(c),source:shelfSource(c.source),
+      japanese_rule:c.original_language==='ja'||/[\u3040-\u30ff\u31f0-\u31ff\uff66-\uff9f\u4e00-\u9fff]/.test(String(c.original_name||c.name||''))};}
+    function mark(k){return !marks?null:!!marks[k];}
+    var timed=shelfTry(function(){return tl.watched(card,true);}),range=null;
+    // The series API returns episodes from season one, not a series-wide percentage.
+    var time=Array.isArray(timed)?timed.reduce(function(best,v){var row=v&&v.view;
+      return row&&(!best||row.percent>best.percent)?row:best;},null):timed;
+    function number(x){return typeof x==='number'&&isFinite(x)&&x>=0?x:null;}
+    var progress=number(time&&time.percent),duration=number(time&&time.duration),position=number(time&&time.time);
+    if(progress!==null)range=Math.min(100,Math.round(progress));
+    function minutes(seconds){return seconds==null?null:Math.min(1440,Math.floor(seconds/60));}
+    var clock=shelfTry(function(){return tl.watched(card);});
+    var sync=shelfTry(function(){return L.Account.Permit.sync;});
+    var profile=shelfTry(function(){return L.Account.Permit.access&&L.Account.Permit.profile.id;});
+    var order=get('content_rows_main_order');
+    var settings=order&&typeof order==='object'?order[profile?'profile_'+profile:'default']:null;
+    var hidden=settings&&Array.isArray(settings.hidden)?settings.hidden.indexOf('continue_watch')>=0:
+      order===null||typeof order==='object'?false:null;
+    var field=shelfFlag(get('content_rows_continue_watch'));
+    var pages=shelfTry(function(){return L.Activity.all();}),screen=null;
+    if(Array.isArray(pages))for(var i=pages.length-1;i>=0;i--){
+      var page=pages[i];if(!page||page.component!=='main'||!page.activity)continue;
+      var main=page.activity.component,items=main&&main.items;
+      screen={source:shelfSource(page.source),cinema:!!(main&&main.__glassHome),rows_readable:Array.isArray(items),
+        row_found:null,row_identification:null,target_in_rendered_row:null,row_materialized_count:null};
+      if(Array.isArray(items)){
+        var title=shelfTry(function(){return L.Lang.translate('title_continue');});
+        var row=null,match=null;
+        items.some(function(item){var x=item&&item.data;if(!x)return false;
+          if(x.row_name==='continue_watch' || !x.row_name && title && x.title===title){
+            row=x;match=x.row_name?'native_key':'translated_title';return true;}return false;});
+        screen.row_found=!!row;screen.row_identification=match;
+        screen.row_materialized_count=Math.min(99,items.length);
+        if(row&&Array.isArray(row.results)&&shelfHas(card))screen.target_in_rendered_row=row.results.some(function(x){return shelfSame(x,card);});
+      }break;
+    }
+    var facts=flags(stored||card),why=[];
+    if(!shelfHas(card))why.push('missing_id');
+    if(mark('history')===false || Array.isArray(hist)&&!stored)why.push('no_native_history_entry');
+    if(mark('viewed'))why.push('marked_viewed');if(mark('thrown'))why.push('marked_thrown');
+    if(facts.shelf_type==='movie')why.push('native_main_requests_tv_not_movies');
+    else if(facts.japanese_rule)why.push('native_main_excludes_anime');
+    if(field===false||hidden===true)why.push('row_disabled_or_hidden');
+    if(!why.length && members.main_tv===false)why.push('not_in_native_first_19_or_client_filter');
+    if(members.main_tv===true && screen && screen.target_in_rendered_row===false)why.push('native_list_and_mounted_row_differ');
+    if(members.main_tv===true && screen && screen.row_found===false)why.push('row_not_materialized_in_saved_main');
+    return {schema:1,subject:'selected_card_only',lampa_version:shelfTry(function(){var v=L.Manifest.app_version;
+        return typeof v==='string'&&/^\d+(?:\.\d+){1,3}$/.test(v)?v:null;}),
+      theme_active:!!(doc.body&&doc.body.classList&&doc.body.classList.contains('appletv-agnative-topnav')),
+      selected_card:flags(card),history_record:flags(stored),native_history_readable:Array.isArray(hist),
+      favorite_history:mark('history'),viewed:mark('viewed'),thrown:mark('thrown'),cub_sync:typeof sync==='boolean'?sync:null,
+      timeline_signal:typeof clock==='number'?clock>0:typeof clock==='boolean'?clock:null,
+      progress:{scope:Array.isArray(timed)?'highest_returned_season1_episode':timed && typeof timed==='object'?'movie':'unavailable',percent:range,
+        duration_min:minutes(duration),position_min:minutes(position),remaining_min:minutes(duration&&position!=null?Math.max(0,duration-position):null)},
+      native_continue:members,row_switch:field,hidden_in_profile:hidden,retained_main:screen,findings:why};
+  }
+  function stopShelfProbe(){
+    if(shelfHandler&&L.Listener&&L.Listener.remove)shelfTry(function(){L.Listener.remove('full',shelfHandler);});
+    shelfHandler=null;if(shelfTimer!==null)win.clearTimeout(shelfTimer);shelfTimer=null;
+    shelfTry(function(){win.localStorage.removeItem(shelfArmKey);});
+  }
+  function armShelfProbe(deadline,resume){
+    if(running)return notify('Дождитесь окончания текущей проверки');
+    if(!L.Listener||!L.Listener.follow||!L.Listener.remove)return notify('Клиент не поддерживает выбор карточки');
+    if(shelfHandler){if(!resume){stopShelfProbe();notify('Выбор карточки отменён');}return;}
+    var until=resume?deadline:Date.now()+600000;
+    if(!(until>Date.now()&&until<=Date.now()+600000)){stopShelfProbe();return;}
+    if(!resume){report=null;shelfTry(function(){win.localStorage.setItem(shelfArmKey,String(until));});}
+    shelfHandler=function(e){
+      if(!shelfHandler||!e||e.type!=='complite'||!e.data||!e.data.movie)return;
+      stopShelfProbe();
+      if(Date.now()>until||running)return;
+      try{report=JSON.stringify({plugin:'LampaUtils — Диагностика',version:VERSION,test:'continue-watch-card-1',result:shelfReport(e.data.movie)},null,2);
+        notify('Отчёт по карточке готов. Вернитесь в диагностику и скопируйте его.');
+      }catch(err){report=null;notify('Не удалось проверить карточку в этом клиенте');}
+    };
+    L.Listener.follow('full',shelfHandler);
+    shelfTimer=win.setTimeout(stopShelfProbe,until-Date.now());
+    if(!resume)notify('Откройте нужную карточку в течение 10 минут. Проверка переживёт перезапуск.');
+  }
+
   function collectReport() {
+    if(shelfHandler)stopShelfProbe();
     if (running) return notify('Диагностика уже выполняется');
     running = true;
     report = null;
@@ -3003,6 +3103,10 @@ var qrcode = function() {
     field:{name:'Просмотреть отчёт',description:'Открыть полный текст последнего отчёта с прокруткой'},onChange:viewReport});
   L.SettingsApi.addParam({component:component,param:{type:'button',name:'diagnostics_qr'},
     field:{name:'Передать отчёт через QR',description:'Показать сжатый отчёт в одном или нескольких QR-кодах'},onChange:showQRReport});
+  L.SettingsApi.addParam({component:component,param:{type:'button',name:'diagnostics_continue_card'},
+    field:{name:'Проверить «Продолжить просмотр»',description:'Нажмите, затем откройте нужный фильм или сериал. Только одна карточка, без названия и ID; повторное нажатие отменяет выбор.'},onChange:function(){armShelfProbe(0,false);}});
+  var shelfDeadline=shelfTry(function(){return Number(win.localStorage.getItem(shelfArmKey));});
+  if(shelfDeadline)armShelfProbe(shelfDeadline,true);
   win.__lampautilsLinkGlassDiagnostics = linkGlassSettings;
   linkGlassSettings();
 })(window.Lampa, window, document);

@@ -81,7 +81,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.8.48 (бета)';
+  const PLUGIN_VERSION = '0.8.49 (бета)';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
   const PLUGIN_UPSTREAM = 'Llowmikee/AppleTVAGNativeNG';
 
@@ -4508,10 +4508,79 @@
       if(l.hudTitle.textContent!==text.title)l.hudTitle.textContent=text.title;
     }
 
+    // Desktop physical input only. Give Lampa first chance to reveal its HUD;
+    // use its own state machine (including the hide timer), never toggle DOM classes.
+    function attachDesktopPlayerInput(root,L,w,d,live){
+      if(!root || !root.addEventListener || !w || !w.addEventListener || !d || !L.PlayerPanel ||
+        !L.PlayerVideo || typeof L.PlayerVideo.playpause!=='function')return;
+      var desktop=!!w.electronAPI || /(?:Windows NT|Macintosh|X11|Linux x86_64)/i.test(w.navigator && w.navigator.userAgent || '');
+      if(!desktop || L.Platform && L.Platform.tv && L.Platform.tv() ||
+          !w.electronAPI && /Macintosh/i.test(w.navigator.userAgent) && w.navigator.maxTouchPoints>1)return;
+      var pane=root.querySelector('.player-panel'),frame=null,disposed=false,held=false;
+      if(!pane)return;
+      function active(){
+        if(disposed || !live() || !d.body.contains(root) || !L.Controller || !L.Controller.enabled)return '';
+        if(d.body.classList.contains('selectbox--open') || d.body.classList.contains('keyboard-input--visible'))return '';
+        var c=L.Controller.enabled(),n=c && c.name;
+        return n==='player' || n==='player_panel' || n==='player_rewind' ? n : '';
+      }
+      function editable(node){
+        return !!(node && (node.isContentEditable || node.closest &&
+          node.closest('input,textarea,select,button,a[href],[contenteditable]:not([contenteditable="false"]),[role="textbox"],[role="dialog"]')));
+      }
+      function visible(){return pane.classList.contains('panel--visible') && root.classList.contains('player--panel-visible');}
+      function show(){if(L.PlayerPanel.mousemove)L.PlayerPanel.mousemove();}
+      function motion(e){
+        // Lampa disables pointer events after a key press. The first mousemove
+        // then targets HTML, not .player, even after its hit testing is restored.
+        if(visible() || e.pointerType && e.pointerType!=='mouse' ||
+           e.sourceCapabilities && e.sourceCapabilities.firesTouchEvents || active()!=='player')return;
+        if(!root.contains(e.target)){
+          if(e.target!==d.documentElement && e.target!==d.body)return;
+          var b=root.getBoundingClientRect();
+          if(!(e.clientX>=b.left && e.clientX<b.right && e.clientY>=b.top && e.clientY<b.bottom))return;
+        }
+        show();
+      }
+      function key(e){
+        var name=e.key,space=e.code==='Space'||name===' '||name==='Spacebar'||(!name && e.keyCode===32);
+        if(!space && name!=='ArrowUp' && name!=='ArrowDown')return;
+        if(e.defaultPrevented || e.isComposing || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey ||
+          editable(e.target) || editable(d.activeElement))return;
+        var controller=active();
+        if(!controller)return;
+        if(space){
+          // Capture before the native document keydown, which also handles 32.
+          e.preventDefault();e.stopImmediatePropagation();
+          if(!held && !e.repeat){held=true;L.PlayerVideo.playpause();}
+        }else if(controller==='player' && !visible() && frame===null && w.requestAnimationFrame){
+          // Let native arrows select the correct row first. If they did
+          // nothing, recover visibility only for this still-active player.
+          frame=w.requestAnimationFrame(function(){
+            frame=null;
+            if(active()==='player' && !visible()){
+              if(typeof L.PlayerPanel.toggle==='function')L.PlayerPanel.toggle();
+              if(!visible())show();
+            }
+          });
+        }
+      }
+      function up(e){if(e.code==='Space'||e.key===' '||e.key==='Spacebar'||e.keyCode===32)held=false;}
+      function blur(){held=false;}
+      w.addEventListener('mousemove',motion);
+      w.addEventListener('keydown',key,true);w.addEventListener('keyup',up,true);w.addEventListener('blur',blur);
+      return function(){
+        disposed=true;if(frame!==null && w.cancelAnimationFrame)w.cancelAnimationFrame(frame);
+        w.removeEventListener('mousemove',motion);
+        w.removeEventListener('keydown',key,true);w.removeEventListener('keyup',up,true);w.removeEventListener('blur',blur);
+      };
+    }
+
     function restorePlayerLayout(){
       var l=playerLayout;
       if(!l)return;
       playerLayout=null;
+      if(l.detachPhysicalInput)l.detachPhysicalInput();
       restorePlayerHud(l);
       function put(node,parent,anchor){
         if(node&&parent)parent.insertBefore(node,anchor&&anchor.parentNode===parent?anchor:null);
@@ -4578,6 +4647,12 @@
       installPlayerTransport(playerLayout,data);
       syncPlayerPlaylistVisibility();
       syncPlayerHud(playerLayout,root,data);
+      if(!data.iptv && !data.iptv_player && !data.tv && !playerLayout.detachPhysicalInput && typeof window!=='undefined' && typeof document!=='undefined'){
+        var owner=playerLayout;
+        owner.detachPhysicalInput=attachDesktopPlayerInput(root,Lampa,window,document,function(){return pluginEnabled() && playerLayout===owner;});
+      }else if((data.iptv || data.iptv_player || data.tv) && playerLayout.detachPhysicalInput){
+        playerLayout.detachPhysicalInput();playerLayout.detachPhysicalInput=null;
+      }
     }
     function recoverPlayerLayout(error) {
       reportGlassIssue('syncPlayerLayout',error);
