@@ -1,4 +1,4 @@
-/* LampaUtils v1.5.3 — personal plugin installer, thenem1roff */
+/* LampaUtils v1.5.4 — personal plugin installer, thenem1roff */
 (function () {
     'use strict';
     if (!window.Lampa || window.lampautils_installer_ready) return;
@@ -55,80 +55,75 @@
     function available() {
         return L.Plugins && ['get','add','save','push'].every(function(key){return typeof L.Plugins[key] === 'function';}) && L.Select && typeof L.Select.show === 'function';
     }
-    function apply(ids, controller) {
-        var result = [], needsRestart = false, finishing = false;
-        CATALOG.forEach(function(p) {
-            if (ids.indexOf(p.id) < 0) return;
-            var st = status(p,snapshot());
-            try {
-                if (st.code === 'missing' || st.code === 'disabled') {
-                    var adding = st.code === 'missing';
-                    if (adding) {
-                        // Lampa.add inserts the object before writing storage. Stage it
-                        // disabled so a failed insert never appears active or starts loading.
-                        st.entry = {url:p.url,status:0,name:p.name,author:p.author};
-                        try { L.Plugins.add(st.entry); }
-                        catch (e) {
-                            result.push({title:p.name,subtitle:'Не удалось сохранить установку; повторите попытку.',noenter:true});
-                            return;
-                        }
-                    }
-                    var hadStatus = Object.prototype.hasOwnProperty.call(st.entry,'status'), oldStatus = st.entry.status;
-                    st.entry.status = 1;
-                    try { L.Plugins.save(); }
-                    catch (e) {
-                        if (hadStatus) st.entry.status = oldStatus;
-                        else delete st.entry.status;
-                        result.push({title:p.name,subtitle:'Не удалось сохранить включение; повторите попытку.',noenter:true});
-                        return;
-                    }
-                    try { L.Plugins.push(st.entry); }
-                    catch (e) {
-                        result.push({title:p.name,subtitle:'Включён в списке, но не загружен. Перезапустите Lampa.',noenter:true});
-                        return;
-                    }
-                    if (p.restart) needsRestart = true;
-                    result.push({title:p.name,subtitle:adding?'Добавлен в список; загрузку проверяет Lampa':'Включён в списке; загрузку проверяет Lampa',noenter:true});
-                } else {
-                    result.push({title:p.name,subtitle:'Пропущен: '+st.label,noenter:true});
-                }
-            } catch (e) {
-                console.warn('[LampaUtils]',p.id,e);
-                result.push({title:p.name,subtitle:'Ошибка API; проверьте расширения',noenter:true});
-            }
-        });
-        returnTo(controller);
-        if (!result.length) { notify('LampaUtils: ничего не выбрано'); return; }
-        if (ids.indexOf('parser') >= 0) {
-            var s = snapshot();
-            var legacy = ['https://lampame.github.io/main/pubtorr.js','https://lampame.github.io/main/pubtorr/pubtorr.js'];
-            if (match(s.local.concat(s.synced),legacy).some(active) || match(s.runtime,legacy).length) {
-                result.push({title:'Старый переключатель остался в Lampa',subtitle:'Для теста отключите «Переключение парсера» в расширениях и перезапустите Lampa.',noenter:true});
-            }
-        }
-        if (ids.indexOf('glass_test') >= 0) {
-            var oldTheme = ['https://thenem1roff.github.io/lampautils/lampa-glass.js'];
-            var oldState = snapshot();
-            if (match(oldState.local.concat(oldState.synced),oldTheme).some(active) || match(oldState.runtime,oldTheme).length || window.lampaGlassLoaded) {
-                result.push({title:'Старый Lampa Glass ещё активен',subtitle:'Отключите старую тему в расширениях перед перезапуском. Установщик её не удаляет.',noenter:true});
-            }
-        }
-        result.push({title:'Готово',subtitle:needsRestart?'Приложение перезагрузится':'Вернуться назад',done:true});
-        L.Select.show({title:'LampaUtils — результат',items:result,onBack:function(){returnTo(controller);},onSelect:function(item){
-            if (!item || !item.done || finishing) return;
-            finishing = true;
-            if (needsRestart) window.location.reload();
-            else returnTo(controller);
-        }});
+    var restarting = false;
+    function savedPlugin(raw,p){
+        try {
+            var entries=typeof raw==='string'?JSON.parse(raw):raw;
+            return Array.isArray(entries)&&match(entries,[p.url]).some(active);
+        } catch(e){return false;}
     }
-    function confirm(ids, controller, title) {
+    function verifyBeforeRestart(p,done) {
+        // Storage.get and Plugins.get may return the same in-memory object even after a failed write.
+        // On quota errors supported Lampa versions move this key to IndexedDB asynchronously.
+        var disk;
+        try {disk=window.localStorage.getItem('plugins');if(savedPlugin(disk,p))return done(true);}
+        catch(e){return done(false);}
+        if(!L.Cache||typeof L.Cache.getData!=='function')return done(false);
+        var finished=false,timer=setTimeout(function(){finish(false);},3000);
+        function finish(ok){if(!finished){finished=true;clearTimeout(timer);done(ok);}}
+        try{
+            L.Cache.getData('storage','plugins').then(function(row){
+                try{disk=window.localStorage.getItem('plugins');finish(savedPlugin(disk,p)||disk===null&&row&&row.key==='plugins'&&savedPlugin(row.value,p));}
+                catch(e){finish(false);}
+            },function(){finish(false);});
+        }catch(e){finish(false);}
+    }
+    function installWarning(p,s){
+        var old=p.id==='parser'?['https://lampame.github.io/main/pubtorr.js','https://lampame.github.io/main/pubtorr/pubtorr.js']:
+            p.id==='glass_test'?['https://thenem1roff.github.io/lampautils/lampa-glass.js']:[];
+        if(!old.length||!(match(s.local.concat(s.synced),old).some(active)||match(s.runtime,old).length||
+            p.id==='glass_test'&&window.lampaGlassLoaded))return '';
+        return p.id==='glass_test'?'Старая тема Lampa Glass активна. Чтобы избежать конфликта, отмените установку и отключите старую тему в расширениях.':
+            'Старый переключатель парсера останется активен. Отключите его в расширениях перед проверкой Автопарсера.';
+    }
+    function apply(p,controller){
+        if(restarting)return;
         returnTo(controller);
-        if (!ids.length) { notify('LampaUtils: нет подходящих плагинов'); return; }
-        var names = CATALOG.filter(function(p){return ids.indexOf(p.id)>=0;}).map(function(p){return p.name;});
-        L.Select.show({title:title,items:[{title:'Подтвердить ('+ids.length+')',subtitle:names.join(', '),ok:true},{title:'Отмена'}],onBack:function(){returnTo(controller);},onSelect:function(item){if(item.ok) apply(ids,controller);else returnTo(controller);}});
+        var st=status(p,snapshot());
+        if(st.code!=='missing'&&st.code!=='disabled'){notify(p.name+': '+st.label);return;}
+        if(st.code==='missing'){
+            st.entry={url:p.url,status:0,name:p.name,author:p.author};
+            try{L.Plugins.add(st.entry);}
+            catch(e){notify(p.name+': не удалось сохранить установку; повторите попытку.');return;}
+        }
+        var entry=st.entry,had=Object.prototype.hasOwnProperty.call(entry,'status'),previous=entry.status;
+        function rollback(){if(had)entry.status=previous;else delete entry.status;}
+        entry.status=1;
+        try{L.Plugins.save();}catch(e){rollback();notify(p.name+': не удалось сохранить включение; повторите попытку.');return;}
+        if(p.restart){
+            restarting=true;
+            verifyBeforeRestart(p,function(ok){
+                if(!ok){rollback();try{L.Plugins.save();}catch(e){}restarting=false;notify(p.name+': не удалось подтвердить сохранение. Перезапуск отменён; проверьте свободное место и повторите.');return;}
+                // The enabled plugin is loaded at startup, never twice or in the old window.
+                try{window.location.reload();}catch(e){restarting=false;notify('Перезапустите Lampa, чтобы применить тему.');}
+            });
+        }else{
+            try{L.Plugins.push(entry);}
+            catch(e){notify(p.name+': включён в списке, но не загружен. Перезапустите Lampa.');}
+        }
+    }
+    function confirm(p,controller,title){
+        returnTo(controller);
+        var used=false,warning=installWarning(p,snapshot());
+        var info=[p.name,warning,p.restart?'После подтверждения Lampa автоматически перезапустится.':''].filter(Boolean).join(' ');
+        L.Select.show({title:title,items:[{title:'Подтвердить (1)',subtitle:info,ok:true},{title:'Отмена'}],
+            onBack:function(){if(!used){used=true;returnTo(controller);}},onSelect:function(item){
+                if(used)return;used=true;
+                if(item&&item.ok)apply(p,controller);else returnTo(controller);
+            }});
     }
     function open(id) {
-        if (busy) return;
+        if (busy || restarting) return;
         if (!available()) { notify('LampaUtils: API расширений не поддерживается этой версией Lampa'); return; }
         var controller = L.Controller.enabled().name;
         var done = false, timer;
@@ -143,7 +138,7 @@
             var st = status(p,snapshot());
             if (remoteNote) notify(remoteNote);
             if (st.code !== 'missing' && st.code !== 'disabled') { notify(p.name+': '+st.label); return; }
-            confirm([p.id],controller,st.code==='disabled'?'Включить плагин':'Установить плагин');
+            confirm(p,controller,st.code==='disabled'?'Включить плагин':'Установить плагин');
         }
         var api = L.Account && L.Account.Api;
         if (!api || typeof api.plugins !== 'function') { finish([], 'CUB: проверка по локальному списку и кэшу'); return; }
@@ -199,6 +194,7 @@
         var ext=event&&event.extensions;
         if(!ext || !Array.isArray(ext.items) || typeof ext.appendLine!=='function'){fallback();return;}
         if(ext.__lampautilsAttached)return;
+        try{var root=ext.render&&ext.render(true);if(root)root.__lampautilsAttached=true;}catch(e){}
         ext.__lampautilsAttached=true;
         var append=ext.appendLine;
         // Depending on Account.Api, the native catalog may already be populated at open.
@@ -257,13 +253,36 @@
             }
         });
     }
+    function refreshOpenCatalog(){
+        // open is not replayed. Lampa 3.5 exposes the DOM and active Line, not the existing Main.
+        // Only refresh the normal catalog when native URL input just returned to its Add tile.
+        // Never close another store, a dialog, or a shelf the user has since navigated to.
+        var x=L.Extensions,c=L.Controller;if(!x||!x.render||!x.show||!c||!c.enabled)return;
+        var root;try{root=x.render(true);}catch(e){return;}
+        if(!root||!root.parentNode||!root.querySelector||!root.querySelector('.extensions__block-add'))return;
+        setTimeout(function(){
+            try{
+                if(!root.parentNode||x.render(true)!==root||root.__lampautilsAttached)return;
+                var current=c.enabled()||{},ctl=current.controller,line=ctl&&ctl.link,add=root.querySelector('.extensions__block-add');
+                // A custom store with with_installed can have its own Add tile. Only the native
+                // catalog creates Store cards or CUB account badges; otherwise wait for next open.
+                if(!root.querySelector('.extensions__item--store, .extensions__cub'))return;
+                var focus=root.querySelector('.selector.focus');if(focus&&focus!==add)return;
+                if(current.name!=='extensions_line'||!line||!line.params||line.params.type!=='installs'||!add||
+                   !line.render||!line.render().contains(add)||line.last!==add||typeof ctl.back!=='function')return;
+                // The Add tile is first on the installed line; normal reopening lands on that same tile.
+                ctl.back();if(!root.parentNode)x.show();
+            }catch(e){/* Unsupported client: the normal next open still mounts our row. */}
+        },0);
+    }
     function init() {
         if(started)return;
         started=true;
         mountTorrServer();
-        if(L.Extensions&&L.Extensions.listener&&typeof L.Extensions.listener.follow==='function')
+        if(L.Extensions&&L.Extensions.listener&&typeof L.Extensions.listener.follow==='function'){
             L.Extensions.listener.follow('open',attachStore);
-        else fallback();
+            refreshOpenCatalog();
+        }else fallback();
     }
     window.lampautils_installer_ready = true;
     if(window.appready) init(); else L.Listener.follow('app',function(e){if(e.type==='ready')init();});
