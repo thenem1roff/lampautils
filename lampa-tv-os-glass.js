@@ -81,7 +81,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.8.53 (бета)';
+  const PLUGIN_VERSION = '0.8.54 (бета)';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
   const PLUGIN_UPSTREAM = 'Llowmikee/AppleTVAGNativeNG';
 
@@ -2218,6 +2218,7 @@
 
     function cleanThemeNodes(root) {
       resetCardSwitches(root);
+      qsa('[data-glass-kp-label]',root).forEach(function(el){syncKpLabel(el,false);});
       if(typeof clearHomePosterCard==='function')qsa('.glass-poster-progress-active',root).forEach(clearHomePosterCard);
       qsa('.agnative-explorer-back',root).forEach(function (button) {
         if (button.parentNode) button.parentNode.__agnativeBackInjected = false;
@@ -3928,7 +3929,8 @@
             return;
           }
 
-          if (e.name === UI_LANG_KEY) {
+          if (e.name === UI_LANG_KEY || e.name === 'language') {
+            var ru=russianKpLabel();qsa(kpLabelSelector,document).forEach(function(el){syncKpLabel(el,ru);});
             setTimeout(function () { schedulePatch(); }, 80);
             return;
           }
@@ -6317,6 +6319,7 @@
             var badge=document.createElement('div'), value=document.createElement('div'), label=document.createElement('div');
             badge.className='full-start__rate';
             value.textContent=rating[0];label.textContent=rating[1];
+            if(rating[1]==='KP'){badge.className+=' rate--kp';syncKpLabel(label,russianKpLabel());}
             badge.appendChild(value);badge.appendChild(label);nodes[2].appendChild(badge);
           });
           [[fields.age,'full-start__pg'],[fields.status,'full-start__status']].forEach(function(field){
@@ -10871,11 +10874,38 @@
       }
     }
 
+    var kpLabelSelector='.full-start__rate.rate--kp > div:last-child,.feed-item .feed-item__info';
+    function russianKpLabel(){
+      var lang=Lampa.Storage.get(UI_LANG_KEY,'auto');
+      if(!lang||lang==='auto')lang=Lampa.Storage.get('language','')||(Lampa.Lang&&Lampa.Lang.selected&&Lampa.Lang.selected());
+      return /^ru(?:$|[-_])/i.test(lang||getUiLang());
+    }
+    function syncKpLabel(el,ru){
+      var old=el.__glassKpLabel,text=el.textContent;
+      if(old){
+        if(ru&&text===old[1])return;
+        if(!ru&&text===old[1])el.textContent=old[0]; // Never undo a later change by another renderer.
+        delete el.__glassKpLabel;el.removeAttribute('data-glass-kp-label');
+      }
+      if(!ru||!text||el.childElementCount)return;
+      var next=el.classList.contains('feed-item__info')?text.replace(/( \/ )KP(?= \d+(?:[.,]\d+)?(?:$| \/ ))/,'$1КП'):(text==='KP'?'КП':text);
+      if(next!==text){el.__glassKpLabel=[text,next];el.setAttribute('data-glass-kp-label','');el.textContent=next;}
+    }
+
     function processCards(container) {
       if (!container || !pluginEnabled()) return;
       if (container === document.body) cardsDirty = false;
-      var cards = container.querySelectorAll('.card,.card-episode');
-      for (var i = 0; i < cards.length; i++) processCardNode(cards[i]);
+      // Reuse the existing batched pass; do not observe or rescan cards just for a caption.
+      var page=Lampa.Activity&&Lampa.Activity.active&&Lampa.Activity.active();
+      var nativeRatings=container===document.body||page&&(page.component==='full'||page.component==='feed');
+      var nodes=container.querySelectorAll('.card,.card-episode'+(nativeRatings?','+kpLabelSelector:'')),ru;
+      for(var i=0;i<nodes.length;i++){
+        var el=nodes[i];
+        if(nativeRatings&&(el.classList.contains('feed-item__info')||(el.parentElement&&el.parentElement.classList.contains('rate--kp')))){
+          if(ru===undefined)ru=russianKpLabel();
+          syncKpLabel(el,ru);
+        }else processCardNode(el);
+      }
     }
 
     function injectExplorerBackButton(scope) {

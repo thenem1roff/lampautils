@@ -286,3 +286,15 @@ test('cinema preview starts at the same viewport gutter as the shelf title and t
   assert.equal(gutter,posters);assert.ok(panel.includes('left:'+gutter+';'));
   assert.ok(panel.split(';').includes('inset-inline-start:'+gutter));
 });
+
+test('Kinopoisk badge uses Cyrillic only for Russian UI, without changing ratings or unrelated feed text',()=>{
+  const storage={language:'ru-RU',ui:'auto'},api={Storage:{get:(k,d)=>storage[k]||d}};
+  const {ru,paint}=new Function('Lampa','UI_LANG_KEY','getUiLang',range('    function russianKpLabel(', '    function processCards(')+'return {ru:russianKpLabel,paint:syncKpLabel};')(api,'ui',()=>'ru');
+  const node=(text,feed=false)=>({textContent:text,childElementCount:0,classList:{contains:()=>feed},setAttribute(){},removeAttribute(){}});
+  const badge=node('KP'),feed=node('2025 - Россия / IMDB 8.1 / KP 7.90',true),title=node('KP 7.9 в названии',true);
+  assert.equal(ru(),true);[badge,feed,title].forEach(n=>paint(n,ru()));assert.deepEqual([badge.textContent,feed.textContent,title.textContent],['КП','2025 - Россия / IMDB 8.1 / КП 7.90','KP 7.9 в названии']);
+  storage.language='fr';assert.equal(ru(),false);paint(badge,ru());assert.equal(badge.textContent,'KP');
+  storage.ui='uk';storage.language='ru';assert.equal(ru(),false);storage.ui='ru';assert.equal(ru(),true);
+  feed.textContent='обновлено другим плагином';paint(feed,false);assert.equal(feed.textContent,'обновлено другим плагином');
+  const unchanged=node('уже КП');paint(unchanged,true);paint(unchanged,false);assert.equal(unchanged.textContent,'уже КП');
+});
