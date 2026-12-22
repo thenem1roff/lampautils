@@ -111,7 +111,7 @@ function fixture(){
     addEventListener(){},removeEventListener(){}}};
   const moduleHost=()=>({html:nodes(),hooks:[],use(h){this.hooks.push(h)},unuse(h){this.hooks=this.hooks.filter(x=>x!==h)}});
   let mode='classic',pending,reject,attempts=0,route;
-  const previews=[],scroll=()=>{},screen={innerWidth:1920,innerHeight:1080};
+  const previews=[],previewScope=[],scroll=()=>{},screen={innerWidth:1920,innerHeight:1080};
   const main={...moduleHost(),items:[],loaded:[],active:0,scroll:{render(){},update:scroll,immediate:scroll},
     emit(event,cb,fail){if(event==='next'){attempts++;pending=cb;reject=fail;}if(event==='insertLines'){cb.forEach(add);this.__glassHome.onInsertLines()}}};
   function add(id){
@@ -124,8 +124,8 @@ function fixture(){
   const visible=[];const api={Layer:{visible:root=>visible.push(root)},Storage:{get:(key,fallback)=>mode??fallback},Controller:{toggle:n=>route=n,own:()=>true}};
   const sync=new Function('window','Lampa','qs','homePreview','resetCardSwitches','processCards','pluginEnabled','reportGlassIssue',
     range('    var homeModeKey =','    function homeCSS(')+layout+'var homeDragKey="drag";function optionalGlassFlag(){return false;}'+range('    function bindHomeMouseDrag(', '    function injectStyle(')+'return syncHome;')(
-    screen,api,()=>null,()=>({show:data=>previews.push(data),stop(){},destroy(){}}),()=>{},()=>{},()=>true,(k,e)=>{throw e});
-  return {main,screen,previews,scroll,visible,route:()=>route,finish:batch=>pending(batch),reject:reason=>reject(reason),attempts:()=>attempts,sync(value,component='main'){
+    screen,api,()=>null,(_root,isMain)=>{previewScope.push(isMain);return {show:data=>previews.push(data),stop(){},destroy(){}}},()=>{},()=>{},()=>true,(k,e)=>{throw e});
+  return {main,screen,previews,previewScope,scroll,visible,route:()=>route,finish:batch=>pending(batch),reject:reason=>reject(reason),attempts:()=>attempts,sync(value,component='main'){
     mode=value;sync({component,activity:{component:main}});
   }};
 }
@@ -137,6 +137,7 @@ test('a catalog without a stored mode opens in cinematic style and honors explic
   assert.equal(f.main.hooks.length,0);
   f.sync(undefined,'category');
   assert.ok(f.main.__glassHome);
+  assert.deepEqual(f.previewScope,[true,false]);
 });
 test('classic and other screens remain native, switching back releases all hooks',()=>{
   const f=fixture(),m=f.main;
@@ -275,4 +276,13 @@ test('cinema restores only its own row preparation limits, including inherited v
   assert.equal(late.view,4);
   assert.ok(m.items.every(r=>!r.hooks.length));
   assert.equal(f.visible.at(-1),m.html);
+});
+
+test('cinema preview starts at the same viewport gutter as the shelf title and the first poster',()=>{
+  const css=new Function(range('    function homeCSS(', '    function homeMetrics(')+'return homeCSS()')();
+  const gutter=css.match(/\.items-line\.glass-current \.items-line__head\{[^}]*padding:0 ([\d.]+vw)!important/)[1];
+  const posters=css.match(/\.items-line__body \.scroll__content\{[^}]*padding:0 ([\d.]+vw)!important/)[1];
+  const panel=css.match(/\.glass-home-info--main\{([^}]+)/)[1];
+  assert.equal(gutter,posters);assert.ok(panel.includes('left:'+gutter+';'));
+  assert.ok(panel.split(';').includes('inset-inline-start:'+gutter));
 });

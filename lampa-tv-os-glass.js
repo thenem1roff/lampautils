@@ -81,7 +81,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.8.51 (бета)';
+  const PLUGIN_VERSION = '0.8.52 (бета)';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
   const PLUGIN_UPSTREAM = 'Llowmikee/AppleTVAGNativeNG';
 
@@ -5943,6 +5943,7 @@
         '.glass-full-loading .activity:not(.activity--active) .glass-home-info{visibility:visible!important}',
         '.activity:not(.activity--active) .glass-home-info{opacity:0;animation:none!important}',
         'body:not(.no--animation) .activity:not(.activity--active) .glass-home-info{transition:opacity .1s ease-out}',
+        '.glass-home-info--main{left:2vw;inset-inline-start:2vw}',
         '.glass-home-title{font-size:4.7vh;font-weight:700;line-height:1.08;max-height:2.16em;overflow:hidden}',
         '.glass-home-logo{display:block;max-height:15vh;max-width:85%;object-fit:contain;object-position:left bottom}',
         '.glass-home-info>div:not(:first-child){margin-top:.62em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
@@ -6154,10 +6155,10 @@
       return request;
     }
 
-    function homePreview(root){
+    function homePreview(root,isMain){
       var panel = document.createElement('div'), info = document.createElement('div');
       panel.className='glass-home-preview';
-      info.className='glass-home-info';
+      info.className=isMain?'glass-home-info glass-home-info--main':'glass-home-info';
       var layer=document.querySelector && document.querySelector('.background');
       if(layer) layer.appendChild(panel);
       else root.insertBefore(panel,root.firstChild);
@@ -6354,7 +6355,7 @@
       return {sync:sync,cancel:cancel};
     }
 
-    function mountHome(main){
+    function mountHome(main,isMain){
       if(!main || main.__glassHome || !main.html || !main.scroll || !main.use || !main.unuse ||
           !Array.isArray(main.items) || !Array.isArray(main.loaded) || !main.scroll.render) return;
       var root=main.html, sc=main.scroll, rows=main.items;
@@ -6422,7 +6423,7 @@
         if(!preview){
           root.classList.add('glass-home');
           size();
-          preview=homePreview(root);
+          preview=homePreview(root,isMain);
           sc.update=sc.immediate=hold;
           resetCardSwitches(root);
         }
@@ -6545,7 +6546,7 @@
       var main=page.activity.component;
       if(!main) return;
       if(pluginEnabled() && getHomeMode()==='cinema' && window.innerWidth>=768 && window.innerWidth>window.innerHeight){
-        try {mountHome(main);}catch(err){
+        try {mountHome(main,page.component==='main');}catch(err){
           if(main.__glassHome) main.__glassHome.onDestroy();
           reportGlassIssue('mountHome',err);
         }
