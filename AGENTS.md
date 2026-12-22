@@ -14,7 +14,7 @@
 | Задача | ID блока | Исходники и тесты (точка входа) |
 |---|---|---|
 | Версии, архитектура, новый компонент, среда Lampa | OVERVIEW | README.md, manifest в коде |
-| Штатный плеер: кнопки, шкала, перемотка, плейлист, субтитры, кэш TorrServer | PLAYER | lampa-tv-os-glass.js: bindPlayerLayout/bindPlayerCache/bindPlayerAudioMemory; tests/glass-player.test.js, glass-player-audio.test.js; mkv-subtitles.js |
+| Штатный плеер: кнопки, шкала, перемотка, плейлист, субтитры, кэш TorrServer | PLAYER | lampa-tv-os-glass.js: bindPlayerLayout/bindPlayerCache/bindPlayerAudioMemory; tests/glass-player.test.js, glass-player-audio.test.js, glass-mkv-subtitles.test.js |
 | Полная карточка фильма/сериала: геометрия, описание, фон, кнопки, метаданные | FULL_CARD | decorateCinematicFull/syncCinemaLayer, tests/glass-cinema-layout.test.js, glass-cinematic-experimental, glass-full-* |
 | Источник CUB/TMDB, главная, подборки, Shots, число рядов и размер карточек | CATALOG | initializeCatalogSource/installMainRowsHook/adaptiveCardLayout; tests/glass-catalog-source, glass-main-rows, glass-adaptive-layout |
 | Верхняя/левая панель, часы, нижняя touch-панель, фокус | NAVIGATION | patchTopnav/buildLeftdock; tests/glass-topnav, glass-leftdock, glass-touch-nav |
@@ -23,7 +23,6 @@
 | Медленное открытие, ошибки API/изображений, DNS/VPN, Apple TV | NETWORK | соответствующий TASK diagnostics.js; tests/diagnostics-card-open, diagnostics-image-route; upstream TMDB/CUB |
 | Установка, каталог расширений, перенос настроек TorrServer | INSTALLER | installer.js, tests/installer.test.js |
 | Автопарсер, failover и серверы | AUTOPARSER | autoparser.js, tests/autoparser.test.js |
-| Штатный TMDB Proxy, контроллер и его переключение | PROXY | tmdb-auto-proxy.js, tests/tmdb-auto-proxy.test.js |
 | Диагностика, журнал ошибок темы, TASK, отчёты, QR и замеры | DIAGNOSTICS | diagnostics.js, diagnostics-qr.html, reportGlassIssue в lampa-tv-os-glass.js, tests/diagnostics*.test.js |
 | Общий аудит, проверки, публикация и старые отчёты о тестах | CHECKS | tests/*.test.js, GitHub Actions |
 
@@ -32,7 +31,7 @@
 ## 3. Общие правила проекта
 
 LampaUtils — набор самостоятельных JavaScript-плагинов Lampa. Файлы в корне непосредственно публикуются через GitHub Pages; отдельной сборки JS/bundler в репозитории нет.
-**Граница изменений:** Lampa tvOS Glass — основная тема. Старый `lampa-glass.js` исключён из установщика, но сохранён в репозитории; не заменять, не редактировать и не удалять без явной просьбы. Использовать исключительно `lampa-tv-os-glass.js`; совместимый загрузчик удалён по просьбе пользователя, ссылки на устройствах пользователь меняет вручную. Не сбрасывать существующие настройки при миграции. Не менять установщик, AutoParser или диагностику попутно без необходимости. Не активировать/отключать плагины пользователя самостоятельно. Одновременная работа обеих тем может конфликтовать; для сравнительного теста использовать одну тему за раз.
+**Граница изменений:** Lampa tvOS Glass — основная тема. Использовать исключительно `lampa-tv-os-glass.js`; совместимый загрузчик удалён по просьбе пользователя, ссылки на устройствах пользователь меняет вручную. Не сбрасывать существующие настройки при миграции. Не менять установщик, AutoParser или диагностику попутно без необходимости. Не активировать/отключать плагины пользователя самостоятельно. Одновременная работа обеих тем может конфликтовать; для сравнительного теста использовать одну тему за раз.
 Lampa tvOS Glass создан на основе AppleTV AgNative NG v0.4.3 (релизный файл, не более ранний исходник main): https://github.com/Llowmikee/AppleTVAGNativeNG/tree/v0.4.3. Сохранять авторство и атрибуцию. Лицензия на момент изучения не была обнаружена; право публичного распространения адаптации остаётся отдельным вопросом. Не утверждать, что лицензия разрешает распространение, без проверки.
 
 - Настройки наших плагинов только в их собственных разделах/подменю. Исключения по просьбе пользователя и точное размещение см. INSTALLER; запоминание озвучки — в штатном меню шестерёнки встроенного плеера (PLAYER); тема под «Интерфейс», Диагностика последней кнопкой под «Дополнительно» внутри Lampa tvOS Glass при установленном плагине диагностики; без темы — отдельный раздел. Не вмешиваться в другие плагины без просьбы.
@@ -43,7 +42,7 @@ Lampa tvOS Glass создан на основе AppleTV AgNative NG v0.4.3 (ре
 - Для одного фильма/сериала единая идентичность — пара `movie|tv / TMDB ID`, не только числовой ID и не название. Не подменять исходный объект Lampa `card_data`, данные навигации или пользовательские оценки ради оформления.
 - Использовать API и настройки маршрутизации самой Lampa (`Lampa.TMDB.api/image/key`, `Lampa.Reguest` — именно такое написание), предусматривать fallback. Не публиковать секреты и персональные данные в отчётах.
 - Текущие внутренние идентификаторы `agnative`, настройки, селекторы и ключи хранилища унаследованы от upstream. Не переименовывать их массово без проверки миграции и совместимости.
-- Не добавлять обратно TMDB Proxy/TMDB Auto Proxy в установщик. Детали штатной маршрутизации — PROXY. Не перезаписывать выбор пользователя; не менять настройки/маршрутизацию без согласования.
+- Не добавлять обратно TMDB Proxy/TMDB Auto Proxy в установщик. Детали штатной маршрутизации — NETWORK. Не перезаписывать выбор пользователя; не менять настройки/маршрутизацию без согласования.
 - Все новые проверки через ручной `diagnostics.js` (DIAGNOSTICS). Не восстанавливать `card-snapshot.js`, не запускать TASK автоматически, не собирать секреты и не отправлять отчёты без действия пользователя. Отдельно разрешён локальный журнал исключений Lampa tvOS Glass при загруженной «Диагностике». Хранить только в памяти сеанса, без фоновых проверок и записи полных сообщений, URL или данных аккаунта.
 
 ## 4. Изменения, проверка и публикация
@@ -56,5 +55,5 @@ Lampa tvOS Glass создан на основе AppleTV AgNative NG v0.4.3 (ре
 5. Публиковать в `main`, по возможности атомарно (код + тесты + состояние), с проверкой исходного SHA ветки. Не применять принудительную перезапись истории. После записи проверить коммит/файлы.
 6. Различать «код в main», «GitHub Pages успешно развёрнут» и «проверено на устройстве». Не выдавать одно за другое. GitHub Pages обновляется асинхронно; проверять Actions для нужного SHA, не обещать точное время. Не менять способ распространения без причины и согласования.
 
-Постоянные адреса: https://thenem1roff.github.io/lampautils/installer.js, https://thenem1roff.github.io/lampautils/autoparser.js, https://thenem1roff.github.io/lampautils/lampa-glass.js, https://thenem1roff.github.io/lampautils/lampa-tv-os-glass.js, https://thenem1roff.github.io/lampautils/diagnostics.js.
+Постоянные адреса: https://thenem1roff.github.io/lampautils/installer.js, https://thenem1roff.github.io/lampautils/autoparser.js, https://thenem1roff.github.io/lampautils/lampa-tv-os-glass.js, https://thenem1roff.github.io/lampautils/diagnostics.js.
 Справочные репозитории: https://github.com/yumata/lampa-source (API, контроллеры, карточки, загрузка плагинов); https://github.com/Kolovatoff/lampa-desktop (клиент пользователя, Electron). Сверять API с актуальной версией, не предполагать, что все сборки Lampa одинаковы.

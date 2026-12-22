@@ -3,7 +3,6 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
 const src=fs.readFileSync(path.join(__dirname,'..','lampa-tv-os-glass.js'),'utf8');
-const standalone=fs.readFileSync(path.join(__dirname,'..','mkv-subtitles.js'),'utf8');
 const a='    // BEGIN MKV SUBTITLE FALLBACK',b='    // END MKV SUBTITLE FALLBACK';
 const slice=s=>s.slice(s.indexOf(a),s.indexOf(b));
 const code=slice(src),create=new Function('setTimeout','clearTimeout',code+'return createMkvSubtitleFallback;');
@@ -61,8 +60,8 @@ function fixture({file=make(),ua='Mozilla Windows NT Electron/45',electron=true,
  return {api,L,win,video,data,button,box,nativeText,requests,pending,published,handlers,trackHandlers,timers,advance,start,menu,list:()=>list,
   selectTrack(i=1){const m=menu();m.onSelect(m.items[i]);return m;},native(tracks){videoBus.send('subs',{subs:tracks});},setVisible(v){visible=v;},setDefer(v){defer=v;},disable(){enabled=false;api.stop();},destroy(){player.send('destroy');},nativeSelects:()=>nativeSelects};
 }
-test('standalone and main share the same implementation, one global binding only',()=>{
-  assert.equal(code,slice(standalone));
+test('integrated MKV fallback binds only once',()=>{
+  assert.ok(src.indexOf(a)>=0 && src.indexOf(b)>src.indexOf(a));
   const f=fixture();assert.ok(f.api);
   assert.equal(create(()=>{},()=>{})(f.L,f.win,{},()=>true),null);
   assert.match(src,/bindPlayerMkvFallback\(\);/);
