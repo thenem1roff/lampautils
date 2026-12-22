@@ -81,7 +81,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.8.45 (бета)';
+  const PLUGIN_VERSION = '0.8.46 (бета)';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
   const PLUGIN_UPSTREAM = 'Llowmikee/AppleTVAGNativeNG';
 
@@ -5009,19 +5009,34 @@
 
     // BEGIN MKV SUBTITLE FALLBACK
     // Based on Lampa MKV Subtitles 1.0.0. Only use the direct torrent stream
-    // when the desktop host has no native subtitle choices.
+    // on explicit request in the internal HTML player.
     function createMkvSubtitleFallback(L, win, doc, enabled) {
       if(!L || win.lampaMkvSubtitles || !win.TextDecoder || !win.fetch || !win.AbortController || !win.URL ||
          !L.PlayerVideo || typeof L.PlayerVideo.video!=='function' || !L.PlayerVideo.listener ||
          !L.Player || !L.Player.listener || !L.Select || !L.Select.listener || !L.Lang || !L.Storage) return null;
-      var ua=String(win.navigator && win.navigator.userAgent || '');
-      if(!win.electronAPI && !/Electron|Windows NT/i.test(ua))return null;
-      if(/SmartTV|Tizen|WebOS|Android|AppleTV|HbbTV|AFT[A-Z]/i.test(ua))return null;
-      try{
-        if(L.Platform && typeof L.Platform.tv==='function' && L.Platform.tv())return null;
-        if(L.Platform && L.Platform.is && ['tizen','webos','orsay','netcast','android','android_tv','ios','tvos','apple_tv'].some(function(p){return L.Platform.is(p);}))return null;
-      }catch(e){return null;}
-      var decoder=new win.TextDecoder('utf-8'), active=null, source=null, nativeBlockedVideo=null, publishing=false, serial=0;
+      // Test actual playback capabilities, including HTML video on TV and tablet.
+      var messages={
+        ru:['Найти субтитры в файле','Проверить видео и показать доступные дорожки','Ищу субтитры…','Дорожки доступны в меню «Субтитры»','В этом файле не удалось найти текстовые субтитры','Не удалось прочитать MKV. Повторите поиск','Субтитры уже доступны'],
+        uk:['Знайти субтитри у файлі','Перевірити відео та показати доступні доріжки','Шукаю субтитри…','Доріжки доступні в меню субтитрів','Немає підтримуваних доріжок з індексом','Не вдалося прочитати MKV. Повторіть пошук','Субтитри вже доступні'],
+        be:['Знайсці субцітры ў файле','Праверыць відэа і паказаць даступныя дарожкі','Шукаю субцітры…','Дарожкі даступныя ў меню субцітраў','Няма падтрымліваных дарожак з індэксам','Не ўдалося прачытаць MKV. Паўтарыце пошук','Субцітры ўжо даступныя'],
+        en:['Find subtitles in this file','Check the video and show available tracks','Looking for subtitles…','Tracks available in the subtitles menu','No supported indexed tracks found','Could not read the MKV. Try again','Subtitles already available']
+      };
+      function label(i){
+        var lang=typeof getUiLang==='function'?getUiLang():L.Storage.get('language','ru');
+        return (messages[lang]||messages.en)[i];
+      }
+      function notify(i){
+        if(L.Noty && L.Noty.show)L.Noty.show(label(i));
+      }
+      function reveal(button){
+        if(button.classList.contains('hide')){notify(5);return;}
+        var ctrl=L.Controller && L.Controller.enabled && L.Controller.enabled();
+        var jq=win.jQuery || win.$;
+        if(ctrl && /^(player|player_panel)$/.test(ctrl.name) && typeof jq==='function'){
+          jq(button).trigger('hover:enter');
+        }else notify(3);
+      }
+      var decoder=new win.TextDecoder('utf-8'), active=null, publishing=false, serial=0;
       var events=L.PlayerVideo.listener;
       if(!events.follow || !events.send || !L.Player.listener.follow || !L.Select.listener.follow)return null;
 
@@ -5164,7 +5179,7 @@
         if(!valid(s) || s.request)return Promise.reject(Error('Inactive MKV'));
         var abort=new win.AbortController(),request={abort:abort};
         s.request=request;
-        request.timer=setTimeout(function(){abort.abort();},6000);
+        request.timer=setTimeout(function(){abort.abort();},s.published?6000:15000);
         function done(){
           clearTimeout(request.timer);
           if(s.request===request)s.request=null;
@@ -5202,7 +5217,6 @@
         var s=active;
         if(!s)return;
         active=null;
-        clearTimeout(s.timer);
         clearChoice(s);
         if(s.video.textTracks && s.video.textTracks.removeEventListener)s.video.textTracks.removeEventListener('addtrack',s.nativeChange);
         // Only retract a list we own. A native subs event already replaced it.
@@ -5218,7 +5232,6 @@
         }
         var list=nativeList(s.video);
         if(list.length){
-          nativeBlockedVideo=s.video;
           if(!s.published && repairMenu && s.button.classList.contains('hide')){
             // Some Chromium builds expose TextTracks after loadeddata.
             // Hand the real objects back to the native menu, no MKV reads.
@@ -5226,7 +5239,7 @@
           }else stop(list);
           return true;
         }
-        if(nativeText(s) || !s.published && !s.button.classList.contains('hide')){nativeBlockedVideo=s.video;stop(null,true);return true;}
+        if(nativeText(s) || !s.published && !s.button.classList.contains('hide')){stop(null,true);return true;}
         return false;
       }
       function loadRow(s,row,track){
@@ -5286,62 +5299,75 @@
         s.video.addEventListener('seeked',s.tick);
         tick(s);
       }
+      function fail(s,reason){
+        if(active!==s)return;
+        var current=valid(s);
+        stop(null,true);
+        if(current)notify(reason);
+      }
       function discover(s){
-        if(nativeWins(s,true))return;
+        notify(2);
         read(s,0,65536).then(function(b){
           if(nativeWins(s,true))return;
           var h=header(b);
-          if(!h)return;
+          if(!h)return fail(s,4);
           return read(s,h.offset,1048576).then(function(c){
             if(nativeWins(s,true))return;
             s.scale=h.scale;
             s.list=parseCues(c,h);
-            if(!s.list.length)return;
-            s.list.forEach(function(t){t._glassSession=s.id;});
+            if(!s.list.length)return fail(s,4);
             s.published=true;
-            // Keep the index rows private; Select only needs lightweight track descriptors.
             publish(s.list.map(function(t){return {index:t.index,language:t.language,label:t.label,_glassMkv:true,_glassSession:s.id};}));
+            if(!valid(s))return;
+            if(s.button.classList.contains('hide'))return fail(s,5);
+            reveal(s.button);
           });
-        }).catch(function(){});
+        }).catch(function(){fail(s,5);});
       }
-      function schedule(s){
-        if(!valid(s) || s.scheduled || s.video.readyState<2)return;
-        if(nativeText(s) || !s.button.classList.contains('hide')){nativeBlockedVideo=s.video;stop(null,true);return;}
-        s.scheduled=true;
-        // A late native /subs response still takes priority over MKV discovery.
-        s.timer=setTimeout(function(){s.timer=null;s.graceExpired=true;discover(s);},3000);
-      }
-      function ready(data){
-        if(!enabled() || !data || !data.torrent_hash || data.iptv || data.iptv_player || data.tv)return;
-        if(data.subtitles && data.subtitles.length)return;
-        var video=L.PlayerVideo.video(),root=video && video.closest && video.closest('.player:not(.iptv)');
-        if(!root || video.tagName!=='VIDEO' || nativeBlockedVideo===video || !doc.body.contains(video))return;
-        var url=streamUrl(video,data),button=root.querySelector('.player-panel__subs');
-        if(!url || !button)return;
-        if(active && active.video===video && active.url===url)return;
-        stop();
-        if(!button.classList.contains('hide')){nativeBlockedVideo=video;return;}
+      function search(data,video,url){
+        if(!enabled() || L.Player.playdata()!==data || L.PlayerVideo.video()!==video ||
+           !doc.body.contains(video) || streamUrl(video,data)!==url)return;
+        var root=video.closest('.player:not(.iptv)'),button=root && root.querySelector('.player-panel__subs');
+        if(!button)return notify(5);
+        if(active && !valid(active))stop(null,true);
+        if(!button.classList.contains('hide'))return reveal(button);
+        if(active && !active.published)return notify(2);
+        if(active)stop(null,true);
+        var existing=nativeList(video);
+        if(existing.length){publish(existing);return reveal(button);}
+        if(nativeText({root:root}))return notify(6);
         var s=active={id:++serial,data:data,video:video,root:root,url:url,button:button,list:[],scale:1};
-        s.nativeChange=function(){if(active===s && (s.published || s.graceExpired || !s.button.classList.contains('hide')))nativeWins(s,true);};
+        s.nativeChange=function(){if(active===s)nativeWins(s,true);};
         if(video.textTracks && video.textTracks.addEventListener)video.textTracks.addEventListener('addtrack',s.nativeChange);
-        schedule(s);
+        discover(s);
       }
-      L.Player.listener.follow('start',function(data){stop();nativeBlockedVideo=null;source=data;});
-      L.Player.listener.follow('ready',function(data){source=data;ready(data);});
-      L.Player.listener.follow('destroy',function(){stop();source=null;nativeBlockedVideo=null;});
-      events.follow('destroy',function(){stop();nativeBlockedVideo=null;});
-      events.follow('loadeddata',function(){
-        // loadeddata can precede the native subtitle event in the same stack.
-        if(source)ready(source);
-        if(active)schedule(active);
-      });
+      function addAction(menu){
+        if(!enabled() || !menu || !Array.isArray(menu.items) || menu.title!==L.Lang.translate('title_settings') ||
+           typeof L.Player.playdata!=='function' || menu.items.some(function(i){return i && i.method==='glass_mkv_search';}))return;
+        var pos=-1;
+        menu.items.forEach(function(i,n){if(i && i.method==='subs')pos=n;});
+        if(pos<0 || !menu.items.some(function(i){return i && i.method==='speed';}))return;
+        var data=L.Player.playdata(),video=L.PlayerVideo.video();
+        if(!video || video.tagName!=='VIDEO' || !video.closest || !doc.body.contains(video))return;
+        var root=video.closest('.player:not(.iptv)'),button=root && root.querySelector('.player-panel__subs');
+        var url=streamUrl(video,data);
+        if(!url || !button || !button.classList.contains('hide') || nativeText({root:root}))return;
+        menu.items.splice(pos+1,0,{method:'glass_mkv_search',title:label(0),subtitle:label(1),
+          onSelect:function(){
+            if(typeof menu.onBack==='function')menu.onBack();
+            search(data,video,url);
+          }});
+      }
+      L.Player.listener.follow('start',function(){stop(null,true);});
+      L.Player.listener.follow('destroy',function(){stop(null,true);});
+      events.follow('destroy',function(){stop(null,true);});
       events.follow('subs',function(e){
-        if(publishing)return;
+        if(publishing || !active)return;
         var other=e && e.subs && Array.prototype.some.call(e.subs,function(t){return t && !t._glassMkv && t.index!==-1;});
-        if(other && source)nativeBlockedVideo=L.PlayerVideo.video();
-        if(active && (other || e && e.subs && active.published))stop(null,true);
+        if(other || e && e.subs && active.published)stop(null,true);
       });
       L.Select.listener.follow('preshow',function(e){
+        addAction(e && e.active);
         var menu=e && e.active,s=active;
         if(!s || !s.published || !menu || menu.title!==L.Lang.translate('player_subs') || !menu.items ||
            !menu.items.some(function(t){return t._glassMkv && t._glassSession===s.id;}) || typeof menu.onSelect!=='function' || menu.__glassMkvSelection===s.id)return;
@@ -5355,7 +5381,7 @@
       });
       if(L.PlayerPanel && L.PlayerPanel.listener)L.PlayerPanel.listener.follow('subsview',function(e){if(active && e && !e.status && active.selected)clearChoice(active);});
       win.lampaMkvSubtitles=true;
-      return {stop:function(){stop(nativeList(active && active.video || {}));source=null;}};
+      return {stop:function(){stop(nativeList(active && active.video || {}));}};
     }
     // END MKV SUBTITLE FALLBACK
 
