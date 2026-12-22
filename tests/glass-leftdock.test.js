@@ -4,24 +4,24 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const source=fs.readFileSync(require('node:path').join(__dirname,'..','lampa-tv-os-glass.js'),'utf8');
 function section(start,end){return source.slice(source.indexOf('    function '+start+'('),source.indexOf('    function '+end+'('));}
-const code=section('mainLeftdockAllowed','showLeftdock')+section('patchControllerToggleForLeftdock','buildLeftdock')+section('registerLeftdockController','ensureRightDock');
+const code=section(source.includes('function leftdockAllowed(')?'leftdockAllowed':'mainLeftdockAllowed','showLeftdock')+section('patchControllerToggleForLeftdock','buildLeftdock')+section('registerLeftdockController','ensureRightDock');
 function fixture(){
   let current='content',visible=false,enabled=true,canMove=false,hasItems=true,hero=false,component='main';
   const toggleListeners=[],nativeHead={toggle(){calls.push(['nativeHead']);},left(){moves.push('native-left');}};
-  const calls=[],moves=[],controllers={head:nativeHead},head={},menuButton={offsetParent:{}},item={},dock={};
-  const Lampa={Activity:{active:()=>({component}),push(...args){calls.push(['push',...args]);},backward(){calls.push(['backward']);}},
+  const calls=[],moves=[],page={component:'main'},doc={activeElement:null},closed={player:false,modal:false,select:false},controllers={head:nativeHead,content:{},items_line:{},full_start:{left(){moves.push('full-left');}},full_descr:{left(){moves.push('descr-left');}},search_sources:{left(){moves.push('search-left');}}},head={},menuButton={offsetParent:{}},item={},dock={},focus={isConnected:true,offsetParent:{}};
+  const Lampa={Player:{opened:()=>closed.player},Modal:{opened:()=>closed.modal},Select:{opened:()=>closed.select},Activity:{active:()=>page,push(...args){calls.push(['push',...args]);},backward(){calls.push(['backward']);}},
     Controller:{listener:{follow:(n,fn)=>toggleListeners.push(fn),remove:(n,fn)=>toggleListeners.splice(toggleListeners.indexOf(fn),1)},add:(name,c)=>controllers[name]=c,enabled:()=>({name:current,controller:controllers[current]}),toggle(name,...args){
       calls.push(['toggle',name,...args]);if(controllers[current]&&controllers[current].gone)controllers[current].gone(name);
       current=name;if(controllers[name]&&controllers[name].toggle)controllers[name].toggle();toggleListeners.slice().forEach(fn=>fn({name}));
     },collectionSet(...a){calls.push(['collectionSet',...a]);},collectionFocus(...a){calls.push(['collectionFocus',...a]);}}};
   const Navigator={canmove:()=>canMove,move:d=>moves.push(d)};
   const window={Lampa,Navigator,$:x=>x};
-  const qs=(sel,parent)=>sel==='.agnative-leftdock'?dock:sel==='.agnative-leftdock__item.selector'?(hasItems?item:null):sel==='.head__body'?head:sel.includes('data-role="menu"')?menuButton:null;
-  const api=new Function('window','Lampa','Navigator','$','qs','qsa','pluginEnabled','heroReadyForRouting','hideLeftdock','showLeftdock','buildLeftdock',
-    'var leftdockAuthorized=false,leftdockReturnHead=false,topnavFocusMenu=false,topnavControllerReady=false,leftdockControllerReady=false,activityPushPatched=false,activityPushOriginal=null,controllerTogglePatched=false,controllerToggleOriginal=null;'+code+';return {patchControllerToggleForLeftdock,patchActivityPushForMenu,registerTopnavController,releaseHead:()=>{if(typeof releaseTopnavController==="function")releaseTopnavController()},registerLeftdockController,triggerLeftdock};')(
-    window,Lampa,Navigator,x=>x,qs,()=>[menuButton],()=>enabled,()=>hero,()=>visible=false,()=>visible=true,()=>dock);
+  const qs=(sel,parent)=>sel==='.selector.focus'?focus:sel==='.agnative-leftdock'?dock:sel==='.agnative-leftdock__item.selector'?(hasItems?item:null):sel==='.head__body'?head:sel.includes('data-role="menu"')?menuButton:null;
+  const api=new Function('document','window','Lampa','Navigator','$','qs','qsa','pluginEnabled','heroReadyForRouting','hideLeftdock','showLeftdock','buildLeftdock',
+    'var leftdockAuthorized=false,leftdockReturnHead=false,leftdockReturn=null,leftdockEdgePatch=null,topnavFocusMenu=false,topnavControllerReady=false,leftdockControllerReady=false,activityPushPatched=false,activityPushOriginal=null,controllerTogglePatched=false,controllerToggleOriginal=null;'+code+';return {patchControllerToggleForLeftdock,patchActivityPushForMenu,registerTopnavController,releaseHead:()=>{if(typeof releaseTopnavController==="function")releaseTopnavController()},registerLeftdockController,triggerLeftdock};')(
+    doc,window,Lampa,Navigator,x=>x,qs,()=>[menuButton],()=>enabled,()=>hero,()=>visible=false,()=>visible=true,()=>dock);
   api.registerTopnavController({});api.registerLeftdockController(dock);api.patchControllerToggleForLeftdock();api.patchActivityPushForMenu();
-  return {api,Lampa,controllers,calls,moves,menuButton,nativeHead,toggleListeners,enable:()=>enabled=true,current:()=>current,visible:()=>visible,setCurrent:n=>{current=n;toggleListeners.slice().forEach(fn=>fn({name:n}));},setCanMove:v=>canMove=v,disable:()=>enabled=false,noItems:()=>hasItems=false,setHero:v=>hero=v,setComponent:v=>component=v};
+  return {api,Lampa,controllers,calls,moves,menuButton,nativeHead,focus,doc,closed,page,toggleListeners,enable:()=>enabled=true,current:()=>current,visible:()=>visible,setCurrent:n=>{current=n;toggleListeners.slice().forEach(fn=>fn({name:n}));},setCanMove:v=>canMove=v,disable:()=>enabled=false,noItems:()=>hasItems=false,setHero:v=>hero=v,setComponent:v=>page.component=v};
 }
 test('disabling restores the original head and preserves other plugins and focus on re-enable',()=>{
   const f=fixture(),base=f.nativeHead,originalLeft=base.left;
@@ -38,13 +38,37 @@ test('Home edge controller and legacy menu activity open the same dock',()=>{
   for(const open of [f=>f.Lampa.Controller.toggle('menu'),f=>f.Lampa.Activity.push({component:'menu'})]){
     const f=fixture();f.setCurrent('items_line');open(f);
     assert.equal(f.current(),'agnative_leftdock');assert.equal(f.visible(),true);
-    f.controllers.agnative_leftdock.right();assert.equal(f.current(),'content');assert.equal(f.visible(),false);
+    f.controllers.agnative_leftdock.right();assert.equal(f.current(),'items_line');assert.equal(f.visible(),false);
   }
 });
-test('other screens and unauthorized dock transitions remain blocked',()=>{
-  const f=fixture();f.setComponent('full');f.setCurrent('full_start');
-  f.Lampa.Controller.toggle('menu');f.Lampa.Controller.toggle('agnative_leftdock');f.Lampa.Activity.push({component:'menu'});
-  assert.equal(f.current(),'full_start');assert.equal(f.visible(),false);assert.deepEqual(f.calls,[]);
+
+test('all supported sections restore their exact native controller and focus',()=>{
+  for(const [component,controller] of [['category','items_line'],['category_full','content'],['favorite','content'],['full','full_start'],['full','full_descr'],['main','search_sources']]){
+    const f=fixture();f.setComponent(component);f.Lampa.Controller.toggle(controller);
+    f.Lampa.Controller.toggle('agnative_leftdock');assert.equal(f.current(),controller);
+    f.Lampa.Controller.toggle('menu');assert.equal(f.current(),'agnative_leftdock');
+    f.controllers.agnative_leftdock.back();assert.equal(f.current(),controller);
+    assert.equal(f.calls.filter(x=>x[0]==='collectionFocus').at(-1)[1],f.focus);
+  }
+});
+test('full and search source controller edge opens only at true left boundary and is unpatched on departure',()=>{
+  for(const name of ['full_start','full_descr','search_sources']){
+    const f=fixture(),original=f.controllers[name].left;f.setComponent('full');
+    f.Lampa.Controller.toggle(name);assert.notEqual(f.controllers[name].left,original);
+    f.setCanMove(true);f.controllers[name].left();assert.equal(f.current(),name);
+    f.setCanMove(false);f.controllers[name].left();assert.equal(f.current(),'agnative_leftdock');
+    assert.equal(f.controllers[name].left,original);
+    f.controllers.agnative_leftdock.right();assert.equal(f.current(),name);
+  }
+});
+test('protected players, settings, input and modal states never open dock',()=>{
+ for(const route of ['player','modal','settings','search','keybord','search_history']){
+   const f=fixture();f.Lampa.Controller.toggle(route);f.api.triggerLeftdock();f.Lampa.Controller.toggle('menu');assert.equal(f.current(),route);
+ }
+ for(const blocked of ['player','modal','select','input']){
+   const f=fixture();if(blocked==='input')f.doc.activeElement={tagName:'INPUT'};else f.closed[blocked]=true;
+   f.api.triggerLeftdock();f.Lampa.Controller.toggle('menu');assert.equal(f.current(),'content');
+ }
 });
 test('left in Home header opens dock only at edge; back returns to content',()=>{
   const f=fixture();f.setCurrent('head');f.setCanMove(true);f.controllers.head.left();assert.deepEqual(f.moves,['left']);
@@ -55,7 +79,7 @@ test('edge open then right/back returns focus to first visible header item',()=>
   for(const key of ['right','back']){
     const f=fixture();f.setCurrent('head');f.api.triggerLeftdock();assert.equal(f.visible(),true);assert.equal(f.current(),'agnative_leftdock');
     f.controllers.agnative_leftdock[key]();assert.equal(f.visible(),false);assert.equal(f.current(),'head');
-    assert.equal(f.calls.filter(x=>x[0]==='collectionFocus').pop()[1],f.menuButton);
+    assert.equal(f.calls.filter(x=>x[0]==='collectionFocus').pop()[1],f.focus);
     f.Lampa.Controller.toggle('agnative_leftdock');assert.equal(f.current(),'head');
   }
 });
@@ -73,11 +97,11 @@ test('no source items prevents opening; native head transition remains',()=>{
   const f=fixture();f.noItems();f.api.triggerLeftdock();assert.equal(f.current(),'content');assert.equal(f.visible(),false);
   f.Lampa.Controller.toggle('head');assert.equal(f.current(),'head');
 });
-test('touch-only central icon and narrow fallback; remote routing unchanged',()=>{
+test('central menu icon and narrow fallback for touch and mouse; remote routing unchanged',()=>{
   assert.equal((source.match(/Lampa\.Controller\.toggle\('agnative_leftdock'\)/g)||[]).length,1);
-  assert.match(source,/if \(touchNavigationSelected\(\)\) endDefs.push\(\{ role: 'menu'/);
+  assert.match(source,/endDefs.push\(\{ role: 'menu'/);
   assert.match(source,/\.head__menu-icon \{',[\s\S]*?'  display: none !important;'/);
-  assert.match(source,/@media \(max-width: 767px\)[\s\S]*?\[data-glass-touch-nav="true"\] \.head__menu-icon \{ display:inline-flex/);
+  assert.match(source,/@media \(max-width: 767px\)[\s\S]*?\.head__menu-icon \{ display:inline-flex/);
   assert.match(source,/function bindHeadMenuIconClick\(\)[\s\S]*?try \{ triggerLeftdock\(\);/);
   assert.match(source,/\.agnative-leftdock \{[\s\S]*?visibility: hidden/);
   assert.match(source,/\.agnative-leftdock\.is-visible \{[\s\S]*?visibility: visible/);

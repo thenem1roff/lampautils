@@ -49,8 +49,8 @@ test('reload always ends top navigation actions, after settings when present',()
     const handler=new Function('window',source.slice(source.indexOf('    function triggerReload('),source.indexOf('    function triggerSettings('))+';return triggerReload;')({location:{reload:()=>calls.push('reload')}});
     new Function('iconSearch','iconMenu','iconFavorite','iconSettings','iconReload','triggerSearch','triggerLeftdock','triggerFavorite','triggerSettings','triggerReload','touchNavigationSelected','t','rightWrap','buildIconButton',code)(
       ()=>'',()=>'',()=>'',()=>'',()=>'',()=>{},()=>calls.push('menu'),()=>{},()=>{},handler,()=>touch,x=>x,{appendChild:b=>buttons.push(b)},d=>d);
-    assert.deepEqual(buttons.map(b=>b.role),touch?['search','menu','favorite','settings','reload']:['search','favorite','settings','reload']);
-    if(touch){buttons[1].handler();assert.deepEqual(calls,['menu']);calls.length=0;}
+    assert.deepEqual(buttons.map(b=>b.role),['search','menu','favorite','settings','reload']);
+    buttons[1].handler();assert.deepEqual(calls,['menu']);calls.length=0;
     buttons[buttons.length-1].handler();assert.deepEqual(calls,['reload']);
   }
 });
@@ -75,7 +75,7 @@ test('intentionally empty saved menu stays empty',()=>{
   }
 });
 
-test('menu visibility follows native input setting, not device or width',()=>{
+test('native touch setting is still recognized independently of the visible menu button',()=>{
   const code=source.slice(source.indexOf('    function touchNavigationSelected('),source.indexOf('    function patchTopnav('));
   const read=storage=>new Function('Lampa',code+';return touchNavigationSelected();')({Storage:storage});
   for(const mode of ['touch','controll','mouse','',undefined]){
@@ -116,4 +116,19 @@ test('top bar defaults to normal and keeps all five manual preset choices',()=>{
  for(const size of ['xs','sm','md','lg','xl'])assert.ok(block.includes(size+':'));
  assert.doesNotMatch(block,/auto/);
  assert.match(source,/get\(TOPNAV_SIZE_KEY,''\) === 'auto'\) Lampa.Storage.set\(TOPNAV_SIZE_KEY,'md'\)/);
+});
+
+test('native watch history filter reserves its real left edge without hiding the clock',()=>{
+  const code=source.slice(source.indexOf('    function centerTopnavEntry('),source.indexOf('    function syncTopnavSize('));
+  const shift=()=>parseFloat(shell.style.marginLeft)||0;
+  const shell={style:{},getBoundingClientRect:()=>({left:150+shift(),right:650+shift(),width:500})};
+  const dock={getBoundingClientRect:()=>({left:715})};
+  const entry={getBoundingClientRect:()=>({left:425+shift(),right:475+shift()})};
+  const center=new Function('qs',code+';return centerTopnavEntry;')(()=>entry);
+  for(let i=0;i<2;i++){
+    center(shell,dock,800,14,143);
+    assert.ok(shell.getBoundingClientRect().left>=143);
+    assert.ok(shell.getBoundingClientRect().right<=dock.getBoundingClientRect().left);
+  }
+  assert.match(source,/\.head__actions \.watch-history__filter \{[\s\S]*?display: inline-flex !important;[\s\S]*?pointer-events: auto !important;/);
 });

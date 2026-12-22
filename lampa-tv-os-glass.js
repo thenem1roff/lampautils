@@ -81,7 +81,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.8.55 (бета)';
+  const PLUGIN_VERSION = '0.8.56 (бета)';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
   const PLUGIN_UPSTREAM = 'Llowmikee/AppleTVAGNativeNG';
 
@@ -1085,7 +1085,8 @@
 
     var topnavControllerReady = false;
     var leftdockAuthorized = false;
-    var leftdockReturnHead = false;
+    var leftdockReturn = null;
+    var leftdockEdgePatch = null;
     var activityPushPatched = false;
     var activityPushOriginal = null;
     var leftdockControllerReady = false;
@@ -2259,6 +2260,7 @@
 
     function stopCardWork() {
       if(typeof resetPosterTimelineIndex==='function')resetPosterTimelineIndex();
+      if(typeof gridScreens!=='undefined')gridScreens.slice().forEach(function(g){g.__glassGrid.release(true);});
       if(typeof homeScreens!=='undefined') homeScreens.slice().forEach(function(m){
         m.__glassHome.onDestroy();
         if(m.items[m.active]) m.scroll.update(m.items[m.active].render(true));
@@ -2353,13 +2355,14 @@
         if (clock) clock.remove();
 
         leftdockAuthorized = false;
-        leftdockReturnHead = false;
+        var previousDock=leftdockReturn;leftdockReturn=null;releaseLeftdockEdge();
         var leftdock = document.querySelector('.agnative-leftdock');
         if (leftdock && leftdock.__agnativeAutoScrollObserver) leftdock.__agnativeAutoScrollObserver.disconnect();
         if (leftdock) leftdock.remove();
         try {
           var active = Lampa.Controller && Lampa.Controller.enabled && Lampa.Controller.enabled();
-          if (active && (active.name === 'agnative_leftdock' || active.name === 'head')) Lampa.Controller.toggle('content');
+          if (active && active.name === 'agnative_leftdock') Lampa.Controller.toggle(previousDock&&previousDock.name||'content');
+          else if(active&&active.name==='head')Lampa.Controller.toggle('content');
         } catch (e) {}
         var icon = qs('.head__menu-icon');
         if (icon && icon.__agnativeMenuIconRelease) icon.__agnativeMenuIconRelease();
@@ -3040,7 +3043,7 @@
         Lampa.SettingsApi.addParam({
           component:ADVANCED_COMPONENT,
           param:{name:homeModeKey,type:'button'},
-          field:{name:'Режим каталога',description:'На главной и в разделах с подборками можно показывать один ряд постеров с описанием выбранного фильма или сериала.'},
+          field:{name:'Режим каталога',description:'На главной, в подборках и каталогах фильмов и сериалов можно показывать ряд постеров с описанием выбранного фильма или сериала.'},
           onRender:function(row){
             row.find('.settings-param__name').after('<div class="settings-param__value glass-graphics-value"></div>');
             homeChoice(row);
@@ -5934,7 +5937,7 @@
     // One native Main per activity. Keep Lampa's horizontal controllers and card actions.
     var homeModeKey = 'appletv_agnative_home_mode';
     var defaultHomeMode = 'cinema';
-    var homeScreens = [];
+    var homeScreens = [],gridScreens=[];
 
     function getHomeMode(){
       return Lampa.Storage.get(homeModeKey,defaultHomeMode);
@@ -5956,6 +5959,15 @@
         '.activity:not(.activity--active) .glass-home-info{opacity:0;animation:none!important}',
         'body:not(.no--animation) .activity:not(.activity--active) .glass-home-info{transition:opacity .1s ease-out}',
         '.glass-home .glass-rail-window.glass-rail-panning{-webkit-transition:none!important;transition:none!important}',
+        '.glass-grid-cinema>.scroll{display:none!important}',
+        'body.appletv-agnative-topnav .head__navigator.glass-grid-page.focus{outline:2px solid currentColor;outline-offset:2px}',
+        'body.appletv-agnative-topnav .glass-grid-explorer .explorer.layer--width{display:flex!important}',
+        'body.appletv-agnative-topnav .glass-grid-explorer .explorer__left,body.appletv-agnative-topnav .glass-grid-explorer .explorer__card{display:block!important}',
+        'body.appletv-agnative-topnav .glass-grid-explorer .explorer__left{width:27%!important;flex-shrink:0}',
+        'body.appletv-agnative-topnav .glass-grid-explorer .explorer__files{width:73%!important;max-width:none!important;margin:0!important;padding:0!important;flex-shrink:0}',
+        '.glass-grid-explorer .explorer__files-body>.scroll{display:none!important}',
+        '.glass-grid-explorer .glass-home-info{left:2%;width:70%}',
+        'body .glass-grid-explorer .glass-home .items-line.glass-current .items-line__head,body .glass-grid-explorer .glass-home .items-line .items-line__body .scroll__content{padding-inline:2%!important}',
         '.glass-home .items-line .glass-rail-window::before{content:"";flex:0 0 calc(var(--glass-rail-base,0) * (var(--poster-w) + var(--poster-space)));pointer-events:none}',
         '.glass-home .glass-rail-status{margin-inline-start:.85em;font-size:.73em;color:#e3e3e3;align-self:center;white-space:nowrap;pointer-events:none}',
         '.glass-home-info--main{left:2vw;inset-inline-start:2vw}',
@@ -6464,11 +6476,11 @@
 
     // One bounded window of native Cards. Keep only the catalogue records behind it:
     // no hidden image elements or synthetic "More" tile.
-    function homeCarousel(page,active){
+    function homeCarousel(page,active,gridOptions){
       var states=[],slot=null,queued=null,dead=false;
       var map=Lampa.Maker&&Lampa.Maker.map&&Lampa.Maker.map('Line');
       function find(line){return states.find(function(s){return s.line===line;});}
-      function count(){return homeMetrics(window.innerWidth,window.innerHeight).count;}
+      function count(){return (gridOptions&&gridOptions.metrics?gridOptions.metrics():homeMetrics(window.innerWidth,window.innerHeight)).count;}
       function profileBudget(){
         var mode=typeof getPerfMode==='function'?getPerfMode():'min';
         if(mode==='custom')mode=Lampa.Storage.get(graphicsKey('base'),'common');
@@ -6504,7 +6516,7 @@
       }
       // A CSS flex spacer keeps surviving Cards at the same track coordinates. Do not
       // call Scroll.shift during discrete navigation: it snaps to the queued end of the animation.
-      function stride(){var m=homeMetrics(window.innerWidth,window.innerHeight);return m.width+m.gap;}
+      function stride(){var m=gridOptions&&gridOptions.metrics?gridOptions.metrics():homeMetrics(window.innerWidth,window.innerHeight);return m.width+m.gap;}
       function setBase(s,previous){
         if(previous===s.base)return;
         if(s.free||s.panning)s.line.scroll.shift((previous-s.base)*stride());
@@ -6569,6 +6581,7 @@
               var before=s.data.length;
               batch.cards.forEach(function(c){var k=key(c,s);if(k&&!s.seen[k]){s.seen[k]=true;s.data.push(c);}});
               s.next=batch.nextPage;s.end=!batch.more;s.retry=s.data.length===before&&!s.end;
+              if(gridOptions)gridOptions.pageReady();
               s.failedAt=0;note(s,s.retry?'Дальше →':'');
               extend(s,1);
               var target=s.want;s.want=null;
@@ -6584,7 +6597,7 @@
         var l=s.line;if(dead||!active(l)||!own(l))return fallback&&fallback();
         var i=s.base+l.active,next=i+d,now=Date.now(),fresh=now-s.lastRight>350;
         if(d>0)s.lastRight=now;else{s.want=null;s.lastRight=0;}
-        if(next<0)return fallback&&fallback();
+        if(next<0)return gridOptions&&gridOptions.leftEdge?gridOptions.leftEdge():fallback&&fallback();
         extend(s,d);
         if(next<s.data.length){
           if(!focus(s,next))return fallback&&fallback();
@@ -6592,13 +6605,13 @@
         }else if(d>0&&!s.end&&s.feed){
           if(s.retry&&(!fresh||now-s.failedAt<1400))return;
           s.want=next;note(s,'Загрузка…');load(s,true);
-        }
+        }else if(d>0&&s.end&&gridOptions)gridOptions.endRight();
       }
       function attach(l){
         if(!map||!map.Items||!map.More||!l.has||!l.has(map.Items)||l.has(map.MoreFirst)||!Array.isArray(l.components)||
            !l.scroll||!l.scroll.body||!l.scroll.shift||!l.data||!Array.isArray(l.data.results)||!Array.isArray(l.items)||find(l))return;
         var track=l.scroll.body(true);if(!track||!track.style||!track.classList)return;
-        var orig=l.data.results,feed=homeRowFeed(l,page);
+        var orig=l.data.results,feed=gridOptions?gridOptions.feed:homeRowFeed(l,page);
         var s={line:l,track:track,free:Lampa.Platform&&Lampa.Platform.screen&&!Lampa.Platform.screen('tv'),source:l.data.source||page.source,feed:feed,next:feed&&feed.startPage,end:!feed,
           data:orig,seen:null,base:0,want:null,epoch:0,lastPos:l.active||0,lastRight:0,failedAt:0,patches:[]};
         track.classList.add('glass-rail-window');states.push(s);
@@ -6692,7 +6705,20 @@
           if(!l.more&&l.items.length===orig.length)map.More.onScroll.call(l);
         }
       }
-      return {attach:attach,pan:pan,leave:leave,cap:cap,show:function(l){warm(find(l));},resize:function(){budget=profileBudget();states.forEach(function(s){trim(s,active(s.line)?cap():count());warm(s);});},has:function(l){return !!find(l);},destroy:function(){
+      function seek(l,at){
+        var s=find(l);if(!s||!(at>=0&&at<s.data.length))return;
+        if(at<s.base||at>=s.base+l.items.length){
+          l.items.splice(0).forEach(function(it){discard(l,it);});l.last=null;
+          var n=Math.min(cap(),count()+2,s.data.length),previous=s.base;
+          s.base=Math.min(s.data.length-n,Math.max(0,at-Math.floor(n/2)));
+          for(var j=0;j<n;j++)if(!append(s,s.base+j,false))break;
+          setBase(s,previous);
+        }
+        var item=l.items[at-s.base];if(!item)return;
+        l.active=at-s.base;s.lastPos=at;l.last=node(item);
+        l.scroll.immediate(l.last,!(l.params.items&&l.params.items.align_left));visible(l);
+      }
+      return {attach:attach,seek:seek,pan:pan,leave:leave,cap:cap,show:function(l){warm(find(l));},resize:function(){budget=profileBudget();states.forEach(function(s){trim(s,active(s.line)?cap():count());warm(s);});},has:function(l){return !!find(l);},destroy:function(){
         dead=true;queued=null;if(slot){clearTimeout(slot.timer);if(slot.cancel)slot.cancel();slot=null;}
         states.slice().forEach(function(s){release(s,false);});
       }};
@@ -6824,20 +6850,20 @@
       paintHomePoster({data:data,render:function(){return card;}},records,posterProgressCache);
     }
 
-    function mountHome(main,isMain,page){
+    function mountHome(main,isMain,page,gridOptions){
       if(!main || main.__glassHome || !main.html || !main.scroll || !main.use || !main.unuse ||
           !Array.isArray(main.items) || !Array.isArray(main.loaded) || !main.scroll.render) return;
       var root=main.html, sc=main.scroll, rows=main.items;
       var live=true, paused=!!(main.activity && main.activity.is_started===false), loading=false, exhausted=false, waiting=false, picked=null, near=[], bound=[], viewChanges=[];
       var retryPending=false, unknownEnd=false, retriedUnknown=false, lastRetry=null;
       var oldUpdate=sc.update, oldImmediate=sc.immediate, preview, touch, wheelAt=0,railWheelAt=0;
-      var rail=homeCarousel(page,function(line){return live&&!paused&&line===picked;});
+      var rail=homeCarousel(page,function(line){return live&&!paused&&line===picked;},gridOptions);
       var mouseDrag=bindHomeMouseDrag(root,function(){return live && !paused && preview ? picked : null;});
       function syncMouseDrag(){mouseDrag.sync(!paused && optionalGlassFlag(homeDragKey));}
       function hold(){}
       function size(){
         var foot=qs('.navigation-bar');
-        var metrics=homeMetrics(window.innerWidth,window.innerHeight);
+        var metrics=gridOptions&&gridOptions.metrics?gridOptions.metrics():homeMetrics(window.innerWidth,window.innerHeight);
         root.style.setProperty('--poster-w',metrics.width+'px');
         root.style.setProperty('--poster-space',metrics.gap+'px');
         root.style.setProperty('--home-foot',(foot && foot.offsetHeight ? foot.offsetHeight+16 : 0)+'px');
@@ -6848,7 +6874,7 @@
         root.classList.add('glass-home');
         bound.push(line);
         rail.attach(line);
-        var columns=homeMetrics(window.innerWidth,window.innerHeight).count;
+        var columns=(gridOptions&&gridOptions.metrics?gridOptions.metrics():homeMetrics(window.innerWidth,window.innerHeight)).count;
         var prepared=Math.max(line.view || 1,columns+1);
         if(rail.has(line))prepared=Math.min(prepared,rail.cap());
         if(line.view!==prepared){
@@ -6858,7 +6884,7 @@
         line.use(events);
       }
       function load(manual){
-        if(!preview || !live || paused || loading || exhausted || !rows.length || main.active<rows.length-2) return;
+        if(gridOptions || !preview || !live || paused || loading || exhausted || !rows.length || main.active<rows.length-2) return;
         if(retryPending){
           if(manual!==true || lastRetry!==null && Date.now()-lastRetry<2000) return;
           if(unknownEnd) retriedUnknown=true;
@@ -7015,7 +7041,7 @@
       var module={
         repaintMixed:function(){if(!paused)paint(0);},
         refreshBackdrop:function(){if(preview)preview.refreshBackdrop();},
-        syncMouseDrag:syncMouseDrag,syncRailBudget:rail.resize,
+        syncMouseDrag:syncMouseDrag,syncRailBudget:rail.resize,seekGrid:rail.seek,
         refreshPosterProgress:refreshPosterProgress,
         onInstance:attach,
         onlyLoadNext:function(){load();},
@@ -7043,10 +7069,278 @@
       paint(0);
     }
 
+    // Use the native grid's own Next event. Keep raw batches for returning to
+    // the native screen; only this consumer is cancelled, never shared transport.
+    function cinemaGridFeed(grid,page,initialPage,firstBatch){
+      function integer(value){return (typeof value==='number'||typeof value==='string'&&/^\d+$/.test(value))&&isFinite(+value)&&+value>=1&&Math.floor(+value)===+value?+value:0;}
+      initialPage=integer(initialPage)||1;
+      var batches=Object.create(null),byKey=Object.create(null),byObject=typeof WeakMap==='function'?new WeakMap():null;
+      var first=Array.isArray(firstBatch)?firstBatch:firstBatch&&firstBatch.results;
+      var total=Math.max(initialPage,integer(firstBatch&&firstBatch.total_pages)||integer(grid&&grid.total_pages)||initialPage);
+      var active=null,dead=false;
+      function identity(card){
+        if(!card||card.id===undefined||card.id===null||card.id==='')return '';
+        var type=card.media_type||card.method||card.type;
+        if(type&&type!=='movie'&&type!=='tv')return '';
+        if(!type)type=card.original_name||card.first_air_date||card.number_of_seasons||card.name&&!card.title?'tv':card.original_title||card.release_date||card.title?'movie':'';
+        if(!type)return '';
+        return JSON.stringify([String(card.source||page.source||'tmdb'),type,String(card.id)]);
+      }
+      function remember(number,cards){
+        number=integer(number);if(dead||!number||!Array.isArray(cards)||number<initialPage)return false;
+        if(Object.prototype.hasOwnProperty.call(batches,number))return batches[number]===cards;
+        batches[number]=cards;
+        cards.forEach(function(card){
+          if(!card||typeof card!=='object')return;
+          if(byObject&&!byObject.has(card))byObject.set(card,number);
+          var key=identity(card);if(key&&!Object.prototype.hasOwnProperty.call(byKey,key))byKey[key]=number;
+        });
+        total=Math.max(total,number);return true;
+      }
+      remember(initialPage,Array.isArray(first)?first:[]);
+      function route(){
+        // Native Next receives the same Activity object; compare only the routing
+        // fields so unrelated UI metadata can change while a request is pending.
+        try{return JSON.stringify(['component','url','source','type','filter','query','genres','keywords','companies','media','watch_region','watch_providers','networks','sort_by','orig_lang','langs'].map(function(k){return page[k];}));}
+        catch(e){return null;}
+      }
+      var initialRoute=route();
+      function live(){return !dead&&grid&&page&&!grid.destroyed&&(!grid.object||grid.object===page)&&initialRoute!==null&&route()===initialRoute;}
+      function locate(card){
+        if(card&&typeof card==='object'&&byObject&&byObject.has(card))return byObject.get(card);
+        var key=identity(card);return key&&byKey[key]||initialPage;
+      }
+      function batch(number){return batches[number]||[];}
+      function load(number,ok,fail){
+        number=integer(number);
+        var noop=function(){};
+        if(!live()||!number||number<initialPage+1||active||grid.next_wait){fail();return noop;}
+        if(number>total){ok({cards:[],more:false,nextPage:number+1,page:number});return noop;}
+        if(Object.prototype.hasOwnProperty.call(batches,number)){
+          ok({cards:batches[number],more:number<total,nextPage:number+1,page:number});return noop;
+        }
+        var direct=page.component==='category_full'&&typeof Lampa!=='undefined'&&Lampa.Api&&typeof Lampa.Api.list==='function';
+        if(page.component==='category_full'&&!direct||!direct&&typeof grid.emit!=='function'){fail();return noop;}
+        // TMDB list's asynchronous released-content filtering can increment its
+        // params.page even after cancellation. A shallow native request copy
+        // isolates that mutation; other Full routes retain their own Next logic.
+        var request=direct?Object.assign({},page,{page:number}):null;
+        var ticket=active={number:number,previous:page.page,hadPage:Object.prototype.hasOwnProperty.call(page,'page'),hadWait:Object.prototype.hasOwnProperty.call(grid,'next_wait'),previousWait:grid.next_wait,timer:null,settled:false};
+        function restoreWait(){if(grid.next_wait===true){if(ticket.hadWait)grid.next_wait=ticket.previousWait;else delete grid.next_wait;}}
+        function rollback(){
+          // Never roll back a later explicit page or a replaced/filtered activity.
+          if(!direct&&live()&&page.page===ticket.number){if(ticket.hadPage)page.page=ticket.previous;else delete page.page;}
+        }
+        function close(restore){
+          if(ticket.settled||active!==ticket)return false;
+          ticket.settled=true;active=null;clearTimeout(ticket.timer);
+          if(restore)rollback();restoreWait();return true;
+        }
+        function error(){if(close(true))fail();}
+        function cancel(){close(true);}
+        ticket.cancel=cancel;
+        if(!direct)page.page=number;grid.next_wait=true;
+        ticket.timer=setTimeout(error,12000);
+        function receive(result){
+          if(ticket.settled||active!==ticket)return;
+          if(!live()||!result||!Array.isArray(result.results)){error();return;}
+          var actual=integer(result.page)||integer(request&&request.page)||number,reported=integer(result.total_pages);
+          // Native TMDB may skip completely filtered pages. Its result.page is
+          // authoritative only when the native page advanced to the same value.
+          var pageUnchanged=direct?page.page===ticket.previous:page.page===number;
+          if(!pageUnchanged||actual<number||!direct&&actual!==number||direct&&actual>number&&integer(request.page)!==actual||result.results.length&&reported&&actual>reported){error();return;}
+          if(!result.results.length){
+            // An empty successful page is a genuine end for our carousel. A
+            // non-empty later page cannot be inferred without a native result.
+            if(!close(false))return;
+            remember(actual,result.results);total=Math.max(initialPage,Math.min(actual,reported||actual));
+            // If the server shrank the page count, leave the last valid native
+            // cursor rather than installing an out-of-range empty page.
+            page.page=Math.min(actual,total);
+            ok({cards:result.results,more:false,nextPage:actual+1,page:actual});return;
+          }
+          if(!close(false))return;page.page=actual;
+          if(reported)total=reported;else total=Math.max(actual,total);
+          remember(actual,result.results);
+          ok({cards:result.results,more:actual<total,nextPage:actual+1,page:actual});
+        }
+        try{if(direct)Lampa.Api.list(request,receive,error);else grid.emit('next',receive,error);}catch(e){if(!ticket.settled)error();}
+        return cancel;
+      }
+      function destroy(){
+        if(active)active.cancel();
+        dead=true;batches=Object.create(null);byKey=Object.create(null);byObject=null;
+      }
+      return {startPage:initialPage+1,load:load,locate:locate,batch:batch,total:function(){return total;},destroy:destroy};
+    }
+
+    // Native movie grids keep ownership of requests, card actions, empty states and
+    // head controls. Only their poster viewport is presented as a single native Line.
+    function cinemaGridRoute(page,g,map){
+      if(!page||!g||!map||!map.Items||!g.has||!g.has(map.Items)||
+         !g.params||!g.params.items||g.params.items.mapping!=='grid'||!g.scroll||!g.body)return false;
+      if(g.has(map.Explorer))return page.component==='ai_recommendations'&&!!(g.explorer&&g.explorer.toggle);
+      if(['category_full','favorite','watch_history','relise','subscribes','recomend'].indexOf(page.component)<0)return false;
+      var path=String(page.url||'');
+      return page.component!=='category_full'||(!/(?:^|\/)person(?:\/|\?|$)/i.test(path)&&
+        (!/^search\//i.test(path)||/^search\/(?:movie|tv|anime)(?:$|\?)/i.test(path)));
+    }
+    function cinemaGridCard(c){
+      return !!(c&&c.id!=null&&(c.title||c.name||c.original_title||c.original_name)&&
+        (!c.media_type||c.media_type==='movie'||c.media_type==='tv')&&!c.known_for_department&&!Array.isArray(c.known_for)&&
+        !(c.params&&typeof c.params.createInstance==='function'));
+    }
+    function syncCinemaGrid(page){
+      var g=page.activity.component,maker=Lampa.Maker;
+      if(!g||!maker||!maker.map||!maker.make)return;
+      var map=maker.map('Category'),old=g.__glassGrid;
+      var wanted=pluginEnabled()&&getHomeMode()==='cinema'&&window.innerWidth>=768&&window.innerWidth>window.innerHeight;
+      if(old){if(!wanted)old.release(true);return;}
+      if(!wanted||!cinemaGridRoute(page,g,map))return;
+      var pos=g.components.indexOf(map.Items);if(pos<0)return;
+      var inner,line,feed,seed,dead=false,original=map.Items,local,controls,explorer=page.component==='ai_recommendations'&&g.has(map.Explorer);
+      var resumeBus=null,pager=null,pagerWasSelector=false;
+      function pagerEnter(){
+        // Native already handles actual clicks. A click opens Select before
+        // Lampa's delayed hover:enter, so never open a second dialog.
+        if(!dead&&inner&&Lampa.Controller.enabled().name==='head')g.emit('right');
+      }
+      function unbindPager(){
+        if(!pager)return;
+        pager.removeEventListener('hover:enter',pagerEnter);
+        if(!pagerWasSelector)pager.classList.remove('selector');
+        pager.classList.remove('glass-grid-page');pager=null;
+      }
+      function syncPager(){
+        if(!inner||!g.has(map.Pagination)||!g.navigator)return;
+        map.Pagination.onScroll.call(g);
+        var el=g.navigator.nodeType?g.navigator:g.navigator[0];if(pager===el)return;
+        unbindPager();if(!el||g.total_pages<=5)return;
+        pager=el;pagerWasSelector=el.classList.contains('selector');
+        pager.classList.add('selector','glass-grid-page');pager.addEventListener('hover:enter',pagerEnter);
+      }
+      function stopResume(){if(resumeBus){resumeBus.remove('toggle',resume);resumeBus=null;}}
+      function resume(){
+        if(!dead&&inner&&Lampa.Controller.own(g)&&Lampa.Controller.enabled().name==='content'&&Lampa.Activity.active()===page){
+          stopResume();g.start();
+        }
+      }
+      function dropOld(){
+        if(g.items.length)g.items.splice(0).forEach(function(it){it.destroy();});
+        Object.keys(g.pages||{}).forEach(function(k){var p=g.pages[k];if(p.placeholder)p.placeholder.remove();});
+        g.pages={};g.ids={};g.added=0;g.active=0;g.last=null;g.loaded.length=0;
+      }
+      function build(data,selected){
+        if(!data||!Array.isArray(data.results)||!data.results.length||!data.results.every(cinemaGridCard))return false;
+        var host=explorer&&g.html.querySelector('.explorer__files-body');
+        if(explorer&&(!host||!host.contains(g.scroll.render(true))))return false;
+        seed=Number(data.page||page.page)||1;
+        feed=cinemaGridFeed(g,page,seed,data);g.total_pages=Number(data.total_pages)||1;
+        var view=maker.make('Main',{params:{}});inner=view;
+        // The real Activity, not this presentation-only Main, decides when to
+        // take focus, run a filter, navigate back or declare loading complete.
+        view.activity={loader:function(){},toggle:function(){},is_started:page.activity.is_started};
+        view.use({onInstance:function(row){
+          line=row;row.use({onInstance:function(it,rec){g.emit('instance',it,rec);}});
+        }});
+        view.create();(host||g.html).appendChild(view.html);g.html.classList.add('glass-grid-cinema');
+        if(explorer)g.html.classList.add('glass-grid-explorer');
+        var options={feed:!explorer&&feed.total()>seed?feed:null,pageReady:function(){g.total_pages=feed.total();if(map.Pagination&&g.has(map.Pagination))map.Pagination.onScroll.call(g);},endRight:function(){if(g.total_pages>5&&map.Pagination&&g.has(map.Pagination))g.emit('right');}};
+        if(explorer){
+          var lastW,lastH,metrics;
+          options.metrics=function(){
+            var w=window.innerWidth,h=window.innerHeight;
+            if(w!==lastW||h!==lastH){lastW=w;lastH=h;metrics=homeMetrics(host.clientWidth||w*.73,h);}
+            return metrics;
+          };
+          options.leftEdge=function(){g.explorer.toggle();};
+        }
+        mountHome(view,false,page,options);
+        view.use({onlyBack:function(){Lampa.Activity.backward();}});
+        view.build([{title:page.title||'',source:page.source||'tmdb',results:data.results,total_pages:1,params:{items:{view:7}}}]);
+        if(!line||!line.items.length||!view.__glassHome)throw Error('grid line unavailable');
+        if(selected>0)view.__glassHome.seekGrid(line,selected);
+        return true;
+      }
+      function release(restore){
+        if(dead)return;dead=true;stopResume();unbindPager();
+        var held=line&&line.items[line.active],selected=held&&held.data,wasOwned=line&&Lampa.Controller.own(line);
+        var pageNo=feed&&selected?feed.locate(selected):seed,batch=feed&&feed.batch(pageNo);
+        if(feed)feed.destroy();
+        var i=g.components.indexOf(local);if(i>=0)g.components[i]=original;
+        g.unuse(controls);delete g.__glassGrid;
+        var gi=gridScreens.indexOf(g);if(gi>=0)gridScreens.splice(gi,1);
+        if(inner){inner.destroy();g.html.classList.remove('glass-grid-cinema','glass-grid-explorer');}
+        if(restore&&batch&&batch.length&&!page.activity.waite_refresh){
+          dropOld();page.page=pageNo;
+          g.loaded.push(batch);original.onPushLoaded.call(g);
+          var idx=g.items.findIndex(function(it){return it.data===selected;});
+          g.active=Math.max(0,idx);g.last=g.items[g.active]&&g.items[g.active].render(true);
+          if(g.last&&g.scroll.immediate)g.scroll.immediate(g.last,true);
+          if(wasOwned&&page.activity.is_started)g.start();
+          if(g.last&&g.html.isConnected)Lampa.Layer.visible(g.scroll.render(true));
+          // The theme's density and header CSS are removed after the viewport.
+          // Recenter this exact selection in the final native geometry.
+          var anchor=g.last;
+          if(anchor&&window.requestAnimationFrame)window.requestAnimationFrame(function(){
+            if(!g.__glassGrid&&g.last===anchor&&g.html.isConnected&&page.activity.is_started&&!page.activity.waite_refresh){
+              g.scroll.immediate(anchor,true);Lampa.Layer.visible(g.scroll.render(true));
+            }
+          });
+        }
+        inner=line=feed=null;
+      }
+      // Replace one instance's native grid viewport module. Leave all output
+      // from creators/history/filter/pagination modules and third-party hooks intact.
+      local=Object.assign(Object.create(original),{
+        onBuild:function(data){
+          if(!inner){
+            try{if(build(data,0))return;}catch(e){reportGlassIssue('mountHome',e);}
+          }
+          release(false);original.onBuild.call(g,data);
+        },
+        onScroll:function(){if(!inner)original.onScroll.call(g);},
+        onPageView:function(){if(!inner)original.onPageView.call(g);},
+        onResize:function(){if(inner)inner.resize();else original.onResize.call(g);}
+      });
+      controls={
+        onController:function(ctl){
+          if(!inner||!line)return;stopResume();
+          var fallback=ctl.toggle;ctl.toggle=function(){
+            if(!dead&&line&&line.items.length){line.toggle();g.emit('toggle');}
+            else if(fallback)fallback.apply(this,arguments);
+          };
+        },
+        onStart:function(){if(inner){inner.emit('start');syncPager();}},
+        onPause:function(){if(inner)inner.pause();},
+        onDestroy:function(){release(false);}
+      };
+      g.components[pos]=local;g.use(controls);g.__glassGrid={release:release};gridScreens.push(g);
+      // The theme may be enabled after native Lampa has already built a retained grid.
+      if(g.items.length){
+        var index=Math.max(0,g.active||0),nativeOwned=Lampa.Controller.own(g);
+        var existing=g.items.map(function(it){return it.data;});
+        var data={results:existing.concat.apply(existing,g.loaded||[]),
+          page:page.page||1,total_pages:g.total_pages};
+        try{
+          if(!build(data,index)){release(false);return;}
+          dropOld();syncPager();
+          if(nativeOwned&&page.activity.is_started)g.start();
+          else{
+            // The profile selector/settings may still own focus. When that modal
+            // hands control back, replace only this grid's old content controller.
+            var bus=Lampa.Controller.listener;
+            if(bus&&bus.follow&&bus.remove){resumeBus=bus;bus.follow('toggle',resume);}
+          }
+        }catch(e){release(false);reportGlassIssue('mountHome',e);}
+      }
+    }
+
     function syncHome(page){
       // Native Main and Category contain only rows. Bookmarks also has a
       // folder selector, and person/company/full have their own leading panels.
-      if(!page || !page.activity || (page.component!=='main' && page.component!=='category')) return;
+      if(!page || !page.activity)return;
+      if(page.component!=='main' && page.component!=='category'){syncCinemaGrid(page);return;}
       var main=page.activity.component;
       if(!main) return;
       if(pluginEnabled() && getHomeMode()==='cinema' && window.innerWidth>=768 && window.innerWidth>window.innerHeight){
@@ -7447,6 +7741,21 @@
         '  border: 0 !important;',
         '  box-shadow: none !important;',
         '  pointer-events: none !important;',
+        '}',
+        'body.' + BODY_CLASS + ' .head__actions .watch-history__filter {',
+        '  display: inline-flex !important;',
+        '  align-items: center !important;',
+        '  justify-content: center !important;',
+        '  height: 2.6em !important;',
+        '  padding: 0 1em !important;',
+        '  font-size: calc(.78em * var(--agnative-scale, 1)) !important;',
+        '  font-weight: 700 !important;',
+        '  color: rgba(255,255,255,.92) !important;',
+        '  background: rgba(22,24,30,.26) !important;',
+        '  border: 1px solid rgba(255,255,255,.10) !important;',
+        '  border-radius: 999px !important;',
+        '  white-space: nowrap !important;',
+        '  pointer-events: auto !important;',
         '}',
         'body.' + BODY_CLASS + ' .head__navigator {',
         '  display: inline-flex !important;',
@@ -8441,7 +8750,7 @@
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .selectbox-item__checkbox { transition: none !important; }',
 
         '@media (max-width: 767px) {',
-        '  body.' + BODY_CLASS + '[data-glass-touch-nav="true"] .head__menu-icon { display:inline-flex !important; }',
+        '  body.' + BODY_CLASS + ' .head__menu-icon { display:inline-flex !important; }',
         '  body.' + BODY_CLASS + ' .agnative-topnav-shell { display: none !important; }',
         '  body.' + BODY_CLASS + ' .head__menu-icon, body.' + BODY_CLASS + ' .agnative-topnav-rightdock { min-height:44px !important; }',
         '  body.' + BODY_CLASS + ' .head__menu-icon { min-width:44px !important; }',
@@ -8924,11 +9233,40 @@
       head.addEventListener('wheel', forwardWheelBelowTopnav, { passive: false });
     }
 
-    function mainLeftdockAllowed() {
-      try {
-        var active=Lampa.Activity&&Lampa.Activity.active&&Lampa.Activity.active();
-        return !!(active&&active.component==='main');
-      } catch(e){return false;}
+    function leftdockAllowed(){
+      try{
+        var page=Lampa.Activity&&Lampa.Activity.active&&Lampa.Activity.active();
+        var ctl=Lampa.Controller&&Lampa.Controller.enabled&&Lampa.Controller.enabled();
+        if(!page||!ctl||!/^(?:head|content|items_line|items_list|category_full|full_start|full_descr|explorer|search_sources|search_results)$/.test(ctl.name))return false;
+        // Don't open over input, the video player, or an active native dialog.
+        var focus=typeof document!=='undefined'&&document.activeElement;
+        if(focus&&(/^(?:INPUT|TEXTAREA|SELECT)$/.test(focus.tagName)||focus.isContentEditable))return false;
+        if([Lampa.Player,Lampa.Select,Lampa.Modal].some(function(api){return api&&typeof api.opened==='function'&&api.opened();}))return false;
+        return true;
+      }catch(e){return false;}
+    }
+
+    function releaseLeftdockEdge(){
+      var patch=leftdockEdgePatch;leftdockEdgePatch=null;
+      if(patch&&patch.target.left===patch.wrapped){
+        if(patch.own)patch.target.left=patch.original;else delete patch.target.left;
+      }
+    }
+
+    // These stock controllers use an empty onLeft/edge action, unlike the
+    // normal line and grid controllers that already emit the menu transition.
+    // Patch the currently active instance only; never intercept key presses.
+    function bindLeftdockEdge(){
+      var active=Lampa.Controller.enabled&&Lampa.Controller.enabled();
+      if(leftdockEdgePatch&&active&&active.controller===leftdockEdgePatch.target&&active.controller.left===leftdockEdgePatch.wrapped)return;
+      releaseLeftdockEdge();
+      if(!active||!/^(?:full_start|full_descr|search_sources)$/.test(active.name)||!active.controller||typeof active.controller.left!=='function')return;
+      var target=active.controller,original=target.left,own=Object.prototype.hasOwnProperty.call(target,'left');
+      function wrapped(){
+        if(leftdockEdgePatch&&leftdockEdgePatch.wrapped===wrapped&&pluginEnabled()&&leftdockAllowed()&&window.Navigator&&Navigator.canmove&&!Navigator.canmove('left'))return triggerLeftdock();
+        return original.apply(this,arguments);
+      }
+      target.left=wrapped;leftdockEdgePatch={target:target,original:original,own:own,wrapped:wrapped};
     }
 
     function patchActivityPushForMenu() {
@@ -8939,7 +9277,7 @@
         var original = activityPushOriginal = Lampa.Activity.push;
         function wrapped(params) {
           if (activityPushPatched === wrapped && pluginEnabled() && params && params.component === 'menu') {
-            if(mainLeftdockAllowed())triggerLeftdock();
+            if(leftdockAllowed())triggerLeftdock();
             return;
           }
           return original.apply(Lampa.Activity, arguments);
@@ -8973,7 +9311,7 @@
           update: function () { },
           left: function () {
             if (window.Navigator && Navigator.canmove && !Navigator.canmove('left')) {
-              if (!pluginEnabled() || mainLeftdockAllowed()) Lampa.Controller.toggle('menu');
+              if (!pluginEnabled() || leftdockAllowed()) Lampa.Controller.toggle('menu');
               return;
             }
             if (window.Navigator && Navigator.move) Navigator.move('left');
@@ -9179,47 +9517,55 @@
         var original = controllerToggleOriginal = Lampa.Controller.toggle;
         function wrapped(name) {
           if (controllerTogglePatched !== wrapped || !pluginEnabled()) return original.apply(Lampa.Controller, arguments);
-          // Route the native left-edge transition on Home into the themed menu.
+          // Route the native left-edge transition from content into the themed menu.
           if (name === 'menu') {
-            if(mainLeftdockAllowed())triggerLeftdock();
+            if(leftdockAllowed())triggerLeftdock();
             return;
           }
           if (name === 'agnative_leftdock' && !leftdockAuthorized) return;
           if (name && name !== 'agnative_leftdock') {
-            leftdockAuthorized = false;
+            leftdockAuthorized = false;leftdockReturn=null;
             hideLeftdock(true, true);
           }
-          return original.apply(Lampa.Controller, arguments);
+          var result=original.apply(Lampa.Controller, arguments);
+          bindLeftdockEdge();
+          return result;
         }
         Lampa.Controller.toggle = controllerTogglePatched = wrapped;
+        bindLeftdockEdge();
       } catch (e) {
         controllerTogglePatched = false;
         controllerToggleOriginal = null;
       }
     }
 
-    // Home edge navigation and both touch-mode menu buttons open the same dock.
+    // Restore the exact previous native controller, not an arbitrary content screen.
     function closeLeftdock() {
-      leftdockAuthorized = false;
-      var toHead = leftdockReturnHead;
-      leftdockReturnHead = false;
-      hideLeftdock(true, true);
-      Lampa.Controller.toggle(toHead ? 'head' : 'content');
+      var previous=leftdockReturn;leftdockReturn=null;leftdockAuthorized=false;
+      hideLeftdock(true,true);
+      var page=Lampa.Activity&&Lampa.Activity.active&&Lampa.Activity.active();
+      if(!previous||previous.page!==page){Lampa.Controller.toggle('content');return;}
+      Lampa.Controller.toggle(previous.name);
+      var active=Lampa.Controller.enabled();
+      if(active.name===previous.name&&active.controller===previous.controller&&previous.focus&&previous.focus.isConnected&&previous.focus.offsetParent!==null){
+        Lampa.Controller.collectionFocus(previous.focus);
+      }
     }
 
     function triggerLeftdock() {
       if (!pluginEnabled() || !window.Lampa || !Lampa.Controller) return;
       var enabled = Lampa.Controller.enabled && Lampa.Controller.enabled();
       if (enabled && enabled.name === 'agnative_leftdock') return closeLeftdock();
+      if(!leftdockAllowed())return;
       var dock = buildLeftdock();
       if (!dock || !qs('.agnative-leftdock__item.selector', dock)) return;
-      leftdockReturnHead = !!(enabled && enabled.name === 'head');
+      leftdockReturn={name:enabled.name,controller:enabled.controller,page:Lampa.Activity.active(),focus:(window.Navigator&&Navigator.getFocusedElement&&Navigator.getFocusedElement())||qs('.selector.focus')};
       leftdockAuthorized = true;
       try {
         Lampa.Controller.toggle('agnative_leftdock');
       } finally {
         var current = Lampa.Controller.enabled && Lampa.Controller.enabled();
-        if (!current || current.name !== 'agnative_leftdock') leftdockAuthorized = false;
+        if (!current || current.name !== 'agnative_leftdock'){leftdockAuthorized=false;leftdockReturn=null;}
       }
     }
 
@@ -9420,7 +9766,7 @@
           update: function () { },
           gone: function (next) {
             if (next === 'agnative_leftdock' && leftdockAuthorized) return;
-            leftdockAuthorized = false;
+            leftdockAuthorized = false;leftdockReturn=null;
             hideLeftdock(true, true);
           },
           up: function () {
@@ -9580,7 +9926,7 @@
       }, 160);
     }
     // Keep DOM order for head.toggle(). Only the section buttons grow left.
-    function centerTopnavEntry(shell, dock, width, unit) {
+    function centerTopnavEntry(shell, dock, width, unit, leftReserve) {
       var entry = qs('.agnative-topnav-shell__item.selector', shell);
       if (!entry) return;
       var bar = shell.getBoundingClientRect();
@@ -9589,7 +9935,7 @@
       var shift = center - (button.left + button.right) / 2;
       // Long menus can shift off center to keep both ends and the clock visible.
       var room = (width - bar.width) / 2;
-      var left = unit - room;
+      var left = Math.max(unit,leftReserve||0) - room;
       var right = dock.getBoundingClientRect().left - unit * .5 - width + room;
       var margin = Math.round(Math.max(left, Math.min(right, shift))) + 'px';
       if (shell.style.marginLeft !== margin) shell.style.marginLeft = margin;
@@ -9616,12 +9962,14 @@
       // Keep the shell and independent clock disjoint even with long labels
       // or a manually large scale. No per-frame measurements.
       if (width >= 768 && shell && dock && shell.offsetWidth && dock.offsetWidth) {
-        var needed = shell.offsetWidth + 2 * (dock.offsetWidth + unit * 1.65);
+        var filter=qs('.head__actions .watch-history__filter');
+        var leftReserve=filter&&filter.offsetWidth&&filter.parentNode ? filter.parentNode.getBoundingClientRect().right+unit*.5 : 0;
+        var needed = Math.max(shell.offsetWidth + 2 * (dock.offsetWidth + unit * 1.65),shell.offsetWidth+leftReserve+dock.offsetWidth+unit*1.65);
         if (needed > width) {
           unit *= width / needed * .98;
           setUnit(unit);
         }
-        centerTopnavEntry(shell, dock, width, unit);
+        centerTopnavEntry(shell, dock, width, unit,leftReserve);
       }
       var reserve = unit * 3.5;
       var head = qs('.head__body');
@@ -9727,7 +10075,7 @@
 
       // Reload follows settings.
       var endDefs = [searchDef];
-      if (touchNavigationSelected()) endDefs.push({ role: 'menu', svg: iconMenu(), handler: triggerLeftdock, label: t('nav_menu') });
+      endDefs.push({ role: 'menu', svg: iconMenu(), handler: triggerLeftdock, label: t('nav_menu') });
       endDefs.push(favoriteDef);
       endDefs.push({ role: 'settings', svg: iconSettings(), handler: triggerSettings });
       endDefs.push({ role: 'reload', svg: iconReload(), handler: triggerReload, label: t('nav_reload') });
