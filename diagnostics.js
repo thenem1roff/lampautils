@@ -1,9 +1,9 @@
-/* LampaUtils — Диагностика 2.2.2. Manual diagnostic runner. */
+/* LampaUtils — Диагностика 2.2.3. Manual diagnostic runner. */
 (function (L, win, doc) {
   'use strict';
   if (!L || !L.SettingsApi || win.__lampautilsDiagnostics) return;
   win.__lampautilsDiagnostics = true;
-  var VERSION = '2.2.2';
+  var VERSION = '2.2.3';
   var component = 'lampautils_diagnostics', running = false, report = null;
 
   // ================================================================
@@ -15,91 +15,21 @@
   // Do not collect credentials, account data or full authenticated URLs.
   // ================================================================
   var TASK = {
-    id: 'glass-left-menu-status-1',
-    title: 'Пункты левого меню Apple TV',
+    id: 'continue-watch-2',
+    title: 'Продолжить просмотр',
+    hint:'Чтобы проверить «Продолжить просмотр», откройте настройки из полной карточки. Без открытой карточки собираются только общие сведения.',
     timeoutMs: 5000,
-    hint:'Для проверки «Продолжить просмотр» откройте настройки из полной карточки. На других экранах история не проверяется.',
     context:function(){return {continue_watch:selectedShelfContext()};},
     run: function (ctx) {
-      var L=ctx.Lampa,w=ctx.window,d=ctx.document,config=w.lampa_settings||{};
-      var defs=[['relise','menu_relises','Релизы',['release','releases']],
-        ['feed','menu_feed','Лента',[]],['myperson','title_persons','Персоны',[]],
-        ['catalog','menu_catalog','Каталог',[]],['filter','menu_filter','Фильтр',[]],
-        ['anime','menu_anime','Аниме',[]],['favorite','settings_input_links','Избранное',['bookmarks']],
-        ['history','menu_history','История',[]],['subscribes','title_subscribes','Подписки',[]],
-        ['mytorrents','menu_torrents','Торренты',[]]];
-      function safe(fn){try{return fn();}catch(e){return null;}}
-      function flag(v){return v===true||v===1||v==='true'||v==='on'||v==='1'?true:
-        v===false||v===0||v==='false'||v==='off'||v==='0'?false:null;}
-      function stored(k){return safe(function(){return L.Storage.get(k,null);});}
-      function list(v){if(typeof v==='string'){try{v=JSON.parse(v);}catch(e){return null;}}
-        return Array.isArray(v)?v:null;}
-      function nodes(root,selector){return root&&root.querySelectorAll?
-        Array.prototype.slice.call(root.querySelectorAll(selector)):[];}
-      function cls(n,k){return !!(n.classList&&n.classList.contains(k));}
-      function action(n){return n.getAttribute('data-action');}
-      function match(n,def){return action(n)===def[0]||def[3].indexOf(action(n))!==-1;}
-      var nativeMenu=nodes(d,'.menu'), native=[];
-      nativeMenu.forEach(function(root){native=native.concat(nodes(root,'.menu__item'));});
-      if(!nativeMenu.length){
-        var render=safe(function(){return L.Menu.render();});
-        var root=render&&(render.nodeType===1?render:render[0]);
-        if(root){nativeMenu=[root];native=nodes(root,'.menu__item');}
-      }
-      var dock=nodes(d,'.agnative-leftdock'), themed=[];
-      dock.forEach(function(root){themed=themed.concat(nodes(root,'.agnative-leftdock__item'));});
-      var hidden=list(stored('menu_hide'));
-      function rowState(n){
-        var style=safe(function(){return w.getComputedStyle(n);});
-        return {selector:cls(n,'selector'),hidden:cls(n,'hidden'),hide:cls(n,'hide'),
-          hidden_attr:n.hasAttribute('hidden'),disabled:cls(n,'disabled')||n.hasAttribute('disabled')||n.getAttribute('aria-disabled')==='true',
-          display_none:style?style.display==='none':null};
-      }
-      function component(id){return safe(function(){
-        if(!L.Component||typeof L.Component.get!=='function')return null;
-        return !!L.Component.get(id);
-      });}
+      // Common, non-personal device facts; the single selected-card snapshot is in context.continue_watch.
+      var L=ctx.Lampa,d=ctx.document,platform=shelfTry(function(){return L.Platform.get();});
+      var language=shelfTry(function(){return L.Storage.get('language',null);});
       function version(v){return typeof v==='number'&&isFinite(v)?String(v):
         typeof v==='string'&&/^v?\d+(?:\.\d+){0,4}(?:[-+][a-z0-9.]{1,20})?$/i.test(v)?v:null;}
-      var platform=safe(function(){return L.Platform.get();});
-      var lang=safe(function(){return L.Lang.selected(['ru','uk','be']);});
-      var language=stored('language');
-      var flags={feed:flag(config.feed),filter:flag(config.filter),relise:flag(config.relise),
-        disable_feed:flag(config.disable_features&&config.disable_features.feed),
-        disable_filter:flag(config.disable_features&&config.disable_features.filter),
-        disable_relise:flag(config.disable_features&&config.disable_features.relise)};
       return {protocol:1,platform:/^(apple_tv|apple|electron|nw|android|tizen|webos|netcast|orsay|browser|web)$/.test(platform||'')?platform:null,
-        app_version:version(safe(function(){return L.Platform.version('app');})),
+        app_version:version(shelfTry(function(){return L.Platform.version('app');}))||version(shelfTry(function(){return L.Manifest.app_version;})),
         language:/^[a-z]{2}(?:[-_][a-z]{2})?$/i.test(language||'')?language:null,
-        language_allows_native_feed_releases:typeof lang==='boolean'?lang:null,
-        theme:!!(d.body&&cls(d.body,'appletv-agnative-topnav')),
-        native_menu_found:nativeMenu.length>0,theme_menu_found:dock.length>0,
-        native_row_count:native.length,theme_row_count:themed.length,menu_hide_readable:hidden!==null,
-        config_flags:flags,component_registry:!!(L.Component&&typeof L.Component.get==='function'),
-        filter_show_api:!!(L.Filter&&typeof L.Filter.show==='function'),
-        items:defs.map(function(def){
-          var n=native.filter(function(row){return match(row,def);});
-          var g=themed.filter(function(row){return match(row,def);});
-          var states=n.map(rowState);
-          var translated=safe(function(){return L.Lang.translate(def[1]);});
-          var labels=[def[0],def[2],translated].concat(def[3]);
-          var saved=hidden===null?null:hidden.some(function(value){
-            if(typeof value!=='string')return false;
-            if(labels.indexOf(value.trim())!==-1)return true;
-            return n.some(function(row){
-              var label=row.querySelector('.menu__text, .menu__item-name, .menu__item-text');
-              return label&&label.textContent.trim()===value.trim();
-            });
-          });
-          var eligible=states.some(function(s){return s.selector&&!s.hidden&&!s.hide;});
-          var status=!nativeMenu.length?'native_menu_unavailable':!n.length?'absent_native':
-            eligible?(g.length?'present_both':dock.length?'missing_from_theme':'theme_menu_unavailable'):
-            states.some(function(s){return s.hidden||s.hide;})?'hidden_native':'not_selectable_native';
-          var knownComponent=['relise','feed','myperson','subscribes','mytorrents'].indexOf(def[0])!==-1;
-          return {action:def[0],status:status,native:states,theme_count:g.length,saved_hidden:saved,
-            component_registered:knownComponent?component(def[0]):null};
-        }),
-        note:'absent_native means no matching DOM row now, not proof of removal from the app. CSS display_none is informational; theme can hide the entire native menu. Component registry and flags are read-only; no component is opened.'};
+        theme:!!(d.body&&d.body.classList&&d.body.classList.contains('appletv-agnative-topnav'))};
     }
   };
   // END DIAGNOSTIC TASK
@@ -3088,15 +3018,13 @@ var qrcode = function() {
     try { recordIssue(site,error,version,read); } finally { recording = false; }
   };
   L.SettingsApi.addParam({component:component,param:{type:'button',name:'diagnostics_capture'},
-    field:{name:'Собрать отчёт',description:TASK.title+' · '+TASK.id+' · v'+VERSION+(TASK.hint?'. '+TASK.hint:'')},onChange:collectReport});
+    field:{name:'Собрать отчёт',description:TASK.hint||TASK.title},onChange:collectReport});
   L.SettingsApi.addParam({component:component,param:{type:'button',name:'diagnostics_copy'},
     field:{name:'Скопировать отчёт',description:'Скопировать последний результат без повторного запуска'},onChange:copyReport});
   L.SettingsApi.addParam({component:component,param:{type:'button',name:'diagnostics_view'},
     field:{name:'Просмотреть отчёт',description:'Открыть полный текст последнего отчёта с прокруткой'},onChange:viewReport});
   L.SettingsApi.addParam({component:component,param:{type:'button',name:'diagnostics_qr'},
     field:{name:'Передать отчёт через QR',description:'Показать сжатый отчёт в одном или нескольких QR-кодах'},onChange:showQRReport});
-  // 2.2.0 may have left an opt-in expiry. Remove it; never resume it or read a card.
-  shelfTry(function(){win.localStorage.removeItem('lampautils_continue_probe_until_v1');});
   win.__lampautilsLinkGlassDiagnostics = linkGlassSettings;
   linkGlassSettings();
 })(window.Lampa, window, document);

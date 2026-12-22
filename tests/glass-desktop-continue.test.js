@@ -16,10 +16,10 @@ function probe(opts={}){
 }
 test('one Collect action keeps the regular TASK and explicit open-card facts together for export',()=>{
  const f=probe();f.active({component:'full',card:f.card});assert.deepEqual(f.calls,[]);f.act('capture');const calls=f.calls.slice();f.act('copy');f.act('copy');assert.deepEqual(f.calls,calls);
- const r=f.out[0],s=r.context.continue_watch;assert.equal(r.test,'glass-left-menu-status-1');assert.ok(Array.isArray(r.result.items));assert.equal(s.status,'captured');assert.equal(s.result.favorite_history,true);assert.equal(s.result.progress.percent,94);assert.equal(s.result.progress.remaining_min,6);assert.deepEqual(s.result.native_continue,{main_tv:false,movies:true,anime:false});assert.equal(s.result.retained_main.row_found,true);assert.ok(s.result.findings.includes('native_main_requests_tv_not_movies'));assert.doesNotMatch(JSON.stringify(r),/private-/);assert.deepEqual(f.local,{});assert.deepEqual(f.out[1],r);
+ const r=f.out[0],s=r.context.continue_watch;assert.equal(r.test,'continue-watch-2');assert.equal(r.result.protocol,1);assert.ok(!('items' in r.result));assert.equal(s.status,'captured');assert.equal(s.result.favorite_history,true);assert.equal(s.result.progress.percent,94);assert.equal(s.result.progress.remaining_min,6);assert.deepEqual(s.result.native_continue,{main_tv:false,movies:true,anime:false});assert.equal(s.result.retained_main.row_found,true);assert.ok(s.result.findings.includes('native_main_requests_tv_not_movies'));assert.doesNotMatch(JSON.stringify(r),/private-/);assert.deepEqual(f.local,{});assert.deepEqual(f.out[1],r);
 });
 test('Collect with no open full card never reads history or chooses a previous subject, even after upgrading',()=>{
- const f=probe({local:{lampautils_continue_probe_until_v1:String(Date.now()+590000)}});assert.deepEqual(f.calls,[]);assert.deepEqual(f.local,{});
+ const f=probe({local:{lampautils_continue_probe_until_v1:String(Date.now()+590000)}});assert.deepEqual(f.calls,[]);assert.equal(Object.keys(f.local).length,1); // Old expiry is inert: no storage writes or listener.
  for(const page of [f.main,{component:'settings',card:f.card},{component:'full',card:{}},null]){f.active(page);f.act('capture');f.act('copy');assert.equal(f.out.at(-1).status,'ok');assert.match(f.out.at(-1).context.continue_watch.status,/^(no_open_card|card_unavailable)$/);}
  assert.deepEqual(f.calls,[]);f.active({component:'full',card:f.card});f.act('capture');f.active(f.main);f.act('capture');f.act('copy');assert.equal(f.out.at(-1).context.continue_watch.status,'no_open_card');
 });
