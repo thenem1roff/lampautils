@@ -81,7 +81,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.8.52 (бета)';
+  const PLUGIN_VERSION = '0.8.53 (бета)';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
   const PLUGIN_UPSTREAM = 'Llowmikee/AppleTVAGNativeNG';
 
@@ -2218,6 +2218,7 @@
 
     function cleanThemeNodes(root) {
       resetCardSwitches(root);
+      if(typeof clearHomePosterCard==='function')qsa('.glass-poster-progress-active',root).forEach(clearHomePosterCard);
       qsa('.agnative-explorer-back',root).forEach(function (button) {
         if (button.parentNode) button.parentNode.__agnativeBackInjected = false;
         button.remove();
@@ -2256,6 +2257,7 @@
     }
 
     function stopCardWork() {
+      if(typeof resetPosterTimelineIndex==='function')resetPosterTimelineIndex();
       if(typeof homeScreens!=='undefined') homeScreens.slice().forEach(function(m){
         m.__glassHome.onDestroy();
         if(m.items[m.active]) m.scroll.update(m.items[m.active].render(true));
@@ -2731,6 +2733,7 @@
     }
 
     function resetOneCard(c) {
+      if(typeof clearHomePosterCard==='function')clearHomePosterCard(c);
       forgetLogo(c);
       clearPosterWait(c);
       if (c.__glassCheckGrid) {
@@ -2811,6 +2814,8 @@
         prune(getCacheMaxBytes());
         Lampa.Storage.set('glass_mkv_subtitles', false);
         if(integratedMkvSubtitles) integratedMkvSubtitles.stop();
+        Lampa.Storage.set('appletv_agnative_home_poster_progress',true);
+        refreshHomePosterProgress();
         Lampa.Storage.set(homeDragKey,false);
         Lampa.Storage.set(seasonCollapseKey,false);
         setHiddenSettingsSections(['account']);
@@ -3056,6 +3061,9 @@
         });
 
         Lampa.SettingsApi.addParam({component:ADVANCED_COMPONENT,param:{type:'title'},field:{name:'Карточки каталога'}});
+        Lampa.SettingsApi.addParam({component:ADVANCED_COMPONENT,param:{name:'appletv_agnative_home_poster_progress',type:'trigger',default:'true'},
+          field:{name:'Прогресс на постерах',description:'Показывать подтверждённый прогресс просмотра на карточках фильмов и сериалов.'},
+          onChange:refreshHomePosterProgress});
         Lampa.SettingsApi.addParam({
           component: ADVANCED_COMPONENT,
           param: {
@@ -3874,6 +3882,7 @@
           }
 
           if (!pluginEnabled()) return;
+          if (e.name === 'appletv_agnative_home_poster_progress') {refreshHomePosterProgress();return;}
           if (e.name === homeDragKey) {
             homeScreens.forEach(function(m){m.__glassHome.syncMouseDrag();});
             return;
@@ -3940,6 +3949,7 @@
           }
 
           if (e.name === PERF_MODE_KEY) {
+            if(typeof homeScreens!=='undefined')homeScreens.forEach(function(m){if(m.__glassHome&&m.__glassHome.syncRailBudget)m.__glassHome.syncRailBudget();});
             invalidateGraphicsSnapshot();
             syncPerfMode();
 
@@ -5943,6 +5953,7 @@
         '.glass-full-loading .activity:not(.activity--active) .glass-home-info{visibility:visible!important}',
         '.activity:not(.activity--active) .glass-home-info{opacity:0;animation:none!important}',
         'body:not(.no--animation) .activity:not(.activity--active) .glass-home-info{transition:opacity .1s ease-out}',
+        '.glass-home .glass-rail-status{margin-inline-start:.85em;font-size:.73em;color:#e3e3e3;align-self:center;white-space:nowrap;pointer-events:none}',
         '.glass-home-info--main{left:2vw;inset-inline-start:2vw}',
         '.glass-home-title{font-size:4.7vh;font-weight:700;line-height:1.08;max-height:2.16em;overflow:hidden}',
         '.glass-home-logo{display:block;max-height:15vh;max-width:85%;object-fit:contain;object-position:left bottom}',
@@ -5975,6 +5986,11 @@
         'body[data-glass-opt-ui-motion="ultra"] .glass-home-info,body[data-glass-opt-ui-motion="ultra"] .glass-home-art{animation:none!important;transition:none!important}',
         'body[data-glass-opt-shadows="off"] .glass-home-info{text-shadow:none!important}',
         'body[data-glass-opt-shadows="off"] .glass-home .items-line .items-line__body .card.card .card__view{box-shadow:none!important}',
+        'body.appletv-agnative-topnav .glass-poster-progress{position:absolute;left:5%;right:5%;bottom:3%;height:4px;border-radius:4px;background:rgba(0,0,0,.72);z-index:8;pointer-events:none}',
+        'body.appletv-agnative-topnav .glass-poster-progress-fill{height:100%;border-radius:4px;background:white}',
+        'body.appletv-agnative-topnav .glass-poster-progress-label{display:none;position:absolute;bottom:calc(100% + 9px);left:0;max-width:100%;padding:.28em .55em;background:rgba(12,15,20,.88);border-radius:1em;font-size:1.08vw;font-size:clamp(10px,1.08vw,21px);line-height:1.2;color:white;white-space:nowrap;box-sizing:border-box;overflow:hidden;text-overflow:ellipsis;font-weight:600}',
+        'body.appletv-agnative-topnav .card.focus .glass-poster-progress-label{display:block}',
+        'body.appletv-agnative-topnav .card.glass-poster-progress-active .time-line{display:none!important}',
         '@keyframes glassRowIn{from{opacity:0;transform:translateY(var(--row-enter))}to{opacity:1;transform:translateY(0)}}',
         '@keyframes glassHomeFade{from{opacity:0}to{opacity:1}}',
         'body:not(.no--animation) .glass-home .glass-current.glass-step{animation:glassRowIn .21s ease-out both}',
@@ -5982,6 +5998,92 @@
         '@media(max-aspect-ratio:3/2){.glass-home-info{width:63%;font-size:1.9vh}.glass-home-logo{max-height:12vh}}',
         '@media(prefers-reduced-motion:reduce){.glass-home *{animation:none!important}.glass-home-info{transition:none!important}}'
       ].join('\n');
+    }
+
+    // Resolve only rows whose stock More button opens a paginated category_full.
+    // The native API owns routing, language, account/profile, filtering and cache.
+    function homeRowFeed(line,page){
+      var data=line&&line.data,api=Lampa.Api;
+      if(!data||!page||page.component!=='main'&&page.component!=='category'||
+         !api||typeof api.list!=='function'||!Array.isArray(data.results)||!data.results.length||
+         data.glass_continue_mixed||data.nomore||data.row_name&&/^(continue_watch|shots(?:_|$))/.test(data.row_name))return null;
+      var source=data.source,url=data.url;
+      if(source!=='cub'&&source!=='tmdb'||typeof url!=='string'||url.length>600||
+         /(?:^|[?&])(?:page|api_key|email|token|key)=/i.test(url))return null;
+      // Only methods produced by CUB/TMDB main/category/keyword builders;
+      // external links, person credits, local rows and search are not guessed.
+      var cub=/^(?:top\/(?:fire|hundred)\/(?:movie|tv)|collections\/\d+|\?(?:(?:cat=(?:movie|tv|anime)?|sort=(?:now_playing|latest|top|airing|now)|genre=[\d,]+|airdate=[\d-]+|vote=[\d-]+|uhd=true)&?)+)$/;
+      var tmdb=/^(?:(?:movie|tv)\/(?:popular|top_rated|upcoming|now_playing|airing_today|on_the_air)|trending\/(?:movie|tv)\/(?:day|week)|discover\/(?:movie|tv))(?:\?(?:(?:with_genres|with_keywords|with_original_language|with_release_type|release_date\.(?:lte|gte)|primary_release_date\.(?:lte|gte)|first_air_date\.(?:lte|gte)|primary_release_year|first_air_date_year|sort_by|vote_average\.(?:lte|gte))=[\w.,|%+-]+&?)+)?$/;
+      if(!(source==='cub'?cub:tmdb).test(url))return null;
+      function int(v){return (typeof v==='number'||typeof v==='string'&&/^\d+$/.test(v))&&isFinite(+v)&&+v>=1&&Math.floor(+v)===+v?+v:0;}
+      var provider=api.sources&&api.sources[source],get=provider&&typeof provider.get==='function'?provider.get:null;
+      // Some builds expose only list(), which omits the private title filter.
+      // In an active parental profile, end the carousel at the original batch instead of
+      // introducing differently filtered cards into the home screen.
+      function restricted(){
+        try{
+          if(Lampa.ParentalControl&&typeof Lampa.ParentalControl.enabled==='function'&&Lampa.ParentalControl.enabled())return true;
+          var permit=Lampa.Account&&Lampa.Account.Permit;
+          if(permit&&(permit.child||permit.child_small))return true;
+          return !!(Lampa.Storage&&Lampa.Storage.field&&Lampa.Storage.field('parental_control'));
+        }catch(e){return true;}
+      }
+      if(!get&&restricted())return null;
+      var current=int(data.page)||1,total=int(data.total_pages);
+      if(source==='tmdb')total=Math.min(total,500);
+      if(!total||current>=total)return null;
+      // The first complete batch is already in data.results (native line.view
+      // materializes only a window). Preserve the stock route's filters exactly.
+      var base={source:source,url:url,component:'category_full',genres:(page.component==='category'?page.genres:data.genres)||'',
+        keywords:data.keywords||'',companies:data.companies||'',query:data.query||'',filter:data.filter||'',title:data.title||''};
+      // Direct category/main requests inherit filters from the active page.
+      // The separate keyword/collection builders explicitly construct their
+      // own query and do not receive the parent page's extra filters.
+      var direct=page.source===source&&!/^collections\//.test(url)&&!/(?:[?&])with_keywords=/.test(url);
+      if(direct){
+        ['genres','keywords','companies','query','filter','watch_region','watch_providers','networks','sort_by','orig_lang','langs'].forEach(function(key){
+          if(!base[key]&&page[key])base[key]=page[key];
+        });
+      }
+      if(base.filter&&typeof base.filter==='object')base.filter=Object.assign({},base.filter);
+      var wide=data.results.every(function(card){return card&&card.params&&card.params.style&&card.params.style.name==='wide';});
+      var startPage=current+1;
+      function load(number,onSuccess,onError){
+        var settled=false,cancel=function(){settled=true;};
+        function fail(){if(!settled){settled=true;onError();}}
+        if(!int(number)||number<startPage||number>total||!get&&restricted()){fail();return cancel;}
+        var params=Object.assign({},base,{page:+number});
+        if(base.filter&&typeof base.filter==='object')params.filter=Object.assign({},base.filter);
+        try{
+          var complete=function(result){
+            if(settled)return;
+            if(!get&&restricted())return fail();
+            if(!result||!Array.isArray(result.results))return fail();
+            // TMDB list may advance params.page after a wholly filtered page.
+            var actual=int(result.page)||int(params.page),max=int(result.total_pages);
+            if(!result.results.length&&(result.total_pages===0||result.total_pages==='0')){
+              settled=true;onSuccess({cards:[],more:false,page:number,nextPage:number+1});return;
+            }
+            if(source==='tmdb')max=Math.min(max,500);
+            if(!actual||actual<number||!max||actual>total&&actual>max)return fail();
+            total=max;
+            settled=true;
+            var cards=wide?result.results.map(function(card){
+              if(!card||card.params&&card.params.style)return card;
+              return Object.assign({},card,{params:Object.assign({},card.params||{},{style:{name:'wide'}})});
+            }):result.results;
+            onSuccess({cards:cards,more:actual<max,page:actual,nextPage:actual+1});
+          };
+          // TMDB.get is publicly exported and applies exactly the same title
+          // and released-content filters as the original catalog row.
+          if(get)get.call(provider,url,params,complete,fail,{life:60*24*2});
+          else api.list(params,complete,fail);
+        }catch(e){if(!settled)fail();}
+        // Stock list uses a shared Request. Never clear or abort other
+        // screens; invalidate just this consumer's delivery.
+        return cancel;
+      }
+      return {startPage:startPage,load:load};
     }
 
     function homeMetrics(width,height){
@@ -6355,13 +6457,359 @@
       return {sync:sync,cancel:cancel};
     }
 
-    function mountHome(main,isMain){
+    // One bounded window of native Cards. Keep only the catalogue records behind it:
+    // no hidden image elements, duplicate scroll space or synthetic "More" tile.
+    function homeCarousel(page,active){
+      var states=[],slot=null,queued=null,dead=false;
+      var map=Lampa.Maker&&Lampa.Maker.map&&Lampa.Maker.map('Line');
+      function find(line){return states.find(function(s){return s.line===line;});}
+      function count(){return homeMetrics(window.innerWidth,window.innerHeight).count;}
+      function profileBudget(){
+        var mode=typeof getPerfMode==='function'?getPerfMode():'min';
+        if(mode==='custom')mode=Lampa.Storage.get(graphicsKey('base'),'common');
+        return mode==='max'?25:mode==='common'?20:13;
+      }
+      var budget=profileBudget();
+      function cap(){return Math.max(budget,count());}
+      function own(l){return Lampa.Controller&&Lampa.Controller.own&&Lampa.Controller.own(l);}
+      function node(item){return item&&item.render(true);}
+      function visible(l){if(Lampa.Layer&&Lampa.Layer.visible)Lampa.Layer.visible(l.scroll.render(true));}
+      function note(s,text){
+        if(!text){if(s.note){s.note.remove();s.note=null;}return;}
+        if(!s.note){var head=s.line.html.querySelector('.items-line__head');if(!head)return;
+          s.note=document.createElement('span');s.note.className='glass-rail-status';s.note.setAttribute('role','status');head.appendChild(s.note);}
+        if(s.note.textContent!==text)s.note.textContent=text;
+      }
+      function key(c,s){
+        var kind=c&&logoTypeOf(c);
+        return c&&kind&&c.id!=null&&c.id!==''?JSON.stringify([String(c.source||s.source),kind,String(c.id)]):'';
+      }
+      function discard(l,item){
+        if(!item)return;
+        var el=node(item);
+        if(own(l)&&typeof Navigator!=='undefined'&&Navigator.remove)Navigator.remove(el);
+        if(item.destroy)item.destroy();else if(el)el.remove();
+      }
+      function append(s,index,front){
+        var l=s.line,items=l.items,n=items.length;
+        l.emit('createAndAppend',s.data[index]);
+        if(items.length!==n+1)return false;
+        if(front&&n){var item=items.pop();l.scroll.body(true).insertBefore(node(item),node(items[0]));items.unshift(item);}
+        return true;
+      }
+      function extend(s,dir){
+        var l=s.line,items=l.items,ref=items[l.active],w=count(),pad=Math.ceil(w/2)+1;
+        if(!ref||s.moving)return;
+        var left=dir<0&&s.base>0&&l.active<=pad;
+        var right=dir>=0&&s.base+items.length<s.data.length&&items.length-l.active<=pad+1;
+        if(!left&&!right)return;
+        s.moving=true;
+        try{
+          var el=node(ref),x=el.getBoundingClientRect().left,changedLeft=false,added=0;
+          // Evict before building: no temporary overshoot (including fast key repeat).
+          while(added<3){
+            var prepend=left&&s.base>0,tail=right&&s.base+items.length<s.data.length;
+            if(!prepend&&!tail)break;
+            if(items.length>=cap()){
+              if(prepend&&items[items.length-1]!==ref)discard(l,items.pop());
+              else if(tail&&items[0]!==ref){discard(l,items.shift());s.base++;changedLeft=true;}
+              else break;
+            }
+            if(prepend){if(!append(s,s.base-1,true))break;s.base--;changedLeft=true;}
+            else if(!append(s,s.base+items.length,false))break;
+            added++;
+          }
+          l.active=items.indexOf(ref);
+          // The selection remains the very same native element, also after prepending to the left.
+          if(changedLeft&&l.scroll.shift){var dx=el.getBoundingClientRect().left-x;if(dx)l.scroll.shift(dx);}
+          if(added)visible(l);
+        }finally{s.moving=false;}
+      }
+      function focus(s,at){
+        var l=s.line,item=l.items[at-s.base];
+        if(!item||!own(l)||!active(l))return false;
+        Lampa.Controller.collectionFocus(node(item),l.scroll.render(true));return true;
+      }
+      function drain(){var q=queued;queued=null;if(q&&!dead&&active(q.line)&&!q.gone)load(q,q.want!==null);}
+      function load(s,explicit){
+        var l=s.line;
+        if(dead||s.gone||!active(l)||!s.feed||s.end||s.retry&&!explicit)return;
+        if(s.flight&&s.flight.epoch===s.epoch)return;
+        if(slot){queued=s;if(explicit)note(s,'Загрузка…');return;}
+        var ticket={s:s,epoch:s.epoch,number:s.next},delay=18000;
+        slot=ticket;s.flight=ticket;s.retry=false;
+        if(s.want!==null)note(s,'Загрузка…');
+        function done(batch){
+          if(slot!==ticket)return;
+          clearTimeout(ticket.timer);s.flight=null;slot=null;
+          if(!dead&&!s.gone&&s.epoch===ticket.epoch&&active(l)){
+            if(!batch){s.retry=true;s.failedAt=Date.now();s.want=null;note(s,'Не загрузилось · повторить →');}
+            else{
+              if(!s.seen){s.seen=Object.create(null);s.data=s.data.slice();s.data.forEach(function(c){var k=key(c,s);if(k)s.seen[k]=true;});}
+              var before=s.data.length;
+              batch.cards.forEach(function(c){var k=key(c,s);if(k&&!s.seen[k]){s.seen[k]=true;s.data.push(c);}});
+              s.next=batch.nextPage;s.end=!batch.more;s.retry=s.data.length===before&&!s.end;
+              s.failedAt=0;note(s,s.retry?'Дальше →':'');
+              extend(s,1);
+              var target=s.want;s.want=null;
+              if(target!==null&&s.base+l.active===target-1&&target<s.data.length)focus(s,target);
+            }
+          }
+          drain();
+        }
+        ticket.timer=setTimeout(function(){if(ticket.cancel)ticket.cancel();done(null);},delay);
+        ticket.cancel=s.feed.load(ticket.number,done,function(){done(null);});
+      }
+      function step(s,d,fallback){
+        var l=s.line;if(dead||!active(l)||!own(l))return fallback&&fallback();
+        var i=s.base+l.active,next=i+d,now=Date.now(),fresh=now-s.lastRight>350;
+        if(d>0)s.lastRight=now;else{s.want=null;s.lastRight=0;}
+        if(next<0)return fallback&&fallback();
+        extend(s,d);
+        if(next<s.data.length){
+          if(!focus(s,next))return fallback&&fallback();
+          if(d>0&&next>=s.data.length-3)load(s,false);
+        }else if(d>0&&!s.end&&s.feed){
+          if(s.retry&&(!fresh||now-s.failedAt<1400))return;
+          s.want=next;note(s,'Загрузка…');load(s,true);
+        }
+      }
+      function attach(l){
+        if(!map||!map.Items||!map.More||!l.has||!l.has(map.Items)||l.has(map.MoreFirst)||!Array.isArray(l.components)||
+           !l.scroll||!l.scroll.body||!l.scroll.shift||!l.data||!Array.isArray(l.data.results)||!Array.isArray(l.items)||find(l))return;
+        var orig=l.data.results,feed=homeRowFeed(l,page);
+        var s={line:l,source:l.data.source||page.source,feed:feed,next:feed&&feed.startPage,end:!feed,
+          data:orig,seen:null,base:0,want:null,epoch:0,lastPos:l.active||0,lastRight:0,failedAt:0,patches:[]};
+        states.push(s);
+        function patch(mod,change){
+          var i=l.components.indexOf(mod);if(i<0)return;
+          var local=Object.assign(Object.create(mod),change);l.components[i]=local;s.patches.push([local,mod]);
+        }
+        // Replace only these instance-local hooks from Maker's verified map; keep add-on scroll handlers.
+        patch(map.Items,{onScroll:function(){if(active(l)&&!s.moving){extend(s,0);visible(l);}}});
+        patch(map.More,{onVisible:function(){},onScroll:function(){}});
+        if(l.more&&l.items.indexOf(l.more)>=0){
+          var idx=l.items.indexOf(l.more);l.items.splice(idx,1);discard(l,l.more);l.more=null;
+          if(l.active>=l.items.length){l.active=Math.max(0,l.items.length-1);l.last=node(l.items[l.active]);}
+        }
+        trim(s,cap());
+        s.events={onController:function(ctl){
+          var right=ctl.right,left=ctl.left;
+          ctl.right=function(){return s.gone?right():step(s,1,right);};
+          ctl.left=function(){return s.gone?left():step(s,-1,left);};
+        },onActive:function(card){
+          if(!active(l)||!card||s.moving)return;
+          var pos=s.base+l.active,dir=pos<s.lastPos?-1:1;
+          if(s.want!==null&&s.want!==pos+1)s.want=null;
+          var advanced=pos>s.lastPos;s.lastPos=pos;extend(s,dir);
+          if(advanced&&pos>=s.data.length-3)load(s,false);
+        },onDestroy:function(){release(s,true);}};
+        l.use(s.events);
+      }
+      function trim(s,n){
+        var l=s.line,items=l.items,ref=items[l.active];if(!ref||items.length<=n)return;
+        var el=node(ref),x=el.getBoundingClientRect().left;
+        var first=Math.max(0,Math.min(l.active-Math.floor(n/2),items.length-n));
+        while(first--){discard(l,items.shift());s.base++;l.active--;}
+        while(items.length>n)discard(l,items.pop());
+        var dx=el.getBoundingClientRect().left-x;if(dx)l.scroll.shift(dx);
+      }
+      // After rotating/resizing, fill real empty spaces from already fetched records only.
+      function warm(s){
+        if(!s||s.gone||dead||!active(s.line)||s.frame||s.moving)return;
+        var l=s.line,items=l.items,ref=items[l.active],want=Math.min(count(),s.data.length);
+        if(!ref||items.length>=want)return;
+        var el=node(ref),x=el.getBoundingClientRect().left,prepended=false,added=0;
+        s.moving=true;
+        try{
+          while(items.length<want&&added<3){
+            if(s.base+items.length<s.data.length){if(!append(s,s.base+items.length,false))break;}
+            else if(s.base>0){if(!append(s,s.base-1,true))break;s.base--;prepended=true;}else break;
+            added++;
+          }
+          l.active=items.indexOf(ref);
+          if(prepended){var dx=el.getBoundingClientRect().left-x;if(dx)l.scroll.shift(dx);}
+          if(added)visible(l);
+        }finally{s.moving=false;}
+        if(added&&items.length<want&&window.requestAnimationFrame)s.frame=window.requestAnimationFrame(function(){s.frame=0;warm(s);});
+      }
+      function leave(l,park){
+        var s=find(l);if(!s)return;
+        s.epoch++;s.want=null;if(queued===s)queued=null;note(s,'');
+        if(s.frame&&window.cancelAnimationFrame)window.cancelAnimationFrame(s.frame);s.frame=0;
+        if(park&&!s.gone)trim(s,count());
+      }
+      function release(s,removed){
+        if(s.gone)return;s.gone=true;leave(s.line);var l=s.line;
+        l.unuse(s.events);s.patches.forEach(function(p){var i=l.components.indexOf(p[0]);if(i>=0)l.components[i]=p[1];});
+        var at=states.indexOf(s);if(at>=0)states.splice(at,1);
+        // A stopped controller can still retain its old arrow handlers. Release records explicitly.
+        s.data=null;s.feed=null;s.seen=null;s.patches=[];
+        if(removed)return;
+        var orig=l.data.results,restore=s.base!==0||l.items.length>orig.length;
+        if(restore){
+          var ref=l.items[l.active],index=ref?orig.indexOf(ref.data):-1;
+          if(index<0)index=Math.max(0,orig.length-1);
+          l.items.splice(0).forEach(function(it){discard(l,it);});l.last=null;l.active=0;
+          var limit=Math.min(orig.length,Math.max(index+1,l.view||1));
+          for(var j=0;j<limit;j++)l.emit('createAndAppend',orig[j]);
+          l.active=Math.min(index,Math.max(0,l.items.length-1));l.last=node(l.items[l.active]);
+          if(l.last)l.scroll.immediate(l.last,!(l.params.items&&l.params.items.align_left));
+          if(own(l)&&l.last){Lampa.Controller.collectionSet(l.scroll.render(true));Lampa.Controller.collectionFocus(l.last,l.scroll.render(true));}
+        }
+        if(restore&&l.last&&own(l)&&l.html.isConnected&&window.requestAnimationFrame){
+          // Theme teardown changes poster dimensions after releasing the native row.
+          // Recenter only this still-selected entry using its final, native width.
+          var anchor=l.last;window.requestAnimationFrame(function(){
+            if(!l.html.isConnected||l.last!==anchor||!own(l)||l.html.closest('.glass-home'))return;
+            l.scroll.immediate(anchor,!(l.params.items&&l.params.items.align_left));
+          });
+        }
+        if(l.has(map.More)&&l.data.total_pages>1&&l.items.length&&l.html.isConnected){
+          if(!l.html.querySelector('.items-line__more'))map.More.onVisible.call(l);
+          if(!l.more&&l.items.length===orig.length)map.More.onScroll.call(l);
+        }
+      }
+      return {attach:attach,leave:leave,cap:cap,show:function(l){warm(find(l));},resize:function(){budget=profileBudget();states.forEach(function(s){trim(s,active(s.line)?cap():count());warm(s);});},has:function(l){return !!find(l);},destroy:function(){
+        dead=true;queued=null;if(slot){clearTimeout(slot.timer);if(slot.cancel)slot.cancel();slot=null;}
+        states.slice().forEach(function(s){release(s,false);});
+      }};
+    }
+
+    function homePosterProgressEnabled(){
+      try{var value=Lampa.Storage.get('appletv_agnative_home_poster_progress',true);return value===true||value==='true'||value==='on';}catch(e){return false;}
+    }
+    var posterProgressData=null,posterProgressCache=Object.create(null),posterProgressCount=0;
+    var posterTimelineIndex=null,posterTimelineTimer=null;
+    function resetPosterTimelineIndex(){
+      if(posterTimelineTimer!==null)clearTimeout(posterTimelineTimer);
+      posterTimelineTimer=null;posterTimelineIndex=null;
+      posterProgressData=null;posterProgressCache=Object.create(null);posterProgressCount=0;
+    }
+    function refreshHomePosterProgress(){
+      posterProgressData=null;posterProgressCache=Object.create(null);posterProgressCount=0;
+      if(!homePosterProgressEnabled())resetPosterTimelineIndex();
+      else if(Lampa.Player&&Lampa.Player.opened&&Lampa.Player.opened())return;
+      if(typeof document!=='undefined'&&document.querySelectorAll&&typeof pluginEnabled==='function'&&pluginEnabled()){
+        var enabled=homePosterProgressEnabled();
+        if(!enabled || !(Lampa.Player&&Lampa.Player.opened&&Lampa.Player.opened())){
+          var cards=document.querySelectorAll(enabled?'.card':'.glass-poster-progress-active');
+          for(var i=0;i<cards.length;i++)paintStandardPoster(cards[i]);
+        }
+      }
+      homeScreens.forEach(function(m){if(m.__glassHome&&m.__glassHome.refreshPosterProgress)m.__glassHome.refreshPosterProgress();});
+    }
+    function ensurePosterTimelineIndex(records){
+      var profile=Lampa.Timeline.filename();
+      if(posterTimelineIndex&&posterTimelineIndex.records===records&&posterTimelineIndex.profile===profile)return posterTimelineIndex;
+      resetPosterTimelineIndex();
+      var state=posterTimelineIndex={records:records,profile:profile,byCard:Object.create(null),ready:false},keys=null,at=0;
+      function chunk(){
+        posterTimelineTimer=null;
+        if(posterTimelineIndex!==state)return;
+        if(!homePosterProgressEnabled()||typeof pluginEnabled==='function'&&!pluginEnabled()||Lampa.Player&&Lampa.Player.opened&&Lampa.Player.opened()){resetPosterTimelineIndex();return;}
+        // Defer even key enumeration until after the first frame; process a
+        // bounded batch without duplicating timeline values. Keep only the
+        // most recently updated linked record for each series.
+        if(!keys)keys=Object.keys(records);
+        var end=Math.min(at+256,keys.length);
+        for(;at<end;at++){
+          var hash=keys[at],road=records[hash];
+          if(!road||typeof road!=='object'||typeof road.card!=='string')continue;
+          var season=Number(road.season),episode=Number(road.episode),updated=Number(road.updated)||0;
+          if(!isFinite(season)||!isFinite(episode)||season<1||episode<1||season%1||episode%1)continue;
+          var best=state.byCard[road.card];
+          if(!best||updated>best.updated)state.byCard[road.card]={hash:hash,updated:updated,season:season,episode:episode,ambiguous:false};
+          else if(updated===best.updated&&hash!==best.hash)best.ambiguous=true;
+        }
+        if(at<keys.length){posterTimelineTimer=setTimeout(chunk,16);return;}
+        keys=null;state.ready=true;
+        refreshHomePosterProgress();
+      }
+      posterTimelineTimer=setTimeout(chunk,16);
+      return state;
+    }
+    function homePosterProgress(card,records){
+      if(!card||card.id==null||!records||!Lampa.Favorite||!Lampa.Favorite.check||!Lampa.Utils||!Lampa.Utils.hash)return null;
+      try{
+        var marks=Lampa.Favorite.check(card);
+        if(!marks||!marks.history||marks.viewed||marks.thrown)return null;
+        var series=!!(card.original_name||card.first_air_date||card.number_of_seasons||card.media_type==='tv');
+        var title=series?card.original_name:card.original_title;
+        if(!title||!Lampa.Timeline||!Lampa.Timeline.link)return null;
+        var road,season,episode;
+        if(series){
+          var meta=Lampa.Timeline.link(card,1,1);
+          if(!meta||!meta.card||typeof Lampa.Timeline.filename!=='function')return null;
+          var index=ensurePosterTimelineIndex(records);
+          if(!index.ready)return null;
+          var best=index.byCard[meta.card];
+          if(best){
+            if(best.ambiguous)return null;
+            road=records[best.hash];season=best.season;episode=best.episode;
+            if(!road||road.card!==meta.card||Number(road.season)!==season||Number(road.episode)!==episode)return null;
+          }else{
+            // Legacy timecodes without a binding can identify only an explicit
+            // episode. Do not infer the latest from a guessed season/episode.
+            season=Number(card.season_number||card.season);episode=Number(card.episode_number||card.episode);
+            if(!isFinite(season)||!isFinite(episode)||season<1||episode<1||season%1||episode%1)return null;
+            var hash=Lampa.Utils.hash([season,season>10?':':'',episode,title].join(''));
+            road=records[hash];if(road&&road.card)return null;
+          }
+        }else{
+          road=records[Lampa.Utils.hash(title)];
+          var movie=Lampa.Timeline.link(card);if(!movie||road&&road.card&&road.card!==movie.card)return null;
+        }
+        if(!road||typeof road!=='object')return null;
+        var time=Number(road.time),duration=Number(road.duration),percent=Number(road.percent);
+        if(!isFinite(time)||!isFinite(duration)||!isFinite(percent)||time<=0||duration<=0||percent<=0||percent>=100||time>=duration)return null;
+        return {percent:time/duration*100,label:series?'Сезон '+season+' · Серия '+episode:'Осталось '+Math.ceil((duration-time)/60)+' мин'};
+      }catch(e){return null;}
+    }
+    function homePosterRecords(){
+      try{var tl=Lampa.Timeline;return tl&&typeof tl.filename==='function'?Lampa.Storage.get(tl.filename(),{}):null;}catch(e){return null;}
+    }
+    function homePosterNode(item){
+      try{return item&&item.render&&item.render(true);}catch(e){return null;}
+    }
+    function clearHomePosterCard(node){
+      if(!node||!node.querySelector)return;
+      var old=node.querySelector('.glass-poster-progress');if(old&&old.remove)old.remove();
+      if(node.classList&&node.classList.remove)node.classList.remove('glass-poster-progress-active');
+    }
+    function paintHomePoster(item,records,cache){
+      var node=homePosterNode(item);if(!node||!node.querySelector||!node.classList)return;
+      var data=item.data,view=node.querySelector('.card__view');
+      var type=data&&(data.media_type||data.method||data.type);
+      if(!data||!view||!records||type&&type!=='movie'&&type!=='tv'||node.classList.contains('card--collection')||node.classList.contains('card--person')||node.classList.contains('card--folder')||node.classList.contains('card-episode')||data.profile_path&&!data.poster_path||!data.original_title&&!(data.original_name&&(type==='tv'||data.poster_path||data.first_air_date||data.number_of_seasons))){clearHomePosterCard(node);return;}
+      var key=JSON.stringify([data.source||'tmdb',data.id,data.original_name||null,data.original_title||null]);
+      var result=Object.prototype.hasOwnProperty.call(cache,key)?cache[key]:(cache[key]=homePosterProgress(data,records));
+      if(!result){clearHomePosterCard(node);return;}
+      var bar=view.querySelector('.glass-poster-progress');
+      if(!bar){bar=document.createElement('div');bar.className='glass-poster-progress';
+        var fill=document.createElement('div');fill.className='glass-poster-progress-fill';bar.appendChild(fill);
+        var label=document.createElement('span');label.className='glass-poster-progress-label';bar.appendChild(label);view.appendChild(bar);}
+      bar.firstElementChild.style.width=result.percent+'%';bar.lastElementChild.textContent=result.label;
+      node.classList.add('glass-poster-progress-active');
+    }
+
+    function paintStandardPoster(card){
+      if(!card||typeof extractCardData!=='function')return;
+      if(!homePosterProgressEnabled())return clearHomePosterCard(card);
+      var data=extractCardData(card),records=homePosterRecords();
+      if(records!==posterProgressData||posterProgressCount>=256){posterProgressData=records;posterProgressCache=Object.create(null);posterProgressCount=0;}
+      posterProgressCount++;
+      paintHomePoster({data:data,render:function(){return card;}},records,posterProgressCache);
+    }
+
+    function mountHome(main,isMain,page){
       if(!main || main.__glassHome || !main.html || !main.scroll || !main.use || !main.unuse ||
           !Array.isArray(main.items) || !Array.isArray(main.loaded) || !main.scroll.render) return;
       var root=main.html, sc=main.scroll, rows=main.items;
       var live=true, paused=!!(main.activity && main.activity.is_started===false), loading=false, exhausted=false, waiting=false, picked=null, near=[], bound=[], viewChanges=[];
       var retryPending=false, unknownEnd=false, retriedUnknown=false, lastRetry=null;
-      var oldUpdate=sc.update, oldImmediate=sc.immediate, preview, touch, wheelAt=0;
+      var oldUpdate=sc.update, oldImmediate=sc.immediate, preview, touch, wheelAt=0,railWheelAt=0;
+      var rail=homeCarousel(page,function(line){return live&&!paused&&line===picked;});
       var mouseDrag=bindHomeMouseDrag(root,function(){return live && !paused && preview ? picked : null;});
       function syncMouseDrag(){mouseDrag.sync(!paused && optionalGlassFlag(homeDragKey));}
       function hold(){}
@@ -6377,7 +6825,10 @@
         // Before the native first Layer.visible pass, keep distant rows outside its viewport.
         root.classList.add('glass-home');
         bound.push(line);
-        var prepared=Math.max(line.view || 1,homeMetrics(window.innerWidth,window.innerHeight).count+1);
+        rail.attach(line);
+        var columns=homeMetrics(window.innerWidth,window.innerHeight).count;
+        var prepared=Math.max(line.view || 1,columns+1);
+        if(rail.has(line))prepared=Math.min(prepared,rail.cap());
         if(line.view!==prepared){
           viewChanges.push({line:line,original:line.view,own:Object.prototype.hasOwnProperty.call(line,'view'),prepared:prepared});
           line.view=prepared;
@@ -6414,6 +6865,13 @@
           retryPending=!exhausted;
         });
       }
+      var progressRecords=null,progressCache=Object.create(null),progressPaints=0;
+      function refreshPosterProgress(){
+        var enabled=homePosterProgressEnabled();
+        if(enabled&&paused)return;
+        progressRecords=enabled?homePosterRecords():null;progressCache=Object.create(null);progressPaints=0;
+        (enabled?near:rows).forEach(function(r){(r.items||[]).forEach(function(item){paintHomePoster(item,progressRecords,progressCache);});});
+      }
       function paint(direction){
         var line=rows[main.active];
         if(!live || paused || !line || !line.html){
@@ -6429,7 +6887,9 @@
         }
         homeBackdropHost=root;
         var previous=picked;
+        if(previous&&previous!==line)rail.leave(previous,true);
         picked=line;
+        rail.show(line);
         near.forEach(function(r){r.html.classList.remove('glass-current','glass-near','glass-step');});
         near=rows.slice(Math.max(0,main.active-1),main.active+2);
         near.forEach(function(r){r.html.classList.add('glass-near');});
@@ -6440,6 +6900,7 @@
         }
         if(Lampa.Layer && Lampa.Layer.visible) near.forEach(function(r){Lampa.Layer.visible(r.html);});
         var card=line.items && line.items[line.active || 0];
+        refreshPosterProgress();
         preview.show(card && card.data || (line.data && line.data.results && line.data.results[0]) || line.data || {});
         load();
       }
@@ -6454,6 +6915,10 @@
         rows[index].toggle();
       }
       var events={
+        onAppend:function(item){if(live&&!paused&&near.indexOf(this)>=0){
+          if(++progressPaints>=256){progressCache=Object.create(null);progressPaints=0;}
+          paintHomePoster(item,progressRecords,progressCache);
+        }},
         onDestroy:function(){
           var i=bound.indexOf(this);if(i>=0)bound.splice(i,1);
           for(var n=viewChanges.length-1;n>=0;n--)if(viewChanges[n].line===this)viewChanges.splice(n,1);
@@ -6474,13 +6939,20 @@
         if(Math.abs(dy)>Math.max(45,Math.abs(dx)*1.3)) move(dy<0?1:-1);
       }
       function wheel(e){
-        if(!preview || !e.deltaY || Math.abs(e.deltaX)>Math.abs(e.deltaY)) return;
+        if(!preview)return;
+        if(Math.abs(e.deltaX)>Math.abs(e.deltaY||0)){
+          if(!picked||!rail.has(picked)||!picked.wheel)return;
+          e.preventDefault();e.stopPropagation();
+          if(Date.now()-railWheelAt>110){railWheelAt=Date.now();picked.wheel(e.deltaX>0?1:-1);}return;
+        }
+        if(!e.deltaY)return;
         e.preventDefault();e.stopPropagation();
         if(Date.now()-wheelAt>210){wheelAt=Date.now();move(e.deltaY>0?1:-1);}
       }
       function destroy(){
         if(!live) return;
         live=false;
+        rail.destroy();
         mouseDrag.sync(false);
         main.unuse(module);
         bound.forEach(function(r){r.unuse(events);});
@@ -6492,6 +6964,7 @@
         });
         viewChanges=[];
         bound=[];
+        rows.forEach(function(r){(r.items||[]).forEach(function(item){clearHomePosterCard(homePosterNode(item));});});
         if(preview) preview.destroy();
         if(homeBackdropHost===root){
           homeBackdropHost=null;
@@ -6513,17 +6986,18 @@
       var module={
         repaintMixed:function(){if(!paused)paint(0);},
         refreshBackdrop:function(){if(preview)preview.refreshBackdrop();},
-        syncMouseDrag:syncMouseDrag,
+        syncMouseDrag:syncMouseDrag,syncRailBudget:rail.resize,
+        refreshPosterProgress:refreshPosterProgress,
         onInstance:attach,
         onlyLoadNext:function(){load();},
         onBuild:function(){paint(0);},
         onInsertLines:function(){if(!paused) paint(0);},
         onStart:function(){paused=false;syncMouseDrag();if(preview) size();paint(0);},
-        onPause:function(){paused=true;mouseDrag.sync(false);waiting=false;if(preview) preview.stop();},
-        onResize:function(){if(preview && !paused) size();},
+        onPause:function(){paused=true;rail.leave(picked);mouseDrag.sync(false);waiting=false;if(preview) preview.stop();},
+        onResize:function(){if(preview && !paused){size();rail.resize();}},
         onlyDown:function(){move(1);},
         onlyUp:function(){move(-1);},
-        onlyBack:function(){waiting=false;Lampa.Controller.toggle('head');},
+        onlyBack:function(){waiting=false;rail.leave(picked);Lampa.Controller.toggle('head');},
         onDestroy:destroy
       };
       main.__glassHome=module;
@@ -6546,7 +7020,7 @@
       var main=page.activity.component;
       if(!main) return;
       if(pluginEnabled() && getHomeMode()==='cinema' && window.innerWidth>=768 && window.innerWidth>window.innerHeight){
-        try {mountHome(main,page.component==='main');}catch(err){
+        try {mountHome(main,page.component==='main',page);}catch(err){
           if(main.__glassHome) main.__glassHome.onDestroy();
           reportGlassIssue('mountHome',err);
         }
@@ -10388,6 +10862,7 @@
               isMobile() || graphicsRuntimeLevel('episodes') === 'ultra') return;
         } else {
           switchCardToBackdrop(card);
+          if(typeof paintStandardPoster==='function')paintStandardPoster(card);
           if (!missing || card.hasAttribute('data-nfx-switched')) return;
         }
         missing.push(card);
@@ -10661,10 +11136,12 @@
     function bindMixedHome(){
       if(mixedEvents||!Lampa.Listener||!Lampa.Listener.follow)return;mixedEvents=true;
       Lampa.Listener.follow('state:changed',function(e){
+        if(e&&e.target==='timeline'&&typeof resetPosterTimelineIndex==='function')resetPosterTimelineIndex();
+        if(pluginEnabled()&&e&&(e.target==='timeline'||e.target==='favorite')&&typeof refreshHomePosterProgress==='function')refreshHomePosterProgress();
         if(!pluginEnabled()||!e||e.target!=='favorite'||e.type&&['history','viewed','thrown'].indexOf(e.type)<0)return;
         mixedRevision++;requestMixedHome();
       });
-      if(Lampa.Player&&Lampa.Player.listener&&Lampa.Player.listener.follow)Lampa.Player.listener.follow('destroy',function(){if(pluginEnabled()){mixedRevision++;requestMixedHome();}});
+      if(Lampa.Player&&Lampa.Player.listener&&Lampa.Player.listener.follow)Lampa.Player.listener.follow('destroy',function(){if(pluginEnabled()){mixedRevision++;requestMixedHome();if(typeof refreshHomePosterProgress==='function')setTimeout(refreshHomePosterProgress,0);}});
     }
     function releaseMixedHome(){
       if(mixedTimer!==null){clearTimeout(mixedTimer);mixedTimer=null;}
