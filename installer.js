@@ -1,4 +1,4 @@
-/* LampaUtils v1.5.2 — personal plugin installer, thenem1roff */
+/* LampaUtils v1.5.3 — personal plugin installer, thenem1roff */
 (function () {
     'use strict';
     if (!window.Lampa || window.lampautils_installer_ready) return;
@@ -9,7 +9,7 @@
         {id:'parser', restart:false, name:'Автопарсер', author:'thenem1roff', url:'https://thenem1roff.github.io/lampautils/autoparser.js', info:'При ошибке поиска автоматически переходит к следующему парсеру. Можно менять порядок, проверять пинг или выбрать один парсер вручную.'},
         {id:'glass_test', restart:true, name:'Lampa tvOS Glass', author:'', url:'https://thenem1roff.github.io/lampautils/lampa-tv-os-glass.js', info:'Тема оформления Lampa в стиле tvOS.'},
         {id:'diagnostics', restart:false, name:'Диагностика', author:'thenem1roff', url:'https://thenem1roff.github.io/lampautils/diagnostics.js', info:'Ручной сбор диагностических отчётов. Не выполняет проверки при запуске. Не устанавливайте без необходимости.'},
-        {id:'ts', restart:false, name:'TorrServer Settings', author:'pavelpikta', url:'https://lampaplugins.github.io/store/pavelpikta/torrserver-settings.js', info:'Позволяет менять настройки TorrServer прямо в Lampa. Например, можно задать размер кэша и сохранить изменения на сервере.'},
+        {id:'ts', restart:false, name:'TorrServer Settings', author:'pavelpikta', url:'https://lampaplugins.github.io/store/pavelpikta/torrserver-settings.js', info:'Позволяет менять настройки TorrServer прямо в Lampa. Дождитесь завершения сохранения перед следующей правкой. Не обновляйте форму до сохранения изменений.'},
     ];
     var started = false, busy = false, remote = [], remoteNote = '';
 
@@ -61,16 +61,34 @@
             if (ids.indexOf(p.id) < 0) return;
             var st = status(p,snapshot());
             try {
-                if (st.code === 'missing') {
-                    L.Plugins.add({url:p.url,status:1,name:p.name,author:p.author});
-                    if (p.restart) needsRestart = true;
-                    result.push({title:p.name,subtitle:'Добавлен в список; загрузку проверяет Lampa',noenter:true});
-                } else if (st.code === 'disabled') {
+                if (st.code === 'missing' || st.code === 'disabled') {
+                    var adding = st.code === 'missing';
+                    if (adding) {
+                        // Lampa.add inserts the object before writing storage. Stage it
+                        // disabled so a failed insert never appears active or starts loading.
+                        st.entry = {url:p.url,status:0,name:p.name,author:p.author};
+                        try { L.Plugins.add(st.entry); }
+                        catch (e) {
+                            result.push({title:p.name,subtitle:'Не удалось сохранить установку; повторите попытку.',noenter:true});
+                            return;
+                        }
+                    }
+                    var hadStatus = Object.prototype.hasOwnProperty.call(st.entry,'status'), oldStatus = st.entry.status;
                     st.entry.status = 1;
-                    L.Plugins.save();
-                    L.Plugins.push(st.entry);
+                    try { L.Plugins.save(); }
+                    catch (e) {
+                        if (hadStatus) st.entry.status = oldStatus;
+                        else delete st.entry.status;
+                        result.push({title:p.name,subtitle:'Не удалось сохранить включение; повторите попытку.',noenter:true});
+                        return;
+                    }
+                    try { L.Plugins.push(st.entry); }
+                    catch (e) {
+                        result.push({title:p.name,subtitle:'Включён в списке, но не загружен. Перезапустите Lampa.',noenter:true});
+                        return;
+                    }
                     if (p.restart) needsRestart = true;
-                    result.push({title:p.name,subtitle:'Включён в списке; загрузку проверяет Lampa',noenter:true});
+                    result.push({title:p.name,subtitle:adding?'Добавлен в список; загрузку проверяет Lampa':'Включён в списке; загрузку проверяет Lampa',noenter:true});
                 } else {
                     result.push({title:p.name,subtitle:'Пропущен: '+st.label,noenter:true});
                 }

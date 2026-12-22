@@ -49,6 +49,20 @@ function fixture(){
     runs:()=>runs,controller:()=>controller};
 }
 
+test('all named reportGlassIssue call sites are accepted; arbitrary names remain private',()=>{
+  const sites=new Set();
+  for(const m of theme.matchAll(/reportGlassIssue\(\s*([^,\n]+)/g)){
+    for(const literal of m[1].matchAll(/'([^']+)'/g))sites.add(literal[1]);
+  }
+  assert.ok(sites.size>=44);
+  for(const site of sites){
+    const f=fixture();f.install();
+    f.win.__lampautilsGlassIssue('PRIVATE',new Error('PRIVATE'),'0.8.48');
+    f.win.__lampautilsGlassIssue(site,new Error('PRIVATE'),'0.8.48');
+    f.action('errors');assert.equal(f.menus.at(-1)?.items.length,1,site);
+    f.select();assert.doesNotMatch(f.areas[0].value,/PRIVATE/);
+  }
+});
 test('repeated errors retain only the first safe snapshot, defer the notice and export only the selection',()=>{
   const f=fixture();f.install();f.install();
   const raw={profile:'min',card_id:'42',media_type:'movie',source:'tmdb',section:'PRIVATE',url:'PRIVATE'};

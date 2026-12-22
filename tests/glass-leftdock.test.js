@@ -7,21 +7,33 @@ function section(start,end){return source.slice(source.indexOf('    function '+s
 const code=section('mainLeftdockAllowed','showLeftdock')+section('patchControllerToggleForLeftdock','buildLeftdock')+section('registerLeftdockController','ensureRightDock');
 function fixture(){
   let current='content',visible=false,enabled=true,canMove=false,hasItems=true,hero=false,component='main';
-  const calls=[],moves=[],controllers={},head={},menuButton={offsetParent:{}},item={},dock={};
+  const toggleListeners=[],nativeHead={toggle(){calls.push(['nativeHead']);},left(){moves.push('native-left');}};
+  const calls=[],moves=[],controllers={head:nativeHead},head={},menuButton={offsetParent:{}},item={},dock={};
   const Lampa={Activity:{active:()=>({component}),push(...args){calls.push(['push',...args]);},backward(){calls.push(['backward']);}},
-    Controller:{add:(name,c)=>controllers[name]=c,enabled:()=>({name:current}),toggle(name,...args){
+    Controller:{listener:{follow:(n,fn)=>toggleListeners.push(fn),remove:(n,fn)=>toggleListeners.splice(toggleListeners.indexOf(fn),1)},add:(name,c)=>controllers[name]=c,enabled:()=>({name:current,controller:controllers[current]}),toggle(name,...args){
       calls.push(['toggle',name,...args]);if(controllers[current]&&controllers[current].gone)controllers[current].gone(name);
-      current=name;if(controllers[name]&&controllers[name].toggle)controllers[name].toggle();
+      current=name;if(controllers[name]&&controllers[name].toggle)controllers[name].toggle();toggleListeners.slice().forEach(fn=>fn({name}));
     },collectionSet(...a){calls.push(['collectionSet',...a]);},collectionFocus(...a){calls.push(['collectionFocus',...a]);}}};
   const Navigator={canmove:()=>canMove,move:d=>moves.push(d)};
   const window={Lampa,Navigator,$:x=>x};
   const qs=(sel,parent)=>sel==='.agnative-leftdock'?dock:sel==='.agnative-leftdock__item.selector'?(hasItems?item:null):sel==='.head__body'?head:sel.includes('data-role="menu"')?menuButton:null;
   const api=new Function('window','Lampa','Navigator','$','qs','qsa','pluginEnabled','heroReadyForRouting','hideLeftdock','showLeftdock','buildLeftdock',
-    'var leftdockAuthorized=false,leftdockReturnHead=false,topnavFocusMenu=false,topnavControllerReady=false,leftdockControllerReady=false,activityPushPatched=false,activityPushOriginal=null,controllerTogglePatched=false,controllerToggleOriginal=null;'+code+';return {patchControllerToggleForLeftdock,patchActivityPushForMenu,registerTopnavController,registerLeftdockController,triggerLeftdock};')(
+    'var leftdockAuthorized=false,leftdockReturnHead=false,topnavFocusMenu=false,topnavControllerReady=false,leftdockControllerReady=false,activityPushPatched=false,activityPushOriginal=null,controllerTogglePatched=false,controllerToggleOriginal=null;'+code+';return {patchControllerToggleForLeftdock,patchActivityPushForMenu,registerTopnavController,releaseHead:()=>{if(typeof releaseTopnavController==="function")releaseTopnavController()},registerLeftdockController,triggerLeftdock};')(
     window,Lampa,Navigator,x=>x,qs,()=>[menuButton],()=>enabled,()=>hero,()=>visible=false,()=>visible=true,()=>dock);
   api.registerTopnavController({});api.registerLeftdockController(dock);api.patchControllerToggleForLeftdock();api.patchActivityPushForMenu();
-  return {api,Lampa,controllers,calls,moves,menuButton,current:()=>current,visible:()=>visible,setCurrent:n=>current=n,setCanMove:v=>canMove=v,disable:()=>enabled=false,noItems:()=>hasItems=false,setHero:v=>hero=v,setComponent:v=>component=v};
+  return {api,Lampa,controllers,calls,moves,menuButton,nativeHead,toggleListeners,enable:()=>enabled=true,current:()=>current,visible:()=>visible,setCurrent:n=>{current=n;toggleListeners.slice().forEach(fn=>fn({name:n}));},setCanMove:v=>canMove=v,disable:()=>enabled=false,noItems:()=>hasItems=false,setHero:v=>hero=v,setComponent:v=>component=v};
 }
+test('disabling restores the original head and preserves other plugins and focus on re-enable',()=>{
+  const f=fixture(),base=f.nativeHead,originalLeft=base.left;
+  f.setCurrent('head');assert.strictEqual(f.controllers.head,base);assert.notStrictEqual(base.left,originalLeft);
+  const wrapped=base.left,foreign=()=>f.moves.push('foreign');base.back=foreign;
+  f.disable();f.api.releaseHead();assert.strictEqual(base.left,originalLeft);assert.strictEqual(base.back,foreign);
+  assert.equal(f.toggleListeners.length,0);wrapped();assert.equal(f.moves.at(-1),'native-left');
+  f.Lampa.Controller.toggle('head');assert.deepEqual(f.calls.at(-1),['nativeHead']);
+  f.enable();f.api.registerTopnavController({});assert.equal(f.toggleListeners.length,1);
+  const newer={left:foreign};f.Lampa.Controller.add('head',newer);f.Lampa.Controller.toggle('head');
+  f.disable();f.api.releaseHead();assert.strictEqual(f.controllers.head,newer);assert.strictEqual(newer.left,foreign);
+});
 test('Home edge controller and legacy menu activity open the same dock',()=>{
   for(const open of [f=>f.Lampa.Controller.toggle('menu'),f=>f.Lampa.Activity.push({component:'menu'})]){
     const f=fixture();f.setCurrent('items_line');open(f);

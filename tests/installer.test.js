@@ -56,6 +56,22 @@ test('local aliases, CUB and runtime are not duplicated',()=>{
   }
 });
 test('disabled local plugin only enabled after confirmation',()=>{const f=fixture({local:[{url:glass,status:0}]});f.open('glass_test');assert.equal(f.local[0].status,0);f.confirm();assert.equal(f.local[0].status,1);assert.equal(f.pushed.length,1);assert.equal(f.added.length,0);f.select('done');assert.equal(f.reloads,1);});
+test('failed save restores the disabled entry and allows a second install; push failure keeps a saved entry',()=>{
+  for(const entry of [{url:parser,status:0},{url:parser}]){
+    const f=fixture({local:[entry]}),before={...entry},p=f.window.Lampa.Plugins;
+    p.save=()=>{throw Error('storage')};f.open('parser');f.confirm();
+    assert.deepEqual(entry,before);assert.equal(f.pushed.length,0);assert.match(f.menu.items[0].subtitle,/Не удалось сохранить/);
+    p.save=()=>{};p.push=()=>{throw Error('runtime')};f.open('parser');f.confirm();
+    assert.equal(entry.status,1);assert.match(f.menu.items[0].subtitle,/Включён в списке, но не загружен/);
+  }
+});
+test('new install does not appear active if Lampa.add inserts before its storage write fails',()=>{
+  const f=fixture(),p=f.window.Lampa.Plugins;
+  p.add=entry=>{f.local.push(entry);throw Error('storage')};
+  f.open('parser');f.confirm();assert.equal(f.local.length,1);assert.equal(f.local[0].status,0);
+  assert.match(f.menu.items[0].subtitle,/Не удалось сохранить/);assert.equal(f.pushed.length,0);
+  f.open('parser');f.confirm();assert.equal(f.local.length,1);assert.equal(f.local[0].status,1);assert.equal(f.pushed.length,1);
+});
 test('disabled synced plugin remains managed by CUB',()=>{const f=fixture({remote:[{url:parser,status:0}]});f.open('parser');assert.equal(f.added.length,0);assert.match(f.messages.at(-1),/Отключён в CUB/);});
 test('restart happens once only after Done; failure and Back do not restart',()=>{
   const f=fixture();f.open('glass_test');f.confirm();f.select('done');f.select('done');assert.equal(f.reloads,1);

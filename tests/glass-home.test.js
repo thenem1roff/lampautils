@@ -110,10 +110,10 @@ function fixture(){
     classList:{add:(...a)=>a.forEach(k=>set.add(k)),remove:(...a)=>a.forEach(k=>set.delete(k)),contains:k=>set.has(k)},
     addEventListener(){},removeEventListener(){}}};
   const moduleHost=()=>({html:nodes(),hooks:[],use(h){this.hooks.push(h)},unuse(h){this.hooks=this.hooks.filter(x=>x!==h)}});
-  let mode='classic',pending,route;
+  let mode='classic',pending,reject,attempts=0,route;
   const previews=[],scroll=()=>{},screen={innerWidth:1920,innerHeight:1080};
   const main={...moduleHost(),items:[],loaded:[],active:0,scroll:{render(){},update:scroll,immediate:scroll},
-    emit(event,cb){if(event==='next')pending=cb;if(event==='insertLines'){cb.forEach(add);this.__glassHome.onInsertLines()}}};
+    emit(event,cb,fail){if(event==='next'){attempts++;pending=cb;reject=fail;}if(event==='insertLines'){cb.forEach(add);this.__glassHome.onInsertLines()}}};
   function add(id){
     const r={...moduleHost(),items:[{data:id+'a'},{data:id+'b'}],active:0,view:7,
       toggle(){this.hooks[0].onActive.call(this,null,this.items[this.active].data)},render(){return this.html}};
@@ -125,7 +125,7 @@ function fixture(){
   const sync=new Function('window','Lampa','qs','homePreview','resetCardSwitches','processCards','pluginEnabled','reportGlassIssue',
     range('    var homeModeKey =','    function homeCSS(')+layout+'var homeDragKey="drag";function optionalGlassFlag(){return false;}'+range('    function bindHomeMouseDrag(', '    function injectStyle(')+'return syncHome;')(
     screen,api,()=>null,()=>({show:data=>previews.push(data),stop(){},destroy(){}}),()=>{},()=>{},()=>true,(k,e)=>{throw e});
-  return {main,screen,previews,scroll,route:()=>route,finish:batch=>pending(batch),sync(value,component='main'){
+  return {main,screen,previews,scroll,route:()=>route,finish:batch=>pending(batch),reject:reason=>reject(reason),attempts:()=>attempts,sync(value,component='main'){
     mode=value;sync({component,activity:{component:main}});
   }};
 }
@@ -169,6 +169,17 @@ test('waiting for the next page advances once and does not steal focus after Bac
     f.finish(['5','6','7']);
     assert.equal(m.active,back?3:4);
     h.onDestroy();assert.equal(m.scroll.immediate,f.scroll);
+  }
+});
+test('failed next page retries only on explicit down; a known empty page or repeated ambiguous end stops',()=>{
+  for(const reason of [new Error('offline'),undefined]){
+    const f=fixture(),m=f.main;f.sync('cinema');const h=m.__glassHome;
+    for(let i=0;i<4;i++)h.onlyDown();assert.equal(f.attempts(),1);f.reject(reason);
+    h.onStart();h.onlyLoadNext();assert.equal(f.attempts(),1);
+    h.onlyDown();h.onlyDown();assert.equal(f.attempts(),2);
+    if(reason){f.finish(['5','6']);assert.equal(m.active,4);h.onlyDown();h.onlyDown();f.finish([]);}
+    else f.reject();
+    const count=f.attempts();for(let i=0;i<30;i++)h.onlyDown();assert.equal(f.attempts(),count);
   }
 });
 test('mode picker and selected label share the original beta badge',()=>{

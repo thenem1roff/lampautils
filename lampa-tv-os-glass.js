@@ -81,7 +81,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.8.47 (бета)';
+  const PLUGIN_VERSION = '0.8.48 (бета)';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
   const PLUGIN_UPSTREAM = 'Llowmikee/AppleTVAGNativeNG';
 
@@ -2259,6 +2259,7 @@
     function removePluginUi() {
       try {
         syncDiscussionPolicy(false);
+        if(typeof releaseTopnavController==='function')releaseTopnavController();
         syncCinemaMetadataPolicy(false);
         releaseShotsGuard();
         if (running || cardObserver || scheduled || startTimer || clockTimer || logoObserver || logoActive || posterActive) {
@@ -5099,10 +5100,10 @@
       if(typeof player.send!=='function' || typeof L.Player.playdata!=='function' ||
          typeof L.Storage.set!=='function' || typeof L.Storage.get!=='function')return null;
       var messages={
-        ru:['Искать субтитры в MKV через Glass','Для всех раздач MKV вместо штатного поиска. Язык выбирается кнопкой «Субтитры».','В файле не найдены текстовые субтитры','Не удалось прочитать субтитры MKV','Штатный поиск запустится при следующем открытии видео'],
-        uk:['Шукати субтитри в MKV через Glass','Для всіх MKV замість штатного пошуку. Мову можна вибрати кнопкою «Субтитри».','У файлі не знайдено текстових субтитрів','Не вдалося прочитати субтитри MKV','Штатний пошук запуститься під час наступного відкриття відео'],
-        be:['Шукаць субцітры ў MKV праз Glass','Для ўсіх MKV замест штатнага пошуку. Мову выбірайце кнопкай «Субцітры».','Тэкставыя субцітры не знойдзены','Не ўдалося прачытаць субцітры MKV','Штатны пошук запусціцца пры наступным адкрыцці відэа'],
-        en:['Find MKV subtitles with Glass','Replace the default search for all MKV torrents. Choose a language with the Subtitles button.','No indexed text subtitles found','Could not read MKV subtitles','Default search resumes next time you open a video']
+        ru:['Искать субтитры в MKV через Glass','Для всех раздач MKV вместо штатного поиска. Язык выбирается кнопкой «Субтитры».','В файле не найдены текстовые субтитры','Не удалось прочитать субтитры MKV. Повторите поиск переключателем в меню плеера.','Штатный поиск запустится при следующем открытии видео','Выберите доступные штатные субтитры кнопкой «Субтитры»'],
+        uk:['Шукати субтитри в MKV через Glass','Для всіх MKV замість штатного пошуку. Мову можна вибрати кнопкою «Субтитри».','У файлі не знайдено текстових субтитрів','Не вдалося прочитати субтитри MKV. Повторіть пошук перемикачем у меню плеєра.','Штатний пошук запуститься під час наступного відкриття відео','Виберіть доступні штатні субтитри кнопкою «Субтитри»'],
+        be:['Шукаць субцітры ў MKV праз Glass','Для ўсіх MKV замест штатнага пошуку. Мову выбірайце кнопкай «Субцітры».','Тэкставыя субцітры не знойдзены','Не ўдалося прачытаць субцітры MKV. Паўтарыце пошук пераключальнікам у меню плэера.','Штатны пошук запусціцца пры наступным адкрыцці відэа','Выберыце даступныя штатныя субцітры кнопкай «Субтытры»'],
+        en:['Find MKV subtitles with Glass','Replace the default search for all MKV torrents. Choose a language with the Subtitles button.','No indexed text subtitles found','Could not read MKV subtitles. Retry using the switch in the player menu.','Default search resumes next time you open a video','Choose an available native track using the Subtitles button']
       };
       function label(i){
         var lang=typeof getUiLang==='function'?getUiLang():L.Storage.get('language','ru');
@@ -5113,7 +5114,7 @@
         var v=L.Storage.get(key,false);
         return v===true || v==='true' || v===1 || v==='1';
       }
-      var decoder=new win.TextDecoder('utf-8'), active=null, publishing=false, serial=0;
+      var decoder=new win.TextDecoder('utf-8'), active=null, publishing=false, serial=0, recovery=null, lastAuto=null;
       var events=L.PlayerVideo.listener;
       if(!events.follow || !events.send || !L.Player.listener.follow || !L.Select.listener.follow)return null;
 
@@ -5287,6 +5288,7 @@
         try{events.send('subs',{subs:list.slice()});}finally{publishing=false;}
       }
       function stop(restore){
+        if(recovery){var net=recovery;recovery=null;try{net.clear();}catch(e){}}
         var s=active;
         if(!s)return;
         active=null;
@@ -5300,7 +5302,10 @@
         if(active===s)stop(false);
         return true;
       }
+      function manualRowRetry(row,track){return row.readFailed && row.epoch!==(track.epoch||0);}
       function loadRow(s,row,track){
+        if(manualRowRetry(row,track))row.attempts=0;
+        row.epoch=track.epoch||0;row.readFailed=false;
         row.attempts=(row.attempts||0)+1;
         row.retry=Date.now()+1800;
         var request=read(s,row.offset,8192);
@@ -5310,7 +5315,10 @@
           var item=parseBlock(b,row,track,s.scale);
           if(item){row.text=item.text;row.end=item.end;row.loaded=true;track.lookback=Math.max(track.lookback||60000,item.end-row.time);}
           tick(s);
-        },function(){});
+        },function(err){
+          if(valid(s) && s.selected===track && !/^(?:Range unavailable|Range length|Inactive MKV)$/.test(err && err.message))
+            row.readFailed=true;
+        });
       }
       function tick(s){
         if(!s.selected || stale(s))return;
@@ -5324,7 +5332,7 @@
         for(var i=lo;i<rows.length && rows[i].time<=now+9000;i++){
           var row=rows[i],potentialEnd=row.loaded?row.end:row.duration?row.time+row.duration:row.time+60000;
           if(row.time<=now && now<row.end && row.text)text.push(row.text);
-          if(!row.loaded && potentialEnd>now && (!row.attempts || row.attempts<2 && Date.now()>row.retry) &&
+          if(!row.loaded && potentialEnd>now && (!row.attempts || row.attempts<2 && Date.now()>row.retry || manualRowRetry(row,track)) &&
              (row.time>=now-8000 || row.duration && now<potentialEnd) && (!next || row.time<=now))next=row;
         }
         if(next && !s.request)loadRow(s,next,track);
@@ -5344,11 +5352,12 @@
           if(value)s.node.parentNode.classList.remove('hide');
         }
       }
-      function choose(s,item){
+      function choose(s,item,manualRetry){
         if(stale(s))return;
         clearChoice(s);
         var track=s.list.find(function(t){return item && item._glassMkv && item._glassSession===s.id && t.index===item.index;});
         if(!track)return;
+        if(manualRetry)track.epoch=(track.epoch||0)+1;
         nativeList(s.video).forEach(function(t){if(t.mode==='showing' || t.selected){t.mode='disabled';t.selected=false;}});
         s.selected=track;
         s.tick=function(){tick(s);};
@@ -5358,11 +5367,49 @@
         s.video.addEventListener('seeked',s.tick);
         tick(s);
       }
+      // Lampa does not expose a subtitle-only ready event. Recover once through
+      // TorrServer's native list and Player.subtitles without replaying ready,
+      // changing the saved source, accepting arbitrary track URLs, or restarting video.
+      function recoverNative(s,reason){
+        if(s.manual || !L.Reguest || !L.Torserver || !L.Torserver.url ||
+           !L.Player.subtitles || L.Storage.get('subtitles_source','torserver')==='legacy' ||
+           nativeList(s.video).length || s.previous && s.previous.length)return false;
+        var net,endpoint;
+        try{
+          var stream=new win.URL(s.url),base=new win.URL(L.Torserver.url()),prefix=base.pathname.replace(/\/+$/,'');
+          if(base.origin!==stream.origin || stream.pathname.indexOf(prefix+'/stream/')!==0 ||
+             !/^[a-f\d]{40}(?:[a-f\d]{24})?$/i.test(s.data.torrent_hash))return false;
+          endpoint=base.origin+prefix+'/subs/'+s.data.torrent_hash+'/'+stream.searchParams.get('index');
+          net=new L.Reguest();
+          if(!net.timeout || !net.silent || !net.clear)return false;
+          recovery=net;
+          function finish(rows){
+            if(recovery!==net)return;
+            recovery=null;
+            if(!enabled() || L.Player.playdata()!==s.data || L.PlayerVideo.video()!==s.video ||
+               !doc.body.contains(s.video) || streamUrl(s.video,s.data)!==s.url || nativeList(s.video).length)return;
+            var tracks=[];
+            if(Array.isArray(rows))rows.slice(0,256).forEach(function(r){
+              if(!r || !/^\d{1,8}$/.test(String(r.index)))return;
+              var format=String(r.format||'').toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,12),ass=format==='ass'||format==='ssa';
+              var lang=String(r.lang||'').replace(/[^a-zA-Z0-9-]/g,'').slice(0,16);
+              var name=String(r.title||r.name||lang||('Track '+r.index)).replace(/[<>&\x00-\x1f]/g,'').slice(0,100);
+              var src=endpoint+'?track='+r.index+'&format=';
+              tracks.push({label:name,lang:lang,format:format,ass:ass,hash:s.data.torrent_hash,track:Number(r.index),
+                url:src+(ass?'original':'vtt'),vtt:src+'vtt'});
+            });
+            if(!tracks.length)return notify(reason);
+            try{L.Player.subtitles(tracks);notify(5);}catch(e){notify(reason);}
+          }
+          net.timeout(10000);net.silent(endpoint,finish,function(){finish(null);},false,{dataType:'json'});
+          return true;
+        }catch(e){if(recovery===net)recovery=null;return false;}
+      }
       function fail(s,reason){
         if(active!==s)return;
         var current=valid(s);
         stop(true);
-        if(current && s.manual)notify(reason);
+        if(current && !recoverNative(s,reason))notify(reason);
       }
       function discover(s){
         read(s,0,65536).then(function(b){
@@ -5392,6 +5439,10 @@
       }
       function begin(s,manual){
         if(!s || !preferred() || active && valid(active) && active.data===s.data)return;
+        if(!manual){
+          if(lastAuto && lastAuto.data===s.data && lastAuto.video===s.video && lastAuto.url===s.url)return;
+          lastAuto={data:s.data,video:s.video,url:s.url};
+        }
         stop(false);
         s.id=++serial;
         s.manual=manual;
@@ -5441,9 +5492,10 @@
             }
           }});
       }
-      player.follow('start',function(){stop(false);});
-      player.follow('destroy',function(){stop(false);});
-      events.follow('destroy',function(){stop(false);});
+      function resetPlayback(){lastAuto=null;stop(false);}
+      player.follow('start',resetPlayback);
+      player.follow('destroy',resetPlayback);
+      events.follow('destroy',resetPlayback);
       events.follow('subs',function(e){
         if(publishing || !active || !e || !e.subs || stale(active))return;
         if(Array.prototype.some.call(e.subs,function(t){return t && t._glassMkv;}))return;
@@ -5461,13 +5513,13 @@
         menu.onSelect=function(item){
           if(active!==s || stale(s))return;
           var result=original.apply(this,arguments);
-          if(active===s)choose(s,item);
+          if(active===s)choose(s,item,true);
           return result;
         };
       });
       if(L.PlayerPanel && L.PlayerPanel.listener)L.PlayerPanel.listener.follow('subsview',function(e){if(active && e && !e.status && active.selected)clearChoice(active);});
       win.lampaMkvSubtitles=true;
-      return {stop:function(){stop(true);},ownsMenu:function(){return !!(active && active.published);},
+      return {stop:function(){lastAuto=null;stop(true);},ownsMenu:function(){return !!(active && active.published);},
         restore:function(item){
           if(active && active.published && item._glassSession===active.id && (!active.selected || active.selected.index!==item.index))
             choose(active,item);
@@ -6156,6 +6208,7 @@
           !Array.isArray(main.items) || !Array.isArray(main.loaded) || !main.scroll.render) return;
       var root=main.html, sc=main.scroll, rows=main.items;
       var live=true, paused=!!(main.activity && main.activity.is_started===false), loading=false, exhausted=false, waiting=false, picked=null, near=[], bound=[];
+      var retryPending=false, unknownEnd=false, retriedUnknown=false, lastRetry=null;
       var oldUpdate=sc.update, oldImmediate=sc.immediate, preview, touch, wheelAt=0;
       var mouseDrag=bindHomeMouseDrag(root,function(){return live && !paused && preview ? picked : null;});
       function syncMouseDrag(){mouseDrag.sync(!paused && optionalGlassFlag(homeDragKey));}
@@ -6175,8 +6228,14 @@
         line.view=Math.max(line.view || 1,homeMetrics(window.innerWidth,window.innerHeight).count+1);
         line.use(events);
       }
-      function load(){
+      function load(manual){
         if(!preview || !live || paused || loading || exhausted || !rows.length || main.active<rows.length-2) return;
+        if(retryPending){
+          if(manual!==true || lastRetry!==null && Date.now()-lastRetry<2000) return;
+          if(unknownEnd) retriedUnknown=true;
+          lastRetry=Date.now();
+          retryPending=false;
+        }
         loading=true;
         main.emit('next',function(batch){
           if(!live){
@@ -6187,9 +6246,17 @@
           if(batch && batch.length) main.emit('insertLines',batch,[]);
           loading=false;
           exhausted=rows.length===before;
+          retriedUnknown=false;lastRetry=null;
           if(waiting && !exhausted && !paused && rows[main.active]===picked && Lampa.Controller.own && Lampa.Controller.own(picked)) move(1);
           waiting=false;
-        },function(){loading=waiting=false;exhausted=true;});
+        },function(reason){
+          loading=waiting=false;
+          // Stock sources also reject without a reason at the end. Permit one
+          // explicit retry there, never a polling loop or an automatic retry.
+          unknownEnd=reason==null;
+          exhausted=unknownEnd && retriedUnknown;
+          retryPending=!exhausted;
+        });
       }
       function paint(direction){
         var line=rows[main.active];
@@ -6225,7 +6292,7 @@
         waiting=false;
         var index=main.active+step;
         if(index<0) return Lampa.Controller.toggle('head');
-        if(index>=rows.length){waiting=!exhausted;load();return;}
+        if(index>=rows.length){waiting=!exhausted;load(true);return;}
         main.active=index;
         paint(step);
         rows[index].toggle();
@@ -6279,7 +6346,7 @@
         refreshBackdrop:function(){if(preview)preview.refreshBackdrop();},
         syncMouseDrag:syncMouseDrag,
         onInstance:attach,
-        onlyLoadNext:load,
+        onlyLoadNext:function(){load();},
         onBuild:function(){paint(0);},
         onInsertLines:function(){if(!paused) paint(0);},
         onStart:function(){paused=false;syncMouseDrag();if(preview) size();paint(0);},
@@ -8211,12 +8278,17 @@
       }
     }
 
+    function releaseTopnavController(){
+      if(typeof topnavControllerReady==='function') topnavControllerReady();
+    }
+
     function registerTopnavController(shell) {
-      if (!shell || !window.Lampa || !Lampa.Controller || !window.$) return;
-      if (topnavControllerReady || typeof Lampa.Controller.add !== 'function') return;
-      topnavControllerReady = true;
-      try {
-        Lampa.Controller.add('head', {
+      if (!shell || !window.Lampa || !Lampa.Controller || !window.$ || topnavControllerReady) return;
+      var ctrl=Lampa.Controller, bus=ctrl.listener, target=null, patches=[];
+      // Only the active controller is exposed. Never replace the registered
+      // "head": the original object, its last focus, and other plugins survive.
+      if(!ctrl.enabled || !bus || !bus.follow || !bus.remove) return;
+      var handlers={
           toggle: function () {
             var headEl = qs('.head__body') || qs('.head');
             if (!headEl) return;
@@ -8248,10 +8320,39 @@
             if ((!pluginEnabled() || qs('.activity--active .glass-home')) && Lampa.Activity && Lampa.Activity.backward) Lampa.Activity.backward();
             else Lampa.Controller.toggle('content');
           }
+      };
+      function release(){
+        if(topnavControllerReady!==release)return;
+        topnavControllerReady=false;
+        bus.remove('toggle',selected);
+        patches.forEach(function(p){
+          if(target[p.key]!==p.fn)return;
+          if(p.own)target[p.key]=p.original;
+          else delete target[p.key];
         });
-      } catch (e) {
-        topnavControllerReady = false;
+        target=null;patches=[];
       }
+      function selected(){
+        if(target || topnavControllerReady!==release || !pluginEnabled())return;
+        var active=ctrl.enabled();
+        if(!active || active.name!=='head' || !active.controller)return;
+        target=active.controller;
+        try{
+          Object.keys(handlers).forEach(function(key){
+            var original=target[key],own=Object.prototype.hasOwnProperty.call(target,key);
+            function fn(){
+              if(topnavControllerReady===release && pluginEnabled())return handlers[key].apply(this,arguments);
+              if(typeof original==='function')return original.apply(this,arguments);
+            }
+            target[key]=fn;
+            patches.push({key:key,own:own,original:original,fn:fn});
+          });
+          handlers.toggle();
+        }catch(e){release();}
+      }
+      topnavControllerReady=release;
+      bus.follow('toggle',selected);
+      selected();
     }
 
     function showLeftdock() {

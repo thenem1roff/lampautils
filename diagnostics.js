@@ -3,7 +3,7 @@
   'use strict';
   if (!L || !L.SettingsApi || win.__lampautilsDiagnostics) return;
   win.__lampautilsDiagnostics = true;
-  var VERSION = '2.1.3';
+  var VERSION = '2.1.4';
   var component = 'lampautils_diagnostics', running = false, report = null;
 
   // ================================================================
@@ -114,12 +114,15 @@
     'Карточка каталога':['switchCardToBackdrop','activityBody','refreshSelectedCatalog'],
     'Карточка серии':['switchEpisodeCardToBackdrop'],
     'Страница фильма или сериала':['removeCinemaDetailsRow','prepareSharedFullBackground','showSharedFullBackground',
-      'installDirectWatchButtons','decorateCinematicFull','syncCinemaLayer','cinemaBackground','fullCards','resumeFullCards'],
+      'installDirectWatchButtons','decorateCinematicFull','syncCinemaLayer','cinemaBackground','fullCards','resumeFullCards','showFullMovieQuality'],
     'Логотип':['cinemaLogo','requestVisibleLogo','loadLogoJob','logoRoute'],
     'Постер':['posterRoute','loadPoster'],
     'Кэш изображений':['openDB','metaSet','updateImageStore','cacheRead'],
+    'Главная':['homeCancel','homePreview','mountHome'],
+    'Профиль':['profileInstall','profileSave','initialProfile','initialProfileDefaults','resumeProfile'],
+    'Сезоны':['seasonNavigation','prepareSeasonList'],
     'Интерфейс':['registerSettings','triggerLeftdock','closeLeftdock','patchInterface'],
-    'Плеер':['syncPlayerLayout','restorePlayerLayout','syncPlayerPlaylistVisibility','playerTransportAction','restorePlayerAudio']
+    'Плеер':['syncPlayerLayout','restorePlayerLayout','syncPlayerPlaylistVisibility','playerTransportAction','restorePlayerAudio','bindPlayerMkvFallback']
   };
   var issueNames = Object.create(null);
   Object.keys(issueTitles).forEach(function (name) {

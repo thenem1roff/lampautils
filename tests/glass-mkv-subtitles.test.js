@@ -180,6 +180,35 @@ test('failed range can be retried, double invocation is coalesced and stale acti
  g.search(false);g.win.fetch=fixture().win.fetch;g.search();await tick();assert.equal(g.list().length,1);
 });
 
+test('automatic missing Range falls back once for this video without replaying ready or changing preference',async()=>{
+  const store={glass_mkv_subtitles:true},f=fixture({range:false,store});let requests=[],tracks=[];
+  f.L.Torserver={url:()=>'http://local:8090'};f.L.Reguest=function(){this.timeout=()=>{};this.clear=()=>{};this.silent=(url,ok,fail)=>requests.push({url,ok,fail});};
+  f.L.Player.subtitles=list=>tracks.push(list);
+  f.start();await tick();assert.equal(requests.length,1);assert.equal(f.nativeRequests(),0);
+  assert.match(requests[0].url,/^http:\/\/local:8090\/subs\/[a-f0-9]{40}\/7$/);
+  f.L.Player.listener.send('ready',f.L.Player.playdata());await tick();assert.equal(requests.length,1);
+  requests[0].ok([{index:0,format:'ass',title:'Russian',url:'https://outside.invalid/a'}]);
+  assert.match(tracks[0][0].url,/^http:\/\/local:8090\/subs\/.+\?track=0&format=original$/);
+  f.L.Player.listener.send('ready',f.L.Player.playdata());await tick();assert.equal(requests.length,1);
+  assert.equal(f.notices.length,1);assert.equal(store.glass_mkv_subtitles,true);
+  f.start();await tick();f.destroy();requests[1].ok([{index:1}]);assert.equal(tracks.length,1);
+});
+test('automatic failure is visible on older players without native retry API, not after changing episode',async()=>{
+  const f=fixture({range:false,store:{glass_mkv_subtitles:true}});f.start();await tick();assert.match(f.notices.at(-1),/Не удалось/);
+  const g=fixture({range:false,defer:true,store:{glass_mkv_subtitles:true}});g.start();await tick();g.destroy();g.pending.shift()();await tick();assert.equal(g.notices.length,0);
+});
+test('reselecting retries a failed subtitle cue, not on every timeupdate',async()=>{
+  const f=fixture(),clock=Date.now;let time=clock(),failed=0;Date.now=()=>time;
+  try{
+    f.start();f.search();await tick();const good=f.win.fetch;
+    f.win.fetch=()=>{failed++;return Promise.reject(Error('offline'));};
+    f.selectTrack();await tick();time+=2000;f.handlers.get('timeupdate')();await tick();
+    for(let i=0;i<20;i++){time+=2000;f.handlers.get('timeupdate')();await tick();}
+    assert.ok(failed<=4); // two cues in the prefetch window, two attempts per cue
+    f.win.fetch=good;f.selectTrack(0);f.selectTrack();await tick();
+    assert.equal(f.box.children[0]?.textContent,'First line');
+  }finally{Date.now=clock;}
+});
 const pref='appletv_agnative_player_subtitle_prefs_v1',rememberKey='appletv_agnative_player_audio_remember';
 test('Glass restores explicit subtitle, paints selected text, and remembers Off across sessions',async()=>{
  const store={glass_mkv_subtitles:true},spawn=()=>fixture({remember:true,store});
