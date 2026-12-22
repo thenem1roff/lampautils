@@ -81,7 +81,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.8.49 (бета)';
+  const PLUGIN_VERSION = '0.8.50 (бета)';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
   const PLUGIN_UPSTREAM = 'Llowmikee/AppleTVAGNativeNG';
 
@@ -2262,6 +2262,7 @@
         if(typeof releaseTopnavController==='function')releaseTopnavController();
         syncCinemaMetadataPolicy(false);
         releaseShotsGuard();
+        releaseMixedHome();
         if (running || cardObserver || scheduled || startTimer || clockTimer || logoObserver || logoActive || posterActive) {
           running = false;
           stopCardWork();
@@ -3751,6 +3752,7 @@
         activityListenerBound = true;
         Lampa.Listener.follow('activity', function (e) {
           if (!pluginEnabled()) return;
+          if(e.type==='start'&&e.object&&e.object.component==='main')requestMixedHome();
           if(e.type==='start' && document.body){
             var full=e.object && e.object.component==='full' && window.innerWidth>=791 && window.innerWidth>window.innerHeight &&
               Lampa.Storage.field('background') && !Lampa.Storage.field('light_version') && !qs('.activity--active .glass-cinema-host .glass-cinematic');
@@ -6373,6 +6375,7 @@
         rows[index].toggle();
       }
       var events={
+        onDestroy:function(){var i=bound.indexOf(this);if(i>=0)bound.splice(i,1);},
         onActive:function(card,data){
           if(preview && !paused && this===picked) preview.show(data || card.data);
         }
@@ -6418,6 +6421,7 @@
         delete main.__glassHome;
       }
       var module={
+        repaintMixed:function(){if(!paused)paint(0);},
         refreshBackdrop:function(){if(preview)preview.refreshBackdrop();},
         syncMouseDrag:syncMouseDrag,
         onInstance:attach,
@@ -10372,6 +10376,130 @@
     // Main screen only: keep native editor/known rows intact, then filter the
     // TMDB main loader list before requests are dispatched. Never alter Storage.
     var mainRowsHook = false;
+    // Only the named home row is extended. Categories, history, timeline and the source APIs stay native.
+    var mixedPages=typeof WeakMap==='function'?new WeakMap():null,mixedRevision=0,mixedEvents=false,mixedTimer=null;
+    function mixedKey(c,source){
+      return c&&c.id!=null&&c.id!==''?JSON.stringify([String(c.source||source),c.number_of_seasons||c.first_air_date?'tv':'movie',String(c.id)]):'';
+    }
+    function mixedChoices(source){
+      var f=Lampa.Favorite;
+      if(!f||typeof f.continues!=='function'||typeof f.get!=='function')return null;
+      var tv=f.continues('tv'),movies=f.continues('movie');
+      if(!Array.isArray(tv)||!Array.isArray(movies))return null;
+      if(!movies.length||!tv.length)return {tv:tv,movies:movies,ordered:(movies.length?movies:tv)};
+      // The order of native history spans both media types; dates on cards are release dates, not watch times.
+      var order=f.get({type:'history'}),byKey=Object.create(null),out=[];
+      tv.concat(movies).forEach(function(c){var k=mixedKey(c,source);if(k&&!byKey[k])byKey[k]=c;});
+      function take(c){var k=mixedKey(c,source);if(out.length<19&&byKey[k]){out.push(byKey[k]);delete byKey[k];}}
+      if(Array.isArray(order))for(var i=0;i<order.length&&out.length<19;i++)take(order[i]);
+      tv.concat(movies).forEach(take);return {tv:tv,movies:movies,ordered:out};
+    }
+    function mixedLine(st,choices,native){
+      var decorated=Object.create(null),used=Object.create(null),out=[];
+      (native&&Array.isArray(native.results)?native.results:[]).forEach(function(c){var k=mixedKey(c,st.source);if(k)decorated[k]=c;});
+      choices.ordered.forEach(function(c){var k=mixedKey(c,st.source);if(k&&!used[k]&&out.length<19){used[k]=true;out.push(decorated[k]||c);}});
+      var line=Object.assign({},native||{},{row_name:'continue_watch',title:native&&native.title||st.title,results:out,glass_continue_mixed:true});
+      return line;
+    }
+    function mixedSignature(line,source){return JSON.stringify(line.results.map(function(c){return [mixedKey(c,source),c.subscribe&&c.subscribe.season,c.subscribe&&c.subscribe.episode,c.subscribe&&c.subscribe.voice];}));}
+    function prepareMixed(screen,p,calls){
+      if(!pluginEnabled()||!mixedPages||screen!=='main'||!p||!Array.isArray(calls)||p.genres||p.keywords)return;
+      var source=p.source;
+      if(!source){var named=calls.find(function(x){return x&&/^(tmdb|cub)_/.test(x.row_name);});source=named&&named.row_name.split('_')[0];}
+      if(source!=='cub'&&source!=='tmdb')return;
+      var field=Lampa.Storage&&Lampa.Storage.get&&Lampa.Storage.get('content_rows_continue_watch',true);
+      if(field===false||field===0||field==='false'||field==='0')return;
+      var choices=mixedChoices(source);if(!choices)return;
+      var st={source:source,title:Lampa.Lang.translate('title_continue'),rev:mixedRevision,choices:choices,after:[],seen:false,used:false};
+      if(!choices.tv.length){
+        // Native omits even the loader if there are no series. Place a local slot BEFORE its normal
+        // profile ordering/hiding pass. Empty rows never materialize; no duplicate settings/registration.
+        st.slot=function(done){done({results:[]});};st.slot.row_name='continue_watch';st.slot.row_title=st.title;
+        calls.splice(Math.min(1,calls.length),0,st.slot);
+      }
+      return st;
+    }
+    function installMixed(st,p,calls){
+      if(!st)return;
+      var at=-1;
+      for(var i=0;i<calls.length;i++)if(calls[i]&&calls[i].row_name==='continue_watch'&&calls[i]!==st.slot){at=i;break;}
+      if(at>=0&&st.slot&&calls.indexOf(st.slot)>=0){calls.splice(calls.indexOf(st.slot),1);at=calls.findIndex(function(x){return x&&x.row_name==='continue_watch';});}
+      if(at<0&&st.slot)at=calls.indexOf(st.slot);
+      mixedPages.set(p,st);if(at<0||typeof calls[at]!=='function'){st.hidden=true;return;}
+      var native=calls[at];st.after=calls.slice(at+1).map(function(x){return x&&x.row_name;}).filter(Boolean);
+      if(native===st.slot&&!st.choices.movies.length){calls.splice(at,1);st.seen=true;return;} // Empty: do not consume a page slot.
+      function wrapped(done){
+        var args=Array.prototype.slice.call(arguments);
+        args[0]=function(row){
+          if(!pluginEnabled())return done.apply(this,arguments);
+          try{
+            st.native=native===st.slot?null:row;st.seen=true;
+            if(st.rev!==mixedRevision){st.choices=mixedChoices(st.source)||st.choices;st.rev=mixedRevision;}
+            var line=mixedLine(st,st.choices,st.native);st.used=line.results.length>0;st.flight=true;
+          }catch(e){return done.apply(this,arguments);}
+          var values=Array.prototype.slice.call(arguments);values[0]=line;return done.apply(this,values);
+        };
+        return native.apply(this,args);
+      }
+      Object.keys(native).forEach(function(k){wrapped[k]=native[k];});calls[at]=wrapped;
+    }
+    function syncMixedHome(p){
+      if(!pluginEnabled()||!mixedPages||!p||p.component!=='main'||!p.activity||p.activity.waite_refresh)return;
+      var main=p.activity.component,st=mixedPages.get(p);
+      if(!main||main.destroyed||!Array.isArray(main.items)||typeof main.emit!=='function')return;
+      if(!st){
+        // An extension can be installed after the current home was built; only rebuild that pre-hook home once.
+        if(!main.items.length||!p.activity.refresh||(p.source!=='cub'&&p.source!=='tmdb'))return;
+        mixedPages.set(p,{legacy:true,source:p.source,rev:-1});st=mixedPages.get(p);
+      }
+      if(st.hidden||st.rev===mixedRevision)return;
+      st.rev=mixedRevision;
+      var choices=mixedChoices(st.source);if(!choices)return;
+      if(st.legacy){if(choices.movies.length&&!st.reloading){st.reloading=true;p.activity.refresh();}return;}
+      st.choices=choices;if(st.flight){st.deferred=true;return;}if(!st.seen)return; // A pending native page will consume these latest choices.
+      var old=main.items.find(function(r){return r&&r.data&&r.data.row_name==='continue_watch';});
+      var next=mixedLine(st,choices,st.native);st.used=next.results.length>0;
+      if(!old&&Array.isArray(main.loaded)){
+        for(var i=0;i<main.loaded.length;i++){var pending=main.loaded[i];if(!Array.isArray(pending))continue;
+          var j=pending.findIndex(function(r){return r&&r.row_name==='continue_watch';});
+          if(j>=0){if(next.results.length)pending[j]=next;else pending.splice(j,1);return;}
+        }
+      }
+      if((!old&&!next.results.length)||(old&&mixedSignature(old.data,st.source)===mixedSignature(next,st.source)))return;
+      var active=main.items[main.active],oldIdx=main.items.indexOf(old),ctl=Lampa.Controller;
+      var owned=!!(old&&ctl&&ctl.own&&ctl.own(old)),last=old&&old.items&&old.items[old.active||0];
+      if(next.results.length)main.emit('insertLines',[next],old?['continue_watch']:st.after);
+      var replacement=main.items.find(function(r){return r!==old&&r.data===next;});
+      if(next.results.length&&!replacement)return;
+      if(old){main.items.splice(main.items.indexOf(old),1);old.destroy();}
+      if(active===old&&old){main.active=replacement?main.items.indexOf(replacement):Math.min(oldIdx,main.items.length-1);}
+      else if(active)main.active=main.items.indexOf(active);
+      main.active=Math.max(0,main.active);
+      if(main.__glassHome&&main.__glassHome.repaintMixed)main.__glassHome.repaintMixed();
+      if(replacement&&last&&replacement.items){var item=replacement.items.find(function(x){return mixedKey(x.data,st.source)===mixedKey(last.data,st.source);});
+        if(item){replacement.active=replacement.items.indexOf(item);replacement.last=item.render(true);}}
+      if(owned&&main.items[main.active])main.items[main.active].toggle();
+    }
+    function requestMixedHome(){
+      if(!pluginEnabled()||mixedTimer!==null||!Lampa.Activity||!Lampa.Activity.active)return;
+      var page=Lampa.Activity.active();if(!page||page.component!=='main')return;
+      mixedTimer=setTimeout(function(){mixedTimer=null;if(Lampa.Activity.active()===page&&!(Lampa.Player&&Lampa.Player.opened&&Lampa.Player.opened()))try{syncMixedHome(page);}catch(e){}},0);
+    }
+    function bindMixedHome(){
+      if(mixedEvents||!Lampa.Listener||!Lampa.Listener.follow)return;mixedEvents=true;
+      Lampa.Listener.follow('state:changed',function(e){
+        if(!pluginEnabled()||!e||e.target!=='favorite'||e.type&&['history','viewed','thrown'].indexOf(e.type)<0)return;
+        mixedRevision++;requestMixedHome();
+      });
+      if(Lampa.Player&&Lampa.Player.listener&&Lampa.Player.listener.follow)Lampa.Player.listener.follow('destroy',function(){if(pluginEnabled()){mixedRevision++;requestMixedHome();}});
+    }
+    function releaseMixedHome(){
+      if(mixedTimer!==null){clearTimeout(mixedTimer);mixedTimer=null;}
+      if(!mixedPages||!Lampa.Activity||!Lampa.Activity.all)return;
+      var old=mixedPages;mixedPages=new WeakMap();
+      (Lampa.Activity.all()||[]).forEach(function(p){var st=old.get(p);if(st&&st.used&&p.activity&&p.activity.refresh)p.activity.refresh();});
+    }
+
     var shotsGuardOwned=false,shotsFieldHook=false;
     function releaseShotsGuard(){
       if(shotsGuardOwned&&typeof window!=='undefined'&&window.plugin_shots_ready===true)delete window.plugin_shots_ready;
@@ -10417,14 +10545,16 @@
         var rows=Lampa.ContentRows,api=Lampa.Api;
         if(!rows||!api||typeof rows.call!=='function'||typeof rows.attach!=='function'||typeof api.partNext!=='function')return;
         var nativeCall=rows.call,nativeAttach=rows.attach,nativeNext=api.partNext;
-        var mainLists=new WeakMap(),mainParams=new WeakMap();
+        var mainLists=new WeakMap(),mainParams=new WeakMap(),mixedLists=new WeakMap();
         rows.call=function(screen,params,calls){
           // The source's named rows exist before the native editor filters them.
           // Only enable this policy for the TMDB main layout, not other sources.
           var supported=screen==='main'&&Array.isArray(calls)&&calls.some(function(item){
             return item&&['tmdb_now_watch','tmdb_popular_movie','tmdb_top_movie'].indexOf(item.row_name)>=0;
           });
+          var mixed;try{mixed=prepareMixed(screen,params,calls);}catch(ignore){}
           var result=nativeCall.apply(this,arguments);
+          try{installMixed(mixed,params,calls);if(mixed)mixedLists.set(calls,mixed);}catch(ignore){}
           if(screen==='main'&&Array.isArray(calls)){
             mainLists.set(calls,supported);
             if(params&&typeof params==='object')mainParams.set(params,supported);
@@ -10446,9 +10576,19 @@
               parts[i]={row_name:item.row_name,row_title:item.row_title,row_late:item.row_late};
             }
           }
-          var args=Array.prototype.slice.call(arguments);
+          var args=Array.prototype.slice.call(arguments),st=mixedLists.get(parts);
+          function settled(){if(st&&st.flight){st.flight=false;if(st.deferred){st.deferred=false;st.rev=-1;requestMixedHome();}}}
+          if(st&&typeof empty==='function')args[3]=function(){settled();return empty.apply(this,arguments);};
           args[2]=function(data){
-            if(!pluginEnabled()||!Array.isArray(data))return loaded.apply(this,arguments);
+            settled();
+            if(!Array.isArray(data))return loaded.apply(this,arguments);
+            if(!pluginEnabled()){
+              if(!st||!data.some(function(r){return r&&r.glass_continue_mixed;}))return loaded.apply(this,arguments);
+              var original=data.reduce(function(out,r){if(!r||!r.glass_continue_mixed)out.push(r);
+                else if(st.native&&st.native.results&&st.native.results.length)out.push(Object.assign({},st.native,{row_name:'continue_watch'}));return out;},[]);
+              if(!original.length)return typeof empty==='function'?empty.call(this):undefined;
+              var values=Array.prototype.slice.call(arguments);values[0]=original;return loaded.apply(this,values);
+            }
             var filtered=data.filter(function(item){return allowedMainRow(item,tmdb);});
             if(!filtered.length)return typeof empty==='function'?empty.call(this):undefined;
             var forwarded=Array.prototype.slice.call(arguments);
@@ -10471,7 +10611,7 @@
           };
           return nativeAttach.apply(this,args);
         };
-        mainRowsHook=true;
+        mainRowsHook=true;bindMixedHome();
       }catch(e){}
     }
 
@@ -10529,6 +10669,7 @@
       initializeCatalogSource();
       resumeFullCards(document.body);
       if(Lampa.Activity && Lampa.Activity.active) syncHome(Lampa.Activity.active());
+      requestMixedHome();
       startupMissing = [];
       processCards(document.body);
       schedulePatch();

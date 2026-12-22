@@ -31,6 +31,10 @@ test('same-number series cannot supply movie history details or rendered-row mem
  const f=probe(),series={id:f.card.id,first_air_date:'2020-04-04',original_name:'private-other-title'};f.L.Favorite.get=()=>[series];f.L.Favorite.continues=t=>t==='tv'?[series]:[];f.main.activity.component.items[0].data.results=[series];f.active({component:'full',card:f.card});f.act('capture');f.act('copy');const s=f.out[0].context.continue_watch.result;
  assert.equal(s.history_record,null);assert.equal(s.retained_main.target_in_rendered_row,false);assert.equal(s.native_continue.main_tv,false);assert.ok(s.findings.includes('history_id_type_mismatch'));assert.doesNotMatch(JSON.stringify(f.out[0]),/private-/);
 });
+test('single Collect distinguishes the Glass mixed row from native TV-only membership without leaking the source card',()=>{
+ const f=probe();f.active({component:'full',card:f.card});f.main.activity.component.items[0].data={row_name:'continue_watch',glass_continue_mixed:true,results:[{...f.card,source:'other-source'}]};f.act('capture');f.act('copy');let r=f.out.at(-1).context.continue_watch.result;assert.equal(r.retained_main.target_in_rendered_row,false);assert.equal(r.retained_main.glass_mixed_row,true);assert.ok(r.findings.includes('absent_from_rendered_glass_mixed_home'));
+ f.main.activity.component.items[0].data.results=[f.card];f.act('capture');f.act('copy');r=f.out.at(-1).context.continue_watch.result;assert.equal(r.native_continue.main_tv,false);assert.ok(r.findings.includes('included_in_glass_mixed_home'));assert.ok(!r.findings.includes('native_main_requests_tv_not_movies'));assert.doesNotMatch(JSON.stringify(r),/private-/);
+});
 function inputs(){
  const s=src('lampa-tv-os-glass.js'),start=s.indexOf('    function attachDesktopPlayerInput('),end=s.indexOf('    function restorePlayerLayout()',start);
  const attach=new Function(s.slice(start,end)+';return attachDesktopPlayerInput')();let events={},pointer={},frame,paused=false,count=0,controller='player',visible=false,shows=0,live=true,desktop=true;

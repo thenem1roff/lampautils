@@ -1,9 +1,9 @@
-/* LampaUtils — Диагностика 2.2.1. Manual diagnostic runner. */
+/* LampaUtils — Диагностика 2.2.2. Manual diagnostic runner. */
 (function (L, win, doc) {
   'use strict';
   if (!L || !L.SettingsApi || win.__lampautilsDiagnostics) return;
   win.__lampautilsDiagnostics = true;
-  var VERSION = '2.2.1';
+  var VERSION = '2.2.2';
   var component = 'lampautils_diagnostics', running = false, report = null;
 
   // ================================================================
@@ -324,9 +324,9 @@
         items.some(function(item){var x=item&&item.data;if(!x)return false;
           if(x.row_name==='continue_watch' || !x.row_name && title && x.title===title){
             row=x;match=x.row_name?'native_key':'translated_title';return true;}return false;});
-        screen.row_found=!!row;screen.row_identification=match;
+        screen.row_found=!!row;screen.row_identification=match;screen.glass_mixed_row=!!(row&&row.glass_continue_mixed===true);
         screen.row_materialized_count=Math.min(99,items.length);
-        if(row&&Array.isArray(row.results)&&shelfHas(card))screen.target_in_rendered_row=row.results.some(function(x){return shelfSame(x,card);});
+        if(row&&Array.isArray(row.results)&&shelfHas(card))screen.target_in_rendered_row=row.results.some(function(x){return shelfSame(x,card)&&(!screen.glass_mixed_row||(x.source||page.source)===(card.source||page.source));});
       }break;
     }
     var facts=flags(stored||card),why=[];
@@ -334,7 +334,8 @@
     if(!stored && Array.isArray(hist) && hist.some(function(x){return shelfSameId(x,card);}))why.push('history_id_type_mismatch');
     else if(mark('history')===false || Array.isArray(hist)&&!stored)why.push('no_native_history_entry');
     if(mark('viewed'))why.push('marked_viewed');if(mark('thrown'))why.push('marked_thrown');
-    if(facts.shelf_type==='movie')why.push('native_main_requests_tv_not_movies');
+    if(screen&&screen.glass_mixed_row)why.push(screen.target_in_rendered_row===true?'included_in_glass_mixed_home':screen.target_in_rendered_row===false?'absent_from_rendered_glass_mixed_home':'glass_mixed_membership_unknown');
+    else if(facts.shelf_type==='movie')why.push('native_main_requests_tv_not_movies');
     else if(facts.japanese_rule)why.push('native_main_excludes_anime');
     if(field===false||hidden===true)why.push('row_disabled_or_hidden');
     if(!why.length && members.main_tv===false)why.push('not_in_native_first_19_or_client_filter');
