@@ -172,3 +172,25 @@ test('compact selector ownership is narrow-only and never removes an existing na
   classes.add('selector');w.innerWidth=720;sync();assert.equal(btn.__glassCompactSelector,undefined);
   enabled=false;sync();assert.equal(classes.has('selector'),true);
 });
+
+test('header clock keeps HH:MM and optional seconds without String.padStart on older TV engines',()=>{
+  const from=source.indexOf('    function ensureClock('), to=source.indexOf('    function startClock(',from);
+  assert.ok(from>=0&&to>from,'clock source bounds');
+  let seconds=false, current, reads=0;
+  const clock={};
+  const context=require('node:vm').createContext({
+    CLOCK_ID:'clock',document:{getElementById:id=>id==='clock'?clock:null},
+    Date:function(){return {getHours:()=>current[0],getMinutes:()=>current[1],getSeconds:()=>{reads++;return current[2]}}},
+    clockSecondsEnabled:()=>seconds
+  });
+  const update=require('node:vm').runInContext("delete String.prototype.padStart;"+source.slice(from,to)+";updateClock",context);
+  for(const [h,m,s] of [[0,0,0],[1,8,9],[9,9,10],[10,10,9],[12,30,7],[23,59,59]]){
+    current=[h,m,s];
+    const expected=[h,m,s].map(x=>String(x).padStart(2,'0'));
+    for(seconds of [false,true]){
+      const before=reads; update();
+      assert.equal(clock.textContent,expected.slice(0,seconds?3:2).join(':'));
+      assert.equal(reads-before,seconds?1:0);
+    }
+  }
+});

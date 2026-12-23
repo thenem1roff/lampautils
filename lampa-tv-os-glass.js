@@ -81,7 +81,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.8.58 (бета)';
+  const PLUGIN_VERSION = '0.8.59 (бета)';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
   const PLUGIN_UPSTREAM = 'Llowmikee/AppleTVAGNativeNG';
 
@@ -9930,12 +9930,16 @@
       return clock;
     }
 
+    function clockDigits(value) {
+      return (value < 10 ? '0' : '') + value;
+    }
+
     function updateClock() {
       var clock = document.getElementById(CLOCK_ID);
       if (!clock) return;
       var d = new Date();
-      var text = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
-      if (clockSecondsEnabled()) text += ':' + String(d.getSeconds()).padStart(2, '0');
+      var text = clockDigits(d.getHours()) + ':' + clockDigits(d.getMinutes());
+      if (clockSecondsEnabled()) text += ':' + clockDigits(d.getSeconds());
       clock.textContent = text;
     }
 
