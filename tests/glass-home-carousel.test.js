@@ -213,3 +213,37 @@ test('deep resize commits no-transition geometry once only on TV; no forced layo
     f.rail.destroy();
   }
 });
+
+test('a queued explicit swipe retry survives a stale flight on another row; no focus or double request',()=>{
+  const f=fixture('min',7,false),a=f.select(f.line('a',8)),b=f.line('b',8);
+  f.rail.pan(a,true);f.rail.panMove(a,1);f.calls[0].no();f.rail.pan(a,false);
+  f.select(b);f.rail.pan(b,true);f.rail.panMove(b,1);f.rail.pan(b,false);
+  f.time(2000);f.select(a);f.rail.pan(a,true);f.rail.panMove(a,1);
+  assert.deepEqual(f.calls.map(x=>x.l.name),['a','b']);
+  f.calls[1].ok(f.batch(2,[],false));
+  assert.deepEqual(f.calls.map(x=>[x.l.name,x.n]),[['a',2],['b',2],['a',2]]);
+  f.calls[2].ok(f.batch(2,[f.card(9)],false));assert.equal(f.stat().focusCalls,0);assert.equal(f.stat().maxFlight,1);
+  assert.ok(f.labels.every(x=>x.removed));f.rail.destroy();
+});
+test('a 19-second CUB success at the focused native edge is accepted once; the wait never issues a second request',()=>{
+  for(const legacy of [false,true]){
+    const f=fixture('min',7,true,legacy),l=f.select(f.line('family'));f.step(l,15);
+    const ticket=f.calls[0];f.time(18000);f.timers[0]();
+    assert.match(f.labels.at(-1).textContent,/ещё загружает/);f.step(l,3);assert.equal(ticket.cancelled,undefined);assert.equal(f.calls.length,1);
+    f.time(1500);ticket.ok(f.batch(2,[f.card(13)],false));assert.equal(f.at(l),13);assert.ok(f.labels.at(-1).removed);
+    f.step(l,12,'left');assert.equal(f.at(l),1);assert.equal(f.calls.length,1);f.rail.destroy();
+  }
+});
+test('abandoned slow CUB replies never block other rows, append stale cards or double-complete',()=>{
+  const f=fixture(),a=f.select(f.line('a')),b=f.line('b');
+  f.step(a,15);f.timers[0]();f.select(b);assert.ok(f.calls[0].cancelled);
+  f.step(b,15);assert.equal(f.calls.length,2);f.calls[0].ok(f.batch(2,[f.card(888)],false));
+  assert.equal(f.at(b),12);f.calls[1].ok(f.batch(2,[f.card(13)],false));assert.equal(f.at(b),13);f.rail.destroy();
+});
+test('silently lost native callbacks still time out; a held key never retries and separate attempts remain visible',()=>{
+  const f=fixture(),l=f.select(f.line('family'));
+  let marker;l.html.ownerDocument={documentElement:{setAttribute(k,v){assert.equal(k,'data-glass-rail-failure');marker=v;}}};
+  f.step(l,15);f.timers[0]();f.timers[1]();assert.equal(marker,'cub:2:wait:1');assert.ok(f.calls[0].cancelled);
+  f.step(l,50);assert.equal(f.calls.length,1);f.time(1600);f.step(l);assert.equal(f.calls.length,2);
+  f.calls[1].no();assert.equal(marker,'cub:2:unknown:2');assert.match(f.labels.at(-1).textContent,/стр\. 2 · попытка 2/);f.rail.destroy();
+});

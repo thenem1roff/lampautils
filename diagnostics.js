@@ -1,9 +1,9 @@
-/* LampaUtils — Диагностика 2.2.3. Manual diagnostic runner. */
+/* LampaUtils — Диагностика 2.2.4. Manual diagnostic runner. */
 (function (L, win, doc) {
   'use strict';
   if (!L || !L.SettingsApi || win.__lampautilsDiagnostics) return;
   win.__lampautilsDiagnostics = true;
-  var VERSION = '2.2.3';
+  var VERSION = '2.2.4';
   var component = 'lampautils_diagnostics', running = false, report = null;
 
   // ================================================================
@@ -17,9 +17,17 @@
   var TASK = {
     id: 'continue-watch-2',
     title: 'Продолжить просмотр',
-    hint:'Чтобы проверить «Продолжить просмотр», откройте настройки из полной карточки. Без открытой карточки собираются только общие сведения.',
+    hint:'Чтобы проверить «Продолжить просмотр», откройте настройки из полной карточки. После ошибки карусели соберите отчёт до перезапуска приложения.',
     timeoutMs: 5000,
-    context:function(){return {continue_watch:selectedShelfContext()};},
+    context:function(){
+      var context={continue_watch:selectedShelfContext()};
+      // Read only on Collect; expected network failures are not Glass exception-journal entries.
+      var marker=shelfTry(function(){return doc.documentElement.getAttribute('data-glass-rail-failure');});
+      var match=typeof marker==='string'&&marker.length<40&&/^(cub|tmdb):([1-9][0-9]{0,6}):(http[45][0-9]{2}|timeout|wait|invalid|unknown):([1-9][0-9]{0,2})$/.exec(marker);
+      if(match)context.last_rail_failure={source:match[1],page:+match[2],kind:match[3].slice(0,4)==='http'?'http':match[3],
+        http:match[3].slice(0,4)==='http'?+match[3].slice(4):null,attempt:+match[4]};
+      return context;
+    },
     run: function (ctx) {
       // Common, non-personal device facts; the single selected-card snapshot is in context.continue_watch.
       var L=ctx.Lampa,d=ctx.document,platform=shelfTry(function(){return L.Platform.get();});

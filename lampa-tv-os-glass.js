@@ -81,7 +81,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.8.61 (бета)';
+  const PLUGIN_VERSION = '0.8.62 (бета)';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
   const PLUGIN_UPSTREAM = 'Llowmikee/AppleTVAGNativeNG';
 
@@ -6125,7 +6125,13 @@
       var startPage=current+1;
       function load(number,onSuccess,onError){
         var settled=false,cancel=function(){settled=true;};
-        function fail(){if(!settled){settled=true;onError();}}
+        function fail(reason){if(!settled){settled=true;onError(reason);}}
+        function transport(error){
+          var status=error&&error.status;
+          var reason=typeof status==='number'&&status>=400&&status<=599&&Math.floor(status)===status?'http'+status:
+            error&&error.statusText==='timeout'?'timeout':'unknown';
+          fail(reason); // no URLs, raw messages, account identifiers or request objects
+        }
         if(!int(number)||number<startPage||number>total||!get&&restricted()){fail();return cancel;}
         var params=Object.assign({},base,{page:+number});
         if(base.filter&&typeof base.filter==='object')params.filter=Object.assign({},base.filter);
@@ -6133,14 +6139,14 @@
           var complete=function(result){
             if(settled)return;
             if(!get&&restricted())return fail();
-            if(!result||!Array.isArray(result.results))return fail();
+            if(!result||!Array.isArray(result.results))return fail('invalid');
             // TMDB list may advance params.page after a wholly filtered page.
             var actual=int(result.page)||int(params.page),max=int(result.total_pages);
             if(!result.results.length&&(result.total_pages===0||result.total_pages==='0')){
               settled=true;onSuccess({cards:[],more:false,page:number,nextPage:number+1});return;
             }
             if(source==='tmdb')max=Math.min(max,500);
-            if(!actual||actual<number||!max||actual>total&&actual>max)return fail();
+            if(!actual||actual<number||!max||actual>total&&actual>max)return fail('invalid');
             total=max;
             settled=true;
             var cards=wide?result.results.map(function(card){
@@ -6151,8 +6157,8 @@
           };
           // TMDB.get is publicly exported and applies exactly the same title
           // and released-content filters as the original catalog row.
-          if(get)get.call(provider,url,params,complete,fail,{life:60*24*2});
-          else api.list(params,complete,fail);
+          if(get)get.call(provider,url,params,complete,transport,{life:60*24*2});
+          else api.list(params,complete,transport);
         }catch(e){if(!settled)fail();}
         // Stock list uses a shared Request. Never clear or abort other
         // screens; invalidate just this consumer's delivery.
@@ -6722,20 +6728,35 @@
         if(!item||!own(l)||!active(l))return false;
         Lampa.Controller.collectionFocus(node(item),l.scroll.render(true));return true;
       }
-      function drain(){var q=queued;queued=null;if(q&&!dead&&active(q.line)&&!q.gone)load(q,q.want!==null);}
+      function drain(){var q=queued;queued=null;if(q&&!dead&&active(q.s.line)&&!q.s.gone)
+        load(q.s,q.s.want!==null||q.swipe&&q.s.touch&&q.s.panDir>0);}
       function load(s,explicit){
         var l=s.line;
         if(dead||s.gone||!active(l)||!s.feed||s.end||s.retry&&!explicit)return;
         if(s.flight&&s.flight.epoch===s.epoch)return;
-        if(slot){queued=s;if(explicit)note(s,'Загрузка…');return;}
-        var ticket={s:s,epoch:s.epoch,number:s.next},delay=18000;
+        if(slot){queued={s:s,swipe:!!(explicit&&s.touch||queued&&queued.s===s&&queued.swipe)};
+          if(explicit)note(s,'Загрузка…');return;}
+        var ticket={s:s,epoch:s.epoch,number:s.next};
+        var attempt=s.attemptPage===s.next?Math.min(999,s.attempt+1):1;
+        s.attempt=attempt;s.attemptPage=s.next;
         slot=ticket;s.flight=ticket;s.retry=false;
-        if(s.want!==null)note(s,'Загрузка…');
-        function done(batch){
+        if(s.want!==null||explicit)note(s,'Загрузка · стр. '+ticket.number+'…');
+        function done(batch,reason){
           if(slot!==ticket)return;
           clearTimeout(ticket.timer);s.flight=null;slot=null;
           if(!dead&&!s.gone&&s.epoch===ticket.epoch&&active(l)){
-            if(!batch){s.retry=true;s.failedAt=Date.now();s.want=null;note(s,'Не загрузилось · повторить →');}
+            if(!batch){
+              reason=typeof reason==='string'&&/^(http[45][0-9]{2}|timeout|wait|invalid)$/.test(reason)?reason:'unknown';
+              var cause=reason.slice(0,4)==='http'?'HTTP '+reason.slice(4):reason==='timeout'?'таймаут источника':
+                reason==='wait'?'нет ответа вовремя':reason==='invalid'?'неверные данные страницы':'';
+              s.retry=true;s.failedAt=Date.now();s.want=null;
+              note(s,'Не загрузилось'+(cause?' ('+cause+')':'')+' · стр. '+ticket.number+
+                (attempt>1?' · попытка '+attempt:'')+' · повторить →');
+              // Only the last typed failure in this document, no history, URLs or card identifiers.
+              var root=l.html&&l.html.ownerDocument&&l.html.ownerDocument.documentElement;
+              if(root&&/^(cub|tmdb)$/.test(s.source))root.setAttribute('data-glass-rail-failure',
+                s.source+':'+ticket.number+':'+reason+':'+attempt);
+            }
             else{
               if(!s.seen){s.seen=Object.create(null);s.data=s.data.slice();s.data.forEach(function(c){var k=key(c,s);if(k)s.seen[k]=true;});}
               var before=s.data.length;
@@ -6751,8 +6772,17 @@
           }
           drain();
         }
-        ticket.timer=setTimeout(function(){if(ticket.cancel)ticket.cancel();done(null);},delay);
-        ticket.cancel=s.feed.load(ticket.number,done,function(){done(null);});
+        ticket.abandon=function(){if(slot===ticket){if(ticket.cancel)ticket.cancel();done(null,'wait');}};
+        ticket.timer=setTimeout(function(){
+          if(slot!==ticket)return;
+          if(!gridOptions&&s.source==='cub'&&!dead&&!s.gone&&s.epoch===ticket.epoch&&active(l)){
+            // Native CUB may spend 30s per mirror. Don't discard an eventual successful page at 18s.
+            // Still bound missing callbacks; navigating away releases a slow ticket immediately.
+            ticket.slow=true;note(s,'CUB ещё загружает · стр. '+ticket.number);
+            ticket.timer=setTimeout(ticket.abandon,108000);
+          }else ticket.abandon();
+        },18000);
+        ticket.cancel=s.feed.load(ticket.number,done,function(reason){done(null,reason);});
       }
       function step(s,d,fallback){
         var l=s.line;if(dead||!active(l)||!own(l))return fallback&&fallback();
@@ -6768,7 +6798,7 @@
           if(d>0&&next>=s.data.length-3)load(s,false);
         }else if(d>0&&!s.end&&s.feed){
           if(s.retry&&(!fresh||now-s.failedAt<1400))return;
-          s.want=next;note(s,'Загрузка…');load(s,true);
+          s.want=next;if(!s.flight||!s.flight.slow)note(s,'Загрузка…');load(s,true);
         }else if(d>0&&s.end&&gridOptions)gridOptions.endRight();
       }
       function attach(l){
@@ -6835,7 +6865,8 @@
       }
       function leave(l,park){
         var s=find(l);if(!s)return;
-        s.epoch++;s.want=null;s.touch=false;if(queued===s)queued=null;note(s,'');
+        s.epoch++;s.want=null;s.touch=false;if(queued&&queued.s===s)queued=null;note(s,'');
+        if(slot&&slot.s===s&&slot.slow)slot.abandon();
         if(s.frame&&window.cancelAnimationFrame)window.cancelAnimationFrame(s.frame);s.frame=0;
         if(park&&!s.gone)trim(s,count());
       }

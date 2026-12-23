@@ -74,3 +74,15 @@ test('known wide style is copied to new cards without cloning callbacks or modif
 test('an explicitly emptied remote list is a real end, not a network retry',()=>{
  const f=fixture();f.load(2);f.calls[0].ok({page:2,total_pages:0,results:[]});assert.equal(f.errors.length,0);assert.deepEqual(f.success,[{cards:[],more:false,page:2,nextPage:3}]);
 });
+
+test('reports only verified native HTTP status, timeout or malformed page; private URL and errors never cross the provider boundary',()=>{
+  const f=fixture({url:'?sort=top&genre=10751'}),reasons=[];
+  for(const [err,expected] of [
+    [{status:503,statusText:'Service Unavailable'},'http503'],[{status:0,statusText:'timeout'},'timeout'],
+    [{status:0,statusText:'error',responseText:'token private'},'unknown'],
+    [{status:200,statusText:'OK'},'unknown'],[{status:'http://private.site'},'unknown'],[null,'unknown']
+  ]){
+    f.feed.load(2,()=>assert.fail(),r=>reasons.push(r));f.calls.at(-1).bad(err);assert.equal(reasons.at(-1),expected);
+  }
+  f.feed.load(2,()=>assert.fail(),r=>reasons.push(r));f.calls.at(-1).ok({page:2,total_pages:7,private:'anything'});assert.equal(reasons.at(-1),'invalid');
+});
