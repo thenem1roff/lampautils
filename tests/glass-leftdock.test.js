@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const source=fs.readFileSync(require('node:path').join(__dirname,'..','lampa-tv-os-glass.js'),'utf8');
 function section(start,end){return source.slice(source.indexOf('    function '+start+'('),source.indexOf('    function '+end+'('));}
-const code=section(source.includes('function leftdockAllowed(')?'leftdockAllowed':'mainLeftdockAllowed','showLeftdock')+section('patchControllerToggleForLeftdock','buildLeftdock')+section('registerLeftdockController','ensureRightDock');
+const code=source.slice(source.indexOf('    function glassConnected('),source.indexOf('    var glassLayoutSupport'))+section(source.includes('function leftdockAllowed(')?'leftdockAllowed':'mainLeftdockAllowed','showLeftdock')+section('patchControllerToggleForLeftdock','buildLeftdock')+section('registerLeftdockController','ensureRightDock');
 function fixture(){
   let current='content',visible=false,enabled=true,canMove=false,hasItems=true,hero=false,component='main';
   const toggleListeners=[],nativeHead={toggle(){calls.push(['nativeHead']);},left(){moves.push('native-left');}};

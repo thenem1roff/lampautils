@@ -1,17 +1,17 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const src=fs.readFileSync(path.join(__dirname,'..','lampa-tv-os-glass.js'),'utf8');
-const code=src.slice(src.indexOf('    function homeCarousel('),src.indexOf('    function homePosterProgressEnabled('));
-function fixture(mode='min',columns=7,nativeTV=true){
-  let current,clock=10000,calls=[],destroyed=0,max=0,maxFlight=0,flight=0,timers=[],labels=[];
+const code=src.slice(src.indexOf('    function glassConnected('),src.indexOf('    var glassLayoutSupport'))+'function glassModernLayout(){return !legacyLayout;}'+src.slice(src.indexOf('    function homeCarousel('),src.indexOf('    function homePosterProgressEnabled('));
+function fixture(mode='min',columns=7,nativeTV=true,legacyLayout=false){
+  let width=240,current,clock=10000,calls=[],destroyed=0,max=0,maxFlight=0,flight=0,timers=[],labels=[];
   const map={Items:{},More:{onVisible(){},onScroll(){}}},pool=new Map();
   const doc={createElement(){const n={textContent:'',setAttribute(){},remove(){n.removed=true;}};labels.push(n);return n;}};
   const api={Platform:{screen:()=>nativeTV},Storage:{get:()=> 'max'},Maker:{map:()=>map},Layer:{visible(){}},Controller:{own:l=>l===current,collectionSet(){},collectionFocus(el){let l=el.l,i=el.it;l.last=el;l.active=l.items.indexOf(i);assert.ok(l.active>=0);l.emit('active',i);}}};
   const feed=l=>l.noFeed?null:{startPage:2,load(n,ok,no){let t={n,l,ok(batch){flight--;ok(batch);},no(){flight--;no();},cancel(){t.cancelled=true;}};calls.push(t);maxFlight=Math.max(maxFlight,++flight);return t.cancel;}};
-  const rail=new Function('Lampa','window','document','homeMetrics','homeRowFeed','logoTypeOf','Navigator','Date','setTimeout','clearTimeout','getPerfMode','graphicsKey',code+'return homeCarousel;')(
-    api,{innerWidth:1920,innerHeight:1080},doc,()=>({count:columns,width:240,gap:1}),feed,c=>c.media_type||'movie',{remove(){}},{now:()=>clock},fn=>{timers.push(fn);return fn;},()=>{},()=>mode,id=>id)({source:'cub',component:'main'},l=>l===current);
+  const rail=new Function('legacyLayout','Lampa','window','document','homeMetrics','homeRowFeed','logoTypeOf','Navigator','Date','setTimeout','clearTimeout','getPerfMode','graphicsKey',code+'return homeCarousel;')(
+    legacyLayout,api,{innerWidth:1920,innerHeight:1080},doc,()=>({count:columns,width,gap:1}),feed,c=>c.media_type||'movie',{remove(){}},{now:()=>clock},fn=>{timers.push(fn);return fn;},()=>{},()=>mode,id=>id)({source:'cub',component:'main'},l=>l===current);
   const card=(id,type='movie')=>({id,source:'cub',media_type:type,title:'Item '+id});
   function line(name,n=12,noFeed=false){
-    const body={insertBefore(){},classList:new Set(),style:{setProperty(k,v){this[k]=String(v);},removeProperty(k){delete this[k];}}};
+    const body={insertBefore(){},classList:new Set(),style:{priorities:{},getPropertyValue(k){return this[k]||''},getPropertyPriority(k){return this.priorities[k]||''},setProperty(k,v,p){this[k]=String(v);this.priorities[k]=p||''},removeProperty(k){delete this[k];delete this.priorities[k]}}};
     body.classList.remove=body.classList.delete;const l={noFeed,name,more:null,data:{source:'cub',results:Array.from({length:n},(_,i)=>card(i+1)),total_pages:noFeed?1:99},items:[],components:[map.Items,map.More],params:{items:{}},view:8,active:0,
       html:{isConnected:true,querySelector(q){return q==='.items-line__head'?{appendChild(){}}:null;}},
       use(m){this.components.push(m);},unuse(m){this.components=this.components.filter(x=>x!==m);},has(m){return this.components.includes(m);},scroll:{shifts:0,shift(n){this.shifts++;this.lastShift=n;},immediate(){},body(){return body;},render(){return {};}},
@@ -21,7 +21,7 @@ function fixture(mode='min',columns=7,nativeTV=true){
   }
   function select(l){if(current!==l){if(current)rail.leave(current,true);current=l;}return l;}
   function step(l,n=1,dir='right',ms=75){for(let i=0;i<n;i++){clock+=ms;l.control[dir]();}}
-  return {line,select,step,card,rail,setMode:v=>{mode=v;rail.resize();},calls,labels,timers,stat:()=>({max,maxFlight,destroyed}),at:l=>l.items[l.active]?.data?.id,
+  return {line,select,step,card,rail,resizeWidth:v=>{width=v;rail.resize()},setMode:v=>{mode=v;rail.resize();},calls,labels,timers,stat:()=>({max,maxFlight,destroyed}),at:l=>l.items[l.active]?.data?.id,
     batch:(page,cards,more=true)=>({cards,more,nextPage:page+1,page}),time:n=>clock+=n};
 }
 test('cinema rail streams forward, deduplicates by type/source/id and restores the same sequence backward without new requests',()=>{
@@ -94,4 +94,29 @@ test('free native scrolling and raw touch never pan into a long virtual prefix; 
   const g=fixture('min',7,false),m=g.select(g.line('native',280,true));
   g.step(m,200);assert.equal(g.at(m),201);assert.ok(m.scroll.shifts>0);assert.ok(!m.scroll.body(true).style['--glass-rail-base']);
   g.step(m,200,'left');assert.equal(g.at(m),1);g.rail.destroy();
+});
+
+test('legacy virtual prefix equals the logical offset throughout deep navigation, and teardown respects other styles',()=>{
+  for(const late of [false,true]){
+    const f=fixture('min',7,true,true),l=f.select(f.line('long',160,true)),style=l.scroll.body(true).style;
+    style.setProperty('padding-left','3px','');
+    for(let i=0;i<110;i++){
+      f.step(l);const id=l.items[0].data.id;assert.equal(f.at(l),i+2);
+      if(id>1){assert.equal(style.getPropertyValue('padding-left'),(id-1)*241+'px');assert.equal(style.getPropertyPriority('padding-left'),'important');}
+      assert.equal(l.scroll.shifts,0);
+    }
+    const selected=l.last;f.rail.pan(l,true);assert.equal(style.getPropertyValue('padding-left'),'0px');f.rail.pan(l,false);
+    assert.equal(l.last,selected);assert.equal(style.getPropertyValue('padding-left'),(l.items[0].data.id-1)*241+'px');
+    if(late)style.setProperty('padding-left','41px','important');
+    f.rail.destroy();assert.equal(style.getPropertyValue('padding-left'),late?'41px':'3px');assert.equal(style.getPropertyPriority('padding-left'),late?'important':'');
+  }
+});
+test('only a changed card stride recenters the already-selected native card during a deep resize',()=>{
+  for(const legacy of [false,true]){
+    const f=fixture('min',7,true,legacy),l=f.select(f.line('long',160,true));const calls=[];l.scroll.immediate=(el,center)=>calls.push([el,center]);
+    f.step(l,110);const anchor=l.last,id=f.at(l);assert.equal(id,111);assert.equal(calls.length,0);
+    f.resizeWidth(240);assert.equal(calls.length,0);f.resizeWidth(151);assert.deepEqual(calls,[[anchor,true]]);assert.equal(l.last,anchor);assert.equal(f.at(l),111);
+    if(legacy)assert.equal(l.scroll.body(true).style.getPropertyValue('padding-left'),(l.items[0].data.id-1)*152+'px');
+    f.resizeWidth(151);assert.equal(calls.length,1);f.step(l,105,'left');assert.equal(f.at(l),6);
+  }
 });

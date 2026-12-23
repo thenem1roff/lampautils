@@ -81,7 +81,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.8.59 (бета)';
+  const PLUGIN_VERSION = '0.8.60 (бета)';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
   const PLUGIN_UPSTREAM = 'Llowmikee/AppleTVAGNativeNG';
 
@@ -5937,6 +5937,63 @@
       return Lampa.Storage.get(homeModeKey,defaultHomeMode);
     }
 
+    function glassConnected(node){
+      if(!node)return false;
+      if(typeof node.isConnected==='boolean')return node.isConnected;
+      var doc=node.ownerDocument,root=doc&&doc.documentElement;
+      return !!(root&&root.contains(node));
+    }
+    var glassLayoutSupport,glassLayoutSequence=0;
+    function glassModernLayout(){
+      if(typeof glassLayoutSupport==='boolean')return glassLayoutSupport;
+      if(typeof document==='undefined'||!document.body||!document.createElement)return false;
+      var box=document.createElement('div'),child=document.createElement('i');
+      try{
+        box.style.cssText='position:absolute;left:-10000px;top:0;visibility:hidden;display:flex;width:80px;height:1px;overflow:hidden;--glass-probe-unit:7px';
+        child.style.cssText='display:block;width:1px;min-width:0;height:1px;flex:0 0 calc((var(--glass-probe-unit) + 3px) * 2)';
+        box.appendChild(child);document.body.appendChild(box);
+        glassLayoutSupport=child.offsetWidth===20;
+      }catch(e){glassLayoutSupport=false;}
+      finally{if(box.parentNode)box.parentNode.removeChild(box);}
+      return glassLayoutSupport;
+    }
+    // Only the active cinematic root owns this stylesheet. There are no
+    // per-poster observers, query work or duplicated placeholder elements.
+    function legacyHomeGeometry(root){
+      var sheet=null,key='',id='';
+      function release(){
+        if(sheet&&sheet.parentNode)sheet.parentNode.removeChild(sheet);
+        if(id&&root.getAttribute('data-glass-layout')===id)root.removeAttribute('data-glass-layout');
+        sheet=null;key='';
+      }
+      function size(m,h,foot){
+        if(glassModernLayout())return;
+        if(!root.ownerDocument||!root.getBoundingClientRect||!m||!(m.width>0&&h>0))return;
+        var doc=root.ownerDocument,top=Math.max(0,root.getBoundingClientRect().top||0);
+        var available=Math.max(0,h-top-foot),poster=m.width*1.5;
+        var next=[available,m.width,m.gap,h].join('|');
+        if(sheet&&next===key)return;
+        if(!sheet){
+          if(!id)id='legacy-'+(++glassLayoutSequence);
+          sheet=doc.createElement('style');(doc.head||doc.documentElement).appendChild(sheet);
+          root.setAttribute('data-glass-layout',id);
+        }
+        var sel='body .glass-home[data-glass-layout="'+id+'"]',line=sel+' .items-line .items-line__body ';
+        var track=line+'.scroll__body ',card=track+'.card.card';
+        function px(n){return n.toFixed(3)+'px';}
+        sheet.textContent=[
+          sel+'{height:'+px(available)+'!important}',
+          sel+'>.scroll{height:'+px(poster+h*.085)+'!important}',
+          sel+' .glass-home-info{bottom:'+px(poster+h*.10)+';max-height:'+px(Math.max(0,available-poster-h*.11))+'}',
+          card+','+track+'.card-more{width:'+px(m.width)+'!important;flex:0 0 '+px(m.width)+'!important;margin:0 '+px(m.gap)+' 0 0!important}',
+          line+'.card.card .card__view{height:'+px(poster)+'!important}',
+          line+'.card.card.focus .card__view,'+line+'.card.card.hover .card__view{outline:2px solid white!important;outline-offset:-2px}',
+          sel+' .glass-rail-window::before{display:none!important}'
+        ].join('\n');key=next;
+      }
+      return {size:size,release:release};
+    }
+
     function homeCSS(){
       return [
         '.glass-home{position:relative;isolation:isolate;height:calc(100vh - var(--glass-header-reserve,3.8em) - var(--home-foot,0px));--poster-h:calc(var(--poster-w) * 1.5)}',
@@ -6480,7 +6537,7 @@
         if(mode==='custom')mode=Lampa.Storage.get(graphicsKey('base'),'common');
         return mode==='max'?25:mode==='common'?20:13;
       }
-      var budget=profileBudget();
+      var budget=profileBudget(),previousStride=0;
       function cap(){return Math.max(budget,count());}
       function own(l){return Lampa.Controller&&Lampa.Controller.own&&Lampa.Controller.own(l);}
       function node(item){return item&&item.render(true);}
@@ -6511,17 +6568,31 @@
       // A CSS flex spacer keeps surviving Cards at the same track coordinates. Do not
       // call Scroll.shift during discrete navigation: it snaps to the queued end of the animation.
       function stride(){var m=gridOptions&&gridOptions.metrics?gridOptions.metrics():homeMetrics(window.innerWidth,window.innerHeight);return m.width+m.gap;}
+      function offset(s,base){
+        var style=s.track.style;
+        if(!s.legacy){style.setProperty('--glass-rail-base',String(base));return;}
+        var key='padding-left';
+        if(s.written===undefined){s.savedPad=style.getPropertyValue(key);s.savedPriority=style.getPropertyPriority(key);}
+        style.setProperty(key,(base*stride())+'px','important');
+        s.written=style.getPropertyValue(key);s.priority=style.getPropertyPriority(key);
+      }
+      function clearOffset(s){
+        var style=s.track.style,key='padding-left';
+        if(!s.legacy){style.removeProperty('--glass-rail-base');return;}
+        if(s.written===undefined||style.getPropertyValue(key)!==s.written||style.getPropertyPriority(key)!==s.priority)return;
+        if(s.savedPad)style.setProperty(key,s.savedPad,s.savedPriority);else style.removeProperty(key);
+      }
       function setBase(s,previous){
         if(previous===s.base)return;
         if(s.free||s.panning)s.line.scroll.shift((previous-s.base)*stride());
-        else s.track.style.setProperty('--glass-rail-base',String(s.base));
+        else offset(s,s.base);
       }
       // A raw swipe can pan independently of focus. Keep its track bounded to the live
       // cards; Lampa itself clamps touch movement to 30,000px on its TV scroll path.
       function pan(line,on){
         var s=find(line);if(!s||s.free||!!s.panning===on)return;
         s.panning=on;s.track.classList[on?'add':'remove']('glass-rail-panning');if(!s.base)return;
-        s.track.style.setProperty('--glass-rail-base',String(on?0:s.base));
+        offset(s,on?0:s.base);
         s.line.scroll.shift((on?-1:1)*s.base*stride());
       }
       function extend(s,dir){
@@ -6608,6 +6679,7 @@
         var orig=l.data.results,feed=gridOptions?gridOptions.feed:homeRowFeed(l,page);
         var s={line:l,track:track,free:Lampa.Platform&&Lampa.Platform.screen&&!Lampa.Platform.screen('tv'),source:l.data.source||page.source,feed:feed,next:feed&&feed.startPage,end:!feed,
           data:orig,seen:null,base:0,want:null,epoch:0,lastPos:l.active||0,lastRight:0,failedAt:0,patches:[]};
+        s.legacy=!glassModernLayout();if(!previousStride)previousStride=stride();
         track.classList.add('glass-rail-window');states.push(s);
         function patch(mod,change){
           var i=l.components.indexOf(mod);if(i<0)return;
@@ -6669,7 +6741,7 @@
       }
       function release(s,removed){
         if(s.gone)return;s.gone=true;leave(s.line);var l=s.line;
-        s.track.style.removeProperty('--glass-rail-base');s.track.classList.remove('glass-rail-window');s.track.classList.remove('glass-rail-panning');
+        clearOffset(s);s.track.classList.remove('glass-rail-window');s.track.classList.remove('glass-rail-panning');
         l.unuse(s.events);s.patches.forEach(function(p){var i=l.components.indexOf(p[0]);if(i>=0)l.components[i]=p[1];});
         var at=states.indexOf(s);if(at>=0)states.splice(at,1);
         // A stopped controller can still retain its old arrow handlers. Release records explicitly.
@@ -6686,15 +6758,15 @@
           if(l.last)l.scroll.immediate(l.last,!(l.params.items&&l.params.items.align_left));
           if(own(l)&&l.last){Lampa.Controller.collectionSet(l.scroll.render(true));Lampa.Controller.collectionFocus(l.last,l.scroll.render(true));}
         }
-        if(restore&&l.last&&own(l)&&l.html.isConnected&&window.requestAnimationFrame){
+        if(restore&&l.last&&own(l)&&glassConnected(l.html)&&window.requestAnimationFrame){
           // Theme teardown changes poster dimensions after releasing the native row.
           // Recenter only this still-selected entry using its final, native width.
           var anchor=l.last;window.requestAnimationFrame(function(){
-            if(!l.html.isConnected||l.last!==anchor||!own(l)||l.html.closest('.glass-home'))return;
+            if(!glassConnected(l.html)||l.last!==anchor||!own(l)||l.html.closest('.glass-home'))return;
             l.scroll.immediate(anchor,!(l.params.items&&l.params.items.align_left));
           });
         }
-        if(l.has(map.More)&&l.data.total_pages>1&&l.items.length&&l.html.isConnected){
+        if(l.has(map.More)&&l.data.total_pages>1&&l.items.length&&glassConnected(l.html)){
           if(!l.html.querySelector('.items-line__more'))map.More.onVisible.call(l);
           if(!l.more&&l.items.length===orig.length)map.More.onScroll.call(l);
         }
@@ -6712,7 +6784,16 @@
         l.active=at-s.base;s.lastPos=at;l.last=node(item);
         l.scroll.immediate(l.last,!(l.params.items&&l.params.items.align_left));visible(l);
       }
-      return {attach:attach,seek:seek,pan:pan,leave:leave,cap:cap,show:function(l){warm(find(l));},resize:function(){budget=profileBudget();states.forEach(function(s){trim(s,active(s.line)?cap():count());warm(s);});},has:function(l){return !!find(l);},destroy:function(){
+      return {attach:attach,seek:seek,pan:pan,leave:leave,cap:cap,show:function(l){warm(find(l));},resize:function(){
+        var next=stride(),changed=!!previousStride&&next!==previousStride;previousStride=next;budget=profileBudget();
+        states.forEach(function(s){
+          var l=s.line,current=active(l);
+          trim(s,current?cap():count());
+          if(changed&&!s.free&&!s.panning&&s.base&&s.legacy)offset(s,s.base);
+          if(changed&&current&&!s.panning&&l.last&&l.scroll.immediate)l.scroll.immediate(l.last,!(l.params.items&&l.params.items.align_left));
+          warm(s);
+        });
+      },has:function(l){return !!find(l);},destroy:function(){
         dead=true;queued=null;if(slot){clearTimeout(slot.timer);if(slot.cancel)slot.cancel();slot=null;}
         states.slice().forEach(function(s){release(s,false);});
       }};
@@ -6847,7 +6928,7 @@
     function mountHome(main,isMain,page,gridOptions){
       if(!main || main.__glassHome || !main.html || !main.scroll || !main.use || !main.unuse ||
           !Array.isArray(main.items) || !Array.isArray(main.loaded) || !main.scroll.render) return;
-      var root=main.html, sc=main.scroll, rows=main.items;
+      var root=main.html, sc=main.scroll, rows=main.items, geometry=legacyHomeGeometry(root),lastPosterStep=null;
       var live=true, paused=!!(main.activity && main.activity.is_started===false), loading=false, exhausted=false, waiting=false, picked=null, near=[], bound=[], viewChanges=[];
       var retryPending=false, unknownEnd=false, retriedUnknown=false, lastRetry=null;
       var oldUpdate=sc.update, oldImmediate=sc.immediate, preview, touch, wheelAt=0,railWheelAt=0;
@@ -6860,7 +6941,10 @@
         var metrics=gridOptions&&gridOptions.metrics?gridOptions.metrics():homeMetrics(window.innerWidth,window.innerHeight);
         root.style.setProperty('--poster-w',metrics.width+'px');
         root.style.setProperty('--poster-space',metrics.gap+'px');
-        root.style.setProperty('--home-foot',(foot && foot.offsetHeight ? foot.offsetHeight+16 : 0)+'px');
+        var bottom=foot && foot.offsetHeight ? foot.offsetHeight+16 : 0;
+        root.style.setProperty('--home-foot',bottom+'px');
+        geometry.size(metrics,window.innerHeight,bottom);
+        var step=metrics.width+metrics.gap,changed=lastPosterStep!==null&&lastPosterStep!==step;lastPosterStep=step;return changed;
       }
       function attach(line){
         if(!line || !line.use || !line.unuse || !line.html || bound.indexOf(line)>=0) return;
@@ -7000,7 +7084,7 @@
       function destroy(){
         if(!live) return;
         live=false;
-        rail.destroy();
+        rail.destroy();geometry.release();
         mouseDrag.sync(false);
         main.unuse(module);
         bound.forEach(function(r){r.unuse(events);});
@@ -7035,14 +7119,14 @@
       var module={
         repaintMixed:function(){if(!paused)paint(0);},
         refreshBackdrop:function(){if(preview)preview.refreshBackdrop();},
-        syncMouseDrag:syncMouseDrag,syncRailBudget:rail.resize,seekGrid:rail.seek,
+        syncMouseDrag:syncMouseDrag,syncRailBudget:function(){if(preview&&!paused)size();rail.resize();},seekGrid:rail.seek,
         refreshPosterProgress:refreshPosterProgress,
         onInstance:attach,
         onlyLoadNext:function(){load();},
         onBuild:function(){paint(0);},
         onInsertLines:function(){if(!paused) paint(0);},
-        onStart:function(){paused=false;syncMouseDrag();if(preview) size();paint(0);},
-        onPause:function(){paused=true;stopPan();rail.leave(picked);mouseDrag.sync(false);waiting=false;if(preview) preview.stop();},
+        onStart:function(){paused=false;syncMouseDrag();if(preview&&size())rail.resize();paint(0);},
+        onPause:function(){paused=true;geometry.release();stopPan();rail.leave(picked);mouseDrag.sync(false);waiting=false;if(preview) preview.stop();},
         onResize:function(){if(preview && !paused){size();rail.resize();}},
         onlyDown:function(){move(1);},
         onlyUp:function(){move(-1);},
@@ -7272,12 +7356,12 @@
           g.active=Math.max(0,idx);g.last=g.items[g.active]&&g.items[g.active].render(true);
           if(g.last&&g.scroll.immediate)g.scroll.immediate(g.last,true);
           if(wasOwned&&page.activity.is_started)g.start();
-          if(g.last&&g.html.isConnected)Lampa.Layer.visible(g.scroll.render(true));
+          if(g.last&&glassConnected(g.html))Lampa.Layer.visible(g.scroll.render(true));
           // The theme's density and header CSS are removed after the viewport.
           // Recenter this exact selection in the final native geometry.
           var anchor=g.last;
           if(anchor&&window.requestAnimationFrame)window.requestAnimationFrame(function(){
-            if(!g.__glassGrid&&g.last===anchor&&g.html.isConnected&&page.activity.is_started&&!page.activity.waite_refresh){
+            if(!g.__glassGrid&&g.last===anchor&&glassConnected(g.html)&&page.activity.is_started&&!page.activity.waite_refresh){
               g.scroll.immediate(anchor,true);Lampa.Layer.visible(g.scroll.render(true));
             }
           });
@@ -7894,7 +7978,8 @@
         '@media (max-width: 767px) { body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="lg"][' + BACKDROP_ATTR + '="off"] .mapping--grid { grid-template-columns:repeat(auto-fit, minmax(12.2em, 1fr)) !important; } }',
         '@media (max-width: 767px) { body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="xl"] .mapping--grid { grid-template-columns:repeat(auto-fit, minmax(18em, 1fr)) !important; } }',
         '@media (max-width: 767px) { body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="xl"][' + BACKDROP_ATTR + '="off"] .mapping--grid { grid-template-columns:repeat(auto-fit, minmax(13.3em, 1fr)) !important; } }',
-        'body.' + BODY_CLASS + ' .card { width:auto !important; margin:0 !important; padding-bottom:0 !important; transform-origin:center center !important; overflow:visible !important; }',
+        '@supports(display:grid){body.' + BODY_CLASS + ' .card {width:auto !important;}}',
+        'body.' + BODY_CLASS + ' .card { margin:0 !important; padding-bottom:0 !important; transform-origin:center center !important; overflow:visible !important; }',
         'body.' + BODY_CLASS + ' .items-line .card { width:17.6em !important; flex:0 0 auto !important; }',
         'body.' + BODY_CLASS + '[' + BACKDROP_ATTR + '="off"] .items-line .card { width:13em !important; }',
         'body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="xs"] .items-line .card { width:14em !important; }',
@@ -9264,7 +9349,7 @@
       Lampa.Controller.toggle(name);
       if(Lampa.Controller.enabled().name===name){
         var button=entry.button;
-        if(!button||!button.isConnected||button.offsetParent===null)
+        if(!button||!glassConnected(button)||button.offsetParent===null)
           button=qs((entry.origin?'.agnative-leftdock__item':'.agnative-topnav-shell__item')+'[data-action="catalog"]');
         if(button&&button.offsetParent!==null)Lampa.Controller.collectionFocus(button);
       }
@@ -9319,7 +9404,7 @@
     // keyboard, keep the restored content focus until a real mouse movement.
     function historyFilterBackGuard(doc,ctl,activity,enabled){
       var ticket=null,timer=null,bus=ctl.listener;
-      function current(){return ticket&&enabled()&&activity.active()===ticket.page&&ticket.button.isConnected;}
+      function current(){return ticket&&enabled()&&activity.active()===ticket.page&&glassConnected(ticket.button);}
       function clear(){
         if(timer!==null)clearTimeout(timer);timer=null;
         if(!ticket)return;
@@ -9645,7 +9730,7 @@
       if(!previous||previous.page!==page){Lampa.Controller.toggle('content');return;}
       Lampa.Controller.toggle(previous.name);
       var active=Lampa.Controller.enabled();
-      if(active.name===previous.name&&active.controller===previous.controller&&previous.focus&&previous.focus.isConnected&&previous.focus.offsetParent!==null){
+      if(active.name===previous.name&&active.controller===previous.controller&&previous.focus&&glassConnected(previous.focus)&&previous.focus.offsetParent!==null){
         Lampa.Controller.collectionFocus(previous.focus);
       }
     }
@@ -10077,10 +10162,22 @@
       try { base = parseFloat(window.getComputedStyle(document.body).fontSize); } catch (e) {}
       base = base || width / 84.17;
       var unit = topnavUnit(size,width,height,base);
-      var style = document.body.style;
+      var style = document.body.style, cache=null;
+      if(!glassModernLayout()){
+        if(syncTopnavSize.legacyStyle!==style){syncTopnavSize.legacyStyle=style;syncTopnavSize.legacyValues={};}
+        cache=syncTopnavSize.legacyValues;
+      }
+      function setMetric(key,value){
+        var old=style.getPropertyValue(key);
+        if(old===value||!old&&cache&&cache[key]===value)return false;
+        style.setProperty(key,value);
+        // Only remember values which the CSSOM demonstrably discarded.
+        if(cache)cache[key]=style.getPropertyValue(key)===''?value:null;
+        return true;
+      }
       function setUnit(n) {
         var px = n.toFixed(2) + 'px';
-        if (style.getPropertyValue('--glass-nav-unit') !== px) style.setProperty('--glass-nav-unit', px);
+        setMetric('--glass-nav-unit',px);
       }
       setUnit(unit);
       var shell = qs('.agnative-topnav-shell'), dock = qs('.agnative-topnav-rightdock'), menu = qs('.head__menu-icon');
@@ -10110,7 +10207,7 @@
       var layout = adaptiveCardLayout(width,height,base,reserve,bottom,1,getCardRows());
       var layoutChanged = false;
       function setLayoutValue(key,value) {
-        if (style.getPropertyValue(key) !== value) { style.setProperty(key,value); layoutChanged = true; }
+        if(setMetric(key,value))layoutChanged=true;
       }
       setLayoutValue('--glass-row-unit',layout.unit.toFixed(2)+'px');
       setLayoutValue('--glass-portrait-cols',String(layout.portrait.cols));
@@ -10120,8 +10217,7 @@
       setLayoutValue('--glass-portrait-unit',layout.portrait.unit.toFixed(2)+'px');
       setLayoutValue('--glass-landscape-unit',layout.landscape.unit.toFixed(2)+'px');
       var px = Math.ceil(reserve) + 'px';
-      var changed = style.getPropertyValue('--glass-header-reserve') !== px;
-      if (changed) style.setProperty('--glass-header-reserve', px);
+      var changed=setMetric('--glass-header-reserve',px);
       syncCinemaLayer(true);
       if(changed && typeof homeScreens!=='undefined') homeScreens.forEach(function(m){m.__glassHome.onResize();});
       if (changed || layoutChanged) {

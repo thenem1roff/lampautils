@@ -3,7 +3,7 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const source=fs.readFileSync(require('node:path').join(__dirname,'..','lampa-tv-os-glass.js'),'utf8');
-const code=source.slice(source.indexOf('    function adaptiveCardLayout('),source.indexOf('    function patchTopnav('));
+const code="function glassModernLayout(){return !window.__legacyLayout;}"+source.slice(source.indexOf('    function adaptiveCardLayout('),source.indexOf('    function patchTopnav('));
 function fixture(opts={}){
   const values={}, attrs={}, events=[], calls=[], map={size:'auto',rows:'3'};
   let enabled=true;

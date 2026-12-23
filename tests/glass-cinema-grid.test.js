@@ -1,6 +1,6 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const src=fs.readFileSync(path.join(__dirname,'..','lampa-tv-os-glass.js'),'utf8');
-const code=src.slice(src.indexOf('    function cinemaGridRoute'),src.indexOf('    function syncHome('));
+const code=src.slice(src.indexOf('    function glassConnected('),src.indexOf('    var glassLayoutSupport'))+src.slice(src.indexOf('    function cinemaGridRoute'),src.indexOf('    function syncHome('));
 const host=()=>{const set=new Set();return {isConnected:true,appendChild(){},classList:{add:k=>set.add(k),remove:k=>set.delete(k),contains:k=>set.has(k)}}};
 function fixture(name='favorite',url=''){
  let enabled=true,owned=null,view,restores=0,gridActions=0,callback,ended=0;const subscribers=new Set();
