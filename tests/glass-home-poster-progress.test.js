@@ -2,19 +2,23 @@ const {test}=require('node:test');const assert=require('node:assert/strict');con
 const src=fs.readFileSync(require('node:path').join(__dirname,'..','lampa-tv-os-glass.js'),'utf8');
 const section=src.slice(src.indexOf('    function homePosterProgressEnabled('),src.indexOf('    function mountHome('));
 function fixture(){
- let enabled=true,marks={history:true},calls=0,timers=new Map(),sequence=0,hashes=0;const timer=fn=>{timers.set(++sequence,fn);return sequence;},clear=id=>timers.delete(id);
- function node(){const children=[],classes=new Set();return {style:{},children,querySelector(q){return children.find(n=>'.'+n.className===q)||children.map(n=>n.querySelector(q)).find(Boolean)||null;},classList:{add:k=>classes.add(k),remove:k=>classes.delete(k),contains:k=>classes.has(k)},appendChild(n){children.push(n);n.remove=()=>children.splice(children.indexOf(n),1)},get firstElementChild(){return children[0]},get lastElementChild(){return children.at(-1)}};}
- const Lampa={Favorite:{check:()=>{calls++;return marks;}},Utils:{hash:x=>{hashes++;return x;}},Timeline:{filename:()=> 'file_view',link:(card,s,e)=>({card:(card.original_name?'tv_':'movie_')+card.id,season:s,episode:e})},Storage:{get:(k,d)=>k==='file_view'?{}:enabled}};
- const api=new Function('Lampa','document','homeScreens','setTimeout','clearTimeout',section+'return {homePosterProgress,paintHomePoster,clearHomePosterCard,homePosterProgressEnabled,refreshHomePosterProgress,resetPosterTimelineIndex};')(Lampa,{createElement:node},[],timer,clear);
+ let enabled=true,marks={history:true},last={},lang='ru',calls=0,timers=new Map(),sequence=0,hashes=0;const timer=fn=>{timers.set(++sequence,fn);return sequence;},clear=id=>timers.delete(id);
+ function node(tag='div'){
+  const children=[],classes=new Set();let value='';const matches=(n,q)=>q[0]==='.'?n.classList.contains(q.slice(1).split(':')[0])&&(!q.includes(':not(')||!n.classList.contains(q.match(/:not\(\.([^)]*)\)/)[1])):n.tagName===q;
+  return {tagName:tag,style:{},children,parentNode:null,get className(){return [...classes].join(' ')},set className(n){classes.clear();n.split(' ').filter(Boolean).forEach(k=>classes.add(k));},get textContent(){return value},set textContent(v){value=v},querySelector(q){return this.querySelectorAll(q)[0]||null;},querySelectorAll(q){const sel=q.split(',');return children.flatMap(n=>[(sel.some(k=>matches(n,k))?n:null),...n.querySelectorAll(q)].filter(Boolean));},classList:{add:k=>classes.add(k),remove:k=>classes.delete(k),contains:k=>classes.has(k)},appendChild(n){children.push(n);n.parentNode=this;n.remove=()=>{const at=children.indexOf(n);if(at>=0)children.splice(at,1);n.parentNode=null;}},get firstElementChild(){return children[0]},get lastElementChild(){return children.at(-1)}};
+ }
+
+ const Lampa={Favorite:{check:()=>{calls++;return marks;}},Utils:{hash:x=>{hashes++;return x;}},Timeline:{filename:()=> 'file_view',link:(card,s,e)=>({card:(card.original_name?'tv_':'movie_')+card.id,season:s,episode:e})},Storage:{get:(k,d)=>k==='file_view'?{}:k==='online_watched_last'?last:enabled}};
+ const api=new Function('Lampa','document','homeScreens','setTimeout','clearTimeout','getUiLang',section+'return {homePosterProgress,paintHomePoster,clearHomePosterCard,homePosterProgressEnabled,refreshHomePosterProgress,resetPosterTimelineIndex,syncNativePosterWatched,posterWatchedEvent};')(Lampa,{createElement:node},[],timer,clear,()=>lang);
  function item(data){let dom=node(),view=node();view.className='card__view';dom.appendChild(view);return {data,dom,view,render:()=>dom};}
- return {api,item,marks:v=>marks=v,enabled:v=>enabled=v,calls:()=>calls,hashes:()=>hashes,step(){const first=timers.entries().next().value;if(first){timers.delete(first[0]);first[1]();}},flush(){while(timers.size)this.step();},pending:()=>timers.size};
+ return {api,item,node,last:v=>last=v,lang:v=>lang=v,marks:v=>marks=v,enabled:v=>enabled=v,calls:()=>calls,hashes:()=>hashes,step(){const first=timers.entries().next().value;if(first){timers.delete(first[0]);first[1]();}},flush(){while(timers.size)this.step();},pending:()=>timers.size};
 }
 const movie={id:1,original_title:'Fixture Movie'},series={id:2,original_name:'Fixture Show',number_of_seasons:3};
 const road=(extra={})=>({...{time:1500,duration:3000,percent:50,updated:1},...extra});
-test('movie requires actual local time, history and not viewed or thrown; never uses favorites alone',()=>{
+test('movie requires real local progress but not history; explicit viewed or thrown remain excluded',()=>{
  const f=fixture(),records={'Fixture Movie':road({card:'movie_1'})};assert.deepEqual(f.api.homePosterProgress(movie,records),{percent:50,label:'Осталось 25 мин'});
- for(const marks of [{favorite:true},{history:true,viewed:true},{history:true,thrown:true}]){f.marks(marks);assert.equal(f.api.homePosterProgress(movie,records),null);}
- f.marks({history:true});for(const value of [road({time:0}),road({time:3000}),road({duration:0}),road({card:'movie_99'}),80])assert.equal(f.api.homePosterProgress(movie,{'Fixture Movie':value}),null);
+ for(const marks of [{history:true,viewed:true},{history:true,thrown:true}]){f.marks(marks);assert.equal(f.api.homePosterProgress(movie,records),null);}
+ f.marks({favorite:true});assert.deepEqual(f.api.homePosterProgress(movie,records),{percent:50,label:'Осталось 25 мин'});for(const value of [road({time:0}),road({time:3000}),road({card:'movie_99'}),0,100])assert.equal(f.api.homePosterProgress(movie,{'Fixture Movie':value}),null);
 });
 test('exact latest linked concrete episode across all seasons: asynchronous indexing, no subscribe guess, no stale completed programme',()=>{
  const f=fixture(),first=road({card:'tv_2',season:1,episode:2}),later=road({card:'tv_2',season:42,episode:100,updated:20});
@@ -47,4 +51,60 @@ test('standard cards in any list are eligible by movie/TV data, not by component
  }
  f.api.homePosterProgress(series,records);f.flush();
  for(const data of [movie,series]){const item=f.item(data);f.api.paintHomePoster(item,records,{});assert.equal(item.view.children.length,1);}
+});
+
+
+test('native legacy online history resolves the exact played episode only when matching timecode exists',()=>{
+ const f=fixture();f.last({'Fixture Show':{season:4,episode:4}});const records={'44Fixture Show':road({time:420,duration:1500,percent:28})};
+ assert.equal(f.api.homePosterProgress(series,records),null);f.flush();assert.deepEqual(f.api.homePosterProgress(series,records),{percent:28,label:'Сезон 4 · Серия 4'});
+ f.last({'Fixture Show':{season:4,episode:8}});assert.equal(f.api.homePosterProgress(series,records),null);
+});
+test('movie label compact hours and minutes, percent-only records never invent time, language updates',()=>{
+ const f=fixture();let records={'Fixture Movie':road({time:60,duration:5700,percent:1})};
+ assert.equal(f.api.homePosterProgress(movie,records).label,'Осталось 1 ч 34 мин');
+ f.lang('en');assert.equal(f.api.homePosterProgress(movie,records).label,'Left 1 h 34 min');
+ assert.deepEqual(f.api.homePosterProgress(movie,{'Fixture Movie':42}),{percent:42,label:''});
+ assert.deepEqual(f.api.homePosterProgress(movie,{'Fixture Movie':road({time:0,duration:0,percent:42})}),{percent:42,label:''});
+});
+test('native watched backing and duplicate scale are scoped, caption inherits original typography and no second Glass label exists',()=>{
+ assert.doesNotMatch(src,/glass-poster-progress-label/);
+ assert.match(src,/\.card\.glass-poster-progress-active \.card-watched\{background:transparent!important/);
+ assert.match(src,/\.card\.glass-poster-progress-active \.card-watched \.time-line\{display:none!important\}/);
+ assert.match(src,/span\.glass-poster-native-caption\{color:white!important;text-shadow:/);
+ assert.match(src,/\.card\.glass-poster-progress-active:hover \.card-watched\{opacity:1!important/);
+ assert.match(src,/\.glass-poster-progress\{position:absolute;left:5%;right:5%;bottom:3%;height:4px/);
+});
+test('cold fallback becomes real native Watched node, preserves additional rows and restores original caption on clear',()=>{
+ const f=fixture(),item=f.item(movie),records={'Fixture Movie':road({card:'movie_1'})};
+ f.api.paintHomePoster(item,records,{});assert.equal(item.view.querySelector('.glass-poster-native-fallback'),null);item.dom.classList.add('focus');f.api.syncNativePosterWatched(item.view,true);f.flush();
+ const fallback=item.view.querySelector('.glass-poster-native-fallback');assert.ok(fallback);assert.equal(fallback.querySelector('span').textContent,'Осталось 25 мин');
+ const native=f.node();native.className='card-watched';const row=f.node();row.className='card-watched__item';const span=f.node('span');span.textContent='Просмотрено 25 м.';row.appendChild(span);const line=f.node();line.className='time-line';row.appendChild(line);native.appendChild(row);const upcoming=f.node();upcoming.className='card-watched__item';const upcomingSpan=f.node('span');upcomingSpan.textContent='Следующая серия';upcoming.appendChild(upcomingSpan);native.appendChild(upcoming);item.view.appendChild(native);
+ f.api.syncNativePosterWatched(item.view);assert.equal(item.view.querySelector('.glass-poster-native-fallback'),null);assert.equal(item.view.querySelector('.card-watched'),native);assert.equal(span.textContent,'Осталось 25 мин');assert.equal(upcomingSpan.textContent,'Следующая серия');
+ f.api.clearHomePosterCard(item.dom);assert.equal(span.textContent,'Просмотрено 25 м.');assert.equal(upcomingSpan.textContent,'Следующая серия');assert.equal(item.view.querySelector('.time-line'),line);assert.equal(item.view.querySelector('.glass-poster-progress'),null);
+});
+test('percent-only movie keeps bar and hides obsolete native caption without inventing time',()=>{
+ const f=fixture(),item=f.item(movie),native=f.node();native.className='card-watched';const row=f.node();row.className='card-watched__item';const span=f.node('span');span.textContent='Просмотрено 42%';row.appendChild(span);native.appendChild(row);item.view.appendChild(native);
+ f.api.paintHomePoster(item,{'Fixture Movie':42},{});assert.ok(item.view.querySelector('.glass-poster-progress'));assert.equal(span.classList.contains('glass-poster-native-caption-missing'),true);assert.equal(span.textContent,'Просмотрено 42%');
+ f.api.clearHomePosterCard(item.dom);assert.equal(span.classList.contains('glass-poster-native-caption-missing'),false);assert.equal(span.textContent,'Просмотрено 42%');
+});
+
+
+test('rapid remote focus requests materialize only the last still-focused fallback, without delaying any progress bar',()=>{
+ const f=fixture(),items=Array.from({length:20},(_,i)=>f.item({...movie,id:i+100,original_title:'Fixture '+i})),records={};
+ items.forEach((item,i)=>{records[item.data.original_title]=road({card:'movie_'+item.data.id});f.api.paintHomePoster(item,records,{});});
+ for(let i=0;i<items.length;i++){
+  if(i)items[i-1].dom.classList.remove('focus');items[i].dom.classList.add('focus');f.api.syncNativePosterWatched(items[i].view,true);
+  assert.equal(f.pending(),1);assert.ok(items[i].view.querySelector('.glass-poster-progress'));assert.equal(items[i].view.querySelector('.glass-poster-native-fallback'),null);
+ }
+ f.flush();assert.equal(items.filter(item=>item.view.querySelector('.glass-poster-native-fallback')).length,1);assert.ok(items.at(-1).view.querySelector('.glass-poster-native-fallback'));
+ const next=f.item(movie);f.api.paintHomePoster(next,{'Fixture Movie':road({card:'movie_1'})},{});next.dom.classList.add('focus');f.api.syncNativePosterWatched(next.view,true);assert.equal(f.pending(),1);
+ f.api.clearHomePosterCard(next.dom);assert.equal(f.pending(),0);f.flush();assert.equal(next.view.querySelector('.glass-poster-native-fallback'),null);
+});
+
+
+test('captured pointer enter tracks stable hover without querying :hover or forcing focus; departure cancels',()=>{
+ const f=fixture(),first=f.item(movie),second=f.item(movie),records={'Fixture Movie':road({card:'movie_1'})};
+ for(const item of [first,second]){item.dom.classList.add('card');f.api.paintHomePoster(item,records,{});}
+ f.api.posterWatchedEvent({type:'mouseover',target:first.dom});assert.equal(f.pending(),1);f.api.posterWatchedEvent({type:'mouseout',target:first.dom});assert.equal(f.pending(),0);
+ f.api.posterWatchedEvent({type:'mouseover',target:second.dom});assert.equal(f.pending(),1);f.flush();assert.ok(second.view.querySelector('.glass-poster-native-fallback'));assert.equal(second.dom.classList.contains('focus'),false);assert.equal(first.view.querySelector('.glass-poster-native-fallback'),null);
 });

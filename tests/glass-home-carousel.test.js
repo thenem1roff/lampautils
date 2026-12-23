@@ -2,26 +2,26 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const src=fs.readFileSync(path.join(__dirname,'..','lampa-tv-os-glass.js'),'utf8');
 const code=src.slice(src.indexOf('    function glassConnected('),src.indexOf('    var glassLayoutSupport'))+'function glassModernLayout(){return !legacyLayout;}'+src.slice(src.indexOf('    function homeCarousel('),src.indexOf('    function homePosterProgressEnabled('));
 function fixture(mode='min',columns=7,nativeTV=true,legacyLayout=false){
-  let width=240,current,clock=10000,calls=[],destroyed=0,max=0,maxFlight=0,flight=0,timers=[],labels=[];
+  let width=240,current,clock=10000,calls=[],destroyed=0,max=0,maxFlight=0,flight=0,timers=[],labels=[],focusCalls=0,visibleCalls=0;
   const map={Items:{},More:{onVisible(){},onScroll(){}}},pool=new Map();
   const doc={createElement(){const n={textContent:'',setAttribute(){},remove(){n.removed=true;}};labels.push(n);return n;}};
-  const api={Platform:{screen:()=>nativeTV},Storage:{get:()=> 'max'},Maker:{map:()=>map},Layer:{visible(){}},Controller:{own:l=>l===current,collectionSet(){},collectionFocus(el){let l=el.l,i=el.it;l.last=el;l.active=l.items.indexOf(i);assert.ok(l.active>=0);l.emit('active',i);}}};
+  const api={Platform:{screen:()=>nativeTV},Storage:{get:()=> 'max'},Maker:{map:()=>map},Layer:{visible(){visibleCalls++;}},Controller:{own:l=>l===current,collectionSet(){},collectionFocus(el){focusCalls++;let l=el.l,i=el.it;l.last=el;l.active=l.items.indexOf(i);assert.ok(l.active>=0);l.emit('active',i);}}};
   const feed=l=>l.noFeed?null:{startPage:2,load(n,ok,no){let t={n,l,ok(batch){flight--;ok(batch);},no(){flight--;no();},cancel(){t.cancelled=true;}};calls.push(t);maxFlight=Math.max(maxFlight,++flight);return t.cancel;}};
   const rail=new Function('legacyLayout','Lampa','window','document','homeMetrics','homeRowFeed','logoTypeOf','Navigator','Date','setTimeout','clearTimeout','getPerfMode','graphicsKey',code+'return homeCarousel;')(
     legacyLayout,api,{innerWidth:1920,innerHeight:1080},doc,()=>({count:columns,width,gap:1}),feed,c=>c.media_type||'movie',{remove(){}},{now:()=>clock},fn=>{timers.push(fn);return fn;},()=>{},()=>mode,id=>id)({source:'cub',component:'main'},l=>l===current);
   const card=(id,type='movie')=>({id,source:'cub',media_type:type,title:'Item '+id});
   function line(name,n=12,noFeed=false){
-    const body={insertBefore(){},classList:new Set(),style:{priorities:{},getPropertyValue(k){return this[k]||''},getPropertyPriority(k){return this.priorities[k]||''},setProperty(k,v,p){this[k]=String(v);this.priorities[k]=p||''},removeProperty(k){delete this[k];delete this.priorities[k]}}};
-    body.classList.remove=body.classList.delete;const l={noFeed,name,more:null,data:{source:'cub',results:Array.from({length:n},(_,i)=>card(i+1)),total_pages:noFeed?1:99},items:[],components:[map.Items,map.More],params:{items:{}},view:8,active:0,
+    const body={rectReads:0,getBoundingClientRect(){this.rectReads++;return {};},insertBefore(){},classList:new Set(),style:{priorities:{},getPropertyValue(k){return this[k]||''},getPropertyPriority(k){return this.priorities[k]||''},setProperty(k,v,p){this[k]=String(v);this.priorities[k]=p||''},removeProperty(k){delete this[k];delete this.priorities[k]}}};
+    body.classList.remove=body.classList.delete;const viewport={scrollLeft:0};const l={noFeed,name,more:null,data:{source:'cub',results:Array.from({length:n},(_,i)=>card(i+1)),total_pages:noFeed?1:99},items:[],components:[map.Items,map.More],params:{items:{}},view:8,active:0,
       html:{isConnected:true,querySelector(q){return q==='.items-line__head'?{appendChild(){}}:null;}},
-      use(m){this.components.push(m);},unuse(m){this.components=this.components.filter(x=>x!==m);},has(m){return this.components.includes(m);},scroll:{shifts:0,shift(n){this.shifts++;this.lastShift=n;},immediate(){},body(){return body;},render(){return {};}},
+      use(m){this.components.push(m);},unuse(m){this.components=this.components.filter(x=>x!==m);},has(m){return this.components.includes(m);},scroll:{shifts:0,position:0,shift(n){this.shifts++;this.lastShift=n;if(nativeTV)this.position+=n;else viewport.scrollLeft+=n;},immediate(){},body(){return body;},render(){return viewport;},vieport(){return {position:nativeTV?-this.position:viewport.scrollLeft,content:columns*(width+1)};}},
       emit(t,x){if(t==='createAndAppend'){const it={data:x,destroy(){destroyed++;},render(){return el;}};const el={l,it,getBoundingClientRect:()=>({left:l.items.indexOf(it)*241})};l.items.push(it);max=Math.max(max,l.items.length);}
         else for(const mod of this.components){let f=mod['on'+t.charAt(0).toUpperCase()+t.slice(1)];if(f)f.call(this,x,x?.data);}}
     };l.data.results.slice(0,8).forEach(c=>l.emit('createAndAppend',c));rail.attach(l);l.control={left(){pool.set('left',1);},right(){}};l.emit('controller',l.control);return l;
   }
   function select(l){if(current!==l){if(current)rail.leave(current,true);current=l;}return l;}
   function step(l,n=1,dir='right',ms=75){for(let i=0;i<n;i++){clock+=ms;l.control[dir]();}}
-  return {line,select,step,card,rail,resizeWidth:v=>{width=v;rail.resize()},setMode:v=>{mode=v;rail.resize();},calls,labels,timers,stat:()=>({max,maxFlight,destroyed}),at:l=>l.items[l.active]?.data?.id,
+  return {line,select,step,card,rail,resizeWidth:v=>{width=v;rail.resize()},setMode:v=>{mode=v;rail.resize();},calls,labels,timers,stat:()=>({max,maxFlight,destroyed,focusCalls,visibleCalls}),at:l=>l.items[l.active]?.data?.id,
     batch:(page,cards,more=true)=>({cards,more,nextPage:page+1,page}),time:n=>clock+=n};
 }
 test('cinema rail streams forward, deduplicates by type/source/id and restores the same sequence backward without new requests',()=>{
@@ -118,5 +118,98 @@ test('only a changed card stride recenters the already-selected native card duri
     f.resizeWidth(240);assert.equal(calls.length,0);f.resizeWidth(151);assert.deepEqual(calls,[[anchor,true]]);assert.equal(l.last,anchor);assert.equal(f.at(l),111);
     if(legacy)assert.equal(l.scroll.body(true).style.getPropertyValue('padding-left'),(l.items[0].data.id-1)*152+'px');
     f.resizeWidth(151);assert.equal(calls.length,1);f.step(l,105,'left');assert.equal(f.at(l),6);
+  }
+});
+
+test('native touch scroll and inertia progress from physical viewport without selecting posters; moving right and left keeps a bounded continuous window',()=>{
+  for(const [profile,budget] of [['min',13],['common',20],['max',25]]){
+    const f=fixture(profile,7,false), l=f.select(f.line('native',12)), stride=241;
+    let handled=0,logical=0;
+    f.rail.pan(l,true);
+    const first=l.items[0];
+    function move(delta){
+      const scroll=l.scroll.render(true),base=l.items[0].data.id-1;
+      const p=Math.max(0,Math.min((l.items.length-7)*stride,scroll.scrollLeft+delta));
+      scroll.scrollLeft=p;
+      l.emit('scroll',p);
+      assert.equal((l.items[0].data.id-1)*stride+scroll.scrollLeft,base*stride+p,'visible survivor must keep its physical position');
+      l.emit('scroll',scroll.scrollLeft); // native compensating event must not grow another batch
+      l.items.forEach((card,i)=>assert.equal(card.data.id,l.items[0].data.id+i));
+      assert.ok(l.items.length<=budget);
+      if(f.calls.length>handled){
+        const ticket=f.calls[handled++],start=(ticket.n-1)*12;
+        ticket.ok(f.batch(ticket.n,Array.from({length:12},(_,i)=>f.card(start+i+1)),ticket.n<8));
+      }
+      return (l.items[0].data.id-1)*stride+scroll.scrollLeft;
+    }
+    move(stride);assert.equal(l.items[l.active],first);
+    f.rail.pan(l,false); // native touchend/cancel; subsequent scroll is inertia
+    for(let i=0;i<120;i++){let p=move(stride);assert.ok(p>=logical);logical=p;}
+    assert.ok(logical>=80*stride);assert.equal(handled,7);assert.equal(f.stat().focusCalls,0);assert.ok(f.stat().max<=budget);
+    f.rail.pan(l,true);
+    for(let i=0;i<120;i++){let p=move(-stride);assert.ok(p<=logical);logical=p;}
+    assert.equal(logical,0);assert.equal(l.items[0].data.id,1);assert.equal(f.calls.length,7);assert.equal(f.stat().focusCalls,0);
+    f.rail.pan(l,false);
+    f.step(l);assert.equal(f.stat().focusCalls,1);assert.ok(l.last);
+    f.select(f.line('other'));assert.equal(l.items.length,7);
+    f.rail.destroy();
+  }
+});
+test('native touch at the clamped end requests once per movement; delayed, failed or stale replies never focus or chain',()=>{
+  const f=fixture('min',7,false),l=f.select(f.line('a',8)),other=f.line('b',8);
+  f.rail.pan(l,true);
+  f.rail.panMove(l,1);assert.equal(f.calls.length,1);
+  for(let i=0;i<30;i++){f.rail.panMove(l,1);l.emit('scroll',0);}
+  assert.equal(f.calls.length,1);
+  const old=l.items.slice();f.select(other);
+  f.calls[0].ok(f.batch(2,[f.card(888)],true));assert.ok(l.items.every(x=>old.includes(x)));
+  f.rail.pan(other,true);f.rail.panMove(other,1);assert.equal(f.calls.length,2);
+  f.calls[1].no();for(let i=0;i<30;i++)other.emit('scroll',0);
+  assert.equal(f.calls.length,2);assert.equal(f.stat().focusCalls,0);
+  f.rail.pan(other,false);f.rail.pan(other,true);f.rail.panMove(other,1);
+  assert.equal(f.calls.length,2,'a fresh but too-early gesture must not retry');
+  f.time(1500);other.emit('scroll',0);assert.equal(f.calls.length,2,'idle/compensation must not retry');
+  f.rail.pan(other,false);f.rail.pan(other,true);f.rail.panMove(other,1);
+  assert.equal(f.calls.length,3,'a fresh swipe at a clamped end must retry without a tap');
+  assert.equal(f.calls[2].n,2);f.calls[2].ok(f.batch(2,[],false));
+  f.rail.panMove(other,1);assert.equal(f.calls.length,3);assert.equal(f.stat().focusCalls,0);
+  f.rail.destroy();
+});
+test('TV transform touchmove follows viewport even without onScroll, and preserves legacy virtual padding when the pan ends',()=>{
+  const f=fixture('min',7,true,true),l=f.select(f.line('tv',60,true)),stride=241,style=l.scroll.body(true).style;
+  f.rail.pan(l,true);
+  for(let i=0;i<80;i++){
+    const p=Math.min((l.items.length-7)*stride,l.scroll.position+stride);
+    l.scroll.position=p;
+    f.rail.panMove(l,1);
+  }
+  assert.ok(l.items[0].data.id>=45);assert.ok(l.items.length<=13);
+  const id=l.items[0].data.id,p=l.scroll.position;
+  f.rail.pan(l,false);
+  assert.equal(style.getPropertyValue('padding-left'),(id-1)*stride+'px');assert.equal(l.scroll.position,p+(id-1)*stride);
+  f.rail.pan(l,true);
+  for(let i=0;i<80;i++){l.scroll.position=Math.max(0,l.scroll.position-stride);f.rail.panMove(l,-1);}
+  assert.equal(l.items[0].data.id,1);assert.equal(l.scroll.position,0);assert.equal(f.stat().focusCalls,0);
+  f.rail.pan(l,false);f.rail.destroy();
+});
+
+test('rail touch observers are passive without changing capture or leaking a probe in older WebViews',()=>{
+  const text=require('fs').readFileSync(require('path').join(__dirname,'../lampa-tv-os-glass.js'),'utf8');
+  const code=text.slice(text.indexOf('    var railTouchOptions;'),text.indexOf('    function mountHome('));
+  for (const support of [true,false]){
+    let bound=null,n=0;
+    const host={addEventListener(k,f,o){bound=[k,f,support?!!o.capture:!!o];if(support)void o.passive;n++;},removeEventListener(k,f,o){assert.deepEqual([k,f,support?!!o.capture:!!o],bound);bound=null;}};
+    const get=Function(code+'return passiveRailEvents;')();
+    assert.deepEqual(get(host),support?{capture:false,passive:true}:false);get(host);assert.equal(n,1);assert.equal(bound,null);
+  }
+});
+
+test('deep resize commits no-transition geometry once only on TV; no forced layout from the arrow path',()=>{
+  for(const tv of [true,false]){
+    const f=fixture('min',7,tv),l=f.select(f.line('history',140,true)),track=l.scroll.body(true);
+    f.step(l,110);assert.equal(f.at(l),111);assert.equal(track.rectReads,0);
+    f.resizeWidth(151);assert.equal(track.rectReads,tv?1:0);f.resizeWidth(151);assert.equal(track.rectReads,tv?1:0);
+    f.step(l,80,'left');assert.equal(track.rectReads,tv?1:0);assert.equal(f.at(l),31);
+    f.rail.destroy();
   }
 });

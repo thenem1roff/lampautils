@@ -81,7 +81,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.8.60 (бета)';
+  const PLUGIN_VERSION = '0.8.61 (бета)';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
   const PLUGIN_UPSTREAM = 'Llowmikee/AppleTVAGNativeNG';
 
@@ -2244,6 +2244,7 @@
 
     function stopCardWork() {
       if(typeof resetPosterTimelineIndex==='function')resetPosterTimelineIndex();
+      if(typeof bindPosterWatchedEvents==='function')bindPosterWatchedEvents(false);
       if(typeof gridScreens!=='undefined')gridScreens.slice().forEach(function(g){g.__glassGrid.release(true);});
       if(typeof homeScreens!=='undefined') homeScreens.slice().forEach(function(m){
         m.__glassHome.onDestroy();
@@ -3928,6 +3929,7 @@
 
           if (e.name === UI_LANG_KEY || e.name === 'language') {
             var ru=russianKpLabel();qsa(kpLabelSelector,document).forEach(function(el){syncKpLabel(el,ru);});
+            refreshHomePosterProgress();
             setTimeout(function () { schedulePatch(); }, 80);
             return;
           }
@@ -6009,6 +6011,7 @@
         '.glass-full-loading .activity:not(.activity--active) .glass-home-info{visibility:visible!important}',
         '.activity:not(.activity--active) .glass-home-info{opacity:0;animation:none!important}',
         'body:not(.no--animation) .activity:not(.activity--active) .glass-home-info{transition:opacity .1s ease-out}',
+        '.glass-home .items-line .scroll{overflow-anchor:none}',
         '.glass-home .glass-rail-window.glass-rail-panning{-webkit-transition:none!important;transition:none!important}',
         '.glass-grid-cinema>.scroll{display:none!important}',
         'body.appletv-agnative-topnav .head__navigator.glass-grid-page.focus{outline:2px solid currentColor;outline-offset:2px}',
@@ -6055,9 +6058,14 @@
         'body[data-glass-opt-shadows="off"] .glass-home .items-line .items-line__body .card.card .card__view{box-shadow:none!important}',
         'body.appletv-agnative-topnav .glass-poster-progress{position:absolute;left:5%;right:5%;bottom:3%;height:4px;border-radius:4px;background:rgba(0,0,0,.72);z-index:8;pointer-events:none}',
         'body.appletv-agnative-topnav .glass-poster-progress-fill{height:100%;border-radius:4px;background:white}',
-        'body.appletv-agnative-topnav .glass-poster-progress-label{display:none;position:absolute;bottom:calc(100% + 9px);left:0;max-width:100%;padding:.28em .55em;background:rgba(12,15,20,.88);border-radius:1em;font-size:1.08vw;font-size:clamp(10px,1.08vw,21px);line-height:1.2;color:white;white-space:nowrap;box-sizing:border-box;overflow:hidden;text-overflow:ellipsis;font-weight:600}',
-        'body.appletv-agnative-topnav .card.focus .glass-poster-progress-label{display:block}',
-        'body.appletv-agnative-topnav .card.glass-poster-progress-active .time-line{display:none!important}',
+        // Reuse the stock Watched overlay. Keep its positioning, text dimensions,
+        // transition and episode list; only remove its backing and duplicate scale.
+        'body.appletv-agnative-topnav .card.glass-poster-progress-active .card-watched{background:transparent!important;border-color:transparent!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}',
+        'body.appletv-agnative-topnav .card.glass-poster-progress-active .card-watched .time-line{display:none!important}',
+        'body.appletv-agnative-topnav .card.glass-poster-progress-active .card-watched .card-watched__item>span.glass-poster-native-caption{color:white!important;text-shadow:-1px 0 #000,1px 0 #000,0 -1px #000,0 1px #000!important}',
+        'body.appletv-agnative-topnav .card.glass-poster-progress-active .card-watched .glass-poster-native-caption-missing{visibility:hidden!important}',
+        'body.appletv-agnative-topnav .card.glass-poster-progress-active .card-watched:not(.glass-poster-native-fallback)~.glass-poster-native-fallback{display:none!important}',
+        '@media(hover:hover){body.appletv-agnative-topnav .card.glass-poster-progress-active:hover .card-watched{opacity:1!important;transform:translateY(0) scale(1)!important;transition:opacity .32s ease 1s,transform .14s ease-out!important}}',
         '@keyframes glassRowIn{from{opacity:0;transform:translateY(var(--row-enter))}to{opacity:1;transform:translateY(0)}}',
         '@keyframes glassHomeFade{from{opacity:0}to{opacity:1}}',
         'body:not(.no--animation) .glass-home .glass-current.glass-step{animation:glassRowIn .21s ease-out both}',
@@ -6590,13 +6598,99 @@
       // A raw swipe can pan independently of focus. Keep its track bounded to the live
       // cards; Lampa itself clamps touch movement to 30,000px on its TV scroll path.
       function pan(line,on){
-        var s=find(line);if(!s||s.free||!!s.panning===on)return;
-        s.panning=on;s.track.classList[on?'add':'remove']('glass-rail-panning');if(!s.base)return;
-        offset(s,on?0:s.base);
-        s.line.scroll.shift((on?-1:1)*s.base*stride());
+        var s=find(line);if(!s)return;
+        if(on){s.touch=true;s.panAt=null;s.panDir=0;s.want=null;s.panIntent=false;
+          s.panRetry=!!s.retry&&(!s.failedAt||Date.now()-s.failedAt>=1400);}
+        if(s.free){if(on)beginPan(s);return;}
+        if(!!s.panning===on)return;
+        s.panning=on;s.track.classList[on?'add':'remove']('glass-rail-panning');
+        if(s.base){offset(s,on?0:s.base);s.line.scroll.shift((on?-1:1)*s.base*stride());}
+        if(on)beginPan(s);
+      }
+      // Scroll.vieport() is Lampa's native API (the spelling is intentional).
+      // On touch devices onScroll reports physical scrollLeft during the gesture AND
+      // its inertia. TV Scroll instead uses a negative transform and only emits on
+      // touchend, so mountHome also forwards its actual touchmove events.
+      function panViewport(s){
+        var scroll=s.line.scroll,v=scroll.vieport&&scroll.vieport();
+        if(!v||!(v.content>0))return null;
+        var step=stride(),p=s.free?v.position:Math.abs(v.position);
+        if(!s.free&&!s.panning)p-=s.base*step;
+        if(!(step>0&&isFinite(p)))return null;
+        return {step:step,p:Math.max(0,Math.min(p,Math.max(0,s.line.items.length*step-v.content+step))),width:v.content};
+      }
+      function beginPan(s){var v=panViewport(s);if(v)s.panAt=s.base*v.step+v.p;}
+      function panFill(s,v,dir,request){
+        var l=s.line,items=l.items;
+        if(!items.length||s.moving||!active(l))return false;
+        var left=dir<0&&s.base>0&&v.p<=v.step*2;
+        var right=dir>0&&items.length*v.step-v.p-v.width<=v.step*2;
+        if(!left&&!right)return false;
+        var previous=s.base,added=0,limit=cap(),ref=items[l.active];
+        // Never evict a partially visible poster. Retain one card outside the
+        // viewport when possible; otherwise stop until the next movement.
+        var off=left?Math.max(0,items.length-Math.ceil((v.p+v.width)/v.step)-1):Math.max(0,Math.floor(v.p/v.step)-1);
+        s.moving=true;
+        try{
+          while(added<3){
+            var prepend=left&&s.base>0,tail=right&&s.base+items.length<s.data.length;
+            if(!prepend&&!tail)break;
+            if(items.length>=limit){
+              if(off<=0)break;
+              var kicked=prepend?items.pop():items.shift();
+              if(!prepend)s.base++;
+              discard(l,kicked);off--;
+            }
+            if(prepend){if(!append(s,s.base-1,true))break;s.base--;}
+            else if(!append(s,s.base+items.length,false))break;
+            added++;
+          }
+          var index=items.indexOf(ref);
+          // Keep the selected object whenever it survives. A distant evicted
+          // object cannot remain in a bounded window: retain a visible resume
+          // anchor in the native line, without firing any hover/focus events.
+          if(index<0&&items.length){
+            index=Math.max(0,Math.min(items.length-1,Math.floor(v.p/v.step)+previous-s.base));
+            l.last=node(items[index]);s.lastPos=s.base+index;
+          }
+          l.active=Math.max(0,index);
+          if(previous!==s.base){
+            if(s.free){
+              // Native Scroll's private position may be stale in a network reply.
+              // Use the physical position read before the DOM mutation, not shift().
+              l.scroll.render(true).scrollLeft=Math.max(0,v.p+(previous-s.base)*v.step);
+            }else setBase(s,previous);
+          }
+          if(added)visible(l);
+        }finally{s.moving=false;}
+        // Load only from new horizontal user movement, never recursively from a
+        // network response or from our own compensating scroll event.
+        if(request&&right&&s.base+items.length>=s.data.length){
+          var retry=s.panRetry;s.panRetry=false;load(s,retry);
+        }
+        return added>0;
+      }
+      function panScroll(s,intent){
+        if(!s.touch||s.gone||dead||!active(s.line)||s.moving)return false;
+        var v=panViewport(s);if(!v)return false;
+        var at=s.base*v.step+v.p,delta=s.panAt===null?0:at-s.panAt;
+        s.panAt=at;
+        // A gesture at an already-clamped edge can have no native scroll event.
+        // Consume its first horizontal intent once. Compensating events have
+        // the same logical offset (allow rounding on older WebViews).
+        var dir=Math.abs(delta)>1.5?(delta>0?1:-1):0;
+        if(!dir&&intent&&!s.panIntent)dir=intent;
+        if(dir||intent)s.panIntent=true;
+        if(!dir)return false;
+        s.panDir=dir;
+        return panFill(s,v,dir,true);
+      }
+      function panMove(line,dir){
+        var s=find(line);
+        if(s&&(!s.free||!s.panIntent))panScroll(s,dir);
       }
       function extend(s,dir){
-        var l=s.line,items=l.items,ref=items[l.active],w=count(),pad=Math.ceil(w/2)+1;
+        var l=s.line,items=l.items,ref=items[l.active],w=count(),pad=Math.ceil(w/2)+1,limit=Math.max(budget,w);
         if(!ref||s.moving)return;
         var left=dir<0&&s.base>0&&l.active<=pad;
         var right=dir>=0&&s.base+items.length<s.data.length&&items.length-l.active<=pad+1;
@@ -6608,7 +6702,7 @@
           while(added<3){
             var prepend=left&&s.base>0,tail=right&&s.base+items.length<s.data.length;
             if(!prepend&&!tail)break;
-            if(items.length>=cap()){
+            if(items.length>=limit){
               if(prepend&&items[items.length-1]!==ref)discard(l,items.pop());
               else if(tail&&items[0]!==ref){discard(l,items.shift());s.base++;}
               else break;
@@ -6620,6 +6714,7 @@
           l.active=items.indexOf(ref);
           setBase(s,previous);
           if(added)visible(l);
+          return added>0;
         }finally{s.moving=false;}
       }
       function focus(s,at){
@@ -6648,7 +6743,8 @@
               s.next=batch.nextPage;s.end=!batch.more;s.retry=s.data.length===before&&!s.end;
               if(gridOptions)gridOptions.pageReady();
               s.failedAt=0;note(s,s.retry?'Дальше →':'');
-              extend(s,1);
+              if(s.touch){var v=panViewport(s);if(v&&s.panDir>0)panFill(s,v,1,false);}
+              else extend(s,1);
               var target=s.want;s.want=null;
               if(target!==null&&s.base+l.active===target-1&&target<s.data.length)focus(s,target);
             }
@@ -6660,10 +6756,13 @@
       }
       function step(s,d,fallback){
         var l=s.line;if(dead||!active(l)||!own(l))return fallback&&fallback();
+        s.touch=false;
         var i=s.base+l.active,next=i+d,now=Date.now(),fresh=now-s.lastRight>350;
         if(d>0)s.lastRight=now;else{s.want=null;s.lastRight=0;}
         if(next<0)return gridOptions&&gridOptions.leftEdge?gridOptions.leftEdge():fallback&&fallback();
-        extend(s,d);
+        // collectionFocus emits onActive, which replenishes the window. Only
+        // prebuild here if the next card doesn't exist in the live DOM yet.
+        if(next<s.data.length&&(next<s.base||next>=s.base+l.items.length))extend(s,d);
         if(next<s.data.length){
           if(!focus(s,next))return fallback&&fallback();
           if(d>0&&next>=s.data.length-3)load(s,false);
@@ -6686,7 +6785,7 @@
           var local=Object.assign(Object.create(mod),change);l.components[i]=local;s.patches.push([local,mod]);
         }
         // Replace only these instance-local hooks from Maker's verified map; keep add-on scroll handlers.
-        patch(map.Items,{onScroll:function(){if(active(l)&&!s.moving){extend(s,0);visible(l);}}});
+        patch(map.Items,{onScroll:function(){if(active(l)&&!s.moving){if(!(s.touch?panScroll(s,0):extend(s,0)))visible(l);}}});
         patch(map.More,{onVisible:function(){},onScroll:function(){}});
         if(l.more&&l.items.indexOf(l.more)>=0){
           var idx=l.items.indexOf(l.more);l.items.splice(idx,1);discard(l,l.more);l.more=null;
@@ -6699,6 +6798,7 @@
           ctl.left=function(){return s.gone?left():step(s,-1,left);};
         },onActive:function(card){
           if(!active(l)||!card||s.moving)return;
+          s.touch=false;
           var pos=s.base+l.active,dir=pos<s.lastPos?-1:1;
           if(s.want!==null&&s.want!==pos+1)s.want=null;
           var advanced=pos>s.lastPos;s.lastPos=pos;extend(s,dir);
@@ -6735,7 +6835,7 @@
       }
       function leave(l,park){
         var s=find(l);if(!s)return;
-        s.epoch++;s.want=null;if(queued===s)queued=null;note(s,'');
+        s.epoch++;s.want=null;s.touch=false;if(queued===s)queued=null;note(s,'');
         if(s.frame&&window.cancelAnimationFrame)window.cancelAnimationFrame(s.frame);s.frame=0;
         if(park&&!s.gone)trim(s,count());
       }
@@ -6784,13 +6884,18 @@
         l.active=at-s.base;s.lastPos=at;l.last=node(item);
         l.scroll.immediate(l.last,!(l.params.items&&l.params.items.align_left));visible(l);
       }
-      return {attach:attach,seek:seek,pan:pan,leave:leave,cap:cap,show:function(l){warm(find(l));},resize:function(){
+      return {attach:attach,seek:seek,pan:pan,panMove:panMove,leave:leave,cap:cap,show:function(l){warm(find(l));},resize:function(){
         var next=stride(),changed=!!previousStride&&next!==previousStride;previousStride=next;budget=profileBudget();
         states.forEach(function(s){
           var l=s.line,current=active(l);
           trim(s,current?cap():count());
           if(changed&&!s.free&&!s.panning&&s.base&&s.legacy)offset(s,s.base);
-          if(changed&&current&&!s.panning&&l.last&&l.scroll.immediate)l.scroll.immediate(l.last,!(l.params.items&&l.params.items.align_left));
+          if(changed&&current&&!s.panning&&l.last&&l.scroll.immediate){
+            l.scroll.immediate(l.last,!(l.params.items&&l.params.items.align_left));
+            // Scroll.immediate clears notransition after 5ms, possibly before
+            // the next paint. Commit only this rare resize, never on a swipe.
+            if(!s.free&&s.base)s.track.getBoundingClientRect();
+          }
           warm(s);
         });
       },has:function(l){return !!find(l);},destroy:function(){
@@ -6811,7 +6916,7 @@
     }
     function refreshHomePosterProgress(){
       posterProgressData=null;posterProgressCache=Object.create(null);posterProgressCount=0;
-      if(!homePosterProgressEnabled())resetPosterTimelineIndex();
+      if(!homePosterProgressEnabled()){resetPosterTimelineIndex();bindPosterWatchedEvents(false);}
       else if(Lampa.Player&&Lampa.Player.opened&&Lampa.Player.opened())return;
       if(typeof document!=='undefined'&&document.querySelectorAll&&typeof pluginEnabled==='function'&&pluginEnabled()){
         var enabled=homePosterProgressEnabled();
@@ -6840,7 +6945,8 @@
           var hash=keys[at],road=records[hash];
           if(!road||typeof road!=='object'||typeof road.card!=='string')continue;
           var season=Number(road.season),episode=Number(road.episode),updated=Number(road.updated)||0;
-          if(!isFinite(season)||!isFinite(episode)||season<1||episode<1||season%1||episode%1)continue;
+          var movie=road.season==null&&road.episode==null;
+          if(!movie&&(!isFinite(season)||!isFinite(episode)||season<1||episode<1||season%1||episode%1))continue;
           var best=state.byCard[road.card];
           if(!best||updated>best.updated)state.byCard[road.card]={hash:hash,updated:updated,season:season,episode:episode,ambiguous:false};
           else if(updated===best.updated&&hash!==best.hash)best.ambiguous=true;
@@ -6852,11 +6958,21 @@
       posterTimelineTimer=setTimeout(chunk,16);
       return state;
     }
+    function posterProgressLabel(series,season,episode,seconds){
+      var lang=typeof getUiLang==='function'?getUiLang():'ru';
+      var words={ru:['Сезон','Серия','Осталось','ч','мин'],uk:['Сезон','Серія','Залишилось','год','хв'],be:['Сезон','Серыя','Засталося','гадз','хв'],en:['Season','Episode','Left','h','min']}[lang];
+      if(!words)words=['Season','Episode','Left','h','min'];
+      if(series)return words[0]+' '+season+' · '+words[1]+' '+episode;
+      if(!(seconds>0))return '';
+      var minutes=Math.ceil(seconds/60),hours=Math.floor(minutes/60),rest=minutes%60;
+      var duration=(hours?hours+' '+words[3]:'')+(rest||!hours?(hours?' ':'')+rest+' '+words[4]:'');
+      return words[2]+' '+duration;
+    }
     function homePosterProgress(card,records){
       if(!card||card.id==null||!records||!Lampa.Favorite||!Lampa.Favorite.check||!Lampa.Utils||!Lampa.Utils.hash)return null;
       try{
         var marks=Lampa.Favorite.check(card);
-        if(!marks||!marks.history||marks.viewed||marks.thrown)return null;
+        if(!marks||marks.viewed||marks.thrown)return null;
         var series=!!(card.original_name||card.first_air_date||card.number_of_seasons||card.media_type==='tv');
         var title=series?card.original_name:card.original_title;
         if(!title||!Lampa.Timeline||!Lampa.Timeline.link)return null;
@@ -6875,18 +6991,36 @@
             // Legacy timecodes without a binding can identify only an explicit
             // episode. Do not infer the latest from a guessed season/episode.
             season=Number(card.season_number||card.season);episode=Number(card.episode_number||card.episode);
+            // Native online history records the exact last played episode. Only
+            // use it with a matching timeline entry; never infer from a subscription.
+            if(!season||!episode){
+              var last=Lampa.Storage.get('online_watched_last',{})||{};
+              var played=last[Lampa.Utils.hash(title)]||card.original_title&&last[Lampa.Utils.hash(card.original_title)];
+              if(played){season=Number(played.season);episode=Number(played.episode);}
+            }
             if(!isFinite(season)||!isFinite(episode)||season<1||episode<1||season%1||episode%1)return null;
-            var hash=Lampa.Utils.hash([season,season>10?':':'',episode,title].join(''));
-            road=records[hash];if(road&&road.card)return null;
+            var prefix=[season,season>10?':':'',episode].join('');
+            road=records[Lampa.Utils.hash(prefix+title)];
+            if(!road&&card.original_title&&card.original_title!==title)road=records[Lampa.Utils.hash(prefix+card.original_title)];
+            if(road&&road.card)return null;
           }
         }else{
           road=records[Lampa.Utils.hash(title)];
           var movie=Lampa.Timeline.link(card);if(!movie||road&&road.card&&road.card!==movie.card)return null;
+          // A renamed movie may have a timeline under a different title hash.
+          if(!road&&typeof Lampa.Timeline.filename==='function'){
+            var movieIndex=ensurePosterTimelineIndex(records);
+            if(!movieIndex.ready)return null;
+            var linkedMovie=movieIndex.byCard[movie.card];
+            if(linkedMovie&&!linkedMovie.ambiguous)road=records[linkedMovie.hash];
+          }
         }
-        if(!road||typeof road!=='object')return null;
-        var time=Number(road.time),duration=Number(road.duration),percent=Number(road.percent);
-        if(!isFinite(time)||!isFinite(duration)||!isFinite(percent)||time<=0||duration<=0||percent<=0||percent>=100||time>=duration)return null;
-        return {percent:time/duration*100,label:series?'Сезон '+season+' · Серия '+episode:'Осталось '+Math.ceil((duration-time)/60)+' мин'};
+        if(!road)return null;
+        var time=Number(road.time),duration=Number(road.duration),percent=Number(typeof road==='number'?road:road.percent);
+        if(!isFinite(percent)||percent<=0||percent>=100)return null;
+        var timed=isFinite(time)&&isFinite(duration)&&time>0&&duration>0;
+        if(isFinite(duration)&&duration>0&&(time<=0||time>=duration))return null;
+        return {percent:timed?time*100/duration:percent,label:posterProgressLabel(series,season,episode,timed?duration-time:0)};
       }catch(e){return null;}
     }
     function homePosterRecords(){
@@ -6895,8 +7029,112 @@
     function homePosterNode(item){
       try{return item&&item.render&&item.render(true);}catch(e){return null;}
     }
+    function restoreNativePosterCaption(span){
+      if(!span)return;
+      var old=span.__glassPosterCaption;
+      if(old&&span.textContent===old.applied)span.textContent=old.original;
+      delete span.__glassPosterCaption;
+      if(span.classList){span.classList.remove('glass-poster-native-caption');span.classList.remove('glass-poster-native-caption-missing');}
+    }
+    function clearNativePosterWatched(view){
+      if(!view||view.__glassPosterLabel==null||!view.querySelector)return;
+      cancelPosterFallback(view);
+      var spans=view.querySelectorAll?view.querySelectorAll('.glass-poster-native-caption,.glass-poster-native-caption-missing'):[];
+      for(var i=0;i<spans.length;i++)restoreNativePosterCaption(spans[i]);
+      var fallback=view.querySelector('.glass-poster-native-fallback');if(fallback&&fallback.remove)fallback.remove();
+      delete view.__glassPosterLabel;
+    }
+    function nativePosterFallback(view){
+      // Same Lampa template and item structure, not a second Glass caption.
+      // This is needed before Watched materializes (e.g. first pointer hover).
+      var wrap=null;
+      try{if(Lampa.Template&&Lampa.Template.js)wrap=Lampa.Template.js('card_watched',{});}catch(e){}
+      if(!wrap||!wrap.querySelector||!wrap.querySelector('.card-watched__body')){
+        wrap=document.createElement('div');wrap.className='card-watched';
+        var inner=document.createElement('div');inner.className='card-watched__inner';wrap.appendChild(inner);
+        var body=document.createElement('div');body.className='card-watched__body';inner.appendChild(body);
+      }
+      wrap.classList.add('glass-poster-native-fallback');
+      var row=document.createElement('div');row.className='card-watched__item';row.appendChild(document.createElement('span'));
+      wrap.querySelector('.card-watched__body').appendChild(row);view.appendChild(wrap);
+      return wrap;
+    }
+    var posterWatchedEvents=false,posterFallbackTimer=null,posterFallbackView=null,posterFallbackPointer=false;
+    function cancelPosterFallback(view){
+      if(view&&view!==posterFallbackView)return;
+      if(posterFallbackTimer!==null)clearTimeout(posterFallbackTimer);
+      posterFallbackTimer=null;posterFallbackView=null;posterFallbackPointer=false;
+    }
+    function posterCardActive(view){
+      var card=view&&view.parentNode;
+      return !!(card&&card.classList&&(card.classList.contains('focus')||card.classList.contains('hover')));
+    }
+    function requestPosterFallback(view,pointer){
+      if(posterFallbackView===view){if(pointer)posterFallbackPointer=true;return;}
+      cancelPosterFallback();posterFallbackView=view;posterFallbackPointer=!!pointer;
+      // Do not build native overlay DOM for transient focus while the remote is
+      // repeating. Its own fade-in already delays the caption, not the bar.
+      posterFallbackTimer=setTimeout(function(){
+        var target=posterFallbackView,pointerStable=posterFallbackPointer;
+        posterFallbackTimer=null;posterFallbackView=null;posterFallbackPointer=false;
+        if(!target||target.__glassPosterLabel==null||!posterCardActive(target)&&!pointerStable||
+           document.body&&document.body.contains&&!document.body.contains(target))return;
+        syncNativePosterWatched(target,true,true);
+      },180);
+    }
+    function posterWatchedEvent(e){
+      var card=e.target;
+      while(card&&card!==document&&(!card.classList||!card.classList.contains('card')))card=card.parentNode;
+      if(!card||card===document||!card.classList.contains('glass-poster-progress-active')){
+        if(e.type==='hover:focus')cancelPosterFallback();
+        if(e.type==='mouseover'&&posterFallbackPointer)cancelPosterFallback();return;
+      }
+      if((e.type==='mouseover'||e.type==='mouseout')&&e.relatedTarget&&card.contains(e.relatedTarget))return;
+      var view=card.querySelector('.card__view');
+      if(e.type==='mouseout'){if(posterFallbackView===view){posterFallbackPointer=false;if(!card.classList.contains('focus'))cancelPosterFallback(view);}return;}
+      if(e.type==='hover:focus'&&posterFallbackView!==view)cancelPosterFallback();
+      syncNativePosterWatched(view,true,false,e.type==='mouseover'||e.type==='hover:hover');
+    }
+    function bindPosterWatchedEvents(on){
+      if(!on)cancelPosterFallback();
+      if(on===posterWatchedEvents||typeof document==='undefined'||!document.addEventListener)return;
+      posterWatchedEvents=on;
+      var method=on?'addEventListener':'removeEventListener';
+      // Lampa triggers a non-bubbling focus event; capture handles it without
+      // forcing focus or intercepting card navigation/playback.
+      document[method]('hover:focus',posterWatchedEvent,true);
+      document[method]('hover:hover',posterWatchedEvent,true);
+      document[method]('mouseover',posterWatchedEvent,true);
+      document[method]('mouseout',posterWatchedEvent,true);
+    }
+    function syncNativePosterWatched(view,force,stable,pointer){
+      if(!view||view.__glassPosterLabel==null||!view.querySelector)return;
+      var label=view.__glassPosterLabel;
+      var fallback=view.querySelector('.glass-poster-native-fallback');
+      var native=view.querySelector('.card-watched:not(.glass-poster-native-fallback)');
+      if(native){cancelPosterFallback(view);if(fallback){fallback.remove();fallback=null;}}
+      if(!native&&!label){cancelPosterFallback(view);if(fallback)fallback.remove();return;}
+      if(!native&&!fallback&&!stable){
+        if(force||!posterFallbackView&&posterCardActive(view))requestPosterFallback(view,pointer);
+        return;
+      }
+      var wrap=native||fallback||nativePosterFallback(view);
+      // Native Watched adds its timeline to the currently viewed item only;
+      // subsequent items can describe upcoming episodes. Leave those untouched.
+      var line=native&&native.querySelector('.time-line');
+      var row=line&&line.parentNode||wrap.querySelector('.card-watched__item');
+      var span=row&&row.querySelector('span');if(!span)return;
+      if(!label){if(!span.classList.contains('glass-poster-native-caption-missing')){restoreNativePosterCaption(span);span.classList.add('glass-poster-native-caption-missing');}return;}
+      var old=span.__glassPosterCaption;
+      if(!old||span.textContent!==old.applied)old=span.__glassPosterCaption={original:span.textContent,applied:label};
+      old.applied=label;
+      if(span.textContent!==label)span.textContent=label;
+      if(span.classList.contains('glass-poster-native-caption-missing'))span.classList.remove('glass-poster-native-caption-missing');
+      if(!span.classList.contains('glass-poster-native-caption'))span.classList.add('glass-poster-native-caption');
+    }
     function clearHomePosterCard(node){
       if(!node||!node.querySelector)return;
+      clearNativePosterWatched(node.querySelector('.card__view'));
       var old=node.querySelector('.glass-poster-progress');if(old&&old.remove)old.remove();
       if(node.classList&&node.classList.remove)node.classList.remove('glass-poster-progress-active');
     }
@@ -6905,15 +7143,16 @@
       var data=item.data,view=node.querySelector('.card__view');
       var type=data&&(data.media_type||data.method||data.type);
       if(!data||!view||!records||type&&type!=='movie'&&type!=='tv'||node.classList.contains('card--collection')||node.classList.contains('card--person')||node.classList.contains('card--folder')||node.classList.contains('card-episode')||data.profile_path&&!data.poster_path||!data.original_title&&!(data.original_name&&(type==='tv'||data.poster_path||data.first_air_date||data.number_of_seasons))){clearHomePosterCard(node);return;}
-      var key=JSON.stringify([data.source||'tmdb',data.id,data.original_name||null,data.original_title||null]);
+      var key=JSON.stringify([data.source||'tmdb',type||null,data.id,data.original_name||null,data.original_title||null,data.season_number||data.season||null,data.episode_number||data.episode||null]);
       var result=Object.prototype.hasOwnProperty.call(cache,key)?cache[key]:(cache[key]=homePosterProgress(data,records));
       if(!result){clearHomePosterCard(node);return;}
       var bar=view.querySelector('.glass-poster-progress');
       if(!bar){bar=document.createElement('div');bar.className='glass-poster-progress';
-        var fill=document.createElement('div');fill.className='glass-poster-progress-fill';bar.appendChild(fill);
-        var label=document.createElement('span');label.className='glass-poster-progress-label';bar.appendChild(label);view.appendChild(bar);}
-      bar.firstElementChild.style.width=result.percent+'%';bar.lastElementChild.textContent=result.label;
-      node.classList.add('glass-poster-progress-active');
+        var fill=document.createElement('div');fill.className='glass-poster-progress-fill';bar.appendChild(fill);view.appendChild(bar);}
+      if(bar.__glassPosterPercent!==result.percent){bar.__glassPosterPercent=result.percent;bar.firstElementChild.style.width=result.percent+'%';}
+      if(!node.classList.contains('glass-poster-progress-active'))node.classList.add('glass-poster-progress-active');
+      if(result.label)bindPosterWatchedEvents(true);
+      view.__glassPosterLabel=result.label;syncNativePosterWatched(view);
     }
 
     function paintStandardPoster(card){
@@ -6923,6 +7162,22 @@
       if(records!==posterProgressData||posterProgressCount>=256){posterProgressData=records;posterProgressCache=Object.create(null);posterProgressCount=0;}
       posterProgressCount++;
       paintHomePoster({data:data,render:function(){return card;}},records,posterProgressCache);
+    }
+
+    // Old WebViews treat an options object as capture=true. Probe once so
+    // observing a gesture never blocks native scrolling or changes event order.
+    var railTouchOptions;
+    function passiveRailEvents(host){
+      if(railTouchOptions===undefined){
+        railTouchOptions=false;
+        try{
+          var options=Object.defineProperty({},'passive',{get:function(){railTouchOptions={capture:false,passive:true};return true;}});
+          var noop=function(){};
+          host.addEventListener('glass-rail-passive',noop,options);
+          host.removeEventListener('glass-rail-passive',noop,options);
+        }catch(e){railTouchOptions=false;}
+      }
+      return railTouchOptions;
     }
 
     function mountHome(main,isMain,page,gridOptions){
@@ -7063,6 +7318,11 @@
         touch=e.touches.length===1 ? e.touches[0] : null;
         if(!panLine&&picked&&picked.scroll.render(true).contains(e.target)){panLine=picked;rail.pan(panLine,true);}
       }
+      function moveTouch(e){
+        if(!panLine||!touch||!e.touches||e.touches.length!==1)return;
+        var point=e.touches[0],dx=point.clientX-touch.clientX,dy=point.clientY-touch.clientY;
+        if(Math.abs(dx)>Math.max(8,Math.abs(dy)*1.3))rail.panMove(panLine,dx<0?1:-1);
+      }
       function endTouch(e){
         if(!e.touches||!e.touches.length)stopPan();
         if(!touch || !e.changedTouches.length) return;
@@ -7111,6 +7371,7 @@
         root.removeEventListener('wheel',wheel,true);
         root.removeEventListener('mousewheel',wheel,true);
         root.removeEventListener('touchstart',startTouch);
+        root.removeEventListener('touchmove',moveTouch);
         root.removeEventListener('touchend',endTouch);
         root.removeEventListener('touchcancel',stopPan);
         homeScreens.splice(homeScreens.indexOf(main),1);
@@ -7139,9 +7400,10 @@
       root.addEventListener('mouseover',hover);
       root.addEventListener('wheel',wheel,true);
       root.addEventListener('mousewheel',wheel,true);
-      root.addEventListener('touchstart',startTouch);
-      root.addEventListener('touchend',endTouch);
-      root.addEventListener('touchcancel',stopPan);
+      root.addEventListener('touchstart',startTouch,passiveRailEvents(root));
+      root.addEventListener('touchmove',moveTouch,passiveRailEvents(root));
+      root.addEventListener('touchend',endTouch,passiveRailEvents(root));
+      root.addEventListener('touchcancel',stopPan,passiveRailEvents(root));
       rows.forEach(attach);
       syncMouseDrag();
       paint(0);
@@ -11589,10 +11851,15 @@
         if (cardObserver !== observer || !pluginEnabled()) return;
         for (var i = 0; i < mutations.length; i++) {
           var added = mutations[i].addedNodes, removed = mutations[i].removedNodes;
-          for (var j = 0; j < added.length; j++) if (added[j].nodeType === 1) pendingNodes.add(added[j]);
+          for (var j = 0; j < added.length; j++) if (added[j].nodeType === 1) {
+            var child=added[j];pendingNodes.add(child);
+            if(mutations[i].target&&mutations[i].target.__glassPosterLabel!=null&&child.classList&&child.classList.contains('card-watched')&&!child.classList.contains('glass-poster-native-fallback'))syncNativePosterWatched(mutations[i].target);
+          }
           for (var k = 0; k < removed.length; k++) {
             var node = removed[k];
+            if(mutations[i].target&&mutations[i].target.__glassPosterLabel!=null&&node.classList&&node.classList.contains('card-watched')&&!node.classList.contains('glass-poster-native-fallback'))syncNativePosterWatched(mutations[i].target);
             if (node.nodeType !== 1 || document.body.contains(node)) continue;
+            if(posterFallbackView&&node.contains&&node.contains(posterFallbackView))cancelPosterFallback();
             if (node.__glassPauseLogo) node.__glassPauseLogo();
             if (node.__glassRelease) releaseDetachedCardImage(node);
             if (node.firstElementChild) {
