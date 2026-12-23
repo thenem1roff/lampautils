@@ -39,5 +39,15 @@ jobs:
           git ls-files -z '*.js' | while IFS= read -r -d '' file; do
             node --check "$file"
           done
+      - name: Parse Glass with a pre-destructuring V8 (syntax only)
+        if: matrix.line-endings == 'LF'
+        working-directory: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          archive=node-v5.12.0-linux-x64.tar.xz
+          curl --fail --silent --show-error --retry 3 -o "$archive" "https://nodejs.org/dist/v5.12.0/$archive"
+          echo "619fc1d14ee0c92894cf01bf1a47f5bae321ac04dfeb4cea6a2b6ce65832df79  $archive" | sha256sum --check
+          tar -xf "$archive" node-v5.12.0-linux-x64/bin/node
+          ./node-v5.12.0-linux-x64/bin/node --check "$GITHUB_WORKSPACE/lampa-tv-os-glass.js"
       - name: Run tests (including QR interoperability)
         run: node --test tests/*.test.js
