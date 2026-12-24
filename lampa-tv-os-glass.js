@@ -81,7 +81,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.8.62 (бета)';
+  const PLUGIN_VERSION = '0.8.63 (бета)';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
   const PLUGIN_UPSTREAM = 'Llowmikee/AppleTVAGNativeNG';
 
@@ -194,6 +194,9 @@
     set_section_topnav: 'Верхняя панель',
 
     set_section_logos: 'Логотипы и постеры',
+    set_scale_player_name: 'Масштаб интерфейса плеера',
+    set_scale_torrents_name: 'Масштаб списка торрентов',
+    set_scale_episodes_name: 'Масштаб списка серий и файлов',
     set_topnav_size_name: 'Размер верхней панели',
     set_topnav_size_desc: 'Масштаб панели сверху (пункты меню, иконки, часы)',
     nav_reload: 'Перезагрузить Lampa',
@@ -314,6 +317,9 @@
     set_section_topnav: 'Top navigation',
 
     set_section_logos: 'Logos and posters',
+    set_scale_player_name: 'Player interface scale',
+    set_scale_torrents_name: 'Torrent results scale',
+    set_scale_episodes_name: 'Episode and file list scale',
     set_topnav_size_name: 'Top navigation size',
     set_topnav_size_desc: 'Scale of the top navigation bar (menu items, icons, clock)',
     nav_reload: 'Reload Lampa',
@@ -434,6 +440,9 @@
     set_section_topnav: 'Верхня панель',
 
     set_section_logos: 'Логотипи та постери',
+    set_scale_player_name: 'Масштаб інтерфейсу плеєра',
+    set_scale_torrents_name: 'Масштаб списку торрентів',
+    set_scale_episodes_name: 'Масштаб списку серій і файлів',
     set_topnav_size_name: 'Розмір верхньої панелі',
     set_topnav_size_desc: 'Масштаб панелі вгорі (пункти меню, іконки, годинник)',
     nav_reload: 'Перезавантажити Lampa',
@@ -554,6 +563,9 @@
     set_section_topnav: 'Верхняя панэль',
 
     set_section_logos: 'Лагатыпы і постэры',
+    set_scale_player_name: 'Маштаб інтэрфейсу плэера',
+    set_scale_torrents_name: 'Маштаб спіса торэнтаў',
+    set_scale_episodes_name: 'Маштаб спіса серый і файлаў',
     set_topnav_size_name: 'Памер верхняй панэлі',
     set_topnav_size_desc: 'Маштаб верхняй панэлі (пункты меню, значкі, гадзіннік)',
     nav_reload: 'Перазагрузіць Lampa',
@@ -1924,6 +1936,8 @@
     var ADVANCED_COMPONENT = 'agnative_advanced';
     var SERVICE_COMPONENT = 'agnative_service';
     var homeDragKey='appletv_agnative_home_mouse_drag', seasonCollapseKey='appletv_agnative_season_collapse';
+    var contentScaleIds=['player','torrents','episodes'], contentScalePrefix='appletv_agnative_scale_';
+    var contentScaleStyleId='agnative-content-scales';
     var GRAPHICS = [
       {id:'panel_blur',name:'Стекло панелей и меню',desc:'Размытие и прозрачность верхней панели, бокового меню и окон. Размытие повышает нагрузку на GPU, особенно на слабых ТВ.',values:{high:'Размытие',low:'Без размытия, плотнее',ultra:'Непрозрачные'}},
       {id:'badge_blur',name:'Стекло плашек',desc:'Размытие и фон рейтинга, типа фильма и номера серии. Размытие множества плашек заметно увеличивает нагрузку GPU; без размытия предпочтительнее.',values:{high:'Размытие',low:'Без размытия',ultra:'Плотный фон'}},
@@ -2287,6 +2301,7 @@
     function removePluginUi() {
       try {
         syncDiscussionPolicy(false);
+        syncContentScales(false);
         if(typeof releaseTopnavController==='function')releaseTopnavController();
         syncCinemaMetadataPolicy(false);
         releaseShotsGuard();
@@ -2817,6 +2832,7 @@
         refreshHomePosterProgress();
         Lampa.Storage.set(homeDragKey,false);
         Lampa.Storage.set(seasonCollapseKey,false);
+        contentScaleIds.forEach(function(id){Lampa.Storage.set(contentScalePrefix+id,'100');});
         setHiddenSettingsSections(['account']);
         getSettingsSectionDefs().forEach(function (sec) { Lampa.Storage.set('agnative_settings_hide_' + sec.id, sec.id === 'account' ? 'true' : 'false'); });
         applyHiddenSettingsSectionsCSS();
@@ -2986,6 +3002,13 @@
         // 2. Верхняя панель
         // ═══════════════════════════════════════════════════════════
 
+        contentScaleIds.forEach(function(id){
+          Lampa.SettingsApi.addParam({component:ADVANCED_COMPONENT,
+            param:{name:contentScalePrefix+id,type:'select',values:contentScaleOptions(),default:'100'},
+            field:{name:t('set_scale_'+id+'_name')},
+            onChange:function(){syncContentScales(pluginEnabled(),id);}
+          });
+        });
         Lampa.SettingsApi.addParam({component:ADVANCED_COMPONENT,param:{type:'title'},field:{name:'Верхняя панель'}});
         Lampa.SettingsApi.addParam({
           component: ADVANCED_COMPONENT,
@@ -3881,6 +3904,7 @@
           }
 
           if (!pluginEnabled()) return;
+          if (typeof e.name==='string' && e.name.indexOf(contentScalePrefix)===0) {syncContentScales(true,e.name.slice(contentScalePrefix.length));return;}
           if (e.name === 'appletv_agnative_home_poster_progress') {refreshHomePosterProgress();return;}
           if (e.name === homeDragKey) {
             homeScreens.forEach(function(m){m.__glassHome.syncMouseDrag();});
@@ -4040,6 +4064,64 @@
 
     // BEGIN PLAYER GLASS
     // Reuse native player nodes, controller, visibility and events.
+    // Match the native-relative Glass sizes below. Only non-default controls get
+    // an override: no root zoom, no extra style at 100%, no per-card listeners or background work.
+    function contentScaleOptions(){
+      var opts={};
+      for(var n=80;n<=140;n+=10)opts[n]=n+'%';
+      return opts;
+    }
+    function contentScaleValue(value){
+      var n=Number(value);
+      return String(n)===String(value) && n>=80 && n<=140 && n%10===0?n:100;
+    }
+    function contentScaleRules(id,value){
+      var n=contentScaleValue(value);
+      if(n===100 || contentScaleIds.indexOf(id)===-1)return '';
+      // The base stylesheet may be inserted into body after this head stylesheet.
+      var player=id==='player', root='html body.'+BODY_CLASS+' ';
+      var nodes=player?'.player-panel,.player-info,.player-footer,.player-skip,.player-video__paused,.player-video__loader,.playback-info':(id==='episodes'?'.torrent-files':'.torrent-list');
+      var sel=nodes.split(',').map(function(x){return root+(player?'.player ':'')+x;}).join(',');
+      // Emit literal vh/vw/px values. A pre-clamp WebView uses the first declaration.
+      function size(base,unit){return Math.round(base*n*100)/10000+unit;}
+      function bounded(lo,h,w,hi){return 'clamp('+size(lo,'px')+',min('+size(h,'vh')+','+size(w,'vw')+'),'+size(hi,'px')+')';}
+      function rule(fallback,modern){return sel+'{font-size:'+fallback+' !important;'+(modern?'font-size:'+modern+' !important;':'')+'}';}
+      function media(query,css){return '@media ('+query+'){'+css+'}';}
+      var base=player?bounded(12,1.7,1.1,38):bounded(14,1.55,1.35,22);
+      return player?rule(size(1.7,'vh'),base)+media('max-height:705px',rule(size(12,'px')))+
+        media('min-height:2236px',rule(size(38,'px'),base))+
+        media('orientation:portrait',rule(size(14,'px'),'clamp('+size(14,'px')+','+size(1.7,'vw')+','+size(22,'px')+')')):
+        rule(size(1.55,'vh'),base)+media('max-height:900px',rule(size(14,'px'),base))+
+        media('min-height:1450px',rule(size(22,'px'),base));
+    }
+    // On a live list, preserve an already visible focused row without synthesising
+    // input. Do not pull a touch-scrolled list back to an old, offscreen focus.
+    function contentScaleAnchor(id){
+      if(id!=='torrents' && id!=='episodes')return null;
+      var ctl=Lampa.Controller && Lampa.Controller.enabled && Lampa.Controller.enabled();
+      if(!ctl || ctl.name!==(id==='episodes'?'modal':'content'))return null;
+      var row=document.querySelector(id==='episodes'?'.modal .torrent-files .selector.focus':'.activity--active .torrent-list .selector.focus');
+      var pane=row && row.closest && row.closest('.scroll');
+      if(!pane || !pane.Scroll || typeof pane.Scroll.update!=='function')return null;
+      function visible(){
+        var r=row.getBoundingClientRect(),v=pane.getBoundingClientRect();
+        return r.height>0 && r.bottom>Math.max(0,v.top) && r.top<Math.min(window.innerHeight,v.bottom);
+      }
+      return visible()?function(){if(!visible())pane.Scroll.update(row,true);}:null;
+    }
+    function syncContentScales(enabled,changed){
+      var css=enabled?contentScaleIds.map(function(id){return contentScaleRules(id,Lampa.Storage.get(contentScalePrefix+id,'100'));}).join(''):'';
+      var node=document.getElementById(contentScaleStyleId);
+      if(node?node.textContent===css:!css)return;
+      var anchor=enabled && contentScaleAnchor(changed);
+      if(!css){if(node && node.parentNode)node.parentNode.removeChild(node);}
+      else{
+        if(!node){node=document.createElement('style');node.id=contentScaleStyleId;document.head.appendChild(node);}
+        node.textContent=css;
+      }
+      if(anchor)anchor();
+    }
+
     function playerGlassCSS(){
       var root='body.'+BODY_CLASS;
       var p=root+' .player';
@@ -12222,6 +12304,7 @@
       }
       running = true;
       injectStyle();
+      syncContentScales(true);
       if (document.body) document.body.classList.add(BODY_CLASS);
       syncGlareClass();
       syncFontSize();
