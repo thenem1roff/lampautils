@@ -81,7 +81,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.8.65 (бета)';
+  const PLUGIN_VERSION = '0.8.66 (бета)';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
   const PLUGIN_UPSTREAM = 'Llowmikee/AppleTVAGNativeNG';
 
@@ -5318,8 +5318,6 @@
       };
       function label(i){
         var lang=typeof getUiLang==='function'?getUiLang():L.Storage.get('language','ru');
-        if(i===6)return ({ru:'Часть неиндексированных субтитров недоступна. Можно повторно выбрать дорожку.',uk:'Деякі неіндексовані субтитри недоступні.',be:'Некаторыя неіндэксаваныя субцітры недаступныя.'})[lang]||'Some unindexed subtitles could not be read. You can reselect the track.';
-        if(i===7)return ({ru:'Субтитры MKV без индекса временно недоступны в Lampa Desktop. Штатные и индексированные дорожки сохранены.',uk:'Субтитри MKV без індексу тимчасово недоступні в Lampa Desktop. Штатні та індексовані доріжки збережено.',be:'Субцітры MKV без індэкса часова недаступныя ў Lampa Desktop. Штатныя і індэксаваныя дарожкі захаваны.'})[lang]||'Unindexed MKV subtitles are temporarily unavailable in Lampa Desktop. Native and indexed tracks remain available.';
         return (messages[lang]||messages.en)[i];
       }
       function notify(i){if(L.Noty && L.Noty.show)L.Noty.show(label(i));}
@@ -5372,102 +5370,39 @@
         if(!seg)return null;
         var seek=elements(b,seg,0x114d9b74)[0],tracks=elements(b,seg,0x1654ae6b)[0],pos=-1;
         if(!seek || !tracks || tracks[1]>b.length)return null;
-        var list=[],byId=Object.create(null),videoIds=Object.create(null),slot=0;
+        var list=[],byId=Object.create(null),slot=0;
         elements(b,tracks,0xae).forEach(function(entry){
-          var type=field(b,entry,0x83),id=field(b,entry,0xd7);
-          if(type===1 && id>0){videoIds[id]=true;return;}
-          if(type!==17)return;
-          var codec=trackText(b,entry,0x86),index=slot++;
-          if(id<=0 || byId[id] || list.length>=256 ||
-             !/^(S_TEXT\/(UTF8|ASCII|ASS|SSA|WEBVTT)|D_WEBVTT\/(SUBTITLES|CAPTIONS))$/.test(codec))return;
-          // ContentEncodings may contain encryption or data compressed with
-          // a codec-specific dictionary. Do not treat those bytes as text.
-          if(elements(b,entry,0x6d80).length)return;
+          if(field(b,entry,0x83)!==17)return;
+          var codec=trackText(b,entry,0x86),index=slot++,id=field(b,entry,0xd7);
+          if(id<=0 || !/^(S_TEXT\/UTF8|S_TEXT\/ASS|S_TEXT\/SSA)$/.test(codec))return;
           list.push(byId[id]={index:index,id:id,codec:codec,language:trackText(b,entry,0x22b59d)||trackText(b,entry,0x22b59c),
-            label:trackText(b,entry,0x536e)||'MKV '+(index+1),rows:[],_glassMkv:true,
-            default:field(b,entry,0x88)!==0,forced:field(b,entry,0x55aa)===1,
-            durationMs:Math.max(0,field(b,entry,0x23e383))/1000000});
+            label:trackText(b,entry,0x536e)||'MKV '+(index+1),rows:[],_glassMkv:true});
         });
         if(!list.length)return null;
         elements(b,seek,0x4dbb).forEach(function(a){if(field(b,a,0x53ab)===0x1c53bb6b)pos=field(b,a,0x53ac);});
         if(pos<0 || seg[0]+pos>=seg[1])return null;
         var scale=field(b,elements(b,seg,0x1549a966)[0],0x2ad7b1);
-        return {base:seg[0],end:seg[1],offset:seg[0]+pos,scale:scale>0?scale/1000000:1,list:list,byId:byId,videoIds:videoIds};
+        return {base:seg[0],end:seg[1],offset:seg[0]+pos,scale:scale>0?scale/1000000:1,list:list,byId:byId};
       }
-      // Lampa Desktop's Electron HTTP interceptor forwards renderer
-      // requests through global fetch in the main process. A paused Undici
-      // response can assert on socket EOF outside the renderer's try/catch
-      // (nodejs/undici#5360). Until the client's transport is confirmed safe,
-      // do not run the new high-volume cluster scan on this client.
-      function desktopClusterUnsafe(){
-        try{
-          if(win.electronAPI || /electron/i.test(win.navigator && win.navigator.userAgent || ''))return true;
-          return !!(L.Platform && typeof L.Platform.is==='function' && L.Platform.is('electron'));
-        }catch(e){return true;}
-      }
-      function parseCues(b,h,fileEnd,allowClusterScan){
-        var cues=elements(b,null,0x1c53bb6b)[0],count=0,clusters=[],seen=Object.create(null);
+      function parseCues(b,h){
+        var cues=elements(b,null,0x1c53bb6b)[0],count=0;
         if(!cues || cues[1]>b.length)return [];
-        var limit=Math.min(h.end,fileEnd || Infinity),cueLimit=h.offset;
         elements(b,cues,0xbb).forEach(function(a){
           var time=field(b,a,0xb3);
           if(time<0)return;
           elements(b,a,0xb7).forEach(function(r){
-            var id=field(b,r,0xf7),track=h.byId[id],cluster=field(b,r,0xf1);
-            if(cluster<0 || h.base+cluster>=limit || h.base+cluster>9007199254740980)return;
-            var at=h.base+cluster;
-            if(h.videoIds[id] && clusters.length<40000 && !seen[at]){
-              seen[at]=true;clusters.push({time:time*h.scale,offset:at});
-            }
+            var track=h.byId[field(b,r,0xf7)];
             if(!track || count>=40000)return;
-            var rel=field(b,r,0xf0),duration=field(b,r,0xb2),offset=at+rel;
-            if(rel<0 || offset>=limit || offset>9007199254740980){track.incomplete=true;return;}
+            var cluster=field(b,r,0xf1),rel=field(b,r,0xf0),duration=field(b,r,0xb2),offset=h.base+cluster+rel;
+            if(cluster<0 || rel<0 || offset>=h.end || offset>9007199254740980)return;
             count++;
             var ms=duration>0?duration*h.scale:0;
             track.lookback=Math.max(track.lookback||60000,ms);
             track.rows.push({time:time*h.scale,offset:offset,duration:ms});
           });
         });
-        if(count>=40000 || clusters.length>=40000)return [];
-        // Legacy muxers can index only video, or omit CueRelativePosition.
-        // Deduplicate by the actual byte offset and retain bounded, ordered
-        // windows between keyframe clusters. Never scan an entire file.
-        clusters.sort(function(a,b){return a.offset-b.offset;});
-        for(var i=0;i<clusters.length;i++){
-          var c=clusters[i],next=clusters[i+1];
-          c.end=Math.min(next?next.offset:limit,cueLimit>c.offset?cueLimit:limit);
-          if(!isFinite(c.end) || c.end<=c.offset || i && c.time<clusters[i-1].time){clusters=[];break;}
-        }
-        h.clusters=clusters;
-        return h.list.filter(function(t){
-          t.rows.sort(function(a,b){return a.time-b.time;});
-          if((!t.rows.length || t.incomplete) && clusters.length){
-            if(allowClusterScan){t.clusterScan=true;t.rows=[];return true;}
-            h.desktopUnindexed=true;
-          }
-          // Retain every usable indexed cue on desktop, as in 0.8.63.
-          return t.rows.length>0;
-        });
-      }
-      function subtitleText(raw,codec){
-        if(/^D_WEBVTT\//.test(codec)){
-          // The WebM mapping used by FFmpeg even in .mkv files prefixes
-          // optional identifier and settings lines (unlike Matroska WebVTT).
-          var first=raw.indexOf('\n'),second=first<0?-1:raw.indexOf('\n',first+1);
-          if(second<0)return null;
-          raw=raw.slice(second+1);
-        }
-        if(codec==='S_TEXT/ASS' || codec==='S_TEXT/SSA'){
-          var i=0,from=0;
-          while(i<8 && from>=0){from=raw.indexOf(',',from);if(from<0)break;from++;i++;}
-          if(i!==8)return null;
-          raw=raw.slice(from).replace(/\\[Nn]/g,'\n').replace(/\\h/g,' ');
-        }
-        raw=raw.replace(/<[^>]*>|\{\\[^}]*\}/g,'').replace(/\x00/g,'').trim();
-        if(codec==='S_TEXT/WEBVTT' || /^D_WEBVTT\//.test(codec))raw=raw.replace(/&(amp|lt|gt|nbsp|lrm|rlm);/g,function(_,name){
-          return {amp:'&',lt:'<',gt:'>',nbsp:'\u00a0',lrm:'\u200e',rlm:'\u200f'}[name];
-        });
-        return raw;
+        if(count>=40000)return [];
+        return h.list.filter(function(t){t.rows.sort(function(a,b){return a.time-b.time;});return t.rows.length;});
       }
       function parseBlock(b,row,track,scale){
         // CueRelativePosition is relative to the cluster payload, so the
@@ -5483,9 +5418,14 @@
           if(!block || block[1]>end || !(duration>0))continue;
           var id=vint(b,block[0],false),payload=id && block[0]+id.width+3;
           if(!id || id.value!==track.id || payload>block[1] || b[payload-1]&6)continue;
-          var text=subtitleText(decoder.decode(b.subarray(payload,block[1])),track.codec);
-          if(text===null)continue;
-          return {text:text,end:row.time+duration};
+          var raw=decoder.decode(b.subarray(payload,block[1]));
+          if(track.codec!=='S_TEXT/UTF8'){
+            var i=0,from=0;
+            while(i<8 && from>=0){from=raw.indexOf(',',from);if(from<0)break;from++;i++;}
+            if(i!==8)continue;
+            raw=raw.slice(from).replace(/\\[Nn]/g,'\n').replace(/\\h/g,' ');
+          }
+          return {text:raw.replace(/<[^>]*>|\{\\[^}]*\}/g,'').replace(/\x00/g,'').trim(),end:row.time+duration};
         }
         return null;
       }
@@ -5534,14 +5474,9 @@
           return win.fetch(s.url,{cache:'no-store',redirect:'error',headers:{Range:'bytes='+offset+'-'+(offset+length-1)},signal:abort.signal});
         }).then(function(r){
           var len=Number(r.headers.get('content-length')),range=r.headers.get('content-range');
-          var m=range && /^bytes (\d+)-(\d+)\/(\d+|\*)$/i.exec(range);
+          var m=range && /^bytes (\d+)-(\d+)\/(?:\d+|\*)$/i.exec(range);
           if(r.status!==206 || len>length || !m && !(len>0) || range && (!m || +m[1]!==offset || +m[2]<offset || +m[2]-offset+1>length)){
             abort.abort();throw Error('Range unavailable');
-          }
-          if(m && m[3]!=='*'){
-            var total=Number(m[3]);
-            if(!isFinite(total) || total>9007199254740991 || +m[2]>=total || s.fileEnd && s.fileEnd!==total)throw Error('Range length');
-            s.fileEnd=total;
           }
           return r.arrayBuffer().then(function(bytes){if(m && bytes.byteLength!==+m[2]-offset+1)throw Error('Range length');return bytes;});
         }).then(function(bytes){
@@ -5551,7 +5486,6 @@
       }
       function clearChoice(s){
         stopRead(s);
-        if(s.scan){clearTimeout(s.scan.timer);s.scan=null;}
         if(s.selected){
           s.video.removeEventListener('timeupdate',s.tick);
           s.video.removeEventListener('seeking',s.seek);
@@ -5597,162 +5531,6 @@
             row.readFailed=true;
         });
       }
-      // Old Matroska files often have video-only Cues. The fallback runs
-      // ONLY while a non-indexed text track is selected. Skip media blocks
-      // by EBML sizes; fetch small, sequential windows near the playhead.
-      // No new idle polling, no entire-file indexing, no bitmap decoding.
-      var MKV_WINDOW=524288, MKV_BUCKET=25165824, MKV_BURST=8388608, MKV_RATE=4194,
-          MKV_BEHIND=20000, MKV_AHEAD=9000, MKV_TEXT=8192;
-      function scanState(s){return {buckets:Object.create(null),timer:null,rate:s.scanRate||(s.scanRate={budget:MKV_BURST,stamp:Date.now()})};}
-      function resetScan(s){
-        if(!s.scan)return;
-        var old=s.scan;
-        clearTimeout(old.timer);s.scan=scanState(s);
-        // Keep only completed windows (which are immutable). Re-evaluate the
-        // set against the new playhead before starting any more I/O.
-        Object.keys(old.buckets).forEach(function(k){if(old.buckets[k].done && !old.buckets[k].failed)s.scan.buckets[k]=old.buckets[k];});
-      }
-      function scanRow(job,item,duration){
-        if(!item || !(duration>0) || duration>600000 || job.rows.length>=256 ||
-           job.chars+item.text.length>65536)return;
-        job.chars+=item.text.length;
-        item.end=item.time+duration;
-        if(item.text)job.rows.push(item);
-      }
-      function scanUint(b,start,end){
-        if(start<0 || end> b.length || end-start>8)return -1;
-        var v=0;
-        for(var p=start;p<end;p++)v=v*256+b[p];
-        return v<=9007199254740991?v:-1;
-      }
-      function finishGroup(job,track){
-        scanRow(job,job.group.item,job.group.duration>0?job.group.duration:track.durationMs);
-        job.group=null;
-      }
-      function scanBuffer(job,track,scale,b,base){
-        var steps=0;
-        while(steps++<16384){
-          if(job.group && job.p===job.group.end){finishGroup(job,track);continue;}
-          if(job.p===job.end){job.done=true;return;}
-          if(job.p>job.end || job.end-job.p<2){job.failed=job.done=true;return;}
-          if(!job.group && job.inCluster && job.p===job.clusterEnd){
-            job.inCluster=false;job.unknown=false;continue;
-          }
-          var p=job.p-base;
-          if(p<0 || p>=b.length)return;
-          var id=vint(b,p,true),size=id && vint(b,p+id.width,false);
-          if(!id || !size)return;
-          var start=p+id.width+size.width,abs=base+start,end=abs+size.value,tag=id.value;
-          if(end>9007199254740991 && end!==Infinity || abs>job.end){job.failed=job.done=true;return;}
-          // Unknown-sized clusters end at the next cluster or known cue
-          // boundary. A recognized cluster header also closes the preceding
-          // cluster; never inspect a media payload for a magic byte pattern.
-          if(!job.group && tag===0x1f43b675 && (!job.inCluster || job.unknown)){
-            job.inCluster=true;job.unknown=end===Infinity;job.clusterEnd=Math.min(job.end,end);
-            if(end!==Infinity && end>job.end){job.failed=job.done=true;return;}
-            job.clusterTime=null;job.p=abs;continue;
-          }
-          var bound=job.group?job.group.end:job.inCluster?job.clusterEnd:job.end;
-          if(end>bound || end===Infinity || end<=job.p){job.failed=job.done=true;return;}
-          if(job.inCluster && !job.group && tag===0xe7){
-            if(end-base>b.length)return;
-            var time=scanUint(b,start,end-base);
-            if(time<0){job.failed=job.done=true;return;}
-            job.clusterTime=time;
-          }else if(job.inCluster && !job.group && tag===0xa0){
-            job.group={end:end,duration:0,item:null};job.p=abs;continue;
-          }else if(job.group && tag===0x9b){
-            if(end-base>b.length)return;
-            var ticks=scanUint(b,start,end-base);
-            if(ticks>0)job.group.duration=ticks*scale;
-          }else if(job.inCluster && (job.group?tag===0xa1:tag===0xa3)){
-            if(start>=b.length)return;
-            var tr=vint(b,start,false);
-            if(!tr)return;
-            var payload=start+tr.width+3;
-            if(base+payload>end){job.failed=job.done=true;return;}
-            if(tr.value===track.id && end-(base+payload)<=MKV_TEXT && job.clusterTime!==null){
-              if(end-base>b.length)return;
-              // Signed 16-bit block offset, lacing is not a single text cue.
-              var dt=(b[payload-3]<<8)+b[payload-2];
-              if(dt>=32768)dt-=65536;
-              if(!(b[payload-1]&6)){
-                var text=subtitleText(decoder.decode(b.subarray(payload,end-base)),track.codec);
-                if(text!==null){
-                  var item={time:Math.max(0,(job.clusterTime+dt)*scale),text:text};
-                  if(job.group)job.group.item=item;
-                  else scanRow(job,item,track.durationMs);
-                }
-              }
-            }
-          }
-          // For non-selected audio/video/bitmap blocks jump directly to
-          // the next element. Their data are never interpreted nor retained.
-          job.p=end;
-        }
-        // Keep per-callback CPU bounded on malformed files with huge counts
-        // of tiny elements; mark this window unsupported instead of spinning.
-        job.failed=job.done=true;
-      }
-      function scanIndex(clusters,now){
-        var lo=0,hi=clusters.length;
-        while(lo<hi){var mid=(lo+hi)>>1;if(clusters[mid].time<=now)lo=mid+1;else hi=mid;}
-        return Math.max(0,lo-1);
-      }
-      function scanTick(s,track,now,text){
-        var state=s.scan,clusters=s.clusters;
-        if(!state || !clusters || !clusters.length || desktopClusterUnsafe())return;
-        var at=scanIndex(clusters,now),from=Math.max(0,at-4),to=Math.min(clusters.length-1,at+2);
-        // Keep nearby windows plus a bounded overlap lookback after a seek.
-        Object.keys(state.buckets).forEach(function(k){if(+k<from || +k>to)delete state.buckets[k];});
-        var order=[at],i;
-        for(i=at-1;i>=from && now-clusters[i+1].time<=MKV_BEHIND;i--)order.push(i);
-        for(i=at+1;i<=to && clusters[i].time<=now+MKV_AHEAD;i++)order.push(i);
-        var next=null,rows=[];
-        order.forEach(function(k){
-          var c=clusters[k],job=state.buckets[k];
-          if(!job){
-            var gap=c.end-c.offset;
-            job=state.buckets[k]={p:c.offset,end:c.end,rows:[],chars:0,inCluster:false};
-            if(gap>MKV_BUCKET){job.failed=job.done=true;}
-          }
-          job.rows.forEach(function(row){if(row.time<=now && now<row.end)rows.push(row);});
-          if(job.failed && !state.warned){state.warned=true;notify(6);}
-          if(!next && !job.done)next=job;
-        });
-        rows.sort(function(a,b){return a.time-b.time;});
-        rows.forEach(function(row){if(text.indexOf(row.text)<0)text.push(row.text);});
-        if(!next || s.request)return;
-        // A per-selection token bucket bounds additional network load.
-        // A single short timer only if actively rendering and throttled;
-        // stop on seek, switch, close, and theme disable.
-        var wall=Date.now(),rate=state.rate;
-        rate.budget=Math.min(MKV_BURST,rate.budget+Math.max(0,wall-rate.stamp)*MKV_RATE);rate.stamp=wall;
-        var len=Math.min(MKV_WINDOW,next.end-next.p);
-        if(len<=0){next.done=true;return;}
-        if(rate.budget<len){
-          if(state.timer===null)state.timer=setTimeout(function(){state.timer=null;if(s.scan===state)tick(s);},Math.max(50,Math.ceil((len-rate.budget)/MKV_RATE)));
-          return;
-        }
-        if(state.timer!==null){clearTimeout(state.timer);state.timer=null;}
-        var offset=next.p;
-        rate.budget-=len;
-        read(s,offset,len).then(function(b){
-          if(!valid(s) || s.scan!==state || s.selected!==track)return;
-          if(!b.length){next.failed=next.done=true;}
-          else{
-            scanBuffer(next,track,s.scale,b,offset);
-            if(next.p===offset && !next.done)next.failed=next.done=true;
-          }
-          if(next.failed && !state.warned){state.warned=true;notify(6);}
-          tick(s);
-        },function(){
-          if(valid(s) && s.scan===state && s.selected===track){
-            next.failed=next.done=true;
-            if(!state.warned){state.warned=true;notify(6);}
-          }
-        });
-      }
       function tick(s){
         if(!s.selected || stale(s))return;
         if(s.video.seeking)return;
@@ -5768,8 +5546,7 @@
           if(!row.loaded && potentialEnd>now && (!row.attempts || row.attempts<2 && Date.now()>row.retry || manualRowRetry(row,track)) &&
              (row.time>=now-8000 || row.duration && now<potentialEnd) && (!next || row.time<=now))next=row;
         }
-        if(track.clusterScan)scanTick(s,track,now,text);
-        else if(next && !s.request)loadRow(s,next,track);
+        if(next && !s.request)loadRow(s,next,track);
         var value=text.join('\n');
         if(!s.node && value){
           var box=s.root.querySelector('.player-video__subtitles');
@@ -5794,9 +5571,8 @@
         if(manualRetry)track.epoch=(track.epoch||0)+1;
         nativeList(s.video).forEach(function(t){if(t.mode==='showing' || t.selected){t.mode='disabled';t.selected=false;}});
         s.selected=track;
-        if(track.clusterScan)s.scan=scanState(s);
         s.tick=function(){tick(s);};
-        s.seek=function(){stopRead(s);resetScan(s);if(s.node){s.node.textContent='';s.node.style.display='none';}};
+        s.seek=function(){stopRead(s);if(s.node){s.node.textContent='';s.node.style.display='none';}};
         s.video.addEventListener('timeupdate',s.tick);
         s.video.addEventListener('seeking',s.seek);
         s.video.addEventListener('seeked',s.tick);
@@ -5854,11 +5630,9 @@
           return read(s,h.offset,1048576).then(function(c){
             if(stale(s))return;
             s.scale=h.scale;
-            s.list=parseCues(c,h,s.fileEnd,!desktopClusterUnsafe());
-            s.clusters=h.clusters||[];
-            if(!s.list.length)return fail(s,h.desktopUnindexed?7:2);
-            s.items=s.list.map(function(t){return {index:t.index,language:t.language,label:t.label,
-              default:t.default,forced:t.forced,_glassCodec:t.codec,_glassMkv:true,_glassSession:s.id};});
+            s.list=parseCues(c,h);
+            if(!s.list.length)return fail(s,2);
+            s.items=s.list.map(function(t){return {index:t.index,language:t.language,label:t.label,_glassCodec:t.codec,_glassMkv:true,_glassSession:s.id};});
             s.published=true;
             publish(s.items);
             if(valid(s) && s.button.classList.contains('hide'))fail(s,3);
