@@ -19,7 +19,7 @@ const make=(codec='S_TEXT/UTF8',withCues=true)=>{
  const track=element(0xae,concat(num(0xd7,1),num(0x83,17),str(0x86,codec),str(0x22b59c,'rus'),str(0x536e,'Russian')));
  const tracks=element(0x1654ae6b,track);
  const block=(t,text)=>element(0xa0,concat(element(0xa1,concat(Buffer.from([0x81,t>>8,t&255,0]),Buffer.from(text))),num(0x9b,1500)));
- const time=num(0xe7,0),first=block(500,codec==='S_TEXT/UTF8'?'First line':'0,0,Default,,0,0,0,,{\\i1}First\\Nline'),second=block(3000,'Second line');
+ const time=num(0xe7,0),first=block(500,['S_TEXT/ASS','S_TEXT/SSA'].includes(codec)?'0,0,Default,,0,0,0,,{\\i1}First\\Nline':'First line'),second=block(3000,'Second line');
  const cluster=element(0x1f43b675,concat(time,first,second));
  const seek=(at)=>element(0x114d9b74,element(0x4dbb,concat(num(0x53ab,0x1c53bb6b,4),num(0x53ac,at,4))));
  const cl=seek(0).length+info.length+tracks.length;
@@ -235,4 +235,150 @@ test('disabled memory, stale menus and unrelated sources cannot overwrite the sa
  store[rememberKey]=false;f.start();f.native(rows());assert.ok(f.list().every(t=>!t.selected));f.selectTrack(1);
  assert.equal(store[pref][0].choice.label,'b');store[rememberKey]=true;
  f.start({iptv:true});f.native(rows());f.selectTrack(1);assert.equal(store[pref][0].choice.label,'b');
+});
+
+// Real container structure with a legacy video-only index, text TrackEntries,
+// BlockGroups and multi-cluster timestamps (no real audiovisual content).
+function legacyMkv({codec='S_TEXT/UTF8',mediaSize=0,mode='legacy',compressed=false,unknown=false,firstGap=3000,mediaCount=1,captionText='long <i>safe</i> line'}={}){
+ const ebml=element(0x1a45dfa3,str(0x4282,'matroska')),info=element(0x1549a966,num(0x2ad7b1,1000000));
+ const video=element(0xae,concat(num(0xd7,1),num(0x83,1),str(0x86,'V_MPEG4/ISO/AVC')));
+ const sub=(id,ct,lang,label,more=Buffer.alloc(0))=>element(0xae,concat(num(0xd7,id),num(0x83,17),str(0x86,ct),str(0x22b59c,lang),str(0x536e,label),
+   num(0x88,id===2?1:0),num(0x55aa,id===2?1:0),more));
+ const tracks=element(0x1654ae6b,concat(video,sub(2,codec,'rus','Main',compressed?element(0x6d80,Buffer.alloc(0)):Buffer.alloc(0)),
+   sub(3,'S_TEXT/UTF8','eng','Other'),sub(4,'S_HDMV/PGS','rus','Bitmap')));
+ const group=(id,dt,dur,data)=>{
+   const h=Buffer.alloc(4);h[0]=0x80+id;h.writeInt16BE(dt,1);
+   // Duration can legally be before the block.
+   return element(0xa0,concat(num(0x9b,dur),element(0xa1,concat(h,Buffer.from(data)))));
+ };
+ const caption=s=>['S_TEXT/ASS','S_TEXT/SSA'].includes(codec)?'10,0,Default,,0,0,0,,{\\i1}'+s.replace(/\n/g,'\\N'):/^D_WEBVTT\//.test(codec)?'cue-id\nposition:90%\n'+s:s;
+ const makeCluster=(ms,blocks)=>unknown?concat(hex(0x1f43b675),Buffer.from([0xff]),num(0xe7,ms),...blocks):element(0x1f43b675,concat(num(0xe7,ms),...blocks));
+ const videoBlock=element(0xa3,concat(Buffer.from([0x81,0,0,0x80]),Buffer.alloc(mediaSize,0x51)));
+ const a=makeCluster(0,[...Array(mediaCount).fill(videoBlock),group(2,500,7000,caption(captionText)),group(3,700,4000,'other language')]);
+ const b=makeCluster(firstGap,[videoBlock,group(2,-250,1500,caption('overlap\nsecond')),group(3,800,1000,'third')]);
+ const c=makeCluster(firstGap+3000,[group(2,1000,2000,caption('next cue'))]);
+ const seek=at=>element(0x114d9b74,element(0x4dbb,concat(num(0x53ab,0x1c53bb6b,4),num(0x53ac,at,4))));
+ const cl=seek(0).length+info.length+tracks.length;
+ const point=(time,track,offset,relative)=>element(0xbb,concat(num(0xb3,time),element(0xb7,concat(num(0xf7,track),num(0xf1,offset,4),
+   relative===undefined?Buffer.alloc(0):num(0xf0,relative),Buffer.alloc(0)))));
+ const cues=element(0x1c53bb6b,concat(point(0,1,cl),point(firstGap,1,cl+a.length),point(firstGap+3000,1,cl+a.length+b.length),
+   mode==='unlocated'?point(500,2,cl):Buffer.alloc(0),
+   mode==='duplicate'?point(200,1,cl):Buffer.alloc(0)));
+ return concat(ebml,element(0x18538067,concat(seek(cl+a.length+b.length+c.length),info,tracks,a,b,c,cues)));
+}
+test('legacy video-only Cues: choose a track, scan nearby clusters, preserve overlap, seek and Off',async()=>{
+ for(const mode of ['legacy','unlocated','duplicate']){
+  const f=fixture({file:legacyMkv({mode})});f.start();f.search();await tick();
+  assert.equal(f.requests.length,2);assert.equal(f.list().length,2);
+  assert.deepEqual(f.list().map(x=>[x.language,x.default,x.forced]),[['rus',true,true],['eng',false,false]]);
+  f.video.currentTime=3.5;f.selectTrack();await tick();
+  assert.match(f.box.children[0]?.textContent,/long safe line/);
+  assert.match(f.box.children[0]?.textContent,/overlap\nsecond/);
+  assert.doesNotMatch(f.box.children[0].textContent,/other language/);
+  f.video.seeking=true;f.handlers.get('seeking')();assert.equal(f.box.children[0].textContent,'');
+  f.video.currentTime=8;f.video.seeking=false;f.handlers.get('seeked')();await tick();
+  assert.equal(f.box.children[0].textContent,'next cue');
+  f.video.currentTime=10;f.handlers.get('timeupdate')();assert.equal(f.box.children[0].textContent,'');
+  f.selectTrack(2);f.video.currentTime=1;f.handlers.get('timeupdate')();await tick();
+  assert.equal(f.box.children[0]?.textContent,'other language');
+  f.selectTrack(0);assert.equal(f.handlers.size,0);assert.equal(f.box.children.length,0);
+  const old=f.requests.length;await f.advance(10000);assert.equal(f.requests.length,old);assert.equal(f.timers.size,0);
+ }
+});
+test('legacy unindexed subtitles support plain ASCII, SRT, ASS, SSA and embedded WebVTT',async()=>{
+ for(const codec of ['S_TEXT/ASCII','S_TEXT/UTF8','S_TEXT/ASS','S_TEXT/SSA','S_TEXT/WEBVTT','D_WEBVTT/SUBTITLES','D_WEBVTT/CAPTIONS']){
+  const f=fixture({file:legacyMkv({codec})});f.start();f.search();await tick();f.selectTrack();await tick();
+  assert.equal(f.box.children[0]?.textContent,'long safe line',codec);
+  assert.equal(f.list()[0]._glassCodec,codec);f.destroy();assert.equal(f.handlers.size,0);
+ }
+});
+test('indexed WebVTT and ASCII bypass ASS parsing; all plain text uses textContent',async()=>{
+ for(const codec of ['S_TEXT/ASCII','S_TEXT/WEBVTT']){
+  const old=make(codec);
+  // build exact indexed fixture with a UTF-8 payload and same-length codec area by using make's codec-aware text
+  const f=fixture({file:old});f.start();f.search();await tick();
+  assert.equal(f.list()[0]._glassCodec,codec);f.selectTrack();await tick();
+  assert.equal(f.box.children[0]?.textContent,'First line',codec);
+ }
+});
+test('unindexed scanning skips large media blocks, caps window size, and never starts on discovery',async()=>{
+ const f=fixture({file:legacyMkv({mediaSize:2*1024*1024})});
+ f.start();f.search();await tick();assert.equal(f.requests.length,2);
+ f.selectTrack();await tick();
+ assert.equal(f.box.children[0]?.textContent,'long safe line');
+ const requests=f.requests.slice(2);
+ assert.ok(requests.length>=2);
+ assert.ok(requests.every(r=>r.end-r.start+1<=524288));
+ assert.ok(requests.some((r,i)=>i>0&&r.start-requests[i-1].end>524288),'skip a large media payload');
+ assert.ok(requests.reduce((sum,r)=>sum+r.end-r.start+1,0)<4*1024*1024);
+ f.destroy();assert.equal(f.timers.size,0);
+});
+test('legacy scan cancels pending data on seek and switch, and rejects late responses',async()=>{
+ const f=fixture({file:legacyMkv()});f.start();f.search();await tick();
+ f.setDefer(true);f.selectTrack();await tick();assert.equal(f.pending.length,1);
+ f.video.seeking=true;f.handlers.get('seeking')();assert.ok(f.requests.at(-1).signal.aborted);
+ f.pending.shift()();await tick();assert.equal(f.box.children.length,0);
+ f.video.currentTime=8;f.video.seeking=false;f.setDefer(false);f.handlers.get('seeked')();await tick();
+ assert.equal(f.box.children[0]?.textContent,'next cue');
+ f.setDefer(true);f.selectTrack(2);await tick();const last=f.requests.at(-1);
+ f.search(false);assert.equal(last.signal.aborted,true);f.pending.shift()();await tick();
+ assert.equal(f.box.children.length,0);assert.equal(f.handlers.size,0);assert.equal(f.timers.size,0);
+});
+test('huge or compressed legacy tracks fail safely; no full-file scan or forged bitmap text',async()=>{
+ let f=fixture({file:legacyMkv({mediaSize:25*1024*1024})});f.start();f.search();await tick();
+ f.selectTrack();await tick();assert.ok(f.requests.length<8);assert.ok(f.notices.some(s=>/неиндексированных/.test(s)));
+ f.destroy();assert.equal(f.handlers.size,0);
+ f=fixture({file:legacyMkv({compressed:true})});f.start();f.search();await tick();
+ assert.deepEqual(f.list().map(t=>t.label),['Other']);
+});
+test('unknown-sized legacy clusters remain bounded by video cue offsets',async()=>{
+ const f=fixture({file:legacyMkv({unknown:true})});f.start();f.search();await tick();
+ f.video.currentTime=3.5;f.selectTrack();await tick();
+ assert.match(f.box.children[0]?.textContent,/long safe line/);assert.match(f.box.children[0]?.textContent,/overlap/);
+});
+
+if(process.env.MKV_LEGACY_FILE)test('FFmpeg-produced silent video with only video Cues: real EBML block groups and seeks',async()=>{
+ const f=fixture({file:fs.readFileSync(process.env.MKV_LEGACY_FILE)});f.start();f.search();await tick();
+ assert.equal(f.list().length,1);assert.equal(f.requests.length,2);
+ f.selectTrack();await tick();assert.equal(f.box.children[0]?.textContent,'Test subtitle');
+ f.video.currentTime=3.5;f.handlers.get('timeupdate')();await tick();assert.equal(f.box.children[0]?.textContent,'Second line');
+ f.video.currentTime=8;f.handlers.get('timeupdate')();await tick();assert.equal(f.box.children[0]?.textContent,'');
+});
+if(process.env.MKV_WEBVTT_FILE)test('FFmpeg-produced MKV with WebM-mapped embedded WebVTT',async()=>{
+ const f=fixture({file:fs.readFileSync(process.env.MKV_WEBVTT_FILE)});f.start();f.search();await tick();
+ assert.equal(f.list().length,1);assert.equal(f.list()[0]._glassCodec,'D_WEBVTT/SUBTITLES');f.selectTrack();await tick();
+ assert.equal(f.box.children[0]?.textContent,'Test subtitle');f.video.currentTime=3.5;f.handlers.get('timeupdate')();await tick();
+ assert.equal(f.box.children[0]?.textContent,'Second line');
+});
+
+test('WebVTT cue entities become literal text, never DOM markup',async()=>{
+ for(const codec of ['S_TEXT/WEBVTT','D_WEBVTT/SUBTITLES']){
+  const f=fixture({file:legacyMkv({codec,captionText:'&lt;img src=x onerror=alert(1)&gt; &amp; <b>safe</b>'})});
+  f.start();f.search();await tick();f.selectTrack();await tick();
+  assert.equal(f.box.children[0]?.textContent,'<img src=x onerror=alert(1)> & safe');
+  assert.equal('innerHTML' in f.box.children[0],false);
+ }
+});
+test('unindexed remember choice restores the same language, codec and Off',async()=>{
+ const store={glass_mkv_subtitles:true},file=legacyMkv();
+ let f=fixture({file,remember:true,store});f.start();await tick();f.selectTrack(2);await tick();
+ assert.equal(f.box.children[0]?.textContent,'other language');f.destroy();
+ f=fixture({file,remember:true,store});f.start();await tick();
+ assert.equal(f.box.children[0]?.textContent,'other language');
+ f.selectTrack(0);assert.equal(f.box.children.length,0);f.destroy();
+ f=fixture({file,remember:true,store});f.start();await tick();assert.equal(f.requests.length,2);
+});
+test('unindexed I/O budget is shared across repeated choices, and throttled timer is canceled',async()=>{
+ const fixed=Date.now();const previous=Date.now;Date.now=()=>fixed;
+ try{
+  const f=fixture({file:legacyMkv({mediaSize:96*1024,mediaCount:180})});
+  f.start();f.search();await tick();f.selectTrack();
+  for(let i=0;i<8;i++)await tick();
+  const total=()=>f.requests.slice(2).reduce((sum,r)=>sum+r.end-r.start+1,0);
+  assert.ok(total()<=8*1024*1024);assert.ok(total()>6*1024*1024);assert.ok(f.timers.size<=1);
+  f.selectTrack(0);assert.equal(f.timers.size,0);
+  const old=total();f.selectTrack();await tick();
+  assert.ok(total()<=8*1024*1024);assert.ok(total()-old<524288);
+  f.destroy();assert.equal(f.timers.size,0);
+ }finally{Date.now=previous;}
 });
