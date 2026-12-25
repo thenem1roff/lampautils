@@ -81,7 +81,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.8.64 (бета)';
+  const PLUGIN_VERSION = '0.8.65 (бета)';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
   const PLUGIN_UPSTREAM = 'Llowmikee/AppleTVAGNativeNG';
 
@@ -5319,6 +5319,7 @@
       function label(i){
         var lang=typeof getUiLang==='function'?getUiLang():L.Storage.get('language','ru');
         if(i===6)return ({ru:'Часть неиндексированных субтитров недоступна. Можно повторно выбрать дорожку.',uk:'Деякі неіндексовані субтитри недоступні.',be:'Некаторыя неіндэксаваныя субцітры недаступныя.'})[lang]||'Some unindexed subtitles could not be read. You can reselect the track.';
+        if(i===7)return ({ru:'Субтитры MKV без индекса временно недоступны в Lampa Desktop. Штатные и индексированные дорожки сохранены.',uk:'Субтитри MKV без індексу тимчасово недоступні в Lampa Desktop. Штатні та індексовані доріжки збережено.',be:'Субцітры MKV без індэкса часова недаступныя ў Lampa Desktop. Штатныя і індэксаваныя дарожкі захаваны.'})[lang]||'Unindexed MKV subtitles are temporarily unavailable in Lampa Desktop. Native and indexed tracks remain available.';
         return (messages[lang]||messages.en)[i];
       }
       function notify(i){if(L.Noty && L.Noty.show)L.Noty.show(label(i));}
@@ -5393,7 +5394,18 @@
         var scale=field(b,elements(b,seg,0x1549a966)[0],0x2ad7b1);
         return {base:seg[0],end:seg[1],offset:seg[0]+pos,scale:scale>0?scale/1000000:1,list:list,byId:byId,videoIds:videoIds};
       }
-      function parseCues(b,h,fileEnd){
+      // Lampa Desktop's Electron HTTP interceptor forwards renderer
+      // requests through global fetch in the main process. A paused Undici
+      // response can assert on socket EOF outside the renderer's try/catch
+      // (nodejs/undici#5360). Until the client's transport is confirmed safe,
+      // do not run the new high-volume cluster scan on this client.
+      function desktopClusterUnsafe(){
+        try{
+          if(win.electronAPI || /electron/i.test(win.navigator && win.navigator.userAgent || ''))return true;
+          return !!(L.Platform && typeof L.Platform.is==='function' && L.Platform.is('electron'));
+        }catch(e){return true;}
+      }
+      function parseCues(b,h,fileEnd,allowClusterScan){
         var cues=elements(b,null,0x1c53bb6b)[0],count=0,clusters=[],seen=Object.create(null);
         if(!cues || cues[1]>b.length)return [];
         var limit=Math.min(h.end,fileEnd || Infinity),cueLimit=h.offset;
@@ -5429,7 +5441,11 @@
         h.clusters=clusters;
         return h.list.filter(function(t){
           t.rows.sort(function(a,b){return a.time-b.time;});
-          if((!t.rows.length || t.incomplete) && clusters.length){t.clusterScan=true;t.rows=[];return true;}
+          if((!t.rows.length || t.incomplete) && clusters.length){
+            if(allowClusterScan){t.clusterScan=true;t.rows=[];return true;}
+            h.desktopUnindexed=true;
+          }
+          // Retain every usable indexed cue on desktop, as in 0.8.63.
           return t.rows.length>0;
         });
       }
@@ -5685,7 +5701,7 @@
       }
       function scanTick(s,track,now,text){
         var state=s.scan,clusters=s.clusters;
-        if(!state || !clusters || !clusters.length)return;
+        if(!state || !clusters || !clusters.length || desktopClusterUnsafe())return;
         var at=scanIndex(clusters,now),from=Math.max(0,at-4),to=Math.min(clusters.length-1,at+2);
         // Keep nearby windows plus a bounded overlap lookback after a seek.
         Object.keys(state.buckets).forEach(function(k){if(+k<from || +k>to)delete state.buckets[k];});
@@ -5838,9 +5854,9 @@
           return read(s,h.offset,1048576).then(function(c){
             if(stale(s))return;
             s.scale=h.scale;
-            s.list=parseCues(c,h,s.fileEnd);
+            s.list=parseCues(c,h,s.fileEnd,!desktopClusterUnsafe());
             s.clusters=h.clusters||[];
-            if(!s.list.length)return fail(s,2);
+            if(!s.list.length)return fail(s,h.desktopUnindexed?7:2);
             s.items=s.list.map(function(t){return {index:t.index,language:t.language,label:t.label,
               default:t.default,forced:t.forced,_glassCodec:t.codec,_glassMkv:true,_glassSession:s.id};});
             s.published=true;
