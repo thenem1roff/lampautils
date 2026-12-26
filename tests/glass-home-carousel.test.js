@@ -247,3 +247,44 @@ test('silently lost native callbacks still time out; a held key never retries an
   f.step(l,50);assert.equal(f.calls.length,1);f.time(1600);f.step(l);assert.equal(f.calls.length,2);
   f.calls[1].no();assert.equal(marker,'cub:2:unknown:2');assert.match(f.labels.at(-1).textContent,/стр\. 2 · попытка 2/);f.rail.destroy();
 });
+
+function railGestures(free){
+  const block=src.slice(src.indexOf('      var panLine=null'),src.indexOf('      function wheel(e){',src.indexOf('      var panLine=null')));
+  const moves=[],rows=[],pans=[],line={scroll:{render:()=>({contains:target=>target==='poster'})}},rail={pan(l,on){assert.equal(l,line);pans.push(on);return free;},panMove(l,dir,pixels){assert.equal(l,line);moves.push([dir,pixels]);}};
+  const hooks=Function('picked','rail','move','var touch,live=true,paused=false;'+block+'return {startTouch,moveTouch,endTouch,stopPan};')(line,rail,n=>rows.push(n));
+  const pt=(x,y,id=19)=>({clientX:x,clientY:y,identifier:id});
+  function event(type,points=[],changed=points,{target='poster',cancelable=true}={}){
+    let prevented=0;hooks[type]({target,touches:points,changedTouches:changed,cancelable,preventDefault(){assert.ok(cancelable);prevented++;}});return prevented;
+  }
+  return {moves,rows,pans,pt,event,cancel:hooks.stopPan};
+}
+test('direct tablet swipe follows signed finger deltas once, changes direction immediately, and cannot move after release',()=>{
+  const f=railGestures(true),p=f.pt,e=f.event;
+  assert.equal(e('startTouch',[p(300,100)]),0);assert.equal(e('moveTouch',[p(296,98)]),0);
+  assert.equal(e('moveTouch',[p(272,100)]),1);assert.equal(e('moveTouch',[p(113,102)]),1);
+  assert.equal(e('moveTouch',[p(143,102)]),1);assert.equal(e('endTouch',[],[p(143,102)]),0);
+  assert.deepEqual(f.moves,[[1,28],[1,159],[-1,-30]]);const total=f.moves.length;
+  assert.equal(e('moveTouch',[p(95,102)]),0);assert.equal(f.moves.length,total);assert.deepEqual(f.rows,[]);assert.deepEqual(f.pans,[true,false]);
+});
+test('small tap, vertical row change, pinch and cancellation never cause horizontal movement or stray navigation',()=>{
+  const f=railGestures(true),p=f.pt,e=f.event;
+  e('startTouch',[p(200,100)]);assert.equal(e('moveTouch',[p(198,100)]),0);e('endTouch',[],[p(198,100)]);
+  e('startTouch',[p(200,180)]);assert.equal(e('moveTouch',[p(201,140)]),0);
+  e('moveTouch',[p(200,50)]);e('endTouch',[],[p(200,50)]);
+  e('startTouch',[p(280,180)]);e('startTouch',[p(280,180),p(420,198,20)]);e('moveTouch',[p(120,180),p(430,198,20)]);e('endTouch',[p(430,198,20)],[p(120,180)]);e('endTouch',[],[p(430,198,20)]);
+  e('startTouch',[p(300,100)]);assert.equal(e('moveTouch',[p(110,100,20)]),0);f.cancel();e('endTouch',[],[p(299,40)]);
+  assert.deepEqual(f.moves,[]);assert.deepEqual(f.rows,[1]);
+});
+test('unmanaged viewport and TV keep their own scroll; only cancelable horizontal movement on a free rail is claimed',()=>{
+  const tv=railGestures(false),p=tv.pt;
+  tv.event('startTouch',[p(300,200)]);assert.equal(tv.event('moveTouch',[p(240,202)]),0);tv.event('endTouch',[],[p(240,202)]);assert.deepEqual(tv.moves,[[1,undefined]]);
+  const f=railGestures(true);f.event('startTouch',[p(300,200)],[],{target:'elsewhere'});assert.equal(f.event('moveTouch',[p(100,200)]),0);
+  f.event('startTouch',[p(300,200)]);assert.equal(f.event('moveTouch',[p(240,200)],[],{cancelable:false}),0);assert.deepEqual(f.moves,[]);
+});
+test('a touched poster does not pre-shift the free rail; closing the gesture preserves normal arrow navigation',()=>{
+  const f=fixture('min',7,false),l=f.select(f.line('main',60,true)),vp=l.scroll.render(true);
+  assert.equal(f.rail.pan(l,true),true);l.active=6;l.emit('active',l.items[6]);assert.equal(l.items.length,8);assert.equal(l.scroll.shifts,0);
+  f.rail.panMove(l,1,112);assert.equal(vp.scrollLeft,112);l.emit('scroll',112);f.rail.pan(l,false);
+  const pos=vp.scrollLeft;for(let i=0;i<5;i++)l.emit('scroll',pos);assert.equal(vp.scrollLeft,pos);assert.equal(f.stat().focusCalls,0);
+  f.step(l);assert.equal(f.stat().focusCalls,1);assert.equal(f.at(l),8);
+});

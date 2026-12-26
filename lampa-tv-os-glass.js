@@ -81,7 +81,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.8.66 (бета)';
+  const PLUGIN_VERSION = '0.8.67 (бета)';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
   const PLUGIN_UPSTREAM = 'Llowmikee/AppleTVAGNativeNG';
 
@@ -6094,6 +6094,7 @@
         '.activity:not(.activity--active) .glass-home-info{opacity:0;animation:none!important}',
         'body:not(.no--animation) .activity:not(.activity--active) .glass-home-info{transition:opacity .1s ease-out}',
         '.glass-home .items-line .scroll{overflow-anchor:none}',
+        '.glass-home .glass-rail-direct{touch-action:pinch-zoom}',
         '.glass-home .glass-rail-window.glass-rail-panning{-webkit-transition:none!important;transition:none!important}',
         '.glass-grid-cinema>.scroll{display:none!important}',
         'body.appletv-agnative-topnav .head__navigator.glass-grid-page.focus{outline:2px solid currentColor;outline-offset:2px}',
@@ -6689,7 +6690,7 @@
         var s=find(line);if(!s)return;
         if(on){s.touch=true;s.panAt=null;s.panDir=0;s.want=null;s.panIntent=false;
           s.panRetry=!!s.retry&&(!s.failedAt||Date.now()-s.failedAt>=1400);}
-        if(s.free){if(on)beginPan(s);return;}
+        if(s.free){s.finger=on;if(on)beginPan(s);return true;}
         if(!!s.panning===on)return;
         s.panning=on;s.track.classList[on?'add':'remove']('glass-rail-panning');
         if(s.base){offset(s,on?0:s.base);s.line.scroll.shift((on?-1:1)*s.base*stride());}
@@ -6773,9 +6774,15 @@
         s.panDir=dir;
         return panFill(s,v,dir,true);
       }
-      function panMove(line,dir){
+      function panMove(line,dir,delta){
         var s=find(line);
-        if(s&&(!s.free||!s.panIntent))panScroll(s,dir);
+        if(!s)return;
+        if(s.viewport&&s.finger&&typeof delta==='number'){
+          // One finger owns this bounded native viewport. Do not let a browser
+          // fling keep running through each newly materialized batch after release.
+          s.viewport.scrollLeft+=delta;
+          panScroll(s,dir);
+        }else if(!s.free||!s.panIntent)panScroll(s,dir);
       }
       function extend(s,dir){
         var l=s.line,items=l.items,ref=items[l.active],w=count(),pad=Math.ceil(w/2)+1,limit=Math.max(budget,w);
@@ -6891,7 +6898,10 @@
         var s={line:l,track:track,free:Lampa.Platform&&Lampa.Platform.screen&&!Lampa.Platform.screen('tv'),source:l.data.source||page.source,feed:feed,next:feed&&feed.startPage,end:!feed,
           data:orig,seen:null,base:0,want:null,epoch:0,lastPos:l.active||0,lastRight:0,failedAt:0,patches:[]};
         s.legacy=!glassModernLayout();if(!previousStride)previousStride=stride();
-        track.classList.add('glass-rail-window');states.push(s);
+        track.classList.add('glass-rail-window');
+        s.viewport=s.free&&l.scroll.render&&l.scroll.render(true);
+        if(s.viewport&&s.viewport.classList)s.viewport.classList.add('glass-rail-direct');
+        states.push(s);
         function patch(mod,change){
           var i=l.components.indexOf(mod);if(i<0)return;
           var local=Object.assign(Object.create(mod),change);l.components[i]=local;s.patches.push([local,mod]);
@@ -6910,6 +6920,9 @@
           ctl.left=function(){return s.gone?left():step(s,-1,left);};
         },onActive:function(card){
           if(!active(l)||!card||s.moving)return;
+          // Lampa selects the touched poster on touchstart, before the user
+          // has decided to tap or drag. Keep that selection but don't scroll to it.
+          if(s.touch&&s.finger){s.lastPos=s.base+l.active;return;}
           s.touch=false;
           var pos=s.base+l.active,dir=pos<s.lastPos?-1:1;
           if(s.want!==null&&s.want!==pos+1)s.want=null;
@@ -6954,6 +6967,8 @@
       }
       function release(s,removed){
         if(s.gone)return;s.gone=true;leave(s.line);var l=s.line;
+        if(s.viewport&&s.viewport.classList)s.viewport.classList.remove('glass-rail-direct');
+        s.viewport=null;
         clearOffset(s);s.track.classList.remove('glass-rail-window');s.track.classList.remove('glass-rail-panning');
         l.unuse(s.events);s.patches.forEach(function(p){var i=l.components.indexOf(p[0]);if(i>=0)l.components[i]=p[1];});
         var at=states.indexOf(s);if(at>=0)states.splice(at,1);
@@ -7425,23 +7440,41 @@
         var card=e.target.closest && e.target.closest('.card');
         if(preview && !paused && picked && card && picked.html.contains(card) && card.card_data) preview.show(card.card_data);
       }
-      var panLine=null;
-      function stopPan(){if(panLine){rail.pan(panLine,false);panLine=null;}}
+      var panLine=null,directPan=false;
+      function stopPan(){
+        if(panLine)rail.pan(panLine,false);
+        panLine=null;directPan=false;touch=null;
+      }
       function startTouch(e){
-        touch=e.touches.length===1 ? e.touches[0] : null;
-        if(!panLine&&picked&&picked.scroll.render(true).contains(e.target)){panLine=picked;rail.pan(panLine,true);}
+        stopPan();
+        if(!live||paused||!e.touches||e.touches.length!==1)return;
+        var pt=e.touches[0];
+        touch={x:pt.clientX,y:pt.clientY,lastX:pt.clientX,id:pt.identifier,axis:''};
+        if(picked&&picked.scroll.render(true).contains(e.target)){
+          panLine=picked;directPan=rail.pan(panLine,true)===true;
+        }
       }
       function moveTouch(e){
         if(!panLine||!touch||!e.touches||e.touches.length!==1)return;
-        var point=e.touches[0],dx=point.clientX-touch.clientX,dy=point.clientY-touch.clientY;
-        if(Math.abs(dx)>Math.max(8,Math.abs(dy)*1.3))rail.panMove(panLine,dx<0?1:-1);
+        var point=e.touches[0];if(point.identifier!==touch.id)return;
+        var dx=point.clientX-touch.x,dy=point.clientY-touch.y;
+        if(!touch.axis){
+          if(Math.abs(dx)>Math.max(8,Math.abs(dy)*1.3))touch.axis='x';
+          else if(Math.abs(dy)>Math.max(8,Math.abs(dx)*1.3))touch.axis='y';
+        }
+        if(touch.axis!=='x')return;
+        if(directPan){if(!e.cancelable)return;e.preventDefault();}
+        var delta=touch.lastX-point.clientX;
+        touch.lastX=point.clientX;
+        if(delta)rail.panMove(panLine,delta>0?1:-1,directPan?delta:undefined);
       }
       function endTouch(e){
-        if(!e.touches||!e.touches.length)stopPan();
-        if(!touch || !e.changedTouches.length) return;
-        var dx=e.changedTouches[0].clientX-touch.clientX, dy=e.changedTouches[0].clientY-touch.clientY;
-        touch=null;
-        if(Math.abs(dy)>Math.max(45,Math.abs(dx)*1.3)) move(dy<0?1:-1);
+        var start=touch;
+        stopPan();
+        if(!start||e.touches&&e.touches.length||!e.changedTouches||!e.changedTouches.length)return;
+        var point=e.changedTouches[0];if(point.identifier!==start.id)return;
+        var dx=point.clientX-start.x,dy=point.clientY-start.y;
+        if(start.axis!=='x'&&Math.abs(dy)>Math.max(45,Math.abs(dx)*1.3))move(dy<0?1:-1);
       }
       function wheel(e){
         if(!preview)return;
@@ -7483,7 +7516,7 @@
         root.removeEventListener('mouseover',hover);
         root.removeEventListener('wheel',wheel,true);
         root.removeEventListener('mousewheel',wheel,true);
-        root.removeEventListener('touchstart',startTouch);
+        root.removeEventListener('touchstart',startTouch,!!freeTouch);
         root.removeEventListener('touchmove',moveTouch);
         root.removeEventListener('touchend',endTouch);
         root.removeEventListener('touchcancel',stopPan);
@@ -7513,8 +7546,11 @@
       root.addEventListener('mouseover',hover);
       root.addEventListener('wheel',wheel,true);
       root.addEventListener('mousewheel',wheel,true);
-      root.addEventListener('touchstart',startTouch,passiveRailEvents(root));
-      root.addEventListener('touchmove',moveTouch,passiveRailEvents(root));
+      // Arm before the selected poster's hover:touch. Only the mobile path
+      // cancels horizontal movement; TV/remote and unrelated screens stay native.
+      var freeTouch=Lampa.Platform&&Lampa.Platform.screen&&!Lampa.Platform.screen('tv');
+      root.addEventListener('touchstart',startTouch,freeTouch?true:passiveRailEvents(root));
+      root.addEventListener('touchmove',moveTouch,freeTouch?false:passiveRailEvents(root));
       root.addEventListener('touchend',endTouch,passiveRailEvents(root));
       root.addEventListener('touchcancel',stopPan,passiveRailEvents(root));
       rows.forEach(attach);
