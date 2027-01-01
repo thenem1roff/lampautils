@@ -78,7 +78,8 @@ test('iOS-style chrome hides only next teaser and torrent quality and places tim
  assert.match(css,/\.glass-player-time-row \.player-panel__timeline\{flex:1 1 0; min-width:0; margin:0 !important;/);
  assert.match(css,/\.player-panel__volume:hover > \.tooltip\{bottom:calc\(100% \+ 12\.5em\) !important;/);
  assert.match(css,/data-glass-opt-panel-blur="high"[^{]+\.player-panel__box-buttons[^{]*\{backdrop-filter:blur\(12px\)/);
- assert.match(css,/data-glass-opt-panel-blur="ultra"[^{]+\{background-color:rgb\(24,26,32\) !important; backdrop-filter:none/);
+ assert.match(css,/data-glass-opt-panel-blur="low"[^{]+\{backdrop-filter:none !important; -webkit-backdrop-filter:none !important;/);
+ assert.doesNotMatch(css,/data-glass-opt-panel-blur="ultra"|data-glass-opt-panel-blur="low"[^{]+\{[^}]*background(?:-color)?:/);
  assert.doesNotMatch(css,/\.player-panel__next\.button\{display:none/);
 });
 function layoutHarness(withPlaylist=true){

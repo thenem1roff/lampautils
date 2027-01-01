@@ -99,7 +99,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.9.4 (бета)';
+  const PLUGIN_VERSION = '0.9.5 (бета)';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
   const PLUGIN_UPSTREAM = 'Llowmikee/AppleTVAGNativeNG';
 
@@ -149,11 +149,14 @@
       // first-start defaults rather than importing a partial/stale setup.
       if(exists(to+'perf_mode')||!old){storage.set(marker,'done',true);return;}
       if(old==='custom')put('graphics_base',choice(read('graphics_base'),bases)||'common');
-      var graphics={panel_blur:['high','low','ultra'],badge_blur:['high','low','ultra'],
+      var graphics={panel_blur:['high','low'],badge_blur:['high','low','ultra'],
         shadows:['high','low','ultra','off'],clip:['high','ultra'],filters:['high','ultra'],
         focus:['high','low','ultra'],card_motion:['high','low','ultra'],ui_motion:['high','low','ultra'],
         logo_quality:['high','ultra'],episodes:['high','ultra']};
-      Object.keys(graphics).forEach(function(id){copy('graphics_'+id,graphics[id]);});
+      Object.keys(graphics).forEach(function(id){
+        if(id==='panel_blur'&&read('graphics_panel_blur')==='ultra')put('graphics_panel_blur','low');
+        else copy('graphics_'+id,graphics[id]);
+      });
       if(old==='custom')copy('focus_bg_quality',['original','medium','low']);
       put('topnav_size',choice(read('topnav_size'),sizes)||(read('topnav_size')==='auto'?'md':undefined));
       copy('font_size',sizes);copy('category_size',sizes);
@@ -1860,7 +1863,7 @@
     var contentScaleIds=['player','torrents','episodes'], contentScalePrefix='appletv_agnative_duplicate_scale_';
     var contentScaleStyleId='agnative-content-scales';
     var GRAPHICS = [
-      {id:'panel_blur',name:'Стекло панелей и меню',desc:'Матовое — полупрозрачное стекло без живого размытия, для слабых ТВ. Размытие повышает нагрузку на GPU.',values:{high:'Размытие',low:'Матовое',ultra:'Непрозрачные'}},
+      {id:'panel_blur',name:'Стекло панелей и меню',desc:'Один цвет стекла. Матовое отключает живое размытие, снижая нагрузку на GPU.',values:{high:'Размытие',low:'Матовое'}},
       {id:'badge_blur',name:'Стекло плашек',desc:'Размытие плашки номера серии. Без размытия предпочтительнее для слабых устройств.',values:{high:'Размытие',low:'Без размытия',ultra:'Плотный фон'}},
       {id:'shadows',name:'Тени и подсветка',desc:'Тени карточек, текста, кнопок и окон.',values:{high:'Полные',low:'Облегчённые',ultra:'Минимальные',off:'Без теней'}},
       {id:'clip',name:'Обрезка по форме',desc:'Дополнительный clip-path; обычное скругление сохраняется.',values:{high:'Включена',ultra:'Выключена'},lowAs:'high'},
@@ -1894,6 +1897,9 @@
       if(mode==='custom'){
         try{
           var saved=Lampa.Storage.get(graphicsKey(id),'');
+          // Retired solid panels now read as matte; keep the stored value
+          // untouched until the user explicitly changes it, for easy rollback.
+          if(id==='panel_blur'&&saved==='ultra')return 'low';
           if(Object.prototype.hasOwnProperty.call(def.values,saved))return saved;
           return presetGraphics(id,Lampa.Storage.get(graphicsKey('base'),'common'));
         }catch(e){}
@@ -3700,8 +3706,7 @@
         rules.push(surfaces.map(function(sel){return root+'[data-glass-opt-panel-blur="'+level+'"] .player '+sel;}).join(',')+'{'+decl+'}');
       }
       profileGlass('high','backdrop-filter:blur(12px) saturate(135%); -webkit-backdrop-filter:blur(12px) saturate(135%);');
-      profileGlass('low','background-color:rgba(22,24,30,.78) !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important;');
-      profileGlass('ultra','background-color:rgb(24,26,32) !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important;');
+      profileGlass('low','backdrop-filter:none !important; -webkit-backdrop-filter:none !important;');
       // Keep native controls and the two play/pause state wrappers. Icons are
       // local masks on their SVGs; unsupported engines retain native artwork.
       var icons={
@@ -6779,9 +6784,11 @@
       function add(s,d,prefix){rules.push(s.split(',').map(function(x){return (prefix||root)+' '+x.trim();}).join(',')+'{'+d+'}');}
       add('.settings__layer,.selectbox__layer','background:transparent !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important; animation:none !important;');
       add('.settings__content,.settings__content.layer--height,.selectbox__content,.selectbox__content.layer--height','background:rgba(70,70,70,.36) !important; backdrop-filter:blur(12px) !important; -webkit-backdrop-filter:blur(12px) !important;');
+      var matte='body.'+BODY_CLASS+'[data-glass-opt-panel-blur="low"]';
+      function typography(s,d){add(s,d,base);add(s,d,matte);}
       var textShadow='text-shadow:0 1px 2px rgba(0,0,0,.95), 0 0 2px rgba(0,0,0,.7) !important;';
-      add('.settings__title,.selectbox__title,.settings-folder:not(.focus):not(.hover) .settings-folder__name,.settings-param:not(.focus):not(.hover) .settings-param__name,.selectbox-item:not(.focus):not(.hover) .selectbox-item__title,.settings-folder.focus .settings-folder__name,.settings-param.focus .settings-param__name',textShadow,base);
-      add('.settings-folder:not(.focus):not(.hover) .settings-folder__descr,.settings-param:not(.focus):not(.hover) .settings-param__descr,.settings-param:not(.focus):not(.hover) .settings-param__value','color:rgba(255,255,255,.85) !important; '+textShadow,base);
+      typography('.settings__title,.selectbox__title,.settings-folder:not(.focus):not(.hover) .settings-folder__name,.settings-param:not(.focus):not(.hover) .settings-param__name,.selectbox-item:not(.focus):not(.hover) .selectbox-item__title,.settings-folder.focus .settings-folder__name,.settings-param.focus .settings-param__name',textShadow);
+      typography('.settings-folder:not(.focus):not(.hover) .settings-folder__descr,.settings-param:not(.focus):not(.hover) .settings-param__descr,.settings-param:not(.focus):not(.hover) .settings-param__value','color:rgba(255,255,255,.85) !important; '+textShadow);
       // Only the modern wide layout guarantees identical bounds. Narrow or
       // older layouts may expose the lower settings sheet, so keep it there.
       // Hide just the lower visual sheet after the native Select slides in;
@@ -6796,30 +6803,6 @@
       add(settings,'transition:transform .28s cubic-bezier(.22,.61,.36,1), opacity .2s ease, visibility 0s .30s, backdrop-filter 0s .30s, -webkit-backdrop-filter 0s .30s !important;',covered+'[data-glass-opt-ui-motion="high"]');
       rules.push('}');
       rules.push('}');
-      return rules.join('\n');
-    }
-
-    // The existing low option is the matte panel finish. Use a single static
-    // tint/gradient per surface, without sampling or filtering the scene behind it.
-    // Keep the native dimming layers for dismissal/contrast but remove their blur.
-    function mattePanelCSS(){
-      var root='body.'+BODY_CLASS+'[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"]',rules=[];
-      function add(s,d){rules.push(s.split(',').map(function(x){return root+' '+x.trim();}).join(',')+'{'+d+'}');}
-      var noBlur='backdrop-filter:none !important; -webkit-backdrop-filter:none !important; filter:none !important;';
-      function matte(alpha){
-        return 'background-color:rgba(23,26,34,'+alpha+') !important; background-image:linear-gradient(180deg,rgba(108,122,145,.12),rgba(7,11,18,.24)) !important; border-color:rgba(255,255,255,.17) !important; '+noBlur;
-      }
-      add('.head__navigator,.head__menu-icon,.agnative-topnav-shell__inner,.agnative-topnav-rightdock,.agnative-topnav-clock,.navigation-bar__body,.head__actions .watch-history__filter',matte('.80'));
-      add('.agnative-leftdock,.settings__content,.settings__content.layer--height,.selectbox__content,.selectbox__content.layer--height,.modal__content,.modal__content.layer--height',matte('.84'));
-      add('.settings-input__content,.settings-input__content.layer--height,.settings-input--free',matte('.88'));
-      add('.settings__layer,.selectbox__layer,.modal',noBlur);
-      // A clock inside the dock (or the inner half of the touch keyboard)
-      // must not become a second opaque layer over the outer matte surface.
-      add('.agnative-topnav-rightdock .agnative-topnav-clock,.settings-input--free .settings-input__content,.settings-input--free .settings-input__content.layer--height','background:transparent !important; '+noBlur);
-      add('.modal:not(.modal--full) .modal__content','outline:1px solid rgba(255,255,255,.17); outline-offset:-1px;');
-      // Small secondary labels need more contrast on the now translucent tint.
-      add('.settings__content .settings-param__descr,.settings__content .settings-folder__descr,.settings__content .settings-param-text,.settings__content .settings-param-title > span','color:rgba(255,255,255,.70) !important;');
-      add('.settings__content .settings-param__value','color:rgba(255,255,255,.80) !important;');
       return rules.join('\n');
     }
 
@@ -6845,16 +6828,23 @@
       // Keep the material's cascade priority against inherited theme styles.
       var material=root+'[data-glass-opt-panel-blur]';
       rule(settingsMode(material,'high'),all,'background:rgba(16,17,22,0.90) !important; '+noBlur);
-      rule(settingsMode(material,'low'),all,'background-color:rgba(16,17,22,0.90) !important; background-image:linear-gradient(180deg,rgba(255,255,255,.035),rgba(0,0,0,.12)) !important; '+noBlur);
-      rule(settingsMode(material,'ultra'),all,'background:rgb(16,17,22) !important; '+noBlur);
+      rule(settingsMode(material,'low'),dense,'background:rgba(16,17,22,0.90) !important; '+noBlur);
+      rule(settingsMode(material,'low'),glass,'background:rgba(16,17,22,0.5824) !important; '+noBlur);
       var supportsBlur='@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){';
       rules.push(supportsBlur);
-      rule(settingsMode(material,'high'),glass,'background:rgba(16,17,22,0.62) !important; '+blur);
+      rule(settingsMode(material,'high'),glass,'background:rgba(16,17,22,0.5824) !important; '+blur);
       rules.push('}');
+      // Native popups remain non-filtering if they are opened over a player.
+      // Keep the player's own high-material styling and control geometry.
+      var playerMatte='body.'+BODY_CLASS+'.player--viewing[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"]';
+      rule(playerMatte,glass.concat(dense),noBlur);
+      rule(playerMatte,['.settings__layer','.selectbox__layer','.settings-input','.modal'],noBlur);
       // Keep native dismissal nodes and hit testing, without a second live filter.
       rule(root,['.settings__layer','.selectbox__layer','.settings-input','.modal'],noBlur);
       rule(settingsMode(root,'high'),['.settings__layer','.selectbox__layer'],'background:transparent !important; animation:none !important; '+noBlur);
       rule(settingsMode(root,'high'),['.modal'],'background:transparent !important; '+noBlur);
+      rule(settingsMode(root,'low'),['.settings__layer','.selectbox__layer'],'background:transparent !important; animation:none !important; '+noBlur);
+      rule(settingsMode(root,'low'),['.modal'],'background:transparent !important; '+noBlur);
       // The clock is INSIDE a filtered dock; the touch keyboard's inner part
       // is also inside its outer solid shade. Never stack tint or filters.
       rule(root+'[data-glass-opt-panel-blur][data-glass-opt-panel-blur]',[
@@ -6899,6 +6889,16 @@
         ' transition:transform .28s cubic-bezier(.22,.61,.36,1), opacity .2s ease !important;');
       rule(shared,['.settings__content > *'],'visibility:hidden !important;');
       rule(shared,['.selectbox__content','.selectbox__content.layer--height'],'background:transparent !important; '+noBlur);
+      // Translucent matte now uses the same fixed-opacity material. Without
+      // the same direct-sheet arrangement, two .62 tints overlap during
+      // the slide and make the menu jump between .86 and .62 at the end.
+      var sharedMatte=covered+'[data-glass-opt-panel-blur="low"][data-glass-opt-ui-motion="high"]'+
+        ':not(:has(> .modal)):not(:has(> .settings-input))';
+      rule(sharedMatte,['.settings__content','.settings__content.layer--height'],
+        'visibility:visible !important; border-color:transparent !important; box-shadow:none !important; '+noBlur+
+        ' transition:transform .28s cubic-bezier(.22,.61,.36,1), opacity .2s ease !important;');
+      rule(sharedMatte,['.settings__content > *'],'visibility:hidden !important;');
+      rule(sharedMatte,['.selectbox__content','.selectbox__content.layer--height'],'background:transparent !important; '+noBlur);
       rules.push('}');
       rules.push('}}');
       return rules.join('\n');
@@ -8326,7 +8326,7 @@
         '@media (min-width:791px) and (orientation:landscape) and (max-aspect-ratio:3/2) {',
         'body.' + BODY_CLASS + ' .full-start-new.glass-cinematic.glass-cinema-compact .full-start-new__right { flex-basis:62%; width:62%; }',
         '}',
-        'body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .head__navigator, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .head__menu-icon, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .agnative-topnav-shell__inner, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .agnative-topnav-rightdock, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .agnative-topnav-clock, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .navigation-bar__body, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .agnative-leftdock, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .settings__content, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .settings-input__content, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .settings-input--free, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .selectbox__content, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="ultra"][data-glass-opt-panel-blur="ultra"] .head__navigator, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="ultra"][data-glass-opt-panel-blur="ultra"] .head__menu-icon, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="ultra"][data-glass-opt-panel-blur="ultra"] .agnative-topnav-shell__inner, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="ultra"][data-glass-opt-panel-blur="ultra"] .agnative-topnav-rightdock, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="ultra"][data-glass-opt-panel-blur="ultra"] .agnative-topnav-clock, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="ultra"][data-glass-opt-panel-blur="ultra"] .navigation-bar__body, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="ultra"][data-glass-opt-panel-blur="ultra"] .agnative-leftdock, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="ultra"][data-glass-opt-panel-blur="ultra"] .settings__content, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="ultra"][data-glass-opt-panel-blur="ultra"] .settings-input__content, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="ultra"][data-glass-opt-panel-blur="ultra"] .settings-input--free, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="ultra"][data-glass-opt-panel-blur="ultra"] .selectbox__content { backdrop-filter:none !important; -webkit-backdrop-filter:none !important; }',
+        'body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .head__navigator, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .head__menu-icon, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .agnative-topnav-shell__inner, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .agnative-topnav-rightdock, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .agnative-topnav-clock, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .navigation-bar__body, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .agnative-leftdock, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .settings__content, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .settings-input__content, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .settings-input--free, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .selectbox__content { backdrop-filter:none !important; -webkit-backdrop-filter:none !important; }',
         'body.' + BODY_CLASS + '[data-glass-opt-badge-blur="low"][data-glass-opt-badge-blur="low"] .card-episode .full-episode__num, body.' + BODY_CLASS + '[data-glass-opt-badge-blur="ultra"][data-glass-opt-badge-blur="ultra"] .card-episode .full-episode__num { backdrop-filter:none !important; -webkit-backdrop-filter:none !important; }',
         'body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .card, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .card__view, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .card__view *, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .card-episode, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .card-episode *, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .full-person, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .full-start-new__poster, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .full-start-new__buttons > .full-start__button, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .full-start-new__title, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .agnative-topnav-shell__inner, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .agnative-topnav-clock, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .agnative-topnav-rightdock, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .agnative-leftdock, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .agnative-leftdock__item, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .navigation-bar__body, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .settings__content, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .selectbox__content, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .settings-param, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .selectbox-item, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .torrent-item, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .torrent-serial, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .online-prestige, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .watched-history { box-shadow:none !important; text-shadow:none !important; }',
         'body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .card.focus .card__view, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .card.hover .card__view, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .card-episode.focus .full-episode__img, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .card-episode.hover .full-episode__img { outline:2px solid rgba(255,255,255,.92) !important; outline-offset:-2px; }',
@@ -8339,7 +8339,7 @@
         'body.' + BODY_CLASS + '[data-glass-opt-layers="ultra"][data-glass-opt-layers="ultra"] .card, body.' + BODY_CLASS + '[data-glass-opt-layers="ultra"][data-glass-opt-layers="ultra"] .card__view, body.' + BODY_CLASS + '[data-glass-opt-layers="ultra"][data-glass-opt-layers="ultra"] .card-episode, body.' + BODY_CLASS + '[data-glass-opt-layers="ultra"][data-glass-opt-layers="ultra"] .card-episode .full-episode, body.' + BODY_CLASS + '[data-glass-opt-layers="ultra"][data-glass-opt-layers="ultra"] .full-person, body.' + BODY_CLASS + '[data-glass-opt-layers="ultra"][data-glass-opt-layers="ultra"] .full-start-new__poster { will-change:auto !important; transform-style:flat !important; }',
         'body.' + BODY_CLASS + ' .glass-graphics-value { display:block !important; margin-top:.22em; color:rgba(255,255,255,.8); font-weight:600; }'
       ].join('\n');
-      text = splitPerformanceCSS(text) + '\n' + playerGlassCSS() + '\n' + unifiedControlsCSS() + '\n' + homeCSS() + '\n' + mattePanelCSS() + '\n' + singleWindowBlurCSS() + '\n' + unifiedPanelAppearanceCSS();
+      text = splitPerformanceCSS(text) + '\n' + playerGlassCSS() + '\n' + unifiedControlsCSS() + '\n' + homeCSS() + '\n' + singleWindowBlurCSS() + '\n' + unifiedPanelAppearanceCSS();
       if (style.textContent !== text) style.textContent = text;
       if (!style.parentNode) {
         if (document.body) document.body.appendChild(style);

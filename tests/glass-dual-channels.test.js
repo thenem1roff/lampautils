@@ -10,7 +10,7 @@ const stableUrl='https://thenem1roff.github.io/lampautils/lampa-tv-os-glass.js';
 const testUrl='https://thenem1roff.github.io/lampautils/lampa-tv-os-glass-duplicate.js';
 function boot(source,w){
   const code=source.slice(source.indexOf('  const PLUGIN_GUARD_KEY ='),source.indexOf('  const AGNATIVE_KEYS ='));
-  return new Function('window','PLUGIN_VERSION',code+';return canBootPlugin();')(w,'0.9.4 (бета)');
+  return new Function('window','PLUGIN_VERSION',code+';return canBootPlugin();')(w,'0.9.5 (бета)');
 }
 function windowFor({local=[],queued=[],loaded=[],cached=[],auth=false,fail=false,legacy=false}={}){
   return {lampaGlassLoaded:legacy,Lampa:{Plugins:{get:()=>local,awaits:()=>{if(fail)throw Error('unavailable');return queued},loaded:()=>loaded},Storage:{get:(k,d)=>k==='plugins'?local:k==='account_plugins'?cached:d},Account:{Permit:{access:auth}}}};
@@ -19,7 +19,7 @@ function active(url){return {url,status:1};}
 test('production rollback is the exact backed-up 0.8.68 source (LF and simulated CRLF)',()=>{
   assert.equal(crypto.createHash('sha256').update(stable.replace(/\r\n/g,'\n'),'utf8').digest('hex'),'2abadec00f0e289038ebb183e14c72603982c268acea511bcec4446123c77eb5');
   assert.match(stable,/const PLUGIN_VERSION = '0\.8\.68 \(бета\)'/);
-  assert.match(duplicate,/const PLUGIN_VERSION = '0\.9\.4 \(бета\)'/);
+  assert.match(duplicate,/const PLUGIN_VERSION = '0\.9\.5 \(бета\)'/);
   assert.match(duplicate,/name: 'ТВ ОС дубль'/);
 });
 test('both active URLs: duplicate loaded first must do nothing; stable wins both script orders',()=>{
@@ -38,7 +38,7 @@ test('manual duplicate-only selection takes shared guard; hot stable enable cann
   assert.equal(boot(duplicate,w),true);
   assert.equal(w.__LAMPAGLASS_TEST_TOPNAV__,true);
   assert.equal(w.__LAMPAGLASS_ACTIVE_CHANNEL__,'duplicate');
-  assert.equal(w.__LAMPAGLASS_ACTIVE_VERSION__,'0.9.4 (бета)');
+  assert.equal(w.__LAMPAGLASS_ACTIVE_VERSION__,'0.9.5 (бета)');
   assert.equal(boot(stable,w),false);assert.equal(boot(duplicate,w),false);
   const afterReload=windowFor({local:[active(stableUrl),{url:testUrl,status:0}],queued:[stableUrl]});
   assert.equal(boot(stable,afterReload),true);assert.equal(boot(duplicate,afterReload),false);
@@ -95,7 +95,7 @@ test('first duplicate boot copies each device profile and valid preferences, nev
 test('manual profile preserves valid overrides and caption choice; invalid/redundant old values ignored',()=>{
   const db=seeded({perf_mode:'custom',graphics_base:'max',graphics_panel_blur:'ultra',graphics_shadows:'off',graphics_filters:'unsafe',graphics_logo_quality:'high',graphics_art_queue:'high',focus_bg_quality:'medium',cinema_caption_size:'xl',cinema_caption_reference:'portrait',card_size:'auto4',backdrop:'on',topnav_items:['main','https://invalid.example'],scale_player:240,topnav_size:'sm',scale_episodes:130}, {topnav_size:'lg',scale_episodes:'90'});
   migrate(db);
-  assert.equal(db[newKey('perf_mode')],'custom');assert.equal(db[newKey('graphics_base')],'max');assert.equal(db[newKey('graphics_panel_blur')],'ultra');assert.equal(db[newKey('graphics_shadows')],'off');assert.equal(db[newKey('graphics_logo_quality')],'high');assert.equal(db[newKey('focus_bg_quality')],'medium');
+  assert.equal(db[newKey('perf_mode')],'custom');assert.equal(db[newKey('graphics_base')],'max');assert.equal(db[newKey('graphics_panel_blur')],'low');assert.equal(db[newKey('graphics_shadows')],'off');assert.equal(db[newKey('graphics_logo_quality')],'high');assert.equal(db[newKey('focus_bg_quality')],'medium');
   assert.equal(db[newKey('graphics_filters')],undefined);assert.equal(db[newKey('graphics_art_queue')],undefined);assert.equal(db[newKey('topnav_items')],undefined);assert.equal(db[newKey('scale_player')],undefined);
   assert.equal(db[newKey('cinema_caption_reference')],'portrait');assert.equal(db[newKey('cinema_caption_size')],'xl');assert.equal(db[newKey('topnav_size')],'lg');assert.equal(db[newKey('scale_episodes')],'90');
   const legacy=seeded({perf_mode:'custom',graphics_base:'bogus',card_size:'auto',card_size_rows:4,backdrop:'off'});migrate(legacy);assert.equal(legacy[newKey('graphics_base')],'common');assert.equal(legacy[newKey('cinema_caption_size')],'auto4');

@@ -13,28 +13,35 @@ test('shade is no longer an option, data attribute, storage read or reset write'
   assert.doesNotMatch(source,/appletv_agnative_duplicate_panel_shade|data-glass-panel-shade|panelShade|syncPanelShade|Цвет стекла/);
   assert.doesNotMatch(cssCode,/Lampa\.Storage|localStorage|document\.|setTimeout|requestAnimationFrame/);
 });
-test('fixed level 10 keeps the dark panel and its secondary-text contrast',()=>{
+test('approved lighter shade matches the former dim + tinted Settings composite',()=>{
   const glass=rules(render(),root+'[data-glass-opt-panel-blur][data-glass-opt-panel-blur="high"] .settings__content')[1];
   const components=v=>v.match(/[\d.]+/g).map(Number);
   const luminance=rgb=>rgb.map(v=>v/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((a,v,i)=>a+v*[.2126,.7152,.0722][i],0);
   const [r,g,b,a]=components(glass.match(/background:(rgba\([^)]+\))/)[1]);const bg=[r,g,b].map(v=>v*a+255*(1-a));const secondary=bg.map(v=>v*.1+255*.9);
-  assert.ok((luminance(secondary)+.05)/(luminance(bg)+.05)>=4.5);
+  assert.equal(a,.5824);
+  // One-layer equivalent of former black dim .28 + RGB(22,24,30) .42.
+  assert.ok(Math.abs(a-(1-(1-.28)*(1-.42)))<1e-10);
+  for(const [newChannel,oldChannel] of [[r,22],[g,24],[b,30]])assert.ok(Math.abs(newChannel*a-oldChannel*.42)<.3);
+  assert.ok((luminance([255,255,255])+.05)/(luminance(bg)+.05)>=4.5);
+  // The chosen lighter panel retains the existing locally shadowed labels;
+  // no claim of 4.5:1 for translucent secondary text on a pure-white scene.
+  assert.ok((luminance(secondary)+.05)/(luminance(bg)+.05)>=4.1);
 });
-test('fixed material keeps the exact former shade-10 colours across blur, matte, opaque and unsupported engines',()=>{
+test('fixed material keeps the approved equivalent Settings tint across blur and matte, with dense unsupported fallback',()=>{
   const css=render();
   assert.match(source,/singleWindowBlurCSS\(\) \+ '\\n' \+ unifiedPanelAppearanceCSS\(\)/);
   assert.match(css,/@supports \(\(backdrop-filter:blur\(1px\)\) or \(-webkit-backdrop-filter:blur\(1px\)\)\)/);
   assert.doesNotMatch(css,/saturate\(|url\(|var\(--|\.card(?:[-_.:#\s]|$)|\.player(?!--viewing)(?:[-_.:#\s]|$)/);
   {
-    const c={glass:'rgba(16,17,22,0.62)',dense:'rgba(16,17,22,0.90)',matte:'rgba(16,17,22,0.90)',solid:'rgb(16,17,22)'},shadeRoot=root+'[data-glass-opt-panel-blur]';
+    const c={glass:'rgba(16,17,22,0.5824)',dense:'rgba(16,17,22,0.90)'},shadeRoot=root+'[data-glass-opt-panel-blur]';
     const mode=m=>shadeRoot+'[data-glass-opt-panel-blur="'+m+'"] ';
     for(const s of [...outer,...dense]){
       const high=rules(css,mode('high')+s);
       assert.equal(high.length,outer.includes(s)?2:1,s);
       assert.match(high[0],new RegExp('^background:'+c.dense.replace(/[()]/g,'\\$&')));assert.match(high[0],/backdrop-filter:none/);
       if(outer.includes(s)){assert.ok(high[1].startsWith('background:'+c.glass));assert.match(high[1],/backdrop-filter:blur\(1\.6em\)/);}
-      const matte=rules(css,mode('low')+s)[0];assert.ok(matte.includes(c.matte));assert.match(matte,/background-image:linear-gradient/);assert.doesNotMatch(matte,/blur\(/);
-      const opaque=rules(css,mode('ultra')+s)[0];assert.ok(opaque.includes(c.solid));assert.match(opaque,/backdrop-filter:none/);assert.doesNotMatch(opaque,/gradient|blur\(/);
+      const matte=rules(css,mode('low')+s)[0];assert.ok(matte.startsWith('background:'+(outer.includes(s)?c.glass:c.dense)));assert.match(matte,/backdrop-filter:none/);assert.doesNotMatch(matte,/gradient|blur\(/);
+      assert.deepEqual(rules(css,mode('ultra')+s),[]);
     }
   }
 });
@@ -70,6 +77,13 @@ test('smooth nested panels share one stationary material without replacing nativ
   for(const s of ['.selectbox__content','.selectbox__content.layer--height']) {
     const d=rules(shared,smooth+s)[0];assert.match(d,/background:transparent/);assert.match(d,/backdrop-filter:none/);
     assert.doesNotMatch(d,/animation:|transition:|opacity:|transform:|border:|box-shadow:/);
+  }
+  // The equivalent matte transition keeps the same material plane, shape
+  // and duration without accumulating two translucent tints or enabling blur.
+  const matte=smooth.replace('[data-glass-opt-panel-blur="high"]','[data-glass-opt-panel-blur="low"]');
+  for(const name of ['.settings__content','.settings__content.layer--height','.settings__content > *','.selectbox__content','.selectbox__content.layer--height']){
+    const high=rules(shared,smooth+name)[0],low=rules(shared,matte+name)[0];
+    assert.equal(low,high.replaceAll('blur(1.6em)','none'),name);
   }
   assert.match(source,/animation: agnativeSelectboxIn \.28s cubic-bezier\(\.22,\.61,\.36,1\) both/);
   assert.doesNotMatch(shared,/pointer-events|\.selectbox__layer|\.settings__layer|animation:none/);
