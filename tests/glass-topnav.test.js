@@ -36,8 +36,21 @@ test('removed topnav controls and obsolete helpers are absent',()=>{
   assert.equal(source.includes('var endDefs = [searchDef];'),true);
 });
 
-test('profile icon and its dedicated handlers are removed',()=>{
-  assert.equal(/ensureProfileButton|triggerProfile|iconProfile|getProfileButtonHtml|agnative-topnav-right__profile/.test(source),false);
+test('CUB profile remains a native selector beside a single clock and respects native visibility',()=>{
+  const text=source.slice(source.indexOf('    function ensureRightDock('),source.indexOf('    function clockDigits('));
+  const make=()=>({children:[],appendChild(el){if(el.parentNode)el.parentNode.children=el.parentNode.children.filter(c=>c!==el);this.children.push(el);el.parentNode=this;}});
+  const native=make(),head=make(); let actions=null;
+  const walk=(el,fn)=>fn(el)?el:el.children.map(c=>walk(c,fn)).find(Boolean)||null;
+  const qs=(key,root)=>key==='.head__actions'?actions:walk(root,n=>key[0]==='#'?n.id===key.slice(1):n.className===key.slice(1));
+  const render=new Function('document','qs','CLOCK_ID',text+'return ensureClock;')({createElement:make},qs,'clock');
+  const clock=render(head),dock=clock.parentNode;
+  assert.equal(dock.parentNode,head,'old shells without native actions retain clock');
+  actions=make();head.appendChild(actions);actions.appendChild(native);
+  for(let i=0;i<3;i++){assert.equal(render(head),clock);assert.deepEqual(actions.children,[native,dock]);}
+  assert.deepEqual(dock.children,[clock]);assert.equal(native.parentNode,actions);
+  assert.match(source,/\.head__action:not\(\.open--profile\)/);
+  assert.match(source,/\.head__actions > \.open--profile \{[^}]*order:2;[^}]*pointer-events:auto;/);
+  assert.doesNotMatch(source,/ > \.open--profile(?:\.[\w-]+)? \{[^}]*display:[^}]*!important/);
 });
 test('reload always ends top navigation actions, after settings when present',()=>{
   const start=source.indexOf('      var searchDef =');

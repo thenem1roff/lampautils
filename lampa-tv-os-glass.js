@@ -81,7 +81,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.8.67 (бета)';
+  const PLUGIN_VERSION = '0.8.68 (бета)';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
   const PLUGIN_UPSTREAM = 'Llowmikee/AppleTVAGNativeNG';
 
@@ -8208,15 +8208,15 @@
         'body.' + BODY_CLASS + ' .open--search,',
         'body.' + BODY_CLASS + ' .head__settings,',
         'body.' + BODY_CLASS + ' .settings-icon-holder,',
-        'body.' + BODY_CLASS + ' .head__action,',
-        'body.' + BODY_CLASS + ' .head__button {',
+        'body.' + BODY_CLASS + ' .head__action:not(.open--profile),',
+        'body.' + BODY_CLASS + ' .head__button:not(.open--profile) {',
         '  display: none !important;',
         '}',
         'body.' + BODY_CLASS + ' .head__actions {',
         '  position: absolute !important;',
         '  left: calc(1em + 2.6em + .8em) !important;',
         '  top: .46em !important;',
-        '  right: auto !important;',
+        '  right: 1.15em !important;',
         '  bottom: auto !important;',
         '  height: 2.6em !important;',
         '  margin: 0 !important;',
@@ -8231,6 +8231,11 @@
         '  box-shadow: none !important;',
         '  pointer-events: none !important;',
         '}',
+        // Keep Lampa's actual CUB control, avatar, visibility and input handlers in their native parent.
+        'body.' + BODY_CLASS + ' .head__actions > .agnative-topnav-rightdock { position:static; order:1; margin-left:auto; flex:none; }',
+        'body.' + BODY_CLASS + ' .head__actions > .open--profile { order:2; flex:none; margin:0 0 0 .16em; pointer-events:auto; font-size:var(--glass-nav-unit, .9em); width:2.6em; height:2.6em; }',
+        'body.' + BODY_CLASS + ' .head__actions > .open--profile.focus, body.' + BODY_CLASS + ' .head__actions > .open--profile.hover { outline:2px solid rgba(86,141,255,.92); outline-offset:-2px; }',
+        'body.' + BODY_CLASS + '[data-glass-touch-nav="true"] .head__actions > .open--profile { min-width:44px; min-height:44px; }',
         'body.' + BODY_CLASS + ' .head__actions .watch-history__filter {',
         '  display: inline-flex !important;',
         '  align-items: center !important;',
@@ -10404,11 +10409,12 @@
     function ensureRightDock(head) {
       if (!head) return null;
       var dock = qs('.agnative-topnav-rightdock', head);
+      var host = qs('.head__actions', head) || head;
       if (!dock) {
         dock = document.createElement('div');
         dock.className = 'agnative-topnav-rightdock';
-        head.appendChild(dock);
       }
+      if (dock.parentNode !== host) host.appendChild(dock);
       return dock;
     }
 
@@ -10596,8 +10602,10 @@
       // or a manually large scale. No per-frame measurements.
       if (width >= 768 && shell && dock && shell.offsetWidth && dock.offsetWidth) {
         var filter=qs('.head__actions .watch-history__filter');
-        var leftReserve=filter&&filter.offsetWidth&&filter.parentNode ? filter.parentNode.getBoundingClientRect().right+unit*.5 : 0;
-        var needed = Math.max(shell.offsetWidth + 2 * (dock.offsetWidth + unit * 1.65),shell.offsetWidth+leftReserve+dock.offsetWidth+unit*1.65);
+        var leftReserve=filter&&filter.offsetWidth ? filter.getBoundingClientRect().right+unit*.5 : 0;
+        var profile = qs('.head__actions > .open--profile'), profileWidth = profile && profile.offsetWidth;
+        var rightWidth = dock.offsetWidth + (profileWidth ? profileWidth + unit * .6 : 0);
+        var needed = Math.max(shell.offsetWidth + 2 * (rightWidth + unit * 1.65),shell.offsetWidth+leftReserve+rightWidth+unit*1.65);
         if (needed > width) {
           unit *= width / needed * .98;
           setUnit(unit);
