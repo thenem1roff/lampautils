@@ -62,7 +62,7 @@ test('matte matches the high hue, opacity, text and overlays; only local blur to
     const high=get('high'),low=get('low');
     assert.equal(low.length,1,selector);
     assert.equal(high.length,nav.includes(selector)?2:1,selector);
-    assert.equal(low[0],high.at(-1).replaceAll('blur(1.6em)','none'),selector);
+    assert.equal(low[0],high.at(-1).replace(/blur\((?:18px|22px)\) saturate\(140%\)|blur\(1\.6em\)/g,'none'),selector);
   }
   for(const selector of ['.settings__layer','.selectbox__layer','.modal']){
     assert.deepEqual(rules(css,base('low')+' '+selector),rules(css,base('high')+' '+selector));

@@ -99,7 +99,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.9.6 (бета)';
+  const PLUGIN_VERSION = '0.9.7 (бета)';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
   const PLUGIN_UPSTREAM = 'Llowmikee/AppleTVAGNativeNG';
 
@@ -6839,16 +6839,22 @@
     function unifiedPanelAppearanceCSS(){
       var root='body.'+BODY_CLASS+':not(.player--viewing)[data-glass-opt-panel-blur]',rules=[];
       var mode='[data-glass-opt-panel-blur="';
-      var glass=['.agnative-topnav-shell__inner','.agnative-topnav-rightdock','.agnative-leftdock',
-        '.navigation-bar__body','.settings__content','.settings__content.layer--height','.selectbox__content',
-        '.selectbox__content.layer--height','.modal:not(.modal--full) .modal__content'];
+      var compact=['.agnative-topnav-shell__inner','.agnative-topnav-rightdock','.navigation-bar__body'];
+      var sheets=['.agnative-leftdock','.settings__content','.settings__content.layer--height',
+        '.selectbox__content','.selectbox__content.layer--height'];
+      var popup=['.modal:not(.modal--full) .modal__content'];
+      var glass=compact.concat(sheets,popup);
       // A tiny independent button does not warrant another compositor filter;
       // keyboard/full modal surfaces would instead sample nearly the whole screen.
       var dense=['.head__navigator','.head__menu-icon','.head .open--profile:not(.focus):not(.hover)','.head__actions .watch-history__filter',
         '.agnative-topnav-clock','.settings-input__content','.settings-input__content.layer--height',
         '.settings-input--free','.modal.modal--full .modal__content'];
       var all=glass.concat(dense),noBlur='backdrop-filter:none !important; -webkit-backdrop-filter:none !important;';
-      var blur='backdrop-filter:blur(1.6em) !important; -webkit-backdrop-filter:blur(1.6em) !important;';
+      // Stable uses these local radii at every text scale. Saturation is part
+      // of the existing backdrop, never a filter on text, children or scene.
+      function backdrop(value){return 'backdrop-filter:'+value+' !important; -webkit-backdrop-filter:'+value+' !important;';}
+      var sheetBlur=backdrop('blur(22px) saturate(140%)'),compactBlur=backdrop('blur(18px) saturate(140%)');
+      var popupBlur=backdrop('blur(1.6em)'),tint='background:rgba(22,24,30,0.42) !important; ';
       function rule(prefix,selectors,body){rules.push(selectors.map(function(sel){return prefix+' '+sel;}).join(',')+'{'+body+'}');}
       function settingsMode(prefix,value){return prefix+mode+value+'"]';}
       // Fixed material, raw original panel tint. Do not read, overwrite or migrate
@@ -6857,10 +6863,12 @@
       var material=root+'[data-glass-opt-panel-blur]';
       rule(settingsMode(material,'high'),all,'background:rgba(16,17,22,0.90) !important; '+noBlur);
       rule(settingsMode(material,'low'),dense,'background:rgba(16,17,22,0.90) !important; '+noBlur);
-      rule(settingsMode(material,'low'),glass,'background:rgba(22,24,30,0.42) !important; '+noBlur);
+      rule(settingsMode(material,'low'),glass,tint+noBlur);
       var supportsBlur='@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){';
       rules.push(supportsBlur);
-      rule(settingsMode(material,'high'),glass,'background:rgba(22,24,30,0.42) !important; '+blur);
+      rule(settingsMode(material,'high'),sheets,tint+sheetBlur);
+      rule(settingsMode(material,'high'),compact,tint+compactBlur);
+      rule(settingsMode(material,'high'),popup,tint+popupBlur);
       rules.push('}');
       // Native popups remain non-filtering if they are opened over a player.
       // Keep the player's own high-material styling and control geometry.
@@ -6913,7 +6921,7 @@
       var shared=covered+'[data-glass-opt-panel-blur="high"][data-glass-opt-ui-motion="high"]'+
         ':not(:has(> .modal)):not(:has(> .settings-input))';
       rule(shared,['.settings__content','.settings__content.layer--height'],
-        'visibility:visible !important; border-color:transparent !important; box-shadow:none !important; '+blur+
+        'visibility:visible !important; border-color:transparent !important; box-shadow:none !important; '+sheetBlur+
         ' transition:transform .28s cubic-bezier(.22,.61,.36,1), opacity .2s ease !important;');
       rule(shared,['.settings__content > *'],'visibility:hidden !important;');
       rule(shared,['.selectbox__content','.selectbox__content.layer--height'],'background:transparent !important; '+noBlur);

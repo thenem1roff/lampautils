@@ -8,6 +8,9 @@ function render(){return new Function('BODY_CLASS',cssCode+';return unifiedPanel
 const root='body.appletv-agnative-topnav:not(.player--viewing)[data-glass-opt-panel-blur]';
 function rules(css,selector){return [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(m=>m[1].trim().split(',').includes(selector)).map(m=>m[2]);}
 const outer=['.agnative-topnav-shell__inner','.agnative-topnav-rightdock','.agnative-leftdock','.navigation-bar__body','.settings__content','.settings__content.layer--height','.selectbox__content','.selectbox__content.layer--height','.modal:not(.modal--full) .modal__content'];
+const compact=['.agnative-topnav-shell__inner','.agnative-topnav-rightdock','.navigation-bar__body'];
+const popup='.modal:not(.modal--full) .modal__content';
+const expectedFilter=s=>s===popup?'blur(1.6em)':compact.includes(s)?'blur(18px) saturate(140%)':'blur(22px) saturate(140%)';
 const dense=['.head__navigator','.head__menu-icon','.head .open--profile:not(.focus):not(.hover)','.head__actions .watch-history__filter','.agnative-topnav-clock','.settings-input__content','.settings-input__content.layer--height','.settings-input--free','.modal.modal--full .modal__content'];
 test('shade is no longer an option, data attribute, storage read or reset write',()=>{
   assert.doesNotMatch(source,/appletv_agnative_duplicate_panel_shade|data-glass-panel-shade|panelShade|syncPanelShade|Цвет стекла/);
@@ -32,7 +35,7 @@ test('fixed material keeps the original raw Settings tint across blur and matte,
   const css=render();
   assert.match(source,/singleWindowBlurCSS\(\) \+ '\\n' \+ unifiedPanelAppearanceCSS\(\)/);
   assert.match(css,/@supports \(\(backdrop-filter:blur\(1px\)\) or \(-webkit-backdrop-filter:blur\(1px\)\)\)/);
-  assert.doesNotMatch(css,/saturate\(|url\(|var\(--|\.card(?:[-_.:#\s]|$)|\.player(?!--viewing)(?:[-_.:#\s]|$)/);
+  assert.doesNotMatch(css,/url\(|var\(--|\.card(?:[-_.:#\s]|$)|\.player(?!--viewing)(?:[-_.:#\s]|$)/);
   {
     const c={glass:'rgba(22,24,30,0.42)',dense:'rgba(16,17,22,0.90)'},shadeRoot=root+'[data-glass-opt-panel-blur]';
     const mode=m=>shadeRoot+'[data-glass-opt-panel-blur="'+m+'"] ';
@@ -40,7 +43,7 @@ test('fixed material keeps the original raw Settings tint across blur and matte,
       const high=rules(css,mode('high')+s);
       assert.equal(high.length,outer.includes(s)?2:1,s);
       assert.match(high[0],new RegExp('^background:'+c.dense.replace(/[()]/g,'\\$&')));assert.match(high[0],/backdrop-filter:none/);
-      if(outer.includes(s)){assert.ok(high[1].startsWith('background:'+c.glass));assert.match(high[1],/backdrop-filter:blur\(1\.6em\)/);}
+      if(outer.includes(s)){assert.ok(high[1].startsWith('background:'+c.glass));assert.equal(high[1],'background:'+c.glass+' !important; backdrop-filter:'+expectedFilter(s)+' !important; -webkit-backdrop-filter:'+expectedFilter(s)+' !important;');}
       const matte=rules(css,mode('low')+s)[0];assert.ok(matte.startsWith('background:'+(outer.includes(s)?c.glass:c.dense)));assert.match(matte,/backdrop-filter:none/);assert.doesNotMatch(matte,/gradient|blur\(/);
       assert.deepEqual(rules(css,mode('ultra')+s),[]);
     }
@@ -71,7 +74,7 @@ test('smooth nested panels share one stationary material without replacing nativ
   const smooth=base+'[data-glass-opt-panel-blur="high"][data-glass-opt-ui-motion="high"]:not(:has(> .modal)):not(:has(> .settings-input)) ';
   for(const s of ['.settings__content','.settings__content.layer--height']) {
     assert.match(rules(scope,base+' '+s)[0],/visibility:hidden/);
-    const d=rules(shared,smooth+s)[0];assert.match(d,/visibility:visible/);assert.match(d,/backdrop-filter:blur\(1\.6em\)/);
+    const d=rules(shared,smooth+s)[0];assert.match(d,/visibility:visible/);assert.ok(d.includes('backdrop-filter:blur(22px) saturate(140%) !important;'));
     assert.match(d,/border-color:transparent/);assert.match(d,/box-shadow:none/);assert.doesNotMatch(d,/visibility [0-9]|backdrop-filter [0-9]/);
   }
   assert.deepEqual(rules(shared,smooth+'.settings__content > *'),['visibility:hidden !important;']);
@@ -84,8 +87,22 @@ test('smooth nested panels share one stationary material without replacing nativ
   const matte=smooth.replace('[data-glass-opt-panel-blur="high"]','[data-glass-opt-panel-blur="low"]');
   for(const name of ['.settings__content','.settings__content.layer--height','.settings__content > *','.selectbox__content','.selectbox__content.layer--height']){
     const high=rules(shared,smooth+name)[0],low=rules(shared,matte+name)[0];
-    assert.equal(low,high.replaceAll('blur(1.6em)','none'),name);
+    assert.equal(low,high.replaceAll('blur(22px) saturate(140%)','none'),name);
   }
   assert.match(source,/animation: agnativeSelectboxIn \.28s cubic-bezier\(\.22,\.61,\.36,1\) both/);
   assert.doesNotMatch(shared,/pointer-events|\.selectbox__layer|\.settings__layer|animation:none/);
+});
+
+test('saturation belongs to the existing blur operation, never a new surface or regular filter',()=>{
+  const css=render(), high=root+'[data-glass-opt-panel-blur][data-glass-opt-panel-blur="high"] ';
+  const shared=root+'[data-glass-opt-panel-blur][data-glass-opt-panel-blur].settings--open.selectbox--open[data-glass-opt-panel-blur="high"][data-glass-opt-ui-motion="high"]:not(:has(> .modal)):not(:has(> .settings-input)) ';
+  const allowed=new Set(outer.filter(s=>s!==popup).map(s=>high+s).concat([shared+'.settings__content',shared+'.settings__content.layer--height']));
+  const found=new Set();
+  for(const [,selectors,body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)){
+    if(!body.includes('saturate('))continue;
+    for(const sel of selectors.trim().split(',')){assert.ok(allowed.has(sel),sel);found.add(sel);}
+    assert.doesNotMatch(body,/(?:^|;)\s*(?:-webkit-)?filter:/);
+    assert.deepEqual(body.match(/(?:-webkit-)?backdrop-filter:blur\((?:18|22)px\) saturate\(140%\) !important;/g)?.length,2);
+  }
+  assert.deepEqual(found,allowed);
 });
