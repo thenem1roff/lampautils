@@ -99,7 +99,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.9.2 (бета)';
+  const PLUGIN_VERSION = '0.9.3 (бета)';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
   const PLUGIN_UPSTREAM = 'Llowmikee/AppleTVAGNativeNG';
 
@@ -1859,6 +1859,31 @@
     var homeDragKey='appletv_agnative_duplicate_home_mouse_drag', seasonCollapseKey='appletv_agnative_duplicate_season_collapse';
     var contentScaleIds=['player','torrents','episodes'], contentScalePrefix='appletv_agnative_duplicate_scale_';
     var contentScaleStyleId='agnative-content-scales';
+    // Shade is a per-device appearance preference, independent of graphics
+    // profiles. Keep literal CSS for old TV engines without custom properties.
+    var panelShadeKey='appletv_agnative_duplicate_panel_shade';
+    function getPanelShade(){
+      try{var value=String(Lampa.Storage.get(panelShadeKey,'10'));return /^(?:[1-9]|10)$/.test(value)?value:'10';}catch(e){return '10';}
+    }
+    function panelShadeValues(){
+      var values={};for(var i=1;i<=10;i++)values[String(i)]=String(i)+(i===1?' — Светлый':i===10?' — Тёмный':'');return values;
+    }
+    function panelShadeColor(step){
+      var t=(step-1)/9;
+      function mix(a,b){return Math.round(a+(b-a)*t);}
+      var rgb=[mix(70,16),mix(70,17),mix(70,22)].join(',');
+      function tint(alpha){return 'rgba('+rgb+','+alpha.toFixed(2)+')';}
+      // 1 reproduces the previous light settings tint. The darkest hue
+      // approximates the stable Settings composite (0.42 over 0.28 black),
+      // slightly denser for text contrast instead of a second fullscreen
+      // dimmer; small controls/whole-screen inputs need no blur.
+      return {glass:tint(.36+.26*t),dense:tint(.82+.08*t),matte:tint(.84+.06*t),solid:'rgb('+rgb+')'};
+    }
+    function syncPanelShade(){
+      var body=document.body;if(!body)return;
+      if(!pluginEnabled()){body.removeAttribute('data-glass-panel-shade');return;}
+      var value=getPanelShade();if(body.getAttribute('data-glass-panel-shade')!==value)body.setAttribute('data-glass-panel-shade',value);
+    }
     var GRAPHICS = [
       {id:'panel_blur',name:'Стекло панелей и меню',desc:'Матовое — полупрозрачное стекло без живого размытия, для слабых ТВ. Размытие повышает нагрузку на GPU.',values:{high:'Размытие',low:'Матовое',ultra:'Непрозрачные'}},
       {id:'badge_blur',name:'Стекло плашек',desc:'Размытие плашки номера серии. Без размытия предпочтительнее для слабых устройств.',values:{high:'Размытие',low:'Без размытия',ultra:'Плотный фон'}},
@@ -1929,6 +1954,7 @@
         document.body.removeAttribute('data-glass-opt-layers');
         invalidateGraphicsSnapshot();
       }
+      syncPanelShade();
     }
     function enterManualGraphics(){
       if(getPerfMode()==='custom')return;
@@ -2227,6 +2253,7 @@
           document.body.classList.remove(GLARE_CLASS);
           GRAPHICS.forEach(function(def){document.body.removeAttribute('data-glass-opt-'+def.id.replace(/_/g,'-'));});
            document.body.removeAttribute('data-glass-opt-layers');
+          document.body.removeAttribute('data-glass-panel-shade');
           document.body.removeAttribute(CARD_ANIM_ATTR);
           document.body.removeAttribute(FONT_SIZE_ATTR);
           document.body.removeAttribute(CATEGORY_SIZE_ATTR);
@@ -2617,6 +2644,7 @@
         Lampa.Storage.set(graphicsKey('base'),'min');
         Lampa.Storage.set(FOCUS_BG_QUALITY_KEY, focusBackgroundProfileQuality(resolvePerfLevel()));
         Lampa.Storage.set(cinemaScaleKey, '92');
+        Lampa.Storage.set(panelShadeKey,'10');
         restartClock();
         setStoredTopnavActions(['main', 'movie', 'cartoon', 'tv']);
         logoCache = {};
@@ -2769,6 +2797,11 @@
         // ═══════════════════════════════════════════════════════════
         // 2. Верхняя панель
         // ═══════════════════════════════════════════════════════════
+
+        Lampa.SettingsApi.addParam({component:ADVANCED_COMPONENT,
+          param:{name:panelShadeKey,type:'select',values:panelShadeValues(),default:'10'},
+          field:{name:'Цвет стекла',description:'От светлого (1) до тёмного (10). Один оттенок для панели и меню.'},
+          onChange:syncPanelShade});
 
         contentScaleIds.forEach(function(id){
           Lampa.SettingsApi.addParam({component:ADVANCED_COMPONENT,
@@ -3425,6 +3458,7 @@
           }
 
           if (!pluginEnabled()) return;
+          if (e.name===panelShadeKey){syncPanelShade();return;}
           if (typeof e.name==='string' && e.name.indexOf(contentScalePrefix)===0) {syncContentScales(true,e.name.slice(contentScalePrefix.length));return;}
           if (e.name === 'appletv_agnative_duplicate_home_poster_progress') {refreshHomePosterProgress();return;}
           if (e.name === homeDragKey) {
@@ -6823,6 +6857,73 @@
       return rules.join('\n');
     }
 
+    // Single material for visible menu surfaces. The precise whitelist matters:
+    // do not filter children, cards, badges, player HUD or whole-screen layers.
+    function unifiedPanelAppearanceCSS(){
+      var root='body.'+BODY_CLASS+':not(.player--viewing)[data-glass-panel-shade]',rules=[];
+      var mode='[data-glass-opt-panel-blur="';
+      var glass=['.agnative-topnav-shell__inner','.agnative-topnav-rightdock','.agnative-leftdock',
+        '.navigation-bar__body','.settings__content','.settings__content.layer--height','.selectbox__content',
+        '.selectbox__content.layer--height','.modal:not(.modal--full) .modal__content'];
+      // A tiny independent button does not warrant another compositor filter;
+      // keyboard/full modal surfaces would instead sample nearly the whole screen.
+      var dense=['.head__navigator','.head__menu-icon','.head .open--profile:not(.focus):not(.hover)','.head__actions .watch-history__filter',
+        '.agnative-topnav-clock','.settings-input__content','.settings-input__content.layer--height',
+        '.settings-input--free','.modal.modal--full .modal__content'];
+      var all=glass.concat(dense),noBlur='backdrop-filter:none !important; -webkit-backdrop-filter:none !important;';
+      var blur='backdrop-filter:blur(1.6em) !important; -webkit-backdrop-filter:blur(1.6em) !important;';
+      function rule(prefix,selectors,body){rules.push(selectors.map(function(sel){return prefix+' '+sel;}).join(',')+'{'+body+'}');}
+      function settingsMode(prefix,value){return prefix+mode+value+'"]';}
+      var supported=[];
+      // Generate ten small literal palettes once, so changing the value only
+      // changes a body attribute. No JS colour calculations on row/focus motion.
+      for(var i=1;i<=10;i++){
+        var c=panelShadeColor(i),level=root+'[data-glass-panel-shade="'+i+'"]';
+        // A denser fallback is readable on WebViews that cannot sample a
+        // backdrop. No CSS variables or modern interpolation are required.
+        rule(settingsMode(level,'high'),all,'background:'+c.dense+' !important; '+noBlur);
+        rule(settingsMode(level,'low'),all,'background-color:'+c.matte+' !important; background-image:linear-gradient(180deg,rgba(255,255,255,.035),rgba(0,0,0,.12)) !important; '+noBlur);
+        rule(settingsMode(level,'ultra'),all,'background:'+c.solid+' !important; '+noBlur);
+        supported.push(glass.map(function(sel){return settingsMode(level,'high')+' '+sel;}).join(',')+'{background:'+c.glass+' !important; '+blur+'}');
+      }
+      rules.push('@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){'+supported.join('\n')+'}');
+      // Keep native dismissal nodes and hit testing, without a second live filter.
+      rule(root,['.settings__layer','.selectbox__layer','.settings-input','.modal'],noBlur);
+      rule(settingsMode(root,'high'),['.settings__layer','.selectbox__layer'],'background:transparent !important; animation:none !important; '+noBlur);
+      rule(settingsMode(root,'high'),['.modal'],'background:transparent !important; '+noBlur);
+      // The clock is INSIDE a filtered dock; the touch keyboard's inner part
+      // is also inside its outer solid shade. Never stack tint or filters.
+      rule(root+'[data-glass-opt-panel-blur][data-glass-opt-panel-blur]',[
+        '.agnative-topnav-rightdock .agnative-topnav-clock','.settings-input--free .settings-input__content',
+        '.settings-input--free .settings-input__content.layer--height'],'background:transparent !important; '+noBlur);
+      // These are native or theme-owned highlight/control elements on an already
+      // tinted parent. Keep their shape, hover/focus and click semantics intact.
+      rule(root,['.agnative-topnav-shell__item','.agnative-leftdock__item','.navigation-bar__item',
+        '.settings-folder','.settings-param','.selectbox-item','.settings-input__input','.settings-input__links','.head .open--profile'],noBlur);
+      rule(root+'[data-glass-opt-panel-blur][data-glass-opt-panel-blur]',['.agnative-leftdock:not(.is-visible)'],noBlur);
+      // Same shape and hue across panels, legibility on a light moving image.
+      // Preserve native focus foregrounds (not a blanket global text rule).
+      var shadow='text-shadow:0 1px 2px rgba(0,0,0,.90),0 0 2px rgba(0,0,0,.65) !important;';
+      rule(root,['.settings__title','.selectbox__title','.agnative-topnav-shell__item','.agnative-topnav-clock',
+        '.agnative-leftdock__item .menu__text','.head__navigator','.head__actions .watch-history__filter',
+        '.settings-folder .settings-folder__name','.settings-param .settings-param__name',
+        '.selectbox-item .selectbox-item__title','.modal__title'],shadow);
+      rule(root,['.settings__content .settings-folder__descr','.settings__content .settings-param__descr',
+        '.settings__content .settings-param__value','.settings-param-title > span','.settings-param-text','.glass-graphics-value'],
+        'color:rgba(255,255,255,.90) !important; '+shadow);
+      rule(root,['.selectbox-item:not(.focus):not(.hover) .selectbox-item__subtitle'],'color:rgba(255,255,255,.90) !important; opacity:1 !important; '+shadow);
+      // Only a known, fully covered desktop Settings sheet can be suppressed.
+      // When both sheets are partly visible (mobile/old layout), retain both
+      // local surfaces. Restore on native class removal in the first frame.
+      var covered=root+'[data-glass-opt-panel-blur][data-glass-opt-panel-blur].settings--open.selectbox--open';
+      rules.push('@supports (width:min(32em, 42vw)){@media (min-width:768px){');
+      rule(covered,['.settings__content','.settings__content.layer--height'],'visibility:hidden !important; '+noBlur);
+      rule(covered+'[data-glass-opt-ui-motion="high"]',['.settings__content','.settings__content.layer--height'],
+        'transition:transform .28s cubic-bezier(.22,.61,.36,1), opacity .2s ease, visibility 0s .30s, backdrop-filter 0s .30s, -webkit-backdrop-filter 0s .30s !important;');
+      rules.push('}}');
+      return rules.join('\n');
+    }
+
     function injectStyle() {
       if (!document.head && !document.body) return;
       var existing = document.getElementById(STYLE_ID);
@@ -8258,7 +8359,7 @@
         'body.' + BODY_CLASS + '[data-glass-opt-layers="ultra"][data-glass-opt-layers="ultra"] .card, body.' + BODY_CLASS + '[data-glass-opt-layers="ultra"][data-glass-opt-layers="ultra"] .card__view, body.' + BODY_CLASS + '[data-glass-opt-layers="ultra"][data-glass-opt-layers="ultra"] .card-episode, body.' + BODY_CLASS + '[data-glass-opt-layers="ultra"][data-glass-opt-layers="ultra"] .card-episode .full-episode, body.' + BODY_CLASS + '[data-glass-opt-layers="ultra"][data-glass-opt-layers="ultra"] .full-person, body.' + BODY_CLASS + '[data-glass-opt-layers="ultra"][data-glass-opt-layers="ultra"] .full-start-new__poster { will-change:auto !important; transform-style:flat !important; }',
         'body.' + BODY_CLASS + ' .glass-graphics-value { display:block !important; margin-top:.22em; color:rgba(255,255,255,.8); font-weight:600; }'
       ].join('\n');
-      text = splitPerformanceCSS(text) + '\n' + playerGlassCSS() + '\n' + unifiedControlsCSS() + '\n' + homeCSS() + '\n' + mattePanelCSS() + '\n' + singleWindowBlurCSS();
+      text = splitPerformanceCSS(text) + '\n' + playerGlassCSS() + '\n' + unifiedControlsCSS() + '\n' + homeCSS() + '\n' + mattePanelCSS() + '\n' + singleWindowBlurCSS() + '\n' + unifiedPanelAppearanceCSS();
       if (style.textContent !== text) style.textContent = text;
       if (!style.parentNode) {
         if (document.body) document.body.appendChild(style);
