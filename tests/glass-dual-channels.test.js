@@ -10,7 +10,7 @@ const stableUrl='https://thenem1roff.github.io/lampautils/lampa-tv-os-glass.js';
 const testUrl='https://thenem1roff.github.io/lampautils/lampa-tv-os-glass-duplicate.js';
 function boot(source,w){
   const code=source.slice(source.indexOf('  const PLUGIN_GUARD_KEY ='),source.indexOf('  const AGNATIVE_KEYS ='));
-  return new Function('window','PLUGIN_VERSION',code+';return canBootPlugin();')(w,'0.9.7 (бета)');
+  return new Function('window','PLUGIN_VERSION',code+';return canBootPlugin();')(w,'0.9.8 (бета)');
 }
 function windowFor({local=[],queued=[],loaded=[],cached=[],auth=false,fail=false,legacy=false}={}){
   return {lampaGlassLoaded:legacy,Lampa:{Plugins:{get:()=>local,awaits:()=>{if(fail)throw Error('unavailable');return queued},loaded:()=>loaded},Storage:{get:(k,d)=>k==='plugins'?local:k==='account_plugins'?cached:d},Account:{Permit:{access:auth}}}};
@@ -19,7 +19,7 @@ function active(url){return {url,status:1};}
 test('production rollback is the exact backed-up 0.8.68 source (LF and simulated CRLF)',()=>{
   assert.equal(crypto.createHash('sha256').update(stable.replace(/\r\n/g,'\n'),'utf8').digest('hex'),'2abadec00f0e289038ebb183e14c72603982c268acea511bcec4446123c77eb5');
   assert.match(stable,/const PLUGIN_VERSION = '0\.8\.68 \(бета\)'/);
-  assert.match(duplicate,/const PLUGIN_VERSION = '0\.9\.7 \(бета\)'/);
+  assert.match(duplicate,/const PLUGIN_VERSION = '0\.9\.8 \(бета\)'/);
   assert.match(duplicate,/name: 'ТВ ОС дубль'/);
 });
 test('both active URLs: duplicate loaded first must do nothing; stable wins both script orders',()=>{
@@ -38,7 +38,7 @@ test('manual duplicate-only selection takes shared guard; hot stable enable cann
   assert.equal(boot(duplicate,w),true);
   assert.equal(w.__LAMPAGLASS_TEST_TOPNAV__,true);
   assert.equal(w.__LAMPAGLASS_ACTIVE_CHANNEL__,'duplicate');
-  assert.equal(w.__LAMPAGLASS_ACTIVE_VERSION__,'0.9.7 (бета)');
+  assert.equal(w.__LAMPAGLASS_ACTIVE_VERSION__,'0.9.8 (бета)');
   assert.equal(boot(stable,w),false);assert.equal(boot(duplicate,w),false);
   const afterReload=windowFor({local:[active(stableUrl),{url:testUrl,status:0}],queued:[stableUrl]});
   assert.equal(boot(stable,afterReload),true);assert.equal(boot(duplicate,afterReload),false);
