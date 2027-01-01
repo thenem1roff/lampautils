@@ -1,0 +1,84 @@
+/* Only the current native Full activity. No app-wide native template overrides. */
+div.activity.activity--active .tvd-feature-art {
+  top:auto; bottom:0; left:0; width:100%; max-width:none; height:100vh;
+  object-fit:cover; object-position:50% 45%;
+  -webkit-mask-image:none; mask-image:none;
+}
+div.activity.activity--active .tvd-feature-art.loaded { opacity:1; }
+div.activity.activity--active .tvd-feature-art.dim { opacity:.22; }
+div.activity--active .tvd-feature {
+  box-sizing:border-box; position:relative; padding:0 2.8vw 4.5vh;
+  display:flex; flex-direction:column; justify-content:flex-end; overflow:visible;
+}
+div.activity.activity--active .tvd-feature-backdrop:before {
+  content:""; position:absolute; bottom:0; left:0; right:0; height:100vh; z-index:-1; pointer-events:none;
+  background:linear-gradient(0deg,rgba(0,0,0,.86),rgba(0,0,0,0) 57%),linear-gradient(90deg,rgba(0,0,0,.93),rgba(0,0,0,.5) 40%,transparent 83%);
+}
+div.activity.activity--active .tvd-feature-art { z-index:-2; }
+div.activity--active .tvd-feature .full-start-new__body { width:100%; position:relative; }
+div.activity--active .tvd-feature .full-start-new__left { display:none; }
+div.activity--active .tvd-feature .full-start-new__right {
+  flex:0 1 48.4%; max-width:48em; min-width:0; margin:0; padding:0; background:none;
+  display:flex; flex-direction:column; align-items:flex-start; text-align:left; overflow:visible;
+}
+div.activity--active .tvd-feature .full-start-new__title {
+  order:0; font-size:2.9em; line-height:1.1; max-width:100%;
+  margin:0 0 .25em; color:white; text-shadow:0 2px 9px #202020;
+  display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden;
+}
+div.activity--active .tvd-feature .tvd-feature-logo { display:none; }
+div.activity--active .tvd-has-logo .full-start-new__title { display:none; }
+div.activity--active .tvd-has-logo .tvd-feature-logo {
+  display:block; order:0; width:82%; max-height:13.8vh; margin-bottom:.7em;
+  object-fit:contain; object-position:left bottom;
+}
+div.activity--active .tvd-feature .full-start-new__head {
+  order:1; color:rgba(255,255,255,.82); font-size:1.05em; line-height:1.35; margin:0 0 .3em;
+}
+div.activity--active .tvd-feature .full-start-new__rate-line { order:2; margin:0 0 .55em; flex-wrap:wrap; }
+div.activity--active .tvd-feature .full-start__rate,
+div.activity--active .tvd-feature .full-start__pg,
+div.activity--active .tvd-feature .full-start__status {
+  color:white; background:rgba(22,24,30,.6); border:1px solid rgba(255,255,255,.22);
+  border-radius:1em; margin-right:.4em; padding:.24em .55em;
+}
+div.activity--active .tvd-feature .full-start__rate { display:inline-flex; align-items:center; font-size:1em; padding:.3em .65em; min-height:2.1em; }
+div.activity--active .tvd-feature .full-start__rate > div:first-child { width:auto; height:auto; background:transparent; }
+div.activity--active .tvd-feature .full-start-new__rate-line > * { margin-right:.45em!important; }
+div.activity--active .tvd-feature .full-start-new__details > * { margin:.22em; }
+div.activity--active .tvd-feature .full-start-new__details > :first-child { margin-left:0; }
+div.activity--active .tvd-feature .full-start__rate > div:first-child { font-size:1em; line-height:1.15; }
+div.activity--active .tvd-feature .full-start__rate > div + div { line-height:1; font-size:.7em; margin-left:.3em; }
+div.activity--active .tvd-feature .full-start-new__tagline { display:none; }
+div.activity--active .tvd-feature .tvd-overview {
+  order:3; font-size:1.04em; line-height:1.45; color:rgba(255,255,255,.86); margin:0 0 .35em;
+  display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:5; overflow:hidden;
+}
+div.activity--active .tvd-feature .tvd-more {
+  order:4; margin:0 0 .5em; padding:.25em .6em; color:white; font-size:.86em; border-radius:1em; cursor:pointer;
+}
+div.activity--active .tvd-feature .tvd-more.focus,
+div.activity--active .tvd-feature .tvd-more.hover { background:rgba(255,255,255,.22); }
+div.activity--active .tvd-feature .full-start-new__details { order:5; font-size:1.05em; line-height:1.3; margin:0 0 .65em; color:rgba(255,255,255,.9); }
+div.activity--active .tvd-feature .full-start-new__reactions { display:none; }
+div.activity--active .tvd-real-reactions .full-start-new__reactions { order:6; display:flex; min-height:0; font-size:.8em; margin:0 0 .3em; }
+div.activity--active .tvd-feature .full-start-new__buttons {
+  order:7; box-sizing:border-box; display:inline-flex; flex-wrap:wrap; align-items:center; max-width:100%;
+  margin:0; padding:.24em .34em; border:1px solid rgba(255,255,255,.13); border-radius:1.8em;
+  color:white; background:rgba(22,24,30,.68);
+}
+div.activity--active .tvd-feature .full-start-new__buttons > .full-start__button {
+  font-size:1em; line-height:1.2; min-width:3.05em; min-height:2.8em; margin:0 .06em; padding:.55em .75em; max-width:100%;
+  display:inline-flex; justify-content:center; box-sizing:border-box; border:1px solid transparent; border-radius:1.5em;
+  box-shadow:none; background:transparent; color:white;
+}
+div.activity--active .tvd-feature .full-start-new__buttons > .full-start__button > svg { width:1.35em; height:1.35em; }
+div.activity--active .tvd-feature .full-start-new__buttons > .full-start__button.focus,
+div.activity--active .tvd-feature .full-start-new__buttons > .full-start__button.hover {
+  background:rgba(255,255,255,.14); box-shadow:inset 0 1px 0 rgba(255,255,255,.15); color:white;
+}
+div.activity--active .tvd-feature .full-start-new__buttons > .full-start__button:not(.focus):not(.hover) > svg + span,
+div.activity--active .tvd-feature .full-start-new__buttons > .tvd-source-replaced { display:none; }
+body.tvd-glass .activity.activity--active:not(.activity--load) .tvd-feature .full-start-new__buttons.tvd-material { background-color:rgba(22,24,30,.28); }
+@media (min-aspect-ratio:205/100) { div.activity--active .tvd-feature .full-start-new__right { flex-basis:42%; } }
+@media (max-aspect-ratio:16/10) { div.activity--active .tvd-feature .full-start-new__right { flex-basis:62%; } }

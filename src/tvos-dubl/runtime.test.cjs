@@ -1,0 +1,98 @@
+'use strict';
+const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
+const assert=require('node:assert/strict'),{test}=require('node:test');
+const src=fs.readFileSync(path.join(__dirname,'runtime.js'),'utf8').replace('/*@MODULES@*/',
+  "function createTVOSHome(ctx){return win.mod('home',ctx)} function createTVOSDetail(ctx){return win.mod('detail',ctx)}");
+const stable='https://thenem1roff.github.io/lampautils/lampa-tv-os-glass.js',dupe=stable.replace('.js','-duplicate.js');
+function make(opt={}) {
+  const calls=[],writes=[],listeners={},rows={},subs={},classes=new Set(),styles=[],attrs={},log=[];
+  const node={nodeType:1,contains:n=>n===node};
+  const page=(name,id)=>({component:name,id,activity:{component:{},render:()=>node}});
+  let current=page('main',1);
+  const local=Object.assign({},opt.storage);
+  const w={innerWidth:1920,innerHeight:1080,appready:opt.ready!==false,
+    addEventListener:(k,fn)=>subs[k]=fn,console:{warn:()=>{}},
+    CSS:{supports:()=>opt.blur!==false},mod:(name,ctx)=>({update:(a,r,s,e)=>{calls.push([name,'update',a.id,s,r]);if(opt.throw===a.id)throw Error('test')},
+      park:()=>{calls.push([name,'park']);return !!opt.park},destroy:(preserve)=>calls.push([name,'destroy',!!preserve])})};
+  const d={body:{classList:{add:k=>classes.add(k),remove:k=>classes.delete(k),contains:k=>classes.has(k)},
+    setAttribute:(k,v)=>attrs[k]=v,removeAttribute:k=>delete attrs[k]},head:{appendChild:x=>styles.push(x)},createElement:()=>({})};
+  w.Lampa={Listener:{follow:(n,fn)=>(listeners[n]||(listeners[n]=[])).push(fn),remove:(n,fn)=>listeners[n]=listeners[n].filter(a=>a!==fn)},
+    SettingsApi:{addComponent:()=>{},addParam:o=>rows[o.param.name]=o},Storage:{get:(k,d)=>Object.hasOwn(local,k)?local[k]:d,set:(k,v)=>writes.push([k,v]),listener:{follow:(n,fn)=>{subs['pref:'+n]=fn},remove:(n,fn)=>{if(subs['pref:'+n]===fn)delete subs['pref:'+n]}}},
+    Activity:{active:()=>current},Plugins:{get:()=>opt.plugins||[{url:dupe,status:1}],loaded:()=>opt.loaded||[],awaits:()=>opt.queued||[]},Account:{Permit:{access:opt.auth}}};
+  if(opt.w)Object.assign(w,opt.w);
+  const run=s=>vm.runInNewContext(s||src,{window:w,document:d});
+  const send=(n,e)=>{for(const fn of (listeners[n]||[]).slice())fn(e||{});};
+  run();
+  return {w,d,run,calls,writes,log,classes,styles,attrs,rows,local,subs,listeners,page,
+    start:p=>{current=p;send('activity',{type:'start',object:p})},send,set:p=>current=p,get:()=>current,
+    setPref:(name,v)=>{local[name]=v;rows[name].onChange(v)}};
+}
+test('fresh install only owns duplicate; native storage remains entirely untouched',()=>{
+ let h=make(); assert.equal(h.w.__LAMPAGLASS_ACTIVE_CHANNEL__,'duplicate'); assert.deepEqual(h.writes,[]);
+ assert.equal(h.classes.has('tvd-home'),true); assert.equal(h.styles.length,1); assert.equal(h.w.__LAMPAGLASS_ACTIVE_VERSION__,'0.10.0 (бета)');
+ h.run();assert.equal(h.styles.length,1);assert.equal(h.listeners.activity.length,1);
+});
+test('stable channel wins regardless of native plugin queue/order',()=>{
+ const urls=[stable,stable+'?cache=2#x','https://raw.githubusercontent.com/thenem1roff/lampautils/refs/heads/main/lampa-tv-os-glass.js',
+ 'https://github.com/thenem1roff/lampautils/blob/main/lampa-glass.js'];
+ for (const url of urls)for(const opt of [{queued:[url]},{loaded:[url]},{plugins:[{url,status:1}]},{auth:true,storage:{account_plugins:[{url,status:1}]}}]) {
+   const h=make(opt);assert.equal(h.w.__LAMPAGLASS_TEST_TOPNAV__,undefined);assert.equal(h.styles.length,0);
+ }
+ const h=make({auth:false,plugins:[{url:stable,status:0}],storage:{account_plugins:[{url:stable,status:1}]}}); assert.ok(h.w.__LAMPAGLASS_TEST_TOPNAV__);
+ assert.ok(make({plugins:[{url:'https://another.github.io/lampautils/lampa-tv-os-glass.js',status:1}]}).w.__LAMPAGLASS_TEST_TOPNAV__);
+ assert.equal(make({w:{lampaGlassLoaded:true}}).styles.length,0);
+});
+test('profile/off migrated only in memory; no purge or writing old profile',()=>{
+ let h=make({storage:{appletv_agnative_duplicate_topnav_enabled:'off',history:[{id:1}],source:'tmdb'}});assert.ok(!h.classes.has('tvd-home'));
+ h.setPref('tvos_clean_enabled','on');assert.ok(h.classes.has('tvd-home'));assert.deepEqual(h.writes,[]);
+ assert.equal(h.local.appletv_agnative_duplicate_topnav_enabled,'off');assert.deepEqual(h.local.history,[{id:1}]);
+});
+test('material fallback: legacy presets per device, no live blur on unsupported renderer',()=>{
+ for (const [mode,live] of [['min',false],['common',true],['max',true]]) {
+  const h=make({storage:{appletv_agnative_duplicate_perf_mode:mode}}); assert.equal(h.classes.has('tvd-glass'),live);
+ }
+ const h=make({blur:false,storage:{tvos_clean_material:'glass',appletv_agnative_duplicate_perf_mode:'max'}});assert.ok(!h.classes.has('tvd-glass'));
+ assert.equal(h.rows.tvos_clean_material,undefined);
+ const c=make({storage:{appletv_agnative_duplicate_perf_mode:'custom',appletv_agnative_duplicate_graphics_panel_blur:'ultra'}});assert.ok(!c.classes.has('tvd-glass'));
+});
+test('only visible matching activity gets events; late archived events do not mount on a new film',()=>{
+ let h=make(),p=h.page('full',2),q=h.page('full',3);
+ h.start(p);h.send('full',{type:'complite',object:p,link:p.activity.component}); h.start(q);let n=h.calls.length;
+ h.send('full',{type:'complite',object:p,link:p.activity.component});
+ h.send('activity',{type:'destroy',object:p});assert.equal(n,h.calls.length);
+ assert.ok(h.classes.has('tvd-detail')); h.start(h.page('category_full',7));assert.ok(!h.classes.has('tvd-detail'));assert.ok(!h.classes.has('tvd-home'));
+ h.start(h.page('main',1));assert.ok(h.classes.has('tvd-home'));
+});
+test('cached synchronous completion is delivered only when its matching activity starts',()=>{
+ let h=make(),p=h.page('full',2);h.send('activity',{type:'init',component:'full',object:p});h.send('full',{type:'complite',object:p,link:p.activity.component});
+ assert.ok(!h.calls.some(a=>a[3]==='full:complite'));h.start(p);assert.ok(h.calls.some(a=>a[2]===2 && a[3]==='full:complite'));
+});
+test('portrait/compact falls back to native; no duplicated reactive listeners when resized',()=>{
+ const h=make();h.w.innerWidth=390;h.w.innerHeight=844;h.send('resize_end');assert.ok(!h.classes.has('tvd-home'));
+ h.w.innerWidth=1366;h.send('resize_end');assert.ok(h.classes.has('tvd-home'));assert.equal(h.listeners.resize_end.length,1);
+ h.subs.unload();assert.equal(h.listeners.activity.length,0);assert.equal(h.listeners.full.length,0);
+});
+test('failed module yields native page, not perpetual reruns, next page still works',()=>{
+ const h=make({throw:7});h.start(h.page('full',7));assert.ok(!h.classes.has('tvd-detail'));let n=h.calls.length;h.send('resize_end');assert.equal(h.calls.length,n);
+ h.start(h.page('full',8));assert.ok(h.classes.has('tvd-detail'));
+});
+test('early loader starts one time after native app is ready',()=>{
+ const h=make({ready:false});assert.equal(h.styles.length,0);h.send('app',{type:'ready'});h.send('app',{type:'ready'});assert.equal(h.styles.length,1);
+});
+
+test('retain at most the one immediately returning native home; true destroy and preference change discard it',()=>{
+ let h=make({park:true}),home=h.get(),film=h.page('full',2);
+ h.start(film); assert.ok(h.calls.some(e=>e[0]==='home'&&e[1]==='park'));
+ assert.ok(!h.calls.some(e=>e[0]==='home'&&e[1]==='destroy'));
+ assert.equal(typeof h.subs['pref:change'],'function'); h.start(home); assert.equal(h.subs['pref:change'],undefined);
+ assert.ok(!h.calls.some(e=>e[0]==='home'&&e[1]==='destroy'));
+ h.start(film);h.subs['pref:change']({name:'account'});assert.ok(h.calls.some(e=>e[0]==='home'&&e[1]==='destroy'&&e[2]===true));assert.ok(!h.subs['pref:change']);
+ h.start(home);h.start(film);h.start(h.page('full',3));assert.ok(!h.subs['pref:change']);
+ h.start(home);h.start(film);h.send('activity',{type:'destroy',object:home});assert.ok(!h.subs['pref:change']);
+ h.start(home);h.start(film);h.setPref('tvos_clean_enabled','off');assert.ok(!h.subs['pref:change']);
+});
+test('early native full build events do not mount or rearrange the header',()=>{
+ let h=make(),p=h.page('full',2);h.start(p);let i=h.calls.length;
+ for(let type of ['start','build','build'])h.send('full',{type,link:p.activity.component});
+ assert.equal(h.calls.length,i);h.send('full',{type:'complite',link:p.activity.component});assert.equal(h.calls.length,i+1);
+});

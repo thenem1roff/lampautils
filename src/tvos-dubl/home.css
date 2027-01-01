@@ -1,0 +1,77 @@
+/* The native vertical Scroll retains its offset, active row and history;
+   it now has room for exactly one complete row. No poster clones. */
+.activity .tvd-home-stage{position:relative;height:100%;isolation:isolate;}
+.activity .tvd-home-stage>.tvd-home-scene{position:absolute;left:0;right:0;top:-15vh;bottom:0;overflow:hidden;pointer-events:none;color:#fff;background:#10131a;z-index:0;}
+.tvd-home-stage .tvd-home-backdrop{width:100%;height:100%;display:block;object-fit:cover;object-position:center 25%;}
+.tvd-home-stage .tvd-home-scene:after{content:"";position:absolute;left:0;right:0;top:0;bottom:0;background:linear-gradient(90deg,rgba(0,0,0,.91),rgba(0,0,0,.54) 36%,transparent 73%),linear-gradient(to top,#08090c 3%,rgba(8,9,12,.82) 37%,transparent 65%);}
+.tvd-home-stage .tvd-home-info{position:absolute;z-index:1;left:2vw;bottom:43.7vh;width:45vw;color:#fff;font-size:2.08vh;line-height:1.3;text-shadow:0 1px 5px #111;}
+.tvd-home-stage .tvd-home-title{font-size:4.7vh;line-height:1.08;font-weight:700;max-height:15vh;overflow:hidden;}
+.tvd-home-stage .tvd-home-logo{display:block;max-height:15vh;max-width:85%;object-fit:contain;object-position:left bottom;}
+.tvd-home-stage .tvd-home-scene [hidden],.tvd-home-stage .tvd-home-info div:empty,.tvd-home-stage .tvd-home-rate:empty{display:none!important;}
+.tvd-home-stage .tvd-home-date,.tvd-home-stage .tvd-home-ratings,.tvd-home-stage .tvd-home-overview,.tvd-home-stage .tvd-home-facts{margin-top:.62em;}
+.tvd-home-stage .tvd-home-overview{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;max-height:3.9em;overflow:hidden;}
+.tvd-home-stage .tvd-home-facts,.tvd-home-stage .tvd-home-date{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.tvd-home-stage .tvd-home-rate{display:inline-block;margin-right:.55em;padding:.35em .72em;line-height:1.22;background:rgba(22,24,30,.6);border:1px solid rgba(255,255,255,.18);border-radius:1.5em;font-weight:600;}
+.tvd-home-stage .tvd-home-shelf{position:absolute!important;z-index:1;bottom:0;left:0;width:100%;height:43.4vh!important;padding:0!important;scroll-snap-type:y mandatory;}
+.tvd-home-stage .tvd-home-shelf>.scroll__content,.tvd-home-stage .tvd-home-shelf>.scroll__content>.scroll__body{padding:0!important;margin:0!important;}
+.tvd-home-stage .tvd-home-shelf,.tvd-home-stage .tvd-home-shelf .scroll{mask-image:none!important;-webkit-mask-image:none!important;}
+.tvd-home-stage .tvd-home-shelf .items-line{height:43.4vh;min-height:43.4vh;padding:0!important;margin:0!important;scroll-snap-align:start;}
+.tvd-home-stage .tvd-home-shelf .items-line__head{margin:0!important;padding:0 2vw!important;height:7vh;align-items:center;}
+.tvd-home-stage .tvd-home-shelf .items-line__title{font-size:2.85vh;line-height:1.15;font-weight:700;}
+.tvd-home-stage .tvd-home-shelf .items-line__more{display:none;}
+.tvd-home-stage .tvd-home-shelf .items-line__body .scroll__content{padding:0 2vw!important;overflow:visible;}
+.tvd-home-stage .tvd-home-shelf .items-line__body .scroll__body{padding:0!important;display:flex;flex-wrap:nowrap;}
+.tvd-home-stage .tvd-home-shelf .items-line .card,.tvd-home-stage .tvd-home-shelf .items-line .card-more{box-sizing:border-box;width:23.2vh!important;flex:0 0 23.2vh!important;padding:0!important;margin:0 1.3vh 0 0!important;transform:none!important;}
+.tvd-home-stage .tvd-home-shelf .card .card__view,.tvd-home-stage .tvd-home-shelf .card-more .card-more__box{height:34.8vh!important;padding:0!important;border-radius:1.1vh;overflow:hidden;transform:none!important;}
+.tvd-home-stage .tvd-home-shelf .card .card__img{border-radius:0;}
+.tvd-home-stage .tvd-home-shelf .card.focus .card__view,.tvd-home-stage .tvd-home-shelf .card.hover .card__view{box-shadow:0 0 0 .30vh #fff,0 0 1.1vh rgba(255,255,255,.35);}
+.tvd-home-stage .tvd-home-shelf .card .card__view:before,.tvd-home-stage .tvd-home-shelf .card .card__view:after,.tvd-home-stage .tvd-home-shelf .card__title,.tvd-home-stage .tvd-home-shelf .card__age,.tvd-home-stage .tvd-home-shelf .card__type,.tvd-home-stage .tvd-home-shelf .card__vote,.tvd-home-stage .tvd-home-shelf .card__quality,.tvd-home-stage .tvd-home-shelf .card__textbox{display:none!important;}
+.head .head__body.tvd-home-head{position:relative;height:7.6vh;min-height:3.3em;padding:.4em 1.3vw;}
+.head__body.tvd-home-head .head__title,.head__body.tvd-home-head .head__markers,.head__body.tvd-home-head .head__logo-icon{display:none;}
+.tvd-home-head .tvd-home-nav{position:absolute;left:45%;top:50%;transform:translate(-50%,-50%);display:flex;align-items:center;white-space:nowrap;min-height:5.7vh;padding:.14em .45em;border-radius:2.2em;border:1px solid rgba(255,255,255,.16);background:rgba(24,27,34,.72);font-size:1.8vh;line-height:1.2;color:#fff;}
+.tvd-home-head .tvd-home-tab,.tvd-home-head .tvd-home-command{display:flex;align-items:center;justify-content:center;cursor:pointer;font-weight:700;border-radius:2em;height:3.9vh;}
+.tvd-home-head .tvd-home-tab{padding:0 .98em;}
+.tvd-home-head .tvd-home-command{width:2.25em;}
+.tvd-home-head .tvd-home-command svg{width:1.12em;height:1.12em;display:block;}
+.tvd-home-head .tvd-home-tab.focus,.tvd-home-head .tvd-home-tab.hover,.tvd-home-head .tvd-home-command.focus,.tvd-home-head .tvd-home-command.hover{color:#141820;background:#fff;}
+.head__body.tvd-home-head .head__actions{margin-left:auto;order:4;align-items:center;}
+.head__body.tvd-home-head .head__actions>.open--search,.head__body.tvd-home-head .head__actions>.open--settings{display:none;}
+.head__body.tvd-home-head .head__actions>.head__action{width:2.15em;height:2.15em;margin-left:.35em;}
+.head__body.tvd-home-head .head__actions>.open--profile{order:10;margin:0 0 0 .4em;}
+.head__body.tvd-home-head .head__time{order:3;display:flex;align-items:center;margin:0 0 0 auto;padding:.5em .9em;min-height:5.7vh;background:rgba(22,24,30,.48);border:1px solid rgba(255,255,255,.17);border-radius:2em;}
+.head__body.tvd-home-head .head__time+.head__actions,.head__body.tvd-home-head .head__actions{margin-left:0;}
+.head__body.tvd-home-head .head__time-now{margin:0;font-size:1em;font-weight:700;}
+.head__body.tvd-home-head .head__time>div:not(:first-child){display:none;}
+@media (max-aspect-ratio:3/2){.tvd-home-stage .tvd-home-info{width:60vw;}.tvd-home-head .tvd-home-tab{padding:0 .55em;}}
+
+.tvd-home-stage .tvd-home-rate .tvd-home-source{margin-left:.5em;opacity:.76;font-weight:600;font-size:.78em;}
+.activity .tvd-home-stage>.tvd-home-shelf .card{height:34.8vh!important;}
+.head__body.tvd-home-head .head__backward,.head__body.tvd-home-head .head__menu-icon{display:none;}
+.head__body.tvd-home-head .head__actions{margin-left:auto;}
+.head__body.tvd-home-head .head__actions>.open--profile{margin-left:6em;width:2.75em;height:2.75em;}
+.head__body.tvd-home-head .head__time{position:absolute;right:4.15em;top:50%;transform:translateY(-50%);z-index:1;}
+/* No second filter, even when a native Glass style is enabled. */
+.head__body.tvd-home-head .open--profile{backdrop-filter:none;-webkit-backdrop-filter:none;}
+/* Keep the stock actions in place. The main four shortcuts have native
+   equivalents outside the themed views; unrelated third-party icons survive. */
+.head__body.tvd-home-head .head__actions>.notice--icon,
+.head__body.tvd-home-head .head__actions>.full--screen{display:none;}
+.tvd-home-head .tvd-home-nav{padding-left:.75em;padding-right:.75em;}
+
+.head .head__body.tvd-home-head .head__menu-icon,
+.head .head__body.tvd-home-head .head__backward{display:none!important;}
+
+.tvd-home-stage .tvd-home-progress{position:absolute;z-index:4;bottom:3%;left:5%;width:90%;height:4px;overflow:hidden;border-radius:4px;background:rgba(0,0,0,.7);pointer-events:none;}
+.tvd-home-stage .tvd-home-progress-bar{height:100%;background:#fff;}
+.tvd-home-stage .tvd-home-progress-label{display:none;position:absolute;z-index:4;left:6%;right:5%;bottom:7%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#fff;font-size:.81em;line-height:1.2;text-shadow:1px 0 #111,-1px 0 #111,0 1px #111,0 -1px #111;pointer-events:none;}
+.tvd-home-stage .card.focus .tvd-home-progress-label,.tvd-home-stage .card.hover .tvd-home-progress-label{display:block;}
+@media (hover:hover){.tvd-home-stage .card:hover .tvd-home-progress-label{display:block;}}
+.tvd-home-stage .tvd-home-has-caption .card-watched{background:transparent;}
+.tvd-home-stage .tvd-home-has-caption .card-watched__item:first-child{display:none;}
+.head__body.tvd-home-head .head__actions>.open--broadcast{display:none!important;}
+
+/* The native activity owns the archived slide; leave no unstyled added item
+   visible during its transition into another screen. */
+body:not(.tvd-home) .tvd-home-scene, body:not(.tvd-home) .tvd-home-progress,
+body:not(.tvd-home) .tvd-home-progress-label,
+body .tvd-home-scene.tvd-home-parked{display:none!important;}

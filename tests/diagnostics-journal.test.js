@@ -5,8 +5,11 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
 const read=file=>fs.readFileSync(path.join(__dirname,'..',file),'utf8');
 const stable=read('lampa-tv-os-glass.js');
-const duplicatePath=path.join(__dirname,'..','lampa-tv-os-glass-duplicate.js');
-const theme=fs.existsSync(duplicatePath)?read('lampa-tv-os-glass-duplicate.js'):stable;
+// The diagnostic plugin still supports 0.9.8 installations. Use its exact
+// fixture, not the current, independently written duplicate (src/tvos-dubl tests).
+const theme=require('node:child_process').execFileSync('git',[
+  'show','0f18d2ac08acd72138642b6243d4261d2c675bea:lampa-tv-os-glass-duplicate.js'
+],{cwd:path.join(__dirname,'..'),encoding:'utf8',maxBuffer:2*1024*1024});
 const diag=read('diagnostics.js');
 const codec=new Function(read('diagnostics-qr-codec.js')+';return diagnosticQRCodec();')();
 function fixture(){
