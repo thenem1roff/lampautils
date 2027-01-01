@@ -65,7 +65,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.9.0 (бета)';
+  const PLUGIN_VERSION = '0.9.1 (бета)';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
   const PLUGIN_UPSTREAM = 'Llowmikee/AppleTVAGNativeNG';
 
@@ -1765,7 +1765,7 @@
     var contentScaleIds=['player','torrents','episodes'], contentScalePrefix='appletv_agnative_scale_';
     var contentScaleStyleId='agnative-content-scales';
     var GRAPHICS = [
-      {id:'panel_blur',name:'Стекло панелей и меню',desc:'Размытие и прозрачность верхней панели, бокового меню и окон. Размытие повышает нагрузку на GPU, особенно на слабых ТВ.',values:{high:'Размытие',low:'Без размытия, плотнее',ultra:'Непрозрачные'}},
+      {id:'panel_blur',name:'Стекло панелей и меню',desc:'Матовое — полупрозрачное стекло без живого размытия, для слабых ТВ. Размытие повышает нагрузку на GPU.',values:{high:'Размытие',low:'Матовое',ultra:'Непрозрачные'}},
       {id:'badge_blur',name:'Стекло плашек',desc:'Размытие плашки номера серии. Без размытия предпочтительнее для слабых устройств.',values:{high:'Размытие',low:'Без размытия',ultra:'Плотный фон'}},
       {id:'shadows',name:'Тени и подсветка',desc:'Тени карточек, текста, кнопок и окон.',values:{high:'Полные',low:'Облегчённые',ultra:'Минимальные',off:'Без теней'}},
       {id:'clip',name:'Обрезка по форме',desc:'Дополнительный clip-path; обычное скругление сохраняется.',values:{high:'Включена',ultra:'Выключена'},lowAs:'high'},
@@ -6679,6 +6679,30 @@
       }
     }
 
+    // The existing low option is the matte panel finish. Use a single static
+    // tint/gradient per surface, without sampling or filtering the scene behind it.
+    // Keep the native dimming layers for dismissal/contrast but remove their blur.
+    function mattePanelCSS(){
+      var root='body.'+BODY_CLASS+'[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"]',rules=[];
+      function add(s,d){rules.push(s.split(',').map(function(x){return root+' '+x.trim();}).join(',')+'{'+d+'}');}
+      var noBlur='backdrop-filter:none !important; -webkit-backdrop-filter:none !important; filter:none !important;';
+      function matte(alpha){
+        return 'background-color:rgba(23,26,34,'+alpha+') !important; background-image:linear-gradient(180deg,rgba(108,122,145,.12),rgba(7,11,18,.24)) !important; border-color:rgba(255,255,255,.17) !important; '+noBlur;
+      }
+      add('.head__navigator,.head__menu-icon,.agnative-topnav-shell__inner,.agnative-topnav-rightdock,.agnative-topnav-clock,.navigation-bar__body,.head__actions .watch-history__filter',matte('.80'));
+      add('.agnative-leftdock,.settings__content,.settings__content.layer--height,.selectbox__content,.selectbox__content.layer--height,.modal__content,.modal__content.layer--height',matte('.84'));
+      add('.settings-input__content,.settings-input__content.layer--height,.settings-input--free',matte('.88'));
+      add('.settings__layer,.selectbox__layer,.modal',noBlur);
+      // A clock inside the dock (or the inner half of the touch keyboard)
+      // must not become a second opaque layer over the outer matte surface.
+      add('.agnative-topnav-rightdock .agnative-topnav-clock,.settings-input--free .settings-input__content,.settings-input--free .settings-input__content.layer--height','background:transparent !important; '+noBlur);
+      add('.modal:not(.modal--full) .modal__content','outline:1px solid rgba(255,255,255,.17); outline-offset:-1px;');
+      // Small secondary labels need more contrast on the now translucent tint.
+      add('.settings__content .settings-param__descr,.settings__content .settings-folder__descr,.settings__content .settings-param-text,.settings__content .settings-param-title > span','color:rgba(255,255,255,.70) !important;');
+      add('.settings__content .settings-param__value','color:rgba(255,255,255,.80) !important;');
+      return rules.join('\n');
+    }
+
     function injectStyle() {
       if (!document.head && !document.body) return;
       var existing = document.getElementById(STYLE_ID);
@@ -8114,7 +8138,7 @@
         'body.' + BODY_CLASS + '[data-glass-opt-layers="ultra"][data-glass-opt-layers="ultra"] .card, body.' + BODY_CLASS + '[data-glass-opt-layers="ultra"][data-glass-opt-layers="ultra"] .card__view, body.' + BODY_CLASS + '[data-glass-opt-layers="ultra"][data-glass-opt-layers="ultra"] .card-episode, body.' + BODY_CLASS + '[data-glass-opt-layers="ultra"][data-glass-opt-layers="ultra"] .card-episode .full-episode, body.' + BODY_CLASS + '[data-glass-opt-layers="ultra"][data-glass-opt-layers="ultra"] .full-person, body.' + BODY_CLASS + '[data-glass-opt-layers="ultra"][data-glass-opt-layers="ultra"] .full-start-new__poster { will-change:auto !important; transform-style:flat !important; }',
         'body.' + BODY_CLASS + ' .glass-graphics-value { display:block !important; margin-top:.22em; color:rgba(255,255,255,.8); font-weight:600; }'
       ].join('\n');
-      text = splitPerformanceCSS(text) + '\n' + playerGlassCSS() + '\n' + unifiedControlsCSS() + '\n' + homeCSS();
+      text = splitPerformanceCSS(text) + '\n' + playerGlassCSS() + '\n' + unifiedControlsCSS() + '\n' + homeCSS() + '\n' + mattePanelCSS();
       if (style.textContent !== text) style.textContent = text;
       if (!style.parentNode) {
         if (document.body) document.body.appendChild(style);
