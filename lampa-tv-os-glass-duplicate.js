@@ -99,7 +99,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.9.3 (бета)';
+  const PLUGIN_VERSION = '0.9.4 (бета)';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
   const PLUGIN_UPSTREAM = 'Llowmikee/AppleTVAGNativeNG';
 
@@ -1859,31 +1859,6 @@
     var homeDragKey='appletv_agnative_duplicate_home_mouse_drag', seasonCollapseKey='appletv_agnative_duplicate_season_collapse';
     var contentScaleIds=['player','torrents','episodes'], contentScalePrefix='appletv_agnative_duplicate_scale_';
     var contentScaleStyleId='agnative-content-scales';
-    // Shade is a per-device appearance preference, independent of graphics
-    // profiles. Keep literal CSS for old TV engines without custom properties.
-    var panelShadeKey='appletv_agnative_duplicate_panel_shade';
-    function getPanelShade(){
-      try{var value=String(Lampa.Storage.get(panelShadeKey,'10'));return /^(?:[1-9]|10)$/.test(value)?value:'10';}catch(e){return '10';}
-    }
-    function panelShadeValues(){
-      var values={};for(var i=1;i<=10;i++)values[String(i)]=String(i)+(i===1?' — Светлый':i===10?' — Тёмный':'');return values;
-    }
-    function panelShadeColor(step){
-      var t=(step-1)/9;
-      function mix(a,b){return Math.round(a+(b-a)*t);}
-      var rgb=[mix(70,16),mix(70,17),mix(70,22)].join(',');
-      function tint(alpha){return 'rgba('+rgb+','+alpha.toFixed(2)+')';}
-      // 1 reproduces the previous light settings tint. The darkest hue
-      // approximates the stable Settings composite (0.42 over 0.28 black),
-      // slightly denser for text contrast instead of a second fullscreen
-      // dimmer; small controls/whole-screen inputs need no blur.
-      return {glass:tint(.36+.26*t),dense:tint(.82+.08*t),matte:tint(.84+.06*t),solid:'rgb('+rgb+')'};
-    }
-    function syncPanelShade(){
-      var body=document.body;if(!body)return;
-      if(!pluginEnabled()){body.removeAttribute('data-glass-panel-shade');return;}
-      var value=getPanelShade();if(body.getAttribute('data-glass-panel-shade')!==value)body.setAttribute('data-glass-panel-shade',value);
-    }
     var GRAPHICS = [
       {id:'panel_blur',name:'Стекло панелей и меню',desc:'Матовое — полупрозрачное стекло без живого размытия, для слабых ТВ. Размытие повышает нагрузку на GPU.',values:{high:'Размытие',low:'Матовое',ultra:'Непрозрачные'}},
       {id:'badge_blur',name:'Стекло плашек',desc:'Размытие плашки номера серии. Без размытия предпочтительнее для слабых устройств.',values:{high:'Размытие',low:'Без размытия',ultra:'Плотный фон'}},
@@ -1954,7 +1929,6 @@
         document.body.removeAttribute('data-glass-opt-layers');
         invalidateGraphicsSnapshot();
       }
-      syncPanelShade();
     }
     function enterManualGraphics(){
       if(getPerfMode()==='custom')return;
@@ -2253,7 +2227,6 @@
           document.body.classList.remove(GLARE_CLASS);
           GRAPHICS.forEach(function(def){document.body.removeAttribute('data-glass-opt-'+def.id.replace(/_/g,'-'));});
            document.body.removeAttribute('data-glass-opt-layers');
-          document.body.removeAttribute('data-glass-panel-shade');
           document.body.removeAttribute(CARD_ANIM_ATTR);
           document.body.removeAttribute(FONT_SIZE_ATTR);
           document.body.removeAttribute(CATEGORY_SIZE_ATTR);
@@ -2644,7 +2617,6 @@
         Lampa.Storage.set(graphicsKey('base'),'min');
         Lampa.Storage.set(FOCUS_BG_QUALITY_KEY, focusBackgroundProfileQuality(resolvePerfLevel()));
         Lampa.Storage.set(cinemaScaleKey, '92');
-        Lampa.Storage.set(panelShadeKey,'10');
         restartClock();
         setStoredTopnavActions(['main', 'movie', 'cartoon', 'tv']);
         logoCache = {};
@@ -2797,11 +2769,6 @@
         // ═══════════════════════════════════════════════════════════
         // 2. Верхняя панель
         // ═══════════════════════════════════════════════════════════
-
-        Lampa.SettingsApi.addParam({component:ADVANCED_COMPONENT,
-          param:{name:panelShadeKey,type:'select',values:panelShadeValues(),default:'10'},
-          field:{name:'Цвет стекла',description:'От светлого (1) до тёмного (10). Один оттенок для панели и меню.'},
-          onChange:syncPanelShade});
 
         contentScaleIds.forEach(function(id){
           Lampa.SettingsApi.addParam({component:ADVANCED_COMPONENT,
@@ -3458,7 +3425,6 @@
           }
 
           if (!pluginEnabled()) return;
-          if (e.name===panelShadeKey){syncPanelShade();return;}
           if (typeof e.name==='string' && e.name.indexOf(contentScalePrefix)===0) {syncContentScales(true,e.name.slice(contentScalePrefix.length));return;}
           if (e.name === 'appletv_agnative_duplicate_home_poster_progress') {refreshHomePosterProgress();return;}
           if (e.name === homeDragKey) {
@@ -6860,7 +6826,7 @@
     // Single material for visible menu surfaces. The precise whitelist matters:
     // do not filter children, cards, badges, player HUD or whole-screen layers.
     function unifiedPanelAppearanceCSS(){
-      var root='body.'+BODY_CLASS+':not(.player--viewing)[data-glass-panel-shade]',rules=[];
+      var root='body.'+BODY_CLASS+':not(.player--viewing)[data-glass-opt-panel-blur]',rules=[];
       var mode='[data-glass-opt-panel-blur="';
       var glass=['.agnative-topnav-shell__inner','.agnative-topnav-rightdock','.agnative-leftdock',
         '.navigation-bar__body','.settings__content','.settings__content.layer--height','.selectbox__content',
@@ -6874,19 +6840,17 @@
       var blur='backdrop-filter:blur(1.6em) !important; -webkit-backdrop-filter:blur(1.6em) !important;';
       function rule(prefix,selectors,body){rules.push(selectors.map(function(sel){return prefix+' '+sel;}).join(',')+'{'+body+'}');}
       function settingsMode(prefix,value){return prefix+mode+value+'"]';}
-      var supported=[];
-      // Generate ten small literal palettes once, so changing the value only
-      // changes a body attribute. No JS colour calculations on row/focus motion.
-      for(var i=1;i<=10;i++){
-        var c=panelShadeColor(i),level=root+'[data-glass-panel-shade="'+i+'"]';
-        // A denser fallback is readable on WebViews that cannot sample a
-        // backdrop. No CSS variables or modern interpolation are required.
-        rule(settingsMode(level,'high'),all,'background:'+c.dense+' !important; '+noBlur);
-        rule(settingsMode(level,'low'),all,'background-color:'+c.matte+' !important; background-image:linear-gradient(180deg,rgba(255,255,255,.035),rgba(0,0,0,.12)) !important; '+noBlur);
-        rule(settingsMode(level,'ultra'),all,'background:'+c.solid+' !important; '+noBlur);
-        supported.push(glass.map(function(sel){return settingsMode(level,'high')+' '+sel;}).join(',')+'{background:'+c.glass+' !important; '+blur+'}');
-      }
-      rules.push('@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){'+supported.join('\n')+'}');
+      // Fixed material (former shade 10). Do not read, overwrite or migrate
+      // retired preferences: previous releases can still reuse them on rollback.
+      // Keep the material's cascade priority against inherited theme styles.
+      var material=root+'[data-glass-opt-panel-blur]';
+      rule(settingsMode(material,'high'),all,'background:rgba(16,17,22,0.90) !important; '+noBlur);
+      rule(settingsMode(material,'low'),all,'background-color:rgba(16,17,22,0.90) !important; background-image:linear-gradient(180deg,rgba(255,255,255,.035),rgba(0,0,0,.12)) !important; '+noBlur);
+      rule(settingsMode(material,'ultra'),all,'background:rgb(16,17,22) !important; '+noBlur);
+      var supportsBlur='@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){';
+      rules.push(supportsBlur);
+      rule(settingsMode(material,'high'),glass,'background:rgba(16,17,22,0.62) !important; '+blur);
+      rules.push('}');
       // Keep native dismissal nodes and hit testing, without a second live filter.
       rule(root,['.settings__layer','.selectbox__layer','.settings-input','.modal'],noBlur);
       rule(settingsMode(root,'high'),['.settings__layer','.selectbox__layer'],'background:transparent !important; animation:none !important; '+noBlur);
@@ -6920,6 +6884,22 @@
       rule(covered,['.settings__content','.settings__content.layer--height'],'visibility:hidden !important; '+noBlur);
       rule(covered+'[data-glass-opt-ui-motion="high"]',['.settings__content','.settings__content.layer--height'],
         'transition:transform .28s cubic-bezier(.22,.61,.36,1), opacity .2s ease, visibility 0s .30s, backdrop-filter 0s .30s, -webkit-backdrop-filter 0s .30s !important;');
+      // When the two panels share their final rectangle, keep ONE stationary
+      // material on Settings. The entire native Select (including outline,
+      // shadow and contents) still slides/fades in. Its moving surface does
+      // not sample the lower panel, and no blur changes when animation ends.
+      rules.push(supportsBlur);
+      // A third native window can sit between Settings and Select (both body
+      // flags are still set). Keep that Select self-contained. Older engines
+      // unable to distinguish this stack also retain their original rendering.
+      var shared=covered+'[data-glass-opt-panel-blur="high"][data-glass-opt-ui-motion="high"]'+
+        ':not(:has(> .modal)):not(:has(> .settings-input))';
+      rule(shared,['.settings__content','.settings__content.layer--height'],
+        'visibility:visible !important; border-color:transparent !important; box-shadow:none !important; '+blur+
+        ' transition:transform .28s cubic-bezier(.22,.61,.36,1), opacity .2s ease !important;');
+      rule(shared,['.settings__content > *'],'visibility:hidden !important;');
+      rule(shared,['.selectbox__content','.selectbox__content.layer--height'],'background:transparent !important; '+noBlur);
+      rules.push('}');
       rules.push('}}');
       return rules.join('\n');
     }
