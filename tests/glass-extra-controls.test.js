@@ -1,7 +1,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
-const source=fs.readFileSync(require('node:path').join(__dirname,'..','lampa-tv-os-glass.js'),'utf8');
+const source=fs.readFileSync(require('node:path').join(__dirname,'..','lampa-tv-os-glass-duplicate.js'),'utf8');
 const range=(a,b)=>source.slice(source.indexOf(a),source.indexOf(b,source.indexOf(a)));
 
 function node(classes='',text=''){
@@ -116,12 +116,12 @@ test('the theme about field contains only the localized version; source attribut
 });
 test('clearing displayed theme author preserves other plugin metadata and the theme URL',()=>{
   const base='https://thenem1roff.github.io/lampautils/';
-  const theme={name:'Lampa tvOS Glass',url:base+'lampa-tv-os-glass.js',author:'old credit',status:1};
+  const theme={name:'ТВ ОС дубль',url:base+'lampa-tv-os-glass-duplicate.js',author:'old credit',status:1};
   const other={name:'Автопарсер',url:base+'autoparser.js',author:'other author'};
   let saves=0;
   const rename=new Function('Lampa',
     range('    function glassPluginUrl(','    function localGlassEntry(')+range('    function renameInstalledGlass(','    function registerSettings(')+'return renameInstalledGlass;')(
     {Plugins:{get:()=>[theme,other],save:()=>saves++}});
   rename();rename();assert.equal(saves,1);assert.equal(theme.author,'');assert.equal(theme.status,1);
-  assert.equal(theme.url,base+'lampa-tv-os-glass.js');assert.equal(other.author,'other author');
+  assert.equal(theme.url,base+'lampa-tv-os-glass-duplicate.js');assert.equal(other.author,'other author');
 });

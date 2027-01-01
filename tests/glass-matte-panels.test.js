@@ -1,7 +1,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
-const source=fs.readFileSync(require('node:path').join(__dirname,'..','lampa-tv-os-glass.js'),'utf8');
+const source=fs.readFileSync(require('node:path').join(__dirname,'..','lampa-tv-os-glass-duplicate.js'),'utf8');
 const graphicsCode=source.slice(source.indexOf('    var EXPERIMENTAL_COMPONENT ='),source.indexOf('    function detectFlexGapSupport()'));
 const cssCode=source.slice(source.indexOf('    function mattePanelCSS('),source.indexOf('    function injectStyle('));
 function fixture(stored={}, enabled=true){
@@ -12,7 +12,7 @@ function fixture(stored={}, enabled=true){
   const api=new Function('Lampa','document','pluginEnabled','PERF_MODE_KEY','FOCUS_BG_QUALITY_KEY','getFocusBackgroundQuality','qsa','schedulePatch',graphicsCode+';function syncPerfMode(){syncGraphicsEffects();}return {sync:syncGraphicsEffects,register:registerGraphicsSettings,level:graphicsLevel,defs:GRAPHICS};')(Lampa,doc,()=>enabled,'mode','quality',()=> 'medium',()=>[],()=>patches++);
   return {api,attrs,writes,options,stored,patches:()=>patches};
 }
-const key='appletv_agnative_graphics_panel_blur';
+const key='appletv_agnative_duplicate_graphics_panel_blur';
 const attr='data-glass-opt-panel-blur';
 test('matte is the existing low choice, not a fourth value or changed preset',()=>{
   const expected={high:'Размытие',low:'Матовое',ultra:'Непрозрачные'};
@@ -23,17 +23,17 @@ test('matte is the existing low choice, not a fourth value or changed preset',()
     assert.deepEqual(f.writes,[]);
   }
   for(const level of Object.keys(expected)){
-    const stored={mode:'custom',appletv_agnative_graphics_base:'max',[key]:level,appletv_agnative_graphics_badge_blur:'ultra'};
+    const stored={mode:'custom',appletv_agnative_duplicate_graphics_base:'max',[key]:level,appletv_agnative_duplicate_graphics_badge_blur:'ultra'};
     const f=fixture(stored); f.api.sync();
     assert.equal(f.attrs[attr],level);
     assert.equal(f.attrs['data-glass-opt-badge-blur'],'ultra');
     assert.deepEqual(f.writes,[]);
   }
-  const invalid=fixture({mode:'custom',appletv_agnative_graphics_base:'min',[key]:'obsolete'});invalid.api.sync();
+  const invalid=fixture({mode:'custom',appletv_agnative_duplicate_graphics_base:'min',[key]:'obsolete'});invalid.api.sync();
   assert.equal(invalid.attrs[attr],'low');assert.equal(invalid.stored[key],'obsolete');assert.deepEqual(invalid.writes,[]);
 });
 test('real settings registration selects high/low/ultra, keeps other custom options and restores on restart',()=>{
-  const f=fixture({mode:'custom',appletv_agnative_graphics_base:'common',[key]:'high',appletv_agnative_graphics_badge_blur:'ultra'});
+  const f=fixture({mode:'custom',appletv_agnative_duplicate_graphics_base:'common',[key]:'high',appletv_agnative_duplicate_graphics_badge_blur:'ultra'});
   f.api.register(); f.api.sync();
   assert.equal(Object.keys(f.options).filter(k=>k===key).length,1);
   for(const level of ['low','ultra','high','low']){

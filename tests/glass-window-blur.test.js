@@ -1,7 +1,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
-const source=fs.readFileSync(require('node:path').join(__dirname,'..','lampa-tv-os-glass.js'),'utf8');
+const source=fs.readFileSync(require('node:path').join(__dirname,'..','lampa-tv-os-glass-duplicate.js'),'utf8');
 const block=source.slice(source.indexOf('    function singleWindowBlurCSS('),source.indexOf('    // The existing low option'));
 const css=new Function('BODY_CLASS',block+';return singleWindowBlurCSS();')('appletv-agnative-topnav');
 const base='body.appletv-agnative-topnav[data-glass-opt-panel-blur="high"]';

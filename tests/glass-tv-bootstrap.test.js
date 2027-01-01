@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const source = fs.readFileSync(path.join(__dirname, '..', 'lampa-tv-os-glass.js'), 'utf8');
+const source = fs.readFileSync(path.join(__dirname, '..', 'lampa-tv-os-glass-duplicate.js'), 'utf8');
 const orderedKeys = `STYLE_ID BODY_CLASS CLOCK_ID TMDB_KEY ENABLE_KEY GLARE_KEY
   CARD_ANIM_KEY CARD_ANIM_ATTR CARD_ANIM_ORBIT_KEY TOPNAV_ITEMS_KEY FONT_SIZE_KEY
   UI_LANG_KEY CATEGORY_SIZE_KEY

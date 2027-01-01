@@ -1,7 +1,7 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const test=require('node:test'),assert=require('node:assert/strict');
-const src=fs.readFileSync(path.join(__dirname,'..','lampa-tv-os-glass.js'),'utf8').replace(/\r\n/g,'\n');
+const src=fs.readFileSync(path.join(__dirname,'..','lampa-tv-os-glass-duplicate.js'),'utf8').replace(/\r\n/g,'\n');
 function setup(){
   let node=null,sets=0;
   const store={},doc={getElementById:()=>node,createElement:()=>({get textContent(){return this.text;},set textContent(v){this.text=v;sets++;}})};

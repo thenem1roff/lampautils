@@ -2,7 +2,7 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
-const src=fs.readFileSync(path.join(__dirname,'..','lampa-tv-os-glass.js'),'utf8');
+const src=fs.readFileSync(path.join(__dirname,'..','lampa-tv-os-glass-duplicate.js'),'utf8');
 const a='    // BEGIN MKV SUBTITLE FALLBACK',b='    // END MKV SUBTITLE FALLBACK';
 const slice=s=>s.slice(s.indexOf(a),s.indexOf(b));
 const code=slice(src),create=new Function('setTimeout','clearTimeout',code+'return createMkvSubtitleFallback;');
@@ -102,7 +102,7 @@ test('default uses native search; preference survives new files, new sessions an
 });
 test('unrelated streams never suppress native source or fetch a range',async()=>{
  for(const mode of ['object','gst','mp4','wrongFile','noTorrent','iptv','tv','otherOrigin']){
-  const f=fixture({store:{glass_mkv_subtitles:true}}),extra={};
+  const f=fixture({store:{glass_duplicate_mkv_subtitles:true}}),extra={};
   if(mode==='object')f.video.tagName='OBJECT';
   if(mode==='gst')extra.url=f.video.currentSrc='http://local:8090/gst/h/master.m3u8?index=7';
   if(mode==='mp4')extra.url=f.video.currentSrc=f.video.currentSrc.replace('.mkv','.mp4');
@@ -142,7 +142,7 @@ test('disabling during discovery or block read aborts and never paints stale tex
  }
 });
 test('ready listener exception cannot leave a global storage override',()=>{
- const f=fixture({store:{glass_mkv_subtitles:true}}),get=f.L.Storage.get;
+ const f=fixture({store:{glass_duplicate_mkv_subtitles:true}}),get=f.L.Storage.get;
  f.L.Player.listener.follow('ready',()=>{throw Error('test');});
  assert.throws(()=>f.start(),/test/);assert.equal(f.L.Storage.get,get);f.destroy();
 });
@@ -166,7 +166,7 @@ if(process.env.MKV_TEST_FILE)test('FFmpeg-produced MKV with actual subtitle cue 
 
 test('HTML video on TV and tablet starts immediately, without opening a menu',async()=>{
  for(const ua of ['Windows NT','WebOS SmartTV','iPad','Android TV']){
-  const f=fixture({ua,electron:false,store:{glass_mkv_subtitles:true}});f.start();await tick();
+  const f=fixture({ua,electron:false,store:{glass_duplicate_mkv_subtitles:true}});f.start();await tick();
   assert.equal(f.action().checked,true);assert.equal(f.requests.length,2);assert.equal(f.opened(),0);
   assert.equal(f.list().length,1);assert.equal(f.nativeRequests(),0);
  }
@@ -181,7 +181,7 @@ test('failed range can be retried, double invocation is coalesced and stale acti
 });
 
 test('automatic missing Range falls back once for this video without replaying ready or changing preference',async()=>{
-  const store={glass_mkv_subtitles:true},f=fixture({range:false,store});let requests=[],tracks=[];
+  const store={glass_duplicate_mkv_subtitles:true},f=fixture({range:false,store});let requests=[],tracks=[];
   f.L.Torserver={url:()=>'http://local:8090'};f.L.Reguest=function(){this.timeout=()=>{};this.clear=()=>{};this.silent=(url,ok,fail)=>requests.push({url,ok,fail});};
   f.L.Player.subtitles=list=>tracks.push(list);
   f.start();await tick();assert.equal(requests.length,1);assert.equal(f.nativeRequests(),0);
@@ -190,12 +190,12 @@ test('automatic missing Range falls back once for this video without replaying r
   requests[0].ok([{index:0,format:'ass',title:'Russian',url:'https://outside.invalid/a'}]);
   assert.match(tracks[0][0].url,/^http:\/\/local:8090\/subs\/.+\?track=0&format=original$/);
   f.L.Player.listener.send('ready',f.L.Player.playdata());await tick();assert.equal(requests.length,1);
-  assert.equal(f.notices.length,1);assert.equal(store.glass_mkv_subtitles,true);
+  assert.equal(f.notices.length,1);assert.equal(store.glass_duplicate_mkv_subtitles,true);
   f.start();await tick();f.destroy();requests[1].ok([{index:1}]);assert.equal(tracks.length,1);
 });
 test('automatic failure is visible on older players without native retry API, not after changing episode',async()=>{
-  const f=fixture({range:false,store:{glass_mkv_subtitles:true}});f.start();await tick();assert.match(f.notices.at(-1),/Не удалось/);
-  const g=fixture({range:false,defer:true,store:{glass_mkv_subtitles:true}});g.start();await tick();g.destroy();g.pending.shift()();await tick();assert.equal(g.notices.length,0);
+  const f=fixture({range:false,store:{glass_duplicate_mkv_subtitles:true}});f.start();await tick();assert.match(f.notices.at(-1),/Не удалось/);
+  const g=fixture({range:false,defer:true,store:{glass_duplicate_mkv_subtitles:true}});g.start();await tick();g.destroy();g.pending.shift()();await tick();assert.equal(g.notices.length,0);
 });
 test('reselecting retries a failed subtitle cue, not on every timeupdate',async()=>{
   const f=fixture(),clock=Date.now;let time=clock(),failed=0;Date.now=()=>time;
@@ -209,9 +209,9 @@ test('reselecting retries a failed subtitle cue, not on every timeupdate',async(
     assert.equal(f.box.children[0]?.textContent,'First line');
   }finally{Date.now=clock;}
 });
-const pref='appletv_agnative_player_subtitle_prefs_v1',rememberKey='appletv_agnative_player_audio_remember';
+const pref='appletv_agnative_duplicate_player_subtitle_prefs_v1',rememberKey='appletv_agnative_duplicate_player_audio_remember';
 test('Glass restores explicit subtitle, paints selected text, and remembers Off across sessions',async()=>{
- const store={glass_mkv_subtitles:true},spawn=()=>fixture({remember:true,store});
+ const store={glass_duplicate_mkv_subtitles:true},spawn=()=>fixture({remember:true,store});
  const f=spawn();f.start();await tick();f.selectTrack();await tick();
  assert.equal(store[pref][0].choice.label,'russian');assert.equal(store[pref][0].choice.codec,'utf8');f.destroy();
  const g=spawn();g.start();await tick();assert.equal(g.list()[0].selected,true);

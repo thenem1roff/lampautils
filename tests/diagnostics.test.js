@@ -14,7 +14,7 @@ function fixture(run,withTheme=false){
   let code=source;
   if(run) code=withTestTask(code);
   new Function('window','document','testRun',code)(window,document,run);
-  return {tasks,notices,copied,timers,component,settingsOpen,calls,themeParams,window,collect:()=>tasks.find(p=>p.param.name==='diagnostics_capture').onChange(),copy:()=>tasks.find(p=>p.param.name==='diagnostics_copy').onChange(),view:()=>tasks.find(p=>p.param.name==='diagnostics_view').onChange()};
+  return {tasks,notices,copied,timers,component,settingsOpen,calls,themeParams,window,document,collect:()=>tasks.find(p=>p.param.name==='diagnostics_capture').onChange(),copy:()=>tasks.find(p=>p.param.name==='diagnostics_copy').onChange(),view:()=>tasks.find(p=>p.param.name==='diagnostics_view').onChange()};
 }
 test('two journal and four manual buttons with no task or timer at startup',()=>{
   let count=0;const f=fixture(()=>++count);
@@ -162,4 +162,13 @@ test('diagnostics installed first links after the theme finishes settings, exact
   assert.equal(f.window.__lampautilsLinkGlassDiagnostics(),true);
   assert.deepEqual(f.themeParams.map(p=>p.param.name),['agnative_open_service','agnative_open_diagnostics']);
   assert.equal(f.timers.length,0);
+});
+
+test('theme runtime identity is frozen when collecting an asynchronous report',()=>{
+ let resolve;const f=fixture(()=>({then:ok=>{resolve=ok;}}));
+ f.document.body={classList:{contains:()=>true}};f.window.__LAMPAGLASS_TEST_TOPNAV__=true;
+ f.themeParams.push({param:{name:'agnative_about_info',type:'static'},field:{name:'Lampa tvOS Glass',description:'Версия 0.8.68 (бета)'}});
+ f.collect();f.window.__LAMPAGLASS_ACTIVE_CHANNEL__='duplicate';f.window.__LAMPAGLASS_ACTIVE_VERSION__='0.9.2 (бета)';
+ resolve({ok:true});f.copy();
+ assert.deepEqual(f.copied[0].glass,{active:true,channel:'stable',name:'Lampa tvOS Glass',version:'0.8.68 (бета)'});
 });

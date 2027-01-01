@@ -1,7 +1,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
-const source=fs.readFileSync(require('node:path').join(__dirname,'..','lampa-tv-os-glass.js'),'utf8');
+const source=fs.readFileSync(require('node:path').join(__dirname,'..','lampa-tv-os-glass-duplicate.js'),'utf8');
 test('common and maximum background quality are fixed; custom may override',()=>{
  const block=source.slice(source.indexOf('    function focusBackgroundProfileQuality('),source.indexOf('    function syncFocusBackgroundProfile('));
  let mode='common',stored='low';

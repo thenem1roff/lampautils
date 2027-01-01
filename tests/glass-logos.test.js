@@ -2,7 +2,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
-const s=fs.readFileSync(require('node:path').join(__dirname,'..','lampa-tv-os-glass.js'),'utf8');
+const s=fs.readFileSync(require('node:path').join(__dirname,'..','lampa-tv-os-glass-duplicate.js'),'utf8');
 const code=s.slice(s.indexOf('    function artworkApiQuery('),s.indexOf('    function validLogoEntry('));
 const Lampa={TMDB:{key:()=> 'test',api:p=>'proxy/'+p}};
 const api=new Function('window','Lampa','TMDB_KEY',code+';return {artworkApiUrl,logoTypeOf,logoIdOf,rankLogos};')({Lampa},Lampa,'fallback');

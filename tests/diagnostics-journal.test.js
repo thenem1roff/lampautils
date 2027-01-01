@@ -4,7 +4,9 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
 const read=file=>fs.readFileSync(path.join(__dirname,'..',file),'utf8');
-const theme=read('lampa-tv-os-glass.js');
+const stable=read('lampa-tv-os-glass.js');
+const duplicatePath=path.join(__dirname,'..','lampa-tv-os-glass-duplicate.js');
+const theme=fs.existsSync(duplicatePath)?read('lampa-tv-os-glass-duplicate.js'):stable;
 const diag=read('diagnostics.js');
 const codec=new Function(read('diagnostics-qr-codec.js')+';return diagnosticQRCodec();')();
 function fixture(){
@@ -56,6 +58,11 @@ test('all named reportGlassIssue call sites are accepted; arbitrary names remain
     for(const literal of m[1].matchAll(/'([^']+)'/g))sites.add(literal[1]);
   }
   assert.ok(sites.size>=42);assert.ok(sites.has("paintStandardPoster"));assert.ok(!sites.has("switchCardToBackdrop"));
+  // Once the dual channel sources are integrated, the exact old production
+  // theme still emits its old sites; every one must remain accepted.
+  for(const m of stable.matchAll(/reportGlassIssue\(\s*([^,\n]+)/g)){
+    for(const literal of m[1].matchAll(/'([^']+)'/g))sites.add(literal[1]);
+  }
   for(const site of sites){
     const f=fixture();f.install();
     f.win.__lampautilsGlassIssue('PRIVATE',new Error('PRIVATE'),'0.8.48');
@@ -141,4 +148,32 @@ test('cinematic-only Glass omits retired classic metrics, older snapshots remain
   assert.match(old.areas[0].value,/В очереди постеров — 3 · Логотипов — 1/);
   old.modals[0].buttons[0].onSelect();const saved=old.decode().context;
   assert.equal(saved.image_mode,'backdrop');assert.equal(saved.horizontal,true);assert.equal(saved.poster_queue,3);
+});
+
+test('journal identifies both allowlisted source basenames and keeps same-frame errors channel/version-specific',()=>{
+ const f=fixture();f.install();
+ function record(file,version,otherFile){
+  const error=new TypeError('PRIVATE');
+  error.stack='TypeError: PRIVATE\n at fn (https://PRIVATE/'+file+'?secret=PRIVATE:82:9)\nother@https://PRIVATE/'+otherFile+':198:2';
+  f.win.__lampautilsGlassIssue('mountHome',error,version,()=>({logo_queue:1}));
+ }
+ record('lampa-tv-os-glass.js','0.8.68 (бета)','lampa-tv-os-glass-duplicate.js');
+ record('lampa-tv-os-glass-duplicate.js','0.9.2 (бета)','lampa-tv-os-glass.js');
+ record('lampa-tv-os-glass-duplicate.js','0.9.2 (бета)','lampa-tv-os-glass.js');
+ record('lampa-tv-os-glass.js','0.8.67 (бета)','app.js');
+ assert.equal(f.name.textContent,'Журнал ошибок (3)');f.action('errors');f.select(1);
+ assert.match(f.areas[0].value,/ТВ ОС дубль 0.9.2/);assert.match(f.areas[0].value,/lampa-tv-os-glass-duplicate\.js/);
+ f.modals.at(-1).buttons[0].onSelect();const item=f.decode();
+ assert.equal(item.glass_channel,'duplicate');assert.equal(item.count,2);assert.deepEqual(item.frames,['82:9']);
+ assert.doesNotMatch(JSON.stringify(item)+f.areas[0].value,/PRIVATE|secret|https:/);
+});
+
+test('stackless journal identifies a claimed duplicate but not an unverified origin',()=>{
+ const f=fixture();f.install();const error=new TypeError('PRIVATE');error.stack='no source coordinates PRIVATE';
+ f.win.__LAMPAGLASS_TEST_TOPNAV__=true;f.win.__LAMPAGLASS_ACTIVE_CHANNEL__='duplicate';
+ f.win.__lampautilsGlassIssue('mountHome',error,'0.9.2 (бета)');f.action('errors');f.select();
+ assert.match(f.areas[0].value,/ТВ ОС дубль/);f.modals.at(-1).buttons[0].onSelect();const duplicate=f.decode();
+ assert.equal(duplicate.glass_channel,'duplicate');assert.deepEqual(duplicate.frames,[]);
+ const other=fixture();other.install();other.win.__lampautilsGlassIssue('mountHome',error,'0.9.2 (бета)');other.action('errors');other.select();
+ assert.match(other.areas[0].value,/канал неизвестен/);other.modals.at(-1).buttons[0].onSelect();assert.equal(other.decode().glass_channel,null);
 });

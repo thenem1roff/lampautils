@@ -2,7 +2,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
-const source=fs.readFileSync(require('node:path').join(__dirname,'..','lampa-tv-os-glass.js'),'utf8');
+const source=fs.readFileSync(require('node:path').join(__dirname,'..','lampa-tv-os-glass-duplicate.js'),'utf8');
 const body=source.slice(source.indexOf('// BEGIN FULL CARD GLASS'),source.indexOf('// END FULL CARD GLASS'));
 const declarations=[...body.matchAll(/\b([A-Z][A-Z_]+)\b/g)].map(m=>m[1]).filter(x=>!['BEGIN','FULL','CARD','GLASS','END'].includes(x));
 const names=[...new Set(declarations)];

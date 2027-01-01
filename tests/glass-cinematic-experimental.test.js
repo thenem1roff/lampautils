@@ -1,7 +1,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
-const source=fs.readFileSync(require('node:path').join(__dirname,'..','lampa-tv-os-glass.js'),'utf8');
+const source=fs.readFileSync(require('node:path').join(__dirname,'..','lampa-tv-os-glass-duplicate.js'),'utf8');
 test('TV and common presets match screenshots, max keeps badge blur off',()=>{
  const block=source.slice(source.indexOf('    var EXPERIMENTAL_COMPONENT ='),source.indexOf('    function detectFlexGapSupport()'));
  const stored={},writes=[],attrs={};
@@ -12,7 +12,7 @@ test('TV and common presets match screenshots, max keeps badge blur off',()=>{
  const tv={panel_blur:'low',badge_blur:'low',shadows:'off',clip:'ultra',filters:'ultra',focus:'ultra',card_motion:'ultra',ui_motion:'ultra',layers:'ultra',overlay:'high',logo_quality:'high',logo_queue:'high',art_queue:'high',poster_logos:'ultra',episodes:'ultra',patch_delay:'ultra'};
  api.sync();
  for(const d of api.defs)assert.equal(attrs['data-glass-opt-'+d.id.replace(/_/g,'-')],tv[d.id]);
- api.enter();assert.equal(stored.appletv_agnative_graphics_base,'min');
+ api.enter();assert.equal(stored.appletv_agnative_duplicate_graphics_base,'min');
  for(const d of api.defs)assert.equal(api.level(d.id),tv[d.id]);
  stored.mode='common';
  const common={panel_blur:'high',badge_blur:'low',shadows:'low',clip:'high',filters:'ultra',focus:'high',card_motion:'high',ui_motion:'high',layers:'ultra',overlay:'ultra',logo_quality:'high',logo_queue:'high',art_queue:'high',poster_logos:'high',episodes:'high',patch_delay:'ultra'};
@@ -22,12 +22,12 @@ test('TV and common presets match screenshots, max keeps badge blur off',()=>{
  for(const d of api.defs)assert.equal(api.level(d.id),common[d.id]);
  for(const old of ['auto','high','low','ultra','manual']){stored.mode=old;assert.equal(api.mode(),'common');}
  api.enter();assert.equal(stored.mode,'custom');assert.equal(stored.quality,'medium');
- stored.appletv_agnative_graphics_shadows='off';api.invalidate();api.sync();
+ stored.appletv_agnative_duplicate_graphics_shadows='off';api.invalidate();api.sync();
  assert.equal(attrs['data-glass-opt-shadows'],'off');assert.equal(attrs['data-glass-opt-badge-blur'],'low');
  stored.mode='max';api.invalidate();api.sync();assert.equal(api.resolve(),'high');
  for(const d of api.defs)assert.equal(api.level(d.id),d.id==='badge_blur'?'low':'high');
  assert.equal(attrs['data-glass-opt-layers'],'high');
- assert.ok(writes.every(k=>k==='mode'||k==='quality'||k.indexOf('appletv_agnative_graphics_')===0));
+ assert.ok(writes.every(k=>k==='mode'||k==='quality'||k.indexOf('appletv_agnative_duplicate_graphics_')===0));
 });
 test('retired banner, clock panel, native settings duplicates and automatic test have no runtime',()=>{
  assert.ok(!/agnative-hero|HERO_[A-Z]|agnative-control-panel|runPerfBenchmark|repeatPerfBenchmark|NATIVE_GRAPHICS/.test(source));
@@ -46,12 +46,13 @@ test('clearImageStores waits for commit and limits deletion to named stores',()=
  tx.oncomplete();tx.onabort();assert.deepEqual(out,[true]);
  api(db,['images','backgrounds'],v=>out.push(v));tx.onabort();assert.deepEqual(out,[true,false]);
 });
-test('cache clearing reloads only after both databases succeed, failure preserves app',()=>{
+test('duplicate cache clearing reloads only after its own DB succeeds; shared native cache is untouched',()=>{
  const block=source.slice(source.indexOf('    function performImageCacheClear()'),source.indexOf('    function resetSettings()'));
- let theme,native,reloads=0,notices=[],timer;
- const api=new Function('window','Lampa','openDB','clearImageStores','clearNativeImageCache','setTimeout','clearTimeout','STORE_IMG','STORE_META','cancelArtworkWork','pluginEnabled','var imageCacheClearing=false,logoCache,posterCache,titledBackdropCache;'+block+';return performImageCacheClear;')({location:{reload:()=>reloads++}},{Noty:{show:m=>notices.push(m)}},cb=>cb({}),(_db,_names,cb)=>theme=cb,cb=>native=cb,cb=>{timer=cb;return 1;},()=>{},'img','meta',()=>{},()=>false);
- api();assert.equal(reloads,0);theme(true);assert.equal(reloads,0);native(false);assert.equal(reloads,0);assert.equal(notices.length,1);
- api();theme(true);native(true);assert.equal(reloads,1);timer();assert.equal(reloads,1);
+ let theme,reloads=0,notices=[],timer;
+ const api=new Function('window','Lampa','openDB','clearImageStores','setTimeout','clearTimeout','STORE_IMG','STORE_META','cancelArtworkWork','pluginEnabled','var imageCacheClearing=false,logoCache,posterCache,titledBackdropCache;'+block+';return performImageCacheClear;')({location:{reload:()=>reloads++}},{Noty:{show:m=>notices.push(m)}},cb=>cb({}),(_db,_names,cb)=>theme=cb,cb=>{timer=cb;return 1;},()=>{},'img','meta',()=>{},()=>false);
+ api();assert.equal(reloads,0);theme(false);assert.equal(reloads,0);assert.equal(notices.length,1);
+ api();theme(true);assert.equal(reloads,1);timer();assert.equal(reloads,1);
+ assert.doesNotMatch(source,/clearNativeImageCache|base\.open\('lampa_cache'\)/);
 });
 test('cinematic layout is prepared before artwork and preserves native handlers',()=>{
   assert.ok(source.includes("bg.onload=function(){"));
@@ -170,7 +171,7 @@ test('performance menu exposes visual controls only; technical variables remain 
  const buttons=rows.filter(r=>r.param.type==='button');
  assert.equal(buttons.length,12);
  const absent=['layers','overlay','logo_queue','art_queue','poster_logos','patch_delay'];
- for(const key of absent) assert.ok(!buttons.some(r=>r.param.name==='appletv_agnative_graphics_'+key));
+ for(const key of absent) assert.ok(!buttons.some(r=>r.param.name==='appletv_agnative_duplicate_graphics_'+key));
  const visual=buttons[0];visual.onChange();active.onSelect(active.items.find(x=>x.value==='max'));
  assert.equal(db.mode,'max');
  for(const button of buttons.slice(1)){
@@ -178,7 +179,7 @@ test('performance menu exposes visual controls only; technical variables remain 
    for(const value of choices){button.onChange();active.onSelect(active.items.find(x=>x.value===value));button.onChange();assert.equal(active.items.find(x=>x.selected).value,value);}
  }
  assert.equal(db.mode,'custom');
- assert.equal(db.appletv_agnative_graphics_base,'max');
- for(const key of absent) assert.equal(db['appletv_agnative_graphics_'+key],undefined);
+ assert.equal(db.appletv_agnative_duplicate_graphics_base,'max');
+ for(const key of absent) assert.equal(db['appletv_agnative_duplicate_graphics_'+key],undefined);
  assert.ok(changes>20);
 });

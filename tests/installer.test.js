@@ -5,25 +5,26 @@ const fs=require('node:fs');
 const src=fs.readFileSync(require('node:path').join(__dirname,'..','installer.js'),'utf8');
 const parser='https://thenem1roff.github.io/lampautils/autoparser.js';
 const glass='https://thenem1roff.github.io/lampautils/lampa-tv-os-glass.js';
+const duplicate='https://thenem1roff.github.io/lampautils/lampa-tv-os-glass-duplicate.js';
 const diagnostics='https://thenem1roff.github.io/lampautils/diagnostics.js';
 const ts='https://lampaplugins.github.io/store/pavelpikta/torrserver-settings.js';
 function fixture(opts={}){
   const local=(opts.local||[]).slice(), added=[],pushed=[],params=[],components=[],messages=[],hooks={},creates=[];
-  let disk=JSON.stringify(local), menus=[],menu,controller=opts.native?'extensions_line':'settings_component',reloads=0,ready,registered=opts.ts!==false;
+  let disk=JSON.stringify(local),accountCache=opts.cached||[],calls=0,storageWatch=[],menus=[],menu,controller=opts.native?'extensions_line':'settings_component',reloads=0,ready,registered=opts.ts!==false;
   const Lampa={
     SettingsApi:{addComponent:p=>components.push(p),addParam:p=>params.push(p),getComponent:n=>registered&&n==='dso_torrserver_settings'?{}:null},
     Settings:{create:n=>creates.push(n),listener:{follow:(n,fn)=>hooks.settings=fn}},
     Plugins:{get:()=>local.slice(),add(p){if(opts.failUrl===p.url)throw Error('failed');local.push(p);added.push(p);disk=JSON.stringify(local);},save(){if(!opts.silentFail)disk=JSON.stringify(local);},push:p=>pushed.push(p),awaits:()=>opts.awaits||[],loaded:()=>opts.loaded||[]},
     Select:{show:m=>{menus.push(m);menu=m;}},Controller:{enabled:()=>({name:controller}),toggle:n=>controller=n},
-    Noty:{show:m=>messages.push(m)},Storage:{get:()=>opts.cached||[]},Account:{Api:{plugins:cb=>cb(opts.remote||[])}},
+    Noty:{show:m=>messages.push(m)},Storage:{get:()=>accountCache,listener:{follow:(n,fn)=>storageWatch.push(fn),remove:(n,fn)=>{storageWatch=storageWatch.filter(f=>f!==fn);}}},Account:{Permit:{access:!!opts.signed},Api:{plugins:cb=>{calls++;let list=opts.remoteList?opts.remoteList(calls):opts.remote||[];if(opts.fresh&&Array.isArray(list)){accountCache=list;storageWatch.slice().forEach(fn=>fn({name:'account_plugins',value:list}));}cb(list);}}},
     Listener:{follow:(n,fn)=>ready=fn}
   };
   if(opts.native)Lampa.Extensions={listener:{follow:(n,fn)=>hooks.extensions=fn}};
   if(opts.setup)opts.setup(Lampa,hooks);
-  const window={localStorage:{getItem:k=>opts.readDisk?opts.readDisk(disk):disk},Lampa,appready:opts.appready!==false,location:{reload(){reloads++;}}};
+  const window={...opts.globals,localStorage:{getItem:k=>opts.readDisk?opts.readDisk(disk):disk},Lampa,appready:opts.appready!==false,location:{reload(){reloads++;}}};
   const run=()=>new Function('window','console','setTimeout','clearTimeout',src)(window,{warn(){}},(fn,ms)=>{if(ms===0)fn();return 1;},()=>{});
   run();
-  return {menus,local,added,pushed,params,components,messages,hooks,creates,window,run,ready:()=>ready({type:'ready'}),get menu(){return menu;},get reloads(){return reloads;},get controller(){return controller;},registerTS:()=>registered=true,
+  return {menus,local,added,pushed,params,components,messages,hooks,creates,window,run,ready:()=>ready({type:'ready'}),get menu(){return menu;},get reloads(){return reloads;},get controller(){return controller;},get accountCalls(){return calls;},get storageWatches(){return storageWatch.length;},registerTS:()=>registered=true,
     open(id){params.find(p=>p.param.name==='lampautils_installer_'+id).onChange();},
     select(key){menu.onSelect(menu.items.find(x=>x[key]));},confirm(){this.select('ok');}};
 }
@@ -39,14 +40,14 @@ function nativeView(){
   }};
   return {ext,nodes,addInstalled(){ext.appendLine([],{title:'Установленные',type:'installs'});},addOther(){ext.appendLine([{name:'Other'}],{title:'Other',type:'extensions'});}};
 }
-test('fallback has only four individual choices, no bulk action',()=>{
-  const f=fixture();assert.deepEqual(f.params.filter(p=>p.component==='lampautils_installer').map(p=>p.field.name),['Автопарсер','Lampa tvOS Glass','Диагностика','TorrServer Settings']);
+test('fallback has only five individual choices, no bulk action',()=>{
+  const f=fixture();assert.deepEqual(f.params.filter(p=>p.component==='lampautils_installer').map(p=>p.field.name),['Автопарсер','Lampa tvOS Glass','ТВ ОС дубль','Диагностика','TorrServer Settings']);
   assert.equal(f.added.length,0);assert.ok(!/Установить базовые|Установить выбранные|checkbox/.test(src));
 });
-test('all four individual choices require confirmation and install only one plugin',()=>{
-  for(const [id,url] of [['parser',parser],['glass_test',glass],['diagnostics',diagnostics],['ts',ts]]){
+test('all five individual choices require confirmation and install only one plugin',()=>{
+  for(const [id,url] of [['parser',parser],['glass_test',glass],['glass_duplicate',duplicate],['diagnostics',diagnostics],['ts',ts]]){
     const f=fixture();f.open(id);assert.equal(f.added.length,0);assert.equal(f.menu.items[0].title,'Подтвердить (1)');f.confirm();
-    assert.deepEqual(f.added.map(p=>p.url),[url]);assert.equal(f.menus.length,1);assert.equal(f.pushed.length,id==='glass_test'?0:1);assert.equal(f.reloads,id==='glass_test'?1:0);
+    assert.deepEqual(f.added.map(p=>p.url),[url]);assert.equal(f.menus.length,1);assert.equal(f.pushed.length,id.startsWith('glass_')?0:1);assert.equal(f.reloads,id.startsWith('glass_')?1:0);
   }
 });
 test('cancel and back do not install',()=>{const f=fixture();f.open('parser');f.menu.onSelect(f.menu.items[1]);assert.equal(f.added.length,0);f.open('parser');f.menu.onBack();assert.equal(f.added.length,0);});
@@ -98,8 +99,8 @@ test('native catalog first store row, installed row remains first, late populati
   const f=fixture({native:true}),v=nativeView();assert.equal(f.components.length,0);
   f.hooks.extensions({extensions:v.ext});v.addInstalled();v.addOther();
   assert.deepEqual(v.ext.items.map(x=>x.params.title),['Установленные','Плагины LampaUtils','Other']);
-  const row=v.ext.items[1];row.display();assert.deepEqual(row.data.map(x=>x.link),[parser,glass,diagnostics,ts]);assert.ok(row.data.every(x=>x.descr&&!x.image));
-  row.items[2].menu();assert.equal(f.added.length,0);f.confirm();assert.deepEqual(f.added.map(x=>x.url),[diagnostics]);
+  const row=v.ext.items[1];row.display();assert.deepEqual(row.data.map(x=>x.link),[parser,glass,duplicate,diagnostics,ts]);assert.ok(row.data.every(x=>x.descr&&!x.image));
+  row.items[3].menu();assert.equal(f.added.length,0);f.confirm();assert.deepEqual(f.added.map(x=>x.url),[diagnostics]);
   f.hooks.extensions({extensions:v.ext});assert.equal(v.ext.items.length,3);
 });
 test('native catalog synchronous load inserts before other stores and preserves active line',()=>{
@@ -153,4 +154,76 @@ test('late registration refreshes stock Add only, does not navigate away from un
   }});
   assert.equal(closed,kind==='add'?1:0,kind);assert.equal(opened,closed,kind);
  }
+});
+
+test('two separate theme entries, only explicitly selected enabled, other retained untouched',()=>{
+  for(const [id,url,rival] of [['glass_test',glass,duplicate],['glass_duplicate',duplicate,glass]]){
+    const target={url,status:0,name:'Saved theme'},other={url:rival,status:0,privateSetting:'retain'},unrelated={url:parser,status:1};
+    const f=fixture({local:[other,unrelated,target],cached:[{url:rival,status:1}]});
+    f.open(id);assert.equal(f.added.length,0);assert.equal(target.status,0);f.confirm();
+    assert.equal(target.status,1);assert.deepEqual(other,{url:rival,status:0,privateSetting:'retain'});
+    assert.equal(unrelated.status,1);assert.equal(f.pushed.length,0);assert.equal(f.reloads,1);
+  }
+});
+test('opposite local, CUB or queued theme blocks either installation without changing status',()=>{
+  for (const [id,rival,alias,channel] of [
+    ['glass_duplicate',glass,'https://raw.githubusercontent.com/thenem1roff/lampautils/refs/heads/main/lampa-tv-os-glass.js?x=1','stable'],
+    ['glass_test',duplicate,'https://github.com/thenem1roff/lampautils/blob/b574968e/lampa-tv-os-glass-duplicate.js','duplicate']]){
+    for(const opts of [{local:[{url:alias,status:1}]},{local:[{url:rival,status:'0'}]},
+        {remote:[{url:alias,status:1}],signed:true,fresh:true},{awaits:[alias]},{loaded:[alias]},
+        {globals:{__LAMPAGLASS_TEST_TOPNAV__:true,__LAMPAGLASS_ACTIVE_CHANNEL__:channel==='duplicate'?'duplicate':undefined}}]){
+      const f=fixture(opts),before=JSON.stringify(f.local);
+      f.open(id);
+      assert.equal(f.menus.length,0,JSON.stringify(opts));assert.equal(f.added.length,0);assert.equal(f.reloads,0);
+      assert.equal(JSON.stringify(f.local),before);assert.match(f.messages.at(-1),/отключите|ещё загружена/);
+    }
+  }
+});
+test('disabled local rival may have stale runtime: restart is required before switching',()=>{
+  const rival={url:glass,status:0};
+  const f=fixture({local:[rival],loaded:[glass]});f.open('glass_duplicate');
+  assert.match(f.messages.at(-1),/Перезапустите/);assert.equal(f.added.length,0);
+  const next=fixture({local:[rival]});next.open('glass_duplicate');next.confirm();
+  assert.equal(next.reloads,1);assert.equal(rival.status,0);assert.deepEqual(next.added.map(p=>p.url),[duplicate]);
+});
+test('rival enabled while confirmation is open is detected before save',()=>{
+  const rival={url:glass,status:0};const f=fixture({local:[rival]});
+  f.open('glass_duplicate');rival.status=1;f.confirm();
+  assert.equal(f.added.length,0);assert.equal(f.reloads,0);assert.equal(rival.status,1);
+});
+test('durable storage including both active themes rejects restart and restores requested entry',async()=>{
+  for(const reserved of [false,true]){
+    const target={url:duplicate,status:0},rival={url:glass,status:0};
+    const both=JSON.stringify([{url:duplicate,status:1},{url:'http://raw.githubusercontent.com/thenem1roff/lampautils/main/lampa-tv-os-glass.js',status:1}]);
+    const f=fixture({local:[target,rival],readDisk:()=>reserved?null:both,setup:L=>{
+      if(reserved)L.Cache={getData:()=>Promise.resolve({key:'plugins',value:both})};
+    }});
+    f.open('glass_duplicate');f.confirm();await Promise.resolve();
+    assert.equal(f.reloads,0);assert.equal(target.status,0);assert.equal(rival.status,0);assert.equal(f.pushed.length,0);
+    assert.match(f.messages.at(-1),/Перезапуск отменён/);
+  }
+});
+test('authenticated CUB cache-only failure cannot enable a theme, but non-theme install still works',()=>{
+  const f=fixture({signed:true,remote:[],cached:[]});
+  f.open('glass_test');assert.equal(f.added.length,0);assert.equal(f.menus.length,0);
+  assert.match(f.messages.at(-1),/актуальный список расширений CUB/);assert.equal(f.storageWatches,0);
+  f.open('diagnostics');f.confirm();assert.deepEqual(f.added.map(p=>p.url),[diagnostics]);
+});
+test('fresh authenticated CUB is rechecked at confirmation and no old observer leaks',()=>{
+  const f=fixture({signed:true,fresh:true,remoteList:n=>n===1?[]:[{url:glass,status:1}]});
+  f.open('glass_duplicate');assert.equal(f.menus.length,1);assert.equal(f.storageWatches,0);
+  f.confirm();assert.equal(f.accountCalls,2);assert.equal(f.storageWatches,0);
+  assert.equal(f.added.length,0);assert.match(f.messages.at(-1),/отключите/);
+  const ok=fixture({signed:true,fresh:true});ok.open('glass_duplicate');ok.confirm();
+  assert.equal(ok.accountCalls,2);assert.equal(ok.reloads,1);assert.equal(ok.pushed.length,0);assert.equal(ok.storageWatches,0);
+});
+test('already loaded channel guard identifies stable and duplicate separately without registry',()=>{
+  for(const [id,channel] of [['glass_test',undefined],['glass_duplicate','duplicate']]){
+    const f=fixture({globals:{__LAMPAGLASS_TEST_TOPNAV__:true,__LAMPAGLASS_ACTIVE_CHANNEL__:channel}});
+    f.open(id);assert.equal(f.added.length,0);assert.equal(f.menus.length,0);assert.match(f.messages.at(-1),/Уже загружен/);
+  }
+});
+test('legacy theme is an explicit duplicate conflict, no implicit disabling',()=>{
+  const old={url:'https://thenem1roff.github.io/lampautils/lampa-glass.js',status:1};const f=fixture({local:[old]});
+  f.open('glass_duplicate');assert.equal(f.menus.length,0);assert.equal(f.added.length,0);assert.equal(old.status,1);
 });

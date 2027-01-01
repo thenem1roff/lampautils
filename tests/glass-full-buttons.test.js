@@ -2,7 +2,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
-const source=fs.readFileSync(require('node:path').join(__dirname,'..','lampa-tv-os-glass.js'),'utf8');
+const source=fs.readFileSync(require('node:path').join(__dirname,'..','lampa-tv-os-glass-duplicate.js'),'utf8');
 const code=source.slice(source.indexOf('    function clearDirectWatchButtons('),source.indexOf('    function bindRuntimeListeners('));
 function node(classes,label=''){
   const n={classes:new Set(classes.split(' ').filter(Boolean)),label,children:[],parent:null,events:{},classList:{contains:c=>n.classes.has(c)},

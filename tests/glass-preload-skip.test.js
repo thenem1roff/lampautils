@@ -1,7 +1,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
-const source=fs.readFileSync(require('node:path').join(__dirname,'..','lampa-tv-os-glass.js'),'utf8');
+const source=fs.readFileSync(require('node:path').join(__dirname,'..','lampa-tv-os-glass-duplicate.js'),'utf8');
 const code=source.slice(source.indexOf('    // BEGIN PRELOAD SKIP'),source.indexOf('    // END PRELOAD SKIP'));
 const URL='http://ts:8090/stream/episode.mkv?link=abc&index=7&preload';
 function fixture({compatible=true,enabled=true}={}){

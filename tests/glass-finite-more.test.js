@@ -1,7 +1,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
-const source=fs.readFileSync(require('node:path').join(__dirname,'..','lampa-tv-os-glass.js'),'utf8');
+const source=fs.readFileSync(require('node:path').join(__dirname,'..','lampa-tv-os-glass-duplicate.js'),'utf8');
 test('the native finite row uses stock More, without any Glass network pagination or virtual window',()=>{
  for(const gone of ['homeCarousel','homeRowFeed','cinemaGridFeed','glass-rail-window','data-glass-rail-failure','syncRailBudget','profileBudget'])assert.ok(!source.includes(gone),gone);
  assert.match(source,/lineMap\.More&&line\.has&&line\.has\(lineMap\.More\)/);

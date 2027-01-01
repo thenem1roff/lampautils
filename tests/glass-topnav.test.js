@@ -2,7 +2,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
-const source=fs.readFileSync(require('node:path').join(__dirname,'..','lampa-tv-os-glass.js'),'utf8');
+const source=fs.readFileSync(require('node:path').join(__dirname,'..','lampa-tv-os-glass-duplicate.js'),'utf8');
 const focus=source.slice(source.indexOf('    function settingsReturnIndex('),source.indexOf('    // Standard Lampa top-level settings sections'));
 const order=source.slice(source.indexOf('    function getStoredTopnavActions('),source.indexOf('    function syncGlareClass('));
 function fixture(realStorage=false){
@@ -18,12 +18,12 @@ function fixture(realStorage=false){
 }
 test('default menu is main movie cartoon tv and other items hidden',()=>{
   const f=fixture();assert.deepEqual(f.funcs.getStoredTopnavActions(),['main','movie','cartoon','tv']);
-  f.funcs.syncTopnavPositions();assert.equal(f.map.agnative_topnav_item_cartoon,'p3');assert.equal(f.map.agnative_topnav_item_tv,'p4');assert.equal(f.map.agnative_topnav_item_anime,'off');
+  f.funcs.syncTopnavPositions();assert.equal(f.map.agnative_duplicate_topnav_item_cartoon,'p3');assert.equal(f.map.agnative_duplicate_topnav_item_tv,'p4');assert.equal(f.map.agnative_duplicate_topnav_item_anime,'off');
 });
 test('existing custom order remains and shifted selector values stay in sync',()=>{
   const f=fixture();f.funcs.setStoredTopnavActions(['tv','anime','movie']);
   assert.deepEqual(f.funcs.getStoredTopnavActions(),['tv','anime','movie']);
-  assert.equal(f.map.agnative_topnav_item_tv,'p1');assert.equal(f.map.agnative_topnav_item_movie,'p3');assert.equal(f.map.agnative_topnav_item_main,'off');
+  assert.equal(f.map.agnative_duplicate_topnav_item_tv,'p1');assert.equal(f.map.agnative_duplicate_topnav_item_movie,'p3');assert.equal(f.map.agnative_duplicate_topnav_item_main,'off');
 });
 test('both submenus restore their own parent row',()=>{
   for(const [method,child,index] of [['openTopnavSettingsSection','top',2],['openSettingsHideSection','hide',6]]){
@@ -72,10 +72,10 @@ test('native Lampa missing key, empty string and stale row defaults are correcte
   const f=fixture(true);
   for(const raw of [undefined,'','   ']){
     if(raw===undefined) delete f.map.items; else f.map.items=raw;
-    for(const action of ['main','movie','cartoon','tv']) f.map['agnative_topnav_item_'+action]='off';
+    for(const action of ['main','movie','cartoon','tv']) f.map['agnative_duplicate_topnav_item_'+action]='off';
     assert.deepEqual(f.funcs.getStoredTopnavActions(),['main','movie','cartoon','tv']);
     f.funcs.syncTopnavPositions();
-    for(const [i,action] of ['main','movie','cartoon','tv'].entries()) assert.equal(f.map['agnative_topnav_item_'+action],'p'+(i+1));
+    for(const [i,action] of ['main','movie','cartoon','tv'].entries()) assert.equal(f.map['agnative_duplicate_topnav_item_'+action],'p'+(i+1));
   }
 });
 test('intentionally empty saved menu stays empty',()=>{
@@ -84,7 +84,7 @@ test('intentionally empty saved menu stays empty',()=>{
     f.map.items=raw;
     assert.deepEqual(f.funcs.getStoredTopnavActions(),[]);
     f.funcs.syncTopnavPositions();
-    assert.equal(f.map.agnative_topnav_item_main,'off');
+    assert.equal(f.map.agnative_duplicate_topnav_item_main,'off');
   }
 });
 

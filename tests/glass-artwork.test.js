@@ -1,7 +1,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
-const source=fs.readFileSync(require('node:path').join(__dirname,'..','lampa-tv-os-glass.js'),'utf8');
+const source=fs.readFileSync(require('node:path').join(__dirname,'..','lampa-tv-os-glass-duplicate.js'),'utf8');
 test('the obsolete artwork replacement and background queues no longer exist',()=>{
  assert.doesNotMatch(source,/function (switchCardToBackdrop|fetchCleanPoster|fetchTitledBackdrop|setCardImage|getCardArtwork|checkArtworkRecord)\(/);
  assert.doesNotMatch(source,/data-nfx-switched|nfx-card-overlay|data-glass-art-key|data-glass-poster-wait/);

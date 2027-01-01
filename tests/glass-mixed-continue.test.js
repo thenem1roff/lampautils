@@ -1,5 +1,5 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const src=fs.readFileSync(path.join(__dirname,'..','lampa-tv-os-glass.js'),'utf8'),code=src.slice(src.indexOf('    var mainRowsHook = false;'),src.indexOf('    function startPlugin()'));
+const src=fs.readFileSync(path.join(__dirname,'..','lampa-tv-os-glass-duplicate.js'),'utf8'),code=src.slice(src.indexOf('    var mainRowsHook = false;'),src.indexOf('    function startPlugin()'));
 function setup({source='cub',screen='main',hidden=false,off=false,order=false,delay=false}={}){
  let delivery,enabled=true,history=[],viewed=[],thrown=[],reads=0,evt={},player={},clock=[],owned=null,click=null,refreshes=0;
  const p={component:screen,source},name=(n,fn)=>Object.assign(fn,{row_name:n}),key=c=>c.id+':'+(c.first_air_date?'tv':'movie')+':'+c.source;

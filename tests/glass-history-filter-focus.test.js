@@ -1,5 +1,5 @@
 const {test}=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');
-const src=fs.readFileSync(require('node:path').join(__dirname,'..','lampa-tv-os-glass.js'),'utf8');
+const src=fs.readFileSync(require('node:path').join(__dirname,'..','lampa-tv-os-glass-duplicate.js'),'utf8');
 const code=src.slice(src.indexOf('    function glassConnected('),src.indexOf('    var glassLayoutSupport'))+src.slice(src.indexOf('    function historyFilterBackGuard('),src.indexOf('    function releaseTopnavController('));
 function fixture(origin='content'){
  let name=origin,page={component:'watch_history'},enabled=true,stopped=0,id=0;const handlers=new Map(),timers=new Map(),bus=new Map();

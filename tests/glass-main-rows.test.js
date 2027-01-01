@@ -1,7 +1,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
-const source=fs.readFileSync(require('node:path').join(__dirname,'..','lampa-tv-os-glass.js'),'utf8');
+const source=fs.readFileSync(require('node:path').join(__dirname,'..','lampa-tv-os-glass-duplicate.js'),'utf8');
 const code=source.slice(source.indexOf('    var mainRowsHook = false;'),source.indexOf('    function startPlugin()'));
 function fixture(){
   let enabled=true,known=[],late=null,loads=[],seen=[],empty=0; const win={}; const storage={field:(name)=>'native:'+name};

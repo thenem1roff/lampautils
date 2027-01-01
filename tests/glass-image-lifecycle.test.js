@@ -3,7 +3,7 @@ const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const source = fs.readFileSync(path.join(__dirname, '..', 'lampa-tv-os-glass.js'), 'utf8');
+const source = fs.readFileSync(path.join(__dirname, '..', 'lampa-tv-os-glass-duplicate.js'), 'utf8');
 const tick = () => new Promise(resolve => setImmediate(resolve));
 
 function fixture() {
@@ -43,8 +43,8 @@ function fixture() {
       win, doc, Lampa, Observer, {revokeObjectURL:s=>revoked.push(s)},
       (...args)=>{calls.push(args[0]);return win.reply(...args);},timer,clear,timer,clear);
   return {api,Lampa,doc,win,timers,revoked,observers,calls,
-    disable(){values.appletv_agnative_topnav_enabled='off';api.removePluginUi();},
-    enable(){values.appletv_agnative_topnav_enabled='on';}};
+    disable(){values.appletv_agnative_duplicate_topnav_enabled='off';api.removePluginUi();},
+    enable(){values.appletv_agnative_duplicate_topnav_enabled='on';}};
 }
 
 test('logo received while detached is reused when the original card comes back',()=>{

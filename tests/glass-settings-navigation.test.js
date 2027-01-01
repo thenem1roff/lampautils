@@ -2,7 +2,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
-const source=fs.readFileSync(require('node:path').join(__dirname,'..','lampa-tv-os-glass.js'),'utf8');
+const source=fs.readFileSync(require('node:path').join(__dirname,'..','lampa-tv-os-glass-duplicate.js'),'utf8');
 const helper=source.slice(source.indexOf('    var hiddenSettingsSelectors ='),source.indexOf('    function applyHiddenSettingsSectionsCSS('));
 function fixture(){
   let enabled=true, hidden=['account'];

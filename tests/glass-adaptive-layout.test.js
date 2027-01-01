@@ -2,7 +2,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
-const source=fs.readFileSync(require('node:path').join(__dirname,'..','lampa-tv-os-glass.js'),'utf8');
+const source=fs.readFileSync(require('node:path').join(__dirname,'..','lampa-tv-os-glass-duplicate.js'),'utf8');
 const code="function glassModernLayout(){return !window.__legacyLayout;}"+source.slice(source.indexOf('    function adaptiveCardLayout('),source.indexOf('    function patchTopnav('));
 function fixture(opts={}){
   const values={}, attrs={}, events=[], calls=[], map={size:'auto',rows:'3'};
@@ -91,7 +91,7 @@ test('one migrated shared caption setting and native grid widths are preserved',
 test('caption migration keeps all old keys read only and preserves former composition',()=>{
  const code=source.slice(source.indexOf("    var CAPTION_REF_KEY="),source.indexOf('    function getCacheMaxBytes('));
  for(const [old,rows,ref,wanted] of [['auto','4','off','auto4'],['xl','3','on','xl'],['auto3','2','off','auto3']]){
-  const original={appletv_agnative_home_mode:'classic',appletv_agnative_card_size:old,appletv_agnative_card_size_rows:rows,appletv_agnative_backdrop:ref};
+  const original={appletv_agnative_duplicate_home_mode:'classic',appletv_agnative_duplicate_card_size:old,appletv_agnative_duplicate_card_size_rows:rows,appletv_agnative_duplicate_backdrop:ref};
   const db={...original},writes=[];
   const Lampa={Storage:{get:(k,d)=>db[k]??d,set:(k,v)=>{writes.push(k);db[k]=v}}};
   const api=new Function('Lampa','CARD_SIZE_KEY',code+'return {migrateCaptionSettings,getCardSize,captionReference};')(Lampa,'newCaptionSize');

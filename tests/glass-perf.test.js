@@ -1,7 +1,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
-const source=fs.readFileSync(require('node:path').join(__dirname,'..','lampa-tv-os-glass.js'),'utf8');
+const source=fs.readFileSync(require('node:path').join(__dirname,'..','lampa-tv-os-glass-duplicate.js'),'utf8');
 test('three ready-made profiles offered; custom is shown only while editing',()=>{
  const block=source.slice(source.indexOf('    var profileDescriptions='),source.indexOf('    function graphicsButton('))+source.slice(source.indexOf('    function registerGraphicsSettings()'),source.indexOf('    function getPerfMode()'));
  let mode='common',rows=[];

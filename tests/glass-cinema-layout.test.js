@@ -1,7 +1,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
-const source=fs.readFileSync(require('node:path').join(__dirname,'..','lampa-tv-os-glass.js'),'utf8');
+const source=fs.readFileSync(require('node:path').join(__dirname,'..','lampa-tv-os-glass-duplicate.js'),'utf8');
 const code=source.slice(source.indexOf('    function cinemaFormat('),source.indexOf('    function cinemaArtworkEligible('));
 function api(window={},Lampa={},document={},dollar=x=>x){
  return new Function('window','Lampa','document','pluginEnabled','getUiLang','$',code+';return {format:cinemaFormat,scale:cinemaScale,inset:cinemaInitialInset,measure:measureCinemaOverview,show:showCinemaOverview};')(window,Lampa,document,()=>true,()=> 'ru',dollar);

@@ -3,7 +3,7 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
-const source=fs.readFileSync(path.join(__dirname,'..','lampa-tv-os-glass.js'),'utf8');
+const source=fs.readFileSync(path.join(__dirname,'..','lampa-tv-os-glass-duplicate.js'),'utf8');
 const tick=()=>new Promise(r=>setImmediate(r));
 const imageURL=n=>'https://images.example.test/t/p/w500/'+n+'.jpg';
 function fixture(){

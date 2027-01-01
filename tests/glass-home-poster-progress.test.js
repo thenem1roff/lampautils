@@ -1,5 +1,5 @@
 const {test}=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');
-const src=fs.readFileSync(require('node:path').join(__dirname,'..','lampa-tv-os-glass.js'),'utf8');
+const src=fs.readFileSync(require('node:path').join(__dirname,'..','lampa-tv-os-glass-duplicate.js'),'utf8');
 const section=src.slice(src.indexOf('    function homePosterProgressEnabled('),src.indexOf('    function mountHome('));
 function fixture(){
  let enabled=true,marks={history:true},last={},lang='ru',calls=0,timers=new Map(),sequence=0,hashes=0;const timer=fn=>{timers.set(++sequence,fn);return sequence;},clear=id=>timers.delete(id);

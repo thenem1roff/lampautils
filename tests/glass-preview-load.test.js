@@ -2,7 +2,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
-const src=fs.readFileSync(path.join(__dirname,'..','lampa-tv-os-glass.js'),'utf8');
+const src=fs.readFileSync(path.join(__dirname,'..','lampa-tv-os-glass-duplicate.js'),'utf8');
 const range=(a,b)=>{let from=src.indexOf('    function '+a+'(');return src.slice(from,src.indexOf('    function '+b+'(',from));};
 function cub(){
  const requests=[],timers=new Map();let serial=0,cleared=0;

@@ -1,7 +1,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
-const source=fs.readFileSync(require('node:path').join(__dirname,'..','lampa-tv-os-glass.js'),'utf8');
+const source=fs.readFileSync(require('node:path').join(__dirname,'..','lampa-tv-os-glass-duplicate.js'),'utf8');
 const block=source.slice(source.indexOf('// BEGIN PLAYER GLASS'),source.indexOf('// END PLAYER GLASS'));
 function harness(){
  const events={}, playerEvents={};

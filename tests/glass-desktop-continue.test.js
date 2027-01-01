@@ -37,7 +37,7 @@ test('single Collect distinguishes the Glass mixed row from native TV-only membe
  f.main.activity.component.items[0].data.results=[f.card];f.act('capture');f.act('copy');r=f.out.at(-1).context.continue_watch.result;assert.equal(r.native_continue.main_tv,false);assert.ok(r.findings.includes('included_in_glass_mixed_home'));assert.ok(!r.findings.includes('native_main_requests_tv_not_movies'));assert.doesNotMatch(JSON.stringify(r),/private-/);
 });
 function inputs(){
- const s=src('lampa-tv-os-glass.js'),start=s.indexOf('    function attachDesktopPlayerInput('),end=s.indexOf('    function restorePlayerLayout()',start);
+ const s=src('lampa-tv-os-glass-duplicate.js'),start=s.indexOf('    function attachDesktopPlayerInput('),end=s.indexOf('    function restorePlayerLayout()',start);
  const attach=new Function(s.slice(start,end)+';return attachDesktopPlayerInput')();let events={},pointer={},frame,paused=false,count=0,controller='player',visible=false,shows=0,live=true,desktop=true;
  const win={navigator:{userAgent:'Windows NT'},matchMedia:()=>({matches:true}),addEventListener:(k,fn)=>events[k]=fn,removeEventListener:k=>delete events[k],requestAnimationFrame:cb=>{frame=cb;return 1},cancelAnimationFrame:()=>frame=null};
  const doc={documentElement:{},body:{contains:()=>true,classList:{contains:()=>false}},activeElement:null},panel={classList:{contains:()=>visible}},root={classList:panel.classList,querySelector:()=>panel,contains:n=>n===panel,getBoundingClientRect:()=>({left:0,top:0,right:800,bottom:600}),addEventListener:(n,fn)=>pointer[n]=fn,removeEventListener:n=>delete pointer[n]};

@@ -49,5 +49,6 @@ jobs:
           echo "619fc1d14ee0c92894cf01bf1a47f5bae321ac04dfeb4cea6a2b6ce65832df79  $archive" | sha256sum --check
           tar -xf "$archive" node-v5.12.0-linux-x64/bin/node
           ./node-v5.12.0-linux-x64/bin/node --check "$GITHUB_WORKSPACE/lampa-tv-os-glass.js"
+          ./node-v5.12.0-linux-x64/bin/node --check "$GITHUB_WORKSPACE/lampa-tv-os-glass-duplicate.js"
       - name: Run tests (including QR interoperability)
-        run: node --test tests/*.test.js
+        run: node --test tests/*.test.js tests/stable/*.test.js

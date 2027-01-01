@@ -1,9 +1,9 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
-const source=fs.readFileSync(require('node:path').join(__dirname,'..','lampa-tv-os-glass.js'),'utf8');
+const source=fs.readFileSync(require('node:path').join(__dirname,'..','lampa-tv-os-glass-duplicate.js'),'utf8');
 const code=source.slice(source.indexOf('    // Remember explicit audio choices'),source.indexOf('    // Reuse the native /cache'));
-const H='a'.repeat(40),H2='b'.repeat(40),P='appletv_agnative_player_audio_prefs_v1',K='appletv_agnative_player_audio_remember';
+const H='a'.repeat(40),H2='b'.repeat(40),P='appletv_agnative_duplicate_player_audio_prefs_v1',K='appletv_agnative_duplicate_player_audio_remember';
 const track=(label,language='rus',extra={})=>({label,language,extra,enabled:false,selected:false});
 function fixture(seed={}){
  const store=Object.assign({},seed),writes=[],listeners={},selects={},calls=[];

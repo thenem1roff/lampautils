@@ -1,9 +1,9 @@
-/* LampaUtils — Диагностика 2.2.4. Manual diagnostic runner. */
+/* LampaUtils — Диагностика 2.2.6. Manual diagnostic runner. */
 (function (L, win, doc) {
   'use strict';
   if (!L || !L.SettingsApi || win.__lampautilsDiagnostics) return;
   win.__lampautilsDiagnostics = true;
-  var VERSION = '2.2.5';
+  var VERSION = '2.2.6';
   var component = 'lampautils_diagnostics', running = false, report = null;
 
   // ================================================================
@@ -39,6 +39,72 @@
 
   function notify(message) {
     try { if (L.Noty && L.Noty.show) L.Noty.show(message); } catch (e) {}
+  }
+
+  // Only runtime evidence identifies the active theme. Installed entries may
+  // include both channels, a disabled theme or an older cached script.
+  function claimedGlassChannel() {
+    try {
+      if (win.__LAMPAGLASS_TEST_TOPNAV__ !== true) return null;
+      if (win.__LAMPAGLASS_ACTIVE_CHANNEL__ === 'duplicate') return 'duplicate';
+      if (typeof win.__LAMPAGLASS_ACTIVE_CHANNEL__ === 'undefined') return 'stable';
+    } catch (ignore) {}
+    return null;
+  }
+  function glassName(channel) {
+    return channel === 'duplicate' ? 'ТВ ОС дубль' : channel === 'stable' ? 'Lampa tvOS Glass' : null;
+  }
+  function glassSourceFile(channel) {
+    return channel === 'duplicate' ? 'lampa-tv-os-glass-duplicate.js' : channel === 'stable' ? 'lampa-tv-os-glass.js' : null;
+  }
+  function validGlassVersion(value) {
+    return typeof value === 'string' && /^\d{1,3}\.\d{1,3}\.\d{1,3}( \(бета\))?$/.test(value) ? value : null;
+  }
+  function runtimeGlassVersion(channel) {
+    try {
+      if (channel === 'duplicate') {
+        var version = validGlassVersion(win.__LAMPAGLASS_ACTIVE_VERSION__);
+        if (version) return version;
+      }
+      // The exact stable 0.8.68 script has no version marker. Its own static
+      // About row is registered from PLUGIN_VERSION; read that, not a catalog
+      // entry or a hardcoded released version. Never export arbitrary text.
+      var params = L.SettingsApi.getParam && L.SettingsApi.getParam('agnative');
+      if (!Array.isArray(params)) return null;
+      var matches = params.filter(function (p) {
+        return p && p.param && p.param.name === 'agnative_about_info' && p.param.type === 'static';
+      });
+      if (matches.length !== 1) return null;
+      var field = matches[0].field;
+      if (!field || field.name !== glassName(channel) || typeof field.description !== 'string') return null;
+      var match = /^(?:Версия|Version|Версія) (\d{1,3}\.\d{1,3}\.\d{1,3}(?: \(бета\))?)$/.exec(field.description);
+      return match ? match[1] : null;
+    } catch (ignore) { return null; }
+  }
+  function activeGlass() {
+    var result = {active:false,channel:null,name:null,version:null};
+    try {
+      if (!doc.body || !doc.body.classList || !doc.body.classList.contains('appletv-agnative-topnav')) return result;
+      var channel = claimedGlassChannel();
+      // The body hints at a theme, but without ownership evidence its active
+      // channel cannot be verified. Do not claim a version from stale settings.
+      if (!channel) { result.active = null; return result; }
+      result.active = true;
+      result.channel = channel;
+      result.name = glassName(channel);
+      result.version = runtimeGlassVersion(channel);
+    } catch (ignore) { result.active = null; }
+    return result;
+  }
+  function stableRailFailure(glass) {
+    // The old production carousel still emits this one sanitized DOM marker.
+    // Read only during Collect, only for the active stable channel. Duplicate
+    // uses native finite rows; a stale/injected marker is not a new task.
+    if (!glass || !glass.active || glass.channel !== 'stable') return null;
+    var marker = shelfTry(function () { return doc.documentElement.getAttribute('data-glass-rail-failure'); });
+    var match = typeof marker === 'string' && marker.length < 40 && /^(cub|tmdb):([1-9][0-9]{0,6}):(http[45][0-9]{2}|timeout|wait|invalid|unknown):([1-9][0-9]{0,2})$/.exec(marker);
+    return match ? {source:match[1],page:+match[2],kind:match[3].slice(0,4)==='http'?'http':match[3],
+      http:match[3].slice(0,4)==='http'?+match[3].slice(4):null,attempt:+match[4]} : null;
   }
 
   // Session-only Glass exceptions. Never keep raw errors, URLs, DOM or player data.
@@ -103,13 +169,17 @@
   }
 
   function issueFrames(error) {
-    // Only numeric line/column pairs from the theme, including WebKit traces.
-    var stack = String(error && error.stack || '').slice(0,4096).split('\n'), frames = [];
+    // Only allowlisted source basenames and numeric line/column pairs. Never
+    // keep the raw stack, URL/query or coordinates from another file/channel.
+    var stack = String(error && error.stack || '').slice(0,4096).split('\n'), frames = [], channel = null;
     for (var i=0; i<stack.length && frames.length<6; i++) {
-      var m = stack[i].match(/(?:^|[\s(@/])lampa-tv-os-glass\.js(?:[?#][^\s)]*?)?:(\d{1,6}):(\d{1,5})\)?\s*$/);
-      if (m) frames.push(m[1]+':'+m[2]);
+      var m = stack[i].match(/(?:^|[\s(@/])lampa-tv-os-glass(-duplicate)?\.js(?:[?#][^\s)]*?)?:(\d{1,6}):(\d{1,5})\)?\s*$/);
+      if (!m) continue;
+      var found = m[1] ? 'duplicate' : 'stable';
+      if (!channel) channel = found;
+      if (channel === found) frames.push(m[2]+':'+m[3]);
     }
-    return frames;
+    return {frames:frames,channel:channel || claimedGlassChannel()};
   }
 
   function issueLabel() { return 'Журнал ошибок ('+issues.length+')'; }
@@ -126,7 +196,9 @@
     if (playing) { pendingNotice = true; return; }
     if (lastNotice && now-lastNotice < 15000) return;
     lastNotice = now;
-    notify('Lampa tvOS Glass. Обнаружена ошибка. Откройте Настройки → '+(glassSettingsLinked?'Lampa tvOS Glass → ':'')+'Диагностика → Журнал ошибок');
+    var name = glassName(issues[0] && issues[0].glass_channel) || 'Glass';
+    var linked = glassName(claimedGlassChannel()) || name;
+    notify(name+'. Обнаружена ошибка. Откройте Настройки → '+(glassSettingsLinked?linked+' → ':'')+'Диагностика → Журнал ошибок');
   }
   if (L.Player && L.Player.listener && L.Player.listener.follow) {
     try {
@@ -144,20 +216,20 @@
   function recordIssue(site, error, version, read) {
     if (typeof site !== 'string') return;
     var title = issueNames[site];
-    if (!title || typeof version !== 'string' || !/^\d{1,3}\.\d{1,3}\.\d{1,3}( \(бета\))?$/.test(version)) return;
+    if (!title || !validGlassVersion(version)) return;
     var type = allowed(error && error.name,['TypeError','RangeError','ReferenceError','SyntaxError','QuotaExceededError',
       'InvalidStateError','NotFoundError','SecurityError','DataError','NetworkError','URIError']) || 'Error';
-    var reason = issueReason(error), frames = issueFrames(error), now = new Date().toISOString();
+    var reason = issueReason(error), trace = issueFrames(error), frames = trace.frames, channel = trace.channel, now = new Date().toISOString();
     for (var i=0; i<issues.length; i++) {
       var item = issues[i];
-      if (item.site === site && item.type === type && item.reason === reason && item.frames[0] === frames[0]) {
+      if (item.glass_channel === channel && item.glass === version && item.site === site && item.type === type && item.reason === reason && item.frames[0] === frames[0]) {
         item.count++;
         item.last = now;
         if (i) issues.unshift(issues.splice(i,1)[0]);
         return;
       }
     }
-    issues.unshift({id:++issueSerial, test:'glass-error-1', diagnostics:VERSION, glass:version,
+    issues.unshift({id:++issueSerial, test:'glass-error-1', diagnostics:VERSION, glass:version, glass_channel:channel,
       title:title, site:site, type:type, reason:reason, frames:frames, first:now, last:now,
       count:1, context:issueContext(read)});
     if (issues.length > 30) issues.pop();
@@ -178,7 +250,7 @@
     }});
   }
   function openJournal() {
-    if (!issues.length) return notify('За этот сеанс ошибок Lampa tvOS Glass не зафиксировано');
+    if (!issues.length) return notify('За этот сеанс ошибок '+(glassName(claimedGlassChannel()) || 'Glass')+' не зафиксировано');
     pendingNotice = false;
     var entries = issues.slice();
     selectIssue(issueLabel(),entries.map(function (item,index) {
@@ -304,9 +376,14 @@
     report = null;
     var start = Date.now(), ended = false, timer, logs = [], cleanups = [];
     // Freeze optional TASK context at the user gesture, including for errors/timeouts.
-    var context;
+    var glass = activeGlass(), context;
     if(typeof TASK.context==='function') {
       try { context=serializable(TASK.context()); } catch(e) { context={status:'unavailable'}; }
+    }
+    var railFailure = stableRailFailure(glass);
+    if (railFailure) {
+      if (context == null) context = {};
+      if (typeof context === 'object' && !Array.isArray(context)) context.last_rail_failure = railFailure;
     }
     var timeout = Number(TASK.timeoutMs);
     if (!isFinite(timeout) || timeout <= 0) timeout = 30000;
@@ -326,7 +403,7 @@
         test:TASK.id, title:TASK.title,
         started_at:new Date(start).toISOString(),
         duration_ms:Date.now()-start, status:status,
-        log:logs, result:result, context:context
+        log:logs, result:result, context:context, glass:glass
       }, null, 2);
       running = false;
       notify(status === 'ok' ? 'Отчёт собран. Можно скопировать или передать через QR' :
@@ -452,12 +529,12 @@
       area.value = issue ? [
         issue.reason+' · '+issue.type, 'Участок кода — '+issue.site,
         'Первый сбой — '+localTime(issue.first)+' · Последний — '+localTime(issue.last),
-        'Срабатываний — '+issue.count+' · Lampa tvOS Glass '+issue.glass,
+        'Срабатываний — '+issue.count+' · '+(glassName(issue.glass_channel) || 'Glass (канал неизвестен)')+' '+issue.glass,
         'Экран — '+(sections[issue.context.section] || 'нет данных')+' · '+issue.context.viewport.join(' × '),
         'Карточка — '+(issue.context.card_id ? issue.context.media_type+' / '+issue.context.card_id : 'нет данных'),
         'Профиль — '+(profiles[issue.context.profile] || 'нет данных')+' · Источник — '+(issue.context.source || 'нет данных'),
         issueArtworkLines(issue.context).join('\n'),
-        'Строки и позиции в lampa-tv-os-glass.js', issue.frames.join(' → ') || 'Браузер не передал координаты'
+        'Строки и позиции в '+(glassSourceFile(issue.glass_channel) || 'Glass (файл неизвестен)'), issue.frames.join(' → ') || 'Браузер не передал координаты'
       ].join('\n') : text;
       area.setAttribute('aria-label','Текст диагностического отчёта');
       area.style.cssText = 'display:block;width:100%;height:50vh;max-height:55vh;overflow:auto;white-space:pre-wrap;overflow-wrap:break-word;resize:none;-webkit-overflow-scrolling:touch;box-sizing:border-box;font-size:16px;color:inherit;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.25);padding:.6em;user-select:text!important;-webkit-user-select:text!important;-webkit-touch-callout:default!important;touch-action:auto;pointer-events:auto;';
@@ -3021,7 +3098,7 @@ var qrcode = function() {
     L.Settings.listener.follow('open', pinDiagnosticsFirst);
   }
   L.SettingsApi.addParam({component:component,param:{type:'button',name:'diagnostics_errors'},
-    field:{name:issueLabel(),description:'Ошибки Lampa tvOS Glass за текущий сеанс. Выберите запись для просмотра и передачи через QR.'},
+    field:{name:issueLabel(),description:'Ошибки Glass за текущий сеанс. Выберите запись для просмотра и передачи через QR.'},
     onRender:function (item) { paintIssueLabel(item && (item[0] || item)); },onChange:openJournal});
   L.SettingsApi.addParam({component:component,param:{type:'button',name:'diagnostics_clear_errors'},
     field:{name:'Очистить журнал',description:'Удалить ошибки текущего сеанса и сохранить ручной отчёт'},onChange:clearJournal});
