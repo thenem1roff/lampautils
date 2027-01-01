@@ -58,6 +58,16 @@ function createTVOSDetail(ctx) {
     offset = scrollContent ? (parseFloat(win.getComputedStyle(scrollContent).paddingTop) || 0) : 0;
     var scroll = scrollContent && scrollContent.parentElement;
     if (scroll) offset += Math.max(0,scroll.offsetTop || 0);
+    // Native mobile bottom bar overlays the activity on some tablet aspect
+    // ratios; reserve only the overlap beyond our existing bottom padding.
+    if (containing && doc.body.classList.contains('touch-device')) {
+      var navigation = doc.querySelector('.navigation-bar');
+      if (navigation && navigation.offsetWidth > win.innerWidth*.5 && navigation.offsetHeight > 0 && navigation.offsetHeight < win.innerHeight*.5) {
+        var navRect = navigation.getBoundingClientRect();
+        var overlap = containing.getBoundingClientRect().bottom - navRect.top;
+        offset += Math.max(0,Math.ceil(overlap - win.innerHeight*.045 + 8));
+      }
+    }
     return Math.max(180, Math.round(usable - offset));
   }
   function tinyState(s, resized) {
@@ -100,6 +110,29 @@ function createTVOSDetail(ctx) {
       if (!touch) setStyle(s.hero,'minHeight',min);
     });
   }
+  function decorateRatingMarks(s) {
+    if (typeof createTVOSRatingMark !== 'function') return;
+    var types=[['tmdb','TMDB'],['imdb','IMDb'],['kp','КП']];
+    s.ratingMarks=[];
+    for (var i=0;i<types.length;i++) {
+      var type=types[i],label=s.hero.querySelector('.rate--'+type[0]+' > div + div');
+      if (!label || !label.parentNode) continue;
+      var mark=createTVOSRatingMark(doc,type[1],label.textContent);
+      if (!mark) continue;
+      label.parentNode.insertBefore(mark,label.nextSibling);
+      toggle(label,'tvd-rating-label-hidden',true);
+      s.ratingMarks.push({label:label,mark:mark});
+    }
+  }
+  function restoreRatingMarks(s) {
+    if (!s.ratingMarks) return;
+    for (var i=0;i<s.ratingMarks.length;i++) {
+      var pair=s.ratingMarks[i];
+      var img=pair.mark.querySelector('img');if(img) img.onerror=null;
+      drop(pair.mark);toggle(pair.label,'tvd-rating-label-hidden',false);
+    }
+    s.ratingMarks=null;
+  }
   function olderOrGone(s) { return s !== current || !doc.documentElement.contains(s.hero); }
   function openDescription(s) {
     if (olderOrGone(s) || !L.Modal || !L.Modal.open) return;
@@ -113,15 +146,81 @@ function createTVOSDetail(ctx) {
     L.Modal.open({title:s.movie.title || s.movie.name || '',html:$(content),size:'large',
       buttons:[{name:'OK',onSelect:close}],onBack:close});
   }
+  function actionAvailable(n, play) {
+    return n && n !== play && n.classList.contains('selector') && !n.classList.contains('hide') &&
+      !n.classList.contains('tvd-source-replaced') && !n.classList.contains('tvd-suppressed-action') && !n.hidden && n.style.display !== 'none';
+  }
+  function firstAction(s, play, preferred) {
+    if (actionAvailable(preferred,play) && preferred.parentNode === s.bar) return preferred;
+    for (var i = 0; i < s.bar.children.length; i++) {
+      var action = s.bar.children[i];
+      if (actionAvailable(action,play)) return action;
+    }
+    return null;
+  }
+  function releaseReaction(s) {
+    if (!s.reaction) return;
+    toggle(s.reaction,'tvd-suppressed-action',false);
+    if (s.reactionSelector) toggle(s.reaction,'selector',true);
+    s.reaction = null; s.reactionSelector = false;
+  }
+  function hideReaction(s) {
+    var reaction = s.bar.querySelector('.button--reaction');
+    if (s.reaction && s.reaction !== reaction) releaseReaction(s);
+    if (!reaction) return;
+    if (!s.reaction) { s.reaction = reaction; s.reactionSelector = reaction.classList.contains('selector'); }
+    if (reaction.classList.contains('selector')) s.reactionSelector = true;
+    toggle(reaction,'tvd-suppressed-action',true);toggle(reaction,'selector',false);
+    var alternative = firstAction(s,reaction,null);
+    if (s.item && s.item.last === reaction) s.item.last = alternative;
+    if (reaction.classList.contains('focus')) toggle(reaction,'focus',false);
+  }
+  function releaseWatch(s) {
+    if (!s.watch) return;
+    toggle(s.watch,'tvd-source-replaced',false);
+    if (s.watchSelector) toggle(s.watch,'selector',true);
+    s.watch = null; s.watchSelector = false; s.watchMenu = false;
+  }
+  function restoreExternalWatch(s) {
+    var play=s.externalWatch;
+    if (!play) return;
+    toggle(play,'tvd-source-fallback',false);toggle(s.bar,'tvd-empty-capsule',false);
+    var before=s.externalNext;
+    s.bar.insertBefore(play,before && before.parentNode === s.bar ? before : s.bar.firstChild);
+    s.externalWatch=null;s.externalNext=null;
+  }
+  function externalWatch(s,play,alternative) {
+    releaseWatch(s);
+    // If a third-party plugin has actually removed the native ellipsis,
+    // the same native element remains available outside our action capsule.
+    // No clone, no new control, no source loss and no empty glass surface.
+    if (s.externalWatch !== play) {
+      restoreExternalWatch(s);s.externalWatch=play;s.externalNext=play.nextSibling;
+      s.right.appendChild(play);toggle(play,'tvd-source-fallback',true);
+    }
+    toggle(s.bar,'tvd-empty-capsule',!alternative);
+    if (s.item && (!s.item.last || !s.hero.contains(s.item.last))) s.item.last=alternative || play;
+  }
+  function removeShortcut(s,id,fallback) {
+    var button = s.shortcuts[id];
+    if (!button) return;
+    if (s.item && s.item.last === button) s.item.last = fallback;
+    $(button).off('.tvd');drop(button);delete s.shortcuts[id];
+  }
   function refreshSources(s) {
-    var bar = s.bar, play = bar.querySelector('.button--play'), list = s.hero.querySelector('.buttons--container');
-    if (!play || !list || (win.lampa_settings && win.lampa_settings.read_only) || play.classList.contains('button--kinopoisk')) return;
+    hideReaction(s);
+    var bar = s.bar, play = bar.querySelector('.button--play') || s.externalWatch, list = s.hero.querySelector('.buttons--container');
+    if (!play || !list || (win.lampa_settings && win.lampa_settings.read_only) || play.classList.contains('button--kinopoisk')) {
+      restoreExternalWatch(s);releaseWatch(s);
+      removeShortcut(s,'torrent',play);removeShortcut(s,'trailer',play);
+      return;
+    }
     var count = 0, direct = 0, first = null;
     var priority = bar.querySelector('.button--priority');
     var keep = {}, preferred = L.Storage && L.Storage.get ? L.Storage.get('full_btn_priority','') : '';
     for (var i = 0; i < list.children.length; i++) {
       var real = list.children[i];
-      if (!real.classList.contains('full-start__button') || real.classList.contains('hide')) continue;
+      if (!real.classList.contains('full-start__button') || real.classList.contains('hide') || real.classList.contains('shots-view-button')) continue;
       count++;
       var id = real.classList.contains('view--torrent') ? 'torrent' : real.classList.contains('view--trailer') ? 'trailer' : '';
       if (!id || keep[id]) continue;
@@ -129,7 +228,7 @@ function createTVOSDetail(ctx) {
       // If the user pinned this source, use the native priority button (including its long-press action).
       if (preferred && priority && L.Utils && L.Utils.hash &&
         String(L.Utils.hash($(real).clone().removeClass('focus').prop('outerHTML'))) === String(preferred)) {
-        if (s.shortcuts[id]) {drop(s.shortcuts[id]); delete s.shortcuts[id];}
+        removeShortcut(s,id,priority);
         if (!first) first = priority;
         continue;
       }
@@ -146,21 +245,101 @@ function createTVOSDetail(ctx) {
           if (!olderOrGone(s) && source && list.contains(source) && !source.classList.contains('hide')) $(source).trigger('hover:enter');
         }).on('hover:focus.tvd hover:touch.tvd',function () { if (s.item) s.item.last = this; });
         var next = id === 'trailer' && s.shortcuts.torrent ? s.shortcuts.torrent : play;
-        bar.insertBefore(button,next.nextSibling); s.shortcuts[id] = button;
+        bar.insertBefore(button,next.parentNode === bar ? next.nextSibling : bar.firstChild); s.shortcuts[id] = button;
       }
       button.tvdSource = real;
       if (!first) first = button;
     }
-    ['torrent','trailer'].forEach(function (id) {
-      var obsolete = s.shortcuts[id];
-      if (obsolete && !keep[id]) { if (s.item && s.item.last === obsolete) s.item.last = first || play;
-        $(obsolete).off('.tvd');drop(obsolete);delete s.shortcuts[id];}
-    });
-    // Preserve native Android add-source entry, third-party playback actions and hidden source nodes.
+    if (!keep.torrent) removeShortcut(s,'torrent',first || play);
+    if (!keep.trailer) removeShortcut(s,'trailer',first || play);
+    // The native Watch aggregates any third-party source and Android's add-source
+    // action. Offer that same native command via the existing ellipsis menu if
+    // needed; never create another button or drop a source from its native list.
     var android = L.Platform && L.Platform.is && L.Platform.is('android') && win.lampa_settings && win.lampa_settings.plugins_use;
-    var redundant = !!count && direct === count && !android;
-    toggle(play,'tvd-source-replaced',redundant);
-    if (redundant && s.item && (s.item.last === play || !s.item.last)) s.item.last = first;
+    var needsMenu = count > direct || (!!count && android);
+    var options = bar.querySelector('.button--options');
+    var alternative = firstAction(s,play,first);
+    var hidden = play.classList.contains('hide') || !!alternative && (!needsMenu || s.menuSupported && actionAvailable(options,play));
+    if (s.watch && s.watch !== play) releaseWatch(s);
+    if (!hidden) { externalWatch(s,play,alternative);return; }
+    restoreExternalWatch(s);toggle(bar,'tvd-empty-capsule',!alternative);
+    if (!s.watch) { s.watch = play;s.watchSelector = play.classList.contains('selector'); }
+    s.watchMenu = !!needsMenu;
+    if (play.classList.contains('selector')) s.watchSelector = true;
+    var hadFocus = play.classList.contains('focus');
+    toggle(play,'tvd-source-replaced',true);toggle(play,'selector',false);
+    if (s.item && (s.item.last === play || !s.item.last || !s.hero.contains(s.item.last))) s.item.last = alternative || (s.more && !s.more.classList.contains('hide') ? s.more : null);
+    if (hadFocus && s.item && alternative) {
+      toggle(play,'focus',false);
+      // Normal native toggle reconstructs its collection right after groupButtons.
+      // A late standalone groupButtons can also arrive from a source plug-in.
+      var ctrl = L.Controller && L.Controller.enabled && L.Controller.enabled();
+      if (ctrl && ctrl.controller && ctrl.controller.link === s.item && L.Controller.collectionSet && L.Controller.collectionFocus) {
+        L.Controller.collectionSet(s.item.html);L.Controller.collectionFocus(alternative,s.item.html);
+      }
+    }
+  }
+  // Hide only the explicitly named native Full sections. Their descriptors,
+  // loaded item instances, callbacks and movie metadata stay in native Lampa.
+  function hiddenSection(name) { return name === 'description' || name === 'discuss'; }
+  function rowName(row) { return Array.isArray(row) ? row[0] : row; }
+  function rowNode(item) { return item && item.render && item.render(true); }
+  function markSection(s,item,name) {
+    if (!s.rowsModule || !hiddenSection(name)) return;
+    var node = rowNode(item);
+    if (!node || !node.classList || node.classList.contains('tvd-suppressed-row')) return;
+    toggle(node,'tvd-suppressed-row',true);s.hiddenRows.push(node);
+  }
+  function rowSuppressed(item) {
+    var node = rowNode(item);
+    return !!(node && node.classList && node.classList.contains('tvd-suppressed-row'));
+  }
+  function moveRows(s,direction) {
+    var full = s.full, original = Math.max(0,Number(full.active)||0), i = original+direction;
+    var builds = 0;
+    while (true) {
+      while (i >= 0 && i < full.items.length && rowSuppressed(full.items[i])) i += direction;
+      if (i < 0) { full.active=0; L.Controller.toggle('head');return; }
+      if (i < full.items.length) { full.active=i; full.items[i].toggle();return; }
+      // On TV the native Full lazily builds a few rows. If the last
+      // materialized row was hidden, ask its original scroll handler for
+      // the next bounded native portion; never remove a row from items/rows.
+      if (direction > 0 && builds < 3 && full.rows && full.items.length < full.rows.length && full.emit) {
+        var before = full.items.length;
+        full.active = Math.max(original,before-1);builds++;
+        try { full.emit('scroll',original > 0 ? 1 : 0); }
+        finally { full.active=original; }
+        if (full.items.length > before) continue;
+      }
+      full.active=original;
+      if (full.items[original] && !rowSuppressed(full.items[original])) full.items[original].toggle();
+      return;
+    }
+  }
+  function attachSections(s,full) {
+    if (!full || !full.use || !full.unuse || !Array.isArray(full.items) || !Array.isArray(full.rows)) return;
+    // Do not steal a third-party controller's existing only-event handler.
+    var modules = full.components || [];
+    for (var k = 0; k < modules.length; k++) if (modules[k].onlyDown || modules[k].onlyUp) return;
+    s.full=full;s.hiddenRows=[];
+    s.rowsModule={onlyDown:function(){moveRows(s,1);},onlyUp:function(){moveRows(s,-1);}};
+    full.use(s.rowsModule);
+    for (var i = 0; i < full.items.length; i++) markSection(s,full.items[i],rowName(full.rows[i]));
+  }
+  function restoreSections(s) {
+    if (s.full && s.rowsModule) s.full.unuse(s.rowsModule);
+    if (s.hiddenRows) for (var i = 0; i < s.hiddenRows.length; i++) toggle(s.hiddenRows[i],'tvd-suppressed-row',false);
+    s.full=null;s.rowsModule=null;s.hiddenRows=null;
+  }
+  function nativeSourcesMenu(s,e) {
+    if (olderOrGone(s) || !s.watchMenu || !s.watch || !e || e.type !== 'options' || e.link !== s.item ||
+      !Array.isArray(e.options) || ctx.active() !== s.activity) return;
+    for (var i = 0; i < e.options.length; i++) if (e.options[i] && e.options[i].tvdSources) return;
+    e.options.push({tvdSources:true,title:locale() === 'ru' ? 'Источники' : 'Sources',onSelect:function () {
+      if (olderOrGone(s) || ctx.active() !== s.activity) return;
+      L.Controller.toggle('content');
+      if (current === s && s.watchMenu && s.watch) $(s.watch).trigger('hover:enter');
+    }});
   }
   function useItem(s,item) {
     if (!item || s.item === item || !item.use || !item.unuse) return;
@@ -179,12 +358,15 @@ function createTVOSDetail(ctx) {
     if (s.bg) s.bg.removeEventListener('error',s.fail,false);
     if (s.more) { $(s.more).off('.tvd');drop(s.more); }
     drop(s.summary);
+    restoreExternalWatch(s);toggle(s.bar,'tvd-empty-capsule',false);
     var play = s.bar.querySelector('.button--play');
-    ['torrent','trailer'].forEach(function (id) { var b=s.shortcuts[id];if (b) { if (s.item && s.item.last===b) s.item.last=play;$(b).off('.tvd'); drop(b); } });
-    toggle(play,'tvd-source-replaced',false);toggle(s.hero,'tvd-feature',false);toggle(s.hero,'tvd-has-logo',false);
+    if (s.optionsListener && L.Listener && L.Listener.remove) L.Listener.remove('full',s.optionsListener);
+    restoreSections(s);releaseReaction(s);releaseWatch(s);removeShortcut(s,'torrent',play);removeShortcut(s,'trailer',play);
+    toggle(s.hero,'tvd-feature',false);toggle(s.hero,'tvd-has-logo',false);
     toggle(s.hero,'tvd-real-reactions',false);toggle(s.backdropHost,'tvd-feature-backdrop',false);toggle(s.bg,'tvd-feature-art',false);toggle(s.bar,ctx.material,false);
     s.right.style.fontSize = s.initialFont;s.hero.style.minHeight = s.initialMin;
     if (s.item && s.item.last === s.more) s.item.last = play;
+    restoreRatingMarks(s);
     if (s.kp) s.kp.textContent = s.oldKP;
     win.removeEventListener('resize',s.resize,false);
   }
@@ -219,9 +401,10 @@ function createTVOSDetail(ctx) {
     hero.tvdApprovedFull = true;
     setStyle(s.right,'fontSize',unitFor(s)+'px');
     toggle(bg.parentElement,'tvd-feature-backdrop',true);toggle(hero,'tvd-feature',true);toggle(bg,'tvd-feature-art',true);toggle(bar,ctx.material,true);
-    toggle(hero,'tvd-real-reactions',!!hero.querySelector('.full-start-new__reactions [class]'));
+    toggle(hero,'tvd-real-reactions',false);
     s.kp = hero.querySelector('.rate--kp > div:last-child');
     if (s.kp && s.kp.textContent === 'KP' && locale() === 'ru') {s.oldKP='KP';s.kp.textContent='КП';} else s.kp=null;
+    decorateRatingMarks(s);
     s.fail = function () { if (current === s) {hero.tvdApprovedFull=false;destroy();} };
     bg.addEventListener('error',s.fail,false);
     var title = right.querySelector('.full-start-new__title'), url = artwork(data);
@@ -236,6 +419,16 @@ function createTVOSDetail(ctx) {
       s.more=element('div','selector tvd-more hide','Полное описание ›');
       right.appendChild(s.more);$(s.more).on('hover:enter.tvd',function(){openDescription(s);}).on('hover:focus.tvd',function(){if(s.item)s.item.last=s.more;});
     }
+    s.menuSupported=!!(L.Listener && L.Listener.follow && L.Listener.remove);
+    if (s.menuSupported) {
+      s.optionsListener=function(e) {
+        if (current !== s || !e) return;
+        if (e.type === 'build' && e.link === s.full) markSection(s,e.item,e.name);
+        else nativeSourcesMenu(s,e);
+      };
+      L.Listener.follow('full',s.optionsListener);
+    }
+    attachSections(s,e && e.type === 'complite' && e.link || activity.activity && activity.activity.component);
     useItem(s,authorizedItem);
     s.resize=function(){ if (!permitted(s.movie)) { destroy();return; } tinyState(s,true); };
     win.addEventListener('resize',s.resize,false);tinyState(s);

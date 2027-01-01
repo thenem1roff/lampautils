@@ -1,0 +1,13 @@
+/* Exact CUB Shots UI; never suppress unrelated movies/videos by name. */
+body.tvd-no-shots .tvd-shots-muted,
+body.tvd-no-shots .shots-view-button,
+body.tvd-no-shots .shots-player-button,
+body.tvd-no-shots .shots-player-segments,
+body.tvd-no-shots .full-episode__shot-icon,
+body.tvd-no-shots .settings [data-component="shots"],
+body.tvd-no-shots .settings-param[data-name="shots_in_card"],
+body.tvd-no-shots .settings-param[data-name="shots_in_player"],
+body.tvd-no-shots .settings-param[data-name="content_rows_shots_main"],
+body.tvd-no-shots .menu-edit-list__item[data-row="shots_main"],
+body.tvd-no-shots .menu__item[data-action="shots"],
+body.tvd-no-shots .head__action[data-action="shots"]{display:none!important;}

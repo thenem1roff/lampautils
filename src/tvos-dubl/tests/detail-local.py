@@ -43,7 +43,7 @@ def run(mode='inspect',size=(1280,720)):
      box=pg.locator('.activity--active .full-start-new__buttons').bounding_box();assert box['y']+box['height']<=size[1],box
      assert pg.locator('.activity--active .tvd-source').count()>=1
      taps=pg.evaluate("""()=>{let h=document.querySelector('.activity--active .tvd-feature'), real=h.querySelector('.view--trailer'),btn=Array.from(h.querySelectorAll('.tvd-source')).find(x=>x.textContent==='YouTube'),item=lastFull.link.items[0];const extra=document.createElement('div');extra.className='full-start__button view--test';h.querySelector('.buttons--container').appendChild(extra);item.emit('groupButtons');const nativeWatch=window.getComputedStyle(h.querySelector('.button--play')).display!=='none';extra.remove();item.emit('groupButtons');const same=Array.from(h.querySelectorAll('.tvd-source')).find(x=>x.textContent==='YouTube')===btn,countBefore=h.querySelectorAll('.tvd-source').length;for(let i=0;i<5;i++)item.emit('groupButtons');let hits=0;$(real).off('hover:enter').on('hover:enter.tvdQA',()=>hits++);$(btn).trigger('hover:enter');const apiCalls=__calls.length;return {nativeWatch,same,hits,countBefore,countAfter:h.querySelectorAll('.tvd-source').length,apiCalls}}""")
-     assert taps['nativeWatch'] and taps['same'] and taps['hits']==1 and taps['countAfter']==taps['countBefore'],taps
+     assert not taps['nativeWatch'] and taps['same'] and taps['hits']==1 and taps['countAfter']==taps['countBefore'],taps
      if kind=='long':
       more=pg.locator('.activity--active .tvd-more');assert more.is_visible()
       pg.evaluate("()=>$('.activity--active .tvd-more').trigger('hover:enter')")

@@ -4,7 +4,10 @@
   color:#fff; border-radius:1.55em;
   box-shadow:inset 0 1px 0 rgba(255,255,255,.10), 0 4px 12px rgba(0,0,0,.12);
 }
-body.tvd-glass .tvd-material {
+@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+body.tvd-glass:not(.settings--open):not(.selectbox--open) .head .tvd-material,
+body.tvd-glass:not(.settings--open):not(.selectbox--open) div.activity.activity--active:not(.activity--load) .tvd-feature .full-start-new__buttons.tvd-material {
   background:rgba(22,24,30,.28);
   -webkit-backdrop-filter:blur(18px) saturate(140%); backdrop-filter:blur(18px) saturate(140%);
+}
 }

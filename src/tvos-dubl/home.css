@@ -44,7 +44,8 @@
 .head__body.tvd-home-head .head__time>div:not(:first-child){display:none;}
 @media (max-aspect-ratio:3/2){.tvd-home-stage .tvd-home-info{width:60vw;}.tvd-home-head .tvd-home-tab{padding:0 .55em;}}
 
-.tvd-home-stage .tvd-home-rate .tvd-home-source{margin-left:.5em;opacity:.76;font-weight:600;font-size:.78em;}
+.tvd-home-stage .tvd-home-rate .tvd-home-source{margin-left:.5em;font-weight:600;font-size:.78em;}
+.tvd-home-stage .tvd-home-source-plain{opacity:.76;}
 .activity .tvd-home-stage>.tvd-home-shelf .card{height:34.8vh!important;}
 .head__body.tvd-home-head .head__backward,.head__body.tvd-home-head .head__menu-icon{display:none;}
 .head__body.tvd-home-head .head__actions{margin-left:auto;}
@@ -75,3 +76,25 @@
 body:not(.tvd-home) .tvd-home-scene, body:not(.tvd-home) .tvd-home-progress,
 body:not(.tvd-home) .tvd-home-progress-label,
 body .tvd-home-scene.tvd-home-parked{display:none!important;}
+
+/* Each native row owns a hard clip. Episode footers/promos from other row
+   variants must not extend into the current row or hero, even on old WebKit. */
+.tvd-home-stage .tvd-home-shelf{overflow:hidden!important;}
+.tvd-home-stage .tvd-home-shelf .items-line{position:relative;overflow:hidden!important;box-sizing:border-box;}
+.tvd-home-stage .tvd-home-shelf .card{position:relative;}
+.tvd-home-stage .tvd-home-shelf .card--wide .card__promo{display:none!important;}
+.tvd-home-stage .tvd-home-shelf .card .card__subscribe{position:absolute!important;left:5%;right:5%;bottom:11%;max-width:90%;margin:0!important;overflow:hidden;white-space:nowrap;z-index:5;pointer-events:none;}
+.tvd-home-stage .tvd-home-shelf .card .card__subscribe-voice{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+/* Native timetable episode thumbnails retain their landscape shape, their
+   episode details and click action. The redundant mini poster footer is hidden. */
+.tvd-home-stage .tvd-home-shelf .card-episode{width:53vh!important;max-width:45vw;flex:0 0 53vh;margin:0 1.3vh 0 0!important;position:relative;overflow:hidden;transform:none!important;}
+.tvd-home-stage .tvd-home-shelf .card-episode__footer{display:none!important;}
+.tvd-home-stage .tvd-home-shelf .card-episode__body{margin:0!important;position:relative;}
+.tvd-home-stage .tvd-home-shelf .card-episode .full-episode{position:relative;display:block;margin:0;overflow:hidden;border-radius:1.1vh;height:29.8vh;}
+.tvd-home-stage .tvd-home-shelf .card-episode .full-episode__img{position:absolute!important;left:0;right:0;top:0;bottom:0;width:100%!important;height:100%!important;padding:0!important;overflow:hidden;border-radius:1.1vh;}
+.tvd-home-stage .tvd-home-shelf .card-episode .full-episode__img img{width:100%;height:100%;object-fit:cover;}
+.tvd-home-stage .tvd-home-shelf .card-episode .full-episode__body{position:absolute!important;left:1em;right:1em;bottom:1em;z-index:3;max-height:55%;overflow:hidden;margin:0!important;text-shadow:0 1px 3px #000;pointer-events:none;}
+.tvd-home-stage .tvd-home-shelf .card-episode.focus .full-episode{box-shadow:inset 0 0 0 .30vh #fff,0 0 0 .20vh #fff;}
+.tvd-home-stage .tvd-home-shelf .card-episode.focus .full-episode:after{top:0;right:0;bottom:0;left:0;border-radius:1.1vh;border-width:.30vh;}
+.tvd-home-stage .tvd-home-has-caption .card-watched .time-line{display:none!important;}
+.tvd-home-stage .card-episode.focus .tvd-home-progress-label,.tvd-home-stage .card-episode.hover .tvd-home-progress-label{display:block;}

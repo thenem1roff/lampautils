@@ -1,0 +1,142 @@
+/* Native Lampa drawers, not proxy menus. Their controllers, list order,
+   scrolling, parental checks, editor and click-to-close stay native. */
+body.tvd-theme .settings__layer,body.tvd-theme .selectbox__layer{
+  background:rgba(0,0,0,.24);-webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+}
+body.tvd-theme .settings__content,body.tvd-theme .selectbox__content{
+  box-sizing:border-box;background:rgba(25,28,34,.93)!important;border:1px solid rgba(255,255,255,.12);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.09),0 12px 30px rgba(0,0,0,.24);
+  border-radius:1.35em;color:white;overflow:hidden;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+}
+body.tvd-theme .settings__head{padding:1.75em 2em 2.35em;}
+body.tvd-theme .selectbox__head{padding:.12em .2em .6em;}
+body.tvd-theme .settings__title{margin:0;text-align:left;font-size:2.2em;font-weight:300;color:#fff;}
+body.tvd-theme .selectbox__title{
+  margin:0;text-align:center;font-size:1.12em;font-weight:700;line-height:1.45;color:#fff;
+}
+body.tvd-theme .settings__body,body.tvd-theme .selectbox__body{
+  min-height:0;flex:1 1 auto;padding:.28em .1em;box-sizing:border-box;overflow:hidden;
+}
+body.tvd-theme .settings__body>.scroll,body.tvd-theme .selectbox__body>.scroll{min-height:0;height:100%!important;max-height:100%!important;}
+body.tvd-theme .settings__body .scroll__content{padding:1.9em 0 .18em;}
+body.tvd-theme .selectbox__body .scroll__content{padding:2.05em 0 .18em;}
+body.tvd-theme .settings__body .settings-folder,
+body.tvd-theme .settings__body .settings-param,
+body.tvd-theme .selectbox__body .selectbox-item{
+  border-radius:1em;padding:.75em 1em;margin:0 0 .30em;color:rgba(255,255,255,.94);
+  background:rgba(255,255,255,.05)!important;border:1px solid rgba(255,255,255,.065);
+  box-sizing:border-box;box-shadow:none;will-change:auto;
+}
+body.tvd-theme .settings__body .settings-folder.focus,
+body.tvd-theme .settings__body .settings-folder.hover,
+body.tvd-theme .settings__body .settings-param.focus,
+body.tvd-theme .settings__body .settings-param.hover,
+body.tvd-theme .selectbox__body .selectbox-item.focus,
+body.tvd-theme .selectbox__body .selectbox-item.hover{
+  background:rgba(255,255,255,.12)!important;color:#fff;
+  border-color:rgba(255,255,255,.19);box-shadow:inset 0 1px 0 rgba(255,255,255,.12);
+}
+body.tvd-theme .selectbox__body .selectbox-item.focus,body.tvd-theme .selectbox__body .selectbox-item.hover{background:rgba(255,255,255,.14)!important;}
+body.tvd-theme .selectbox__body .selectbox-item.selected{border-color:rgba(255,255,255,.29);background:rgba(255,255,255,.10)!important;}
+body.tvd-theme .selectbox__body .selectbox-item.selected.focus,
+body.tvd-theme .selectbox__body .selectbox-item.selected.hover{background:rgba(255,255,255,.22)!important;}
+body.tvd-theme .selectbox__body .selectbox-item.selected:after{border-color:#fff;}
+body.tvd-theme .settings__body .settings-folder__name,
+body.tvd-theme .settings__body .settings-param__name,
+body.tvd-theme .selectbox__body .selectbox-item__title{font-size:1em;font-weight:600;line-height:1.25;color:inherit;}
+body.tvd-theme .settings__body .settings-folder__descr,
+body.tvd-theme .settings__body .settings-param__descr,
+body.tvd-theme .settings__body .settings-param__value,
+body.tvd-theme .selectbox__body .selectbox-item__subtitle{font-size:.84em;color:rgba(255,255,255,.7);line-height:1.35;}
+body.tvd-theme .settings__body .settings-folder__icon{width:1.65em;height:1.65em;margin-right:.85em;color:inherit;filter:none;}
+body.tvd-theme .settings__body .settings-param-title{color:rgba(255,255,255,.55);font-size:.84em;}
+body.tvd-theme .menu__item{padding:.45em .88em;border-radius:20em;min-height:2.35em;box-sizing:border-box;}
+body.tvd-theme .menu__item .menu__ico{margin-right:.55em;width:1.22em;height:1.22em;}
+body.tvd-theme .menu__item .menu__ico>svg{width:1.22em;height:1.22em;}
+body.tvd-theme .menu__item .menu__text{font-size:1.2em;font-weight:300;line-height:1.15;}
+body.tvd-theme .menu__item.focus,body.tvd-theme .menu__item.hover,
+body.tvd-theme .menu__item.traverse{background:rgba(255,255,255,.17);color:#fff;
+  box-shadow:inset 0 0 0 2px #4f87ed;}
+body.tvd-theme .menu__item.focus .menu__ico>img,
+body.tvd-theme .menu__item.hover .menu__ico>img,
+body.tvd-theme .menu__item.traverse .menu__ico>img{filter:none;-webkit-filter:none;}
+body.tvd-theme .menu__item.focus .menu__ico [stroke],
+body.tvd-theme .menu__item.hover .menu__ico [stroke],
+body.tvd-theme .menu__item.traverse .menu__ico [stroke]{stroke:#fff;}
+body.tvd-theme .menu__list{padding:.12em;margin:0;}
+body.tvd-theme .menu__split{width:auto;margin:.27em .55em;border-width:1px;}
+@media (min-width:768px) and (orientation:landscape){
+  body.tvd-theme:not(.menu--always):not(.light--version) .wrap__left{
+    position:fixed;top:50%;left:1em;right:auto;bottom:auto;margin:0;padding:.32em;
+    width:10.8em;max-width:28vw;height:auto!important;max-height:63vh;overflow:hidden;
+    box-sizing:border-box;z-index:15;opacity:0;pointer-events:none;
+    border-radius:1.35em;background:rgba(25,28,34,.93);border:1px solid rgba(255,255,255,.12);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.09),0 12px 30px rgba(0,0,0,.24);
+    font-size:2.5vh;transform:translate(-120%,-50%);transition:transform .24s ease,opacity .18s ease;will-change:auto;
+    -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+  }
+  body.tvd-theme.menu--open:not(.menu--always):not(.light--version) .wrap__left{
+    opacity:1;pointer-events:auto;transform:translate(0,-50%);
+  }
+  body.tvd-theme.menu--open:not(.menu--always):not(.light--version) .wrap__content{transform:none;}
+  body.tvd-theme:not(.menu--always):not(.light--version) .wrap__left>.scroll{
+    -webkit-mask-image:none;mask-image:none;
+    max-height:calc(63vh - .7em);height:auto!important;
+  }
+  body.tvd-theme:not(.menu--always):not(.light--version) .wrap__left>.scroll>.scroll__content{
+    padding:0;max-height:calc(63vh - .7em);-webkit-mask-image:none;mask-image:none;
+  }
+  body.tvd-theme .settings,body.tvd-theme .selectbox{font-size:2.2vh;}
+  body.tvd-theme .settings .settings__content,body.tvd-theme .selectbox .selectbox__content{
+    top:5vh;bottom:5vh;left:auto;right:1em;width:32em;max-width:42vw;
+    height:auto!important;min-height:0;max-height:none;margin:0;padding:1em .95em .8em;
+    opacity:0;visibility:hidden;transform:translateX(112%);transition:transform .25s ease,opacity .2s ease,visibility 0s linear .25s;will-change:auto;
+    display:flex;flex-direction:column;
+  }
+  body.tvd-theme.settings--open .settings .settings__content,
+  body.tvd-theme.selectbox--open .selectbox .selectbox__content{
+    opacity:1;visibility:visible;transform:translateX(0);transition-delay:0s;
+  }
+  body.tvd-theme .settings.animate .settings__content,
+  body.tvd-theme .selectbox.animate .selectbox__content,
+  body.tvd-theme .settings.animate-down .settings__content,
+  body.tvd-theme .selectbox.animate-down .selectbox__content{
+    animation:none!important;-webkit-animation:none!important;
+  }
+}
+@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  /* Exactly one active drawer surface; native full-screen scrims stay flat. */
+  body.tvd-glass.settings--open:not(.selectbox--open) .settings__content,
+  body.tvd-glass.selectbox--open .selectbox__content{
+    background:rgba(22,24,30,.42)!important;
+    -webkit-backdrop-filter:blur(22px) saturate(140%)!important;
+    backdrop-filter:blur(22px) saturate(140%)!important;
+  }
+  @media (min-width:768px) and (orientation:landscape){
+    body.tvd-glass.menu--open:not(.menu--always):not(.light--version):not(.settings--open):not(.selectbox--open) .wrap__left{
+      background:rgba(22,24,30,.42);
+      -webkit-backdrop-filter:blur(22px) saturate(140%)!important;
+      backdrop-filter:blur(22px) saturate(140%)!important;
+    }
+  }
+  /* Existing top/action capsules are beneath the right drawer. Avoid sampling
+     a previously filtered sibling through that drawer. */
+  body.tvd-glass.settings--open .tvd-material,body.tvd-glass.selectbox--open .tvd-material{
+    -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+  }
+}
+
+body.tvd-theme.tvd-header .wrap__left .menu:not(.editable) .menu__item[data-action="main"],
+body.tvd-theme.tvd-header .wrap__left .menu:not(.editable) .menu__item[data-action="movie"],
+body.tvd-theme.tvd-header .wrap__left .menu:not(.editable) .menu__item[data-action="tv"],
+body.tvd-theme.tvd-header .wrap__left .menu:not(.editable) .menu__item[data-action="cartoon"]{display:none!important;}
+body.tvd-theme .menu__item.focus .menu__ico path[fill]:not([fill="none"]),
+body.tvd-theme .menu__item.hover .menu__ico path[fill]:not([fill="none"]),
+body.tvd-theme .menu__item.traverse .menu__ico path[fill]:not([fill="none"]){fill:currentColor!important;}
+
+@media (max-width:767px),(orientation:portrait){
+  body.tvd-theme .settings__head{padding:.75em 1em .45em;}
+  body.tvd-theme .settings__title{font-size:1.75em;}
+  body.tvd-theme .settings__body .scroll__content,
+  body.tvd-theme .selectbox__body .scroll__content{padding:.4em 0;}
+}

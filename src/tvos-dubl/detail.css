@@ -47,8 +47,10 @@ div.activity--active .tvd-feature .full-start__rate > div:first-child { width:au
 div.activity--active .tvd-feature .full-start-new__rate-line > * { margin-right:.45em!important; }
 div.activity--active .tvd-feature .full-start-new__details > * { margin:.22em; }
 div.activity--active .tvd-feature .full-start-new__details > :first-child { margin-left:0; }
-div.activity--active .tvd-feature .full-start__rate > div:first-child { font-size:1em; line-height:1.15; }
-div.activity--active .tvd-feature .full-start__rate > div + div { line-height:1; font-size:.7em; margin-left:.3em; }
+div.activity--active .tvd-feature .full-start__rate > div:first-child { font-size:1em; line-height:1.15; font-weight:900; }
+div.activity--active .tvd-feature .full-start__rate > div + div,
+div.activity--active .tvd-feature .full-start__rate > .tvd-rating-mark { line-height:1; font-size:.7em; margin-left:.3em; }
+div.activity--active .tvd-feature .full-start__rate > .tvd-rating-label-hidden { display:none !important; }
 div.activity--active .tvd-feature .full-start-new__tagline { display:none; }
 div.activity--active .tvd-feature .tvd-overview {
   order:3; font-size:1.04em; line-height:1.45; color:rgba(255,255,255,.86); margin:0 0 .35em;
@@ -61,12 +63,14 @@ div.activity--active .tvd-feature .tvd-more.focus,
 div.activity--active .tvd-feature .tvd-more.hover { background:rgba(255,255,255,.22); }
 div.activity--active .tvd-feature .full-start-new__details { order:5; font-size:1.05em; line-height:1.3; margin:0 0 .65em; color:rgba(255,255,255,.9); }
 div.activity--active .tvd-feature .full-start-new__reactions { display:none; }
-div.activity--active .tvd-real-reactions .full-start-new__reactions { order:6; display:flex; min-height:0; font-size:.8em; margin:0 0 .3em; }
+div.activity--active .tvd-suppressed-row { display:none !important; }
 div.activity--active .tvd-feature .full-start-new__buttons {
   order:7; box-sizing:border-box; display:inline-flex; flex-wrap:wrap; align-items:center; max-width:100%;
   margin:0; padding:.24em .34em; border:1px solid rgba(255,255,255,.13); border-radius:1.8em;
   color:white; background:rgba(22,24,30,.68);
 }
+div.activity--active .tvd-feature .tvd-empty-capsule { display:none !important; }
+div.activity--active .tvd-feature .tvd-source-fallback { order:8; align-self:flex-start; margin:.4em 0 0; }
 div.activity--active .tvd-feature .full-start-new__buttons > .full-start__button {
   font-size:1em; line-height:1.2; min-width:3.05em; min-height:2.8em; margin:0 .06em; padding:.55em .75em; max-width:100%;
   display:inline-flex; justify-content:center; box-sizing:border-box; border:1px solid transparent; border-radius:1.5em;
@@ -78,7 +82,8 @@ div.activity--active .tvd-feature .full-start-new__buttons > .full-start__button
   background:rgba(255,255,255,.14); box-shadow:inset 0 1px 0 rgba(255,255,255,.15); color:white;
 }
 div.activity--active .tvd-feature .full-start-new__buttons > .full-start__button:not(.focus):not(.hover) > svg + span,
-div.activity--active .tvd-feature .full-start-new__buttons > .tvd-source-replaced { display:none; }
+div.activity--active .tvd-feature .full-start-new__buttons > .tvd-source-replaced,
+div.activity--active .tvd-feature .full-start-new__buttons > .tvd-suppressed-action { display:none; }
 body.tvd-glass .activity.activity--active:not(.activity--load) .tvd-feature .full-start-new__buttons.tvd-material { background-color:rgba(22,24,30,.28); }
 @media (min-aspect-ratio:205/100) { div.activity--active .tvd-feature .full-start-new__right { flex-basis:42%; } }
 @media (max-aspect-ratio:16/10) { div.activity--active .tvd-feature .full-start-new__right { flex-basis:62%; } }

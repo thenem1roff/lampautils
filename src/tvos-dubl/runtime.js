@@ -1,7 +1,7 @@
 /* TV OS duplicate, first clean-room preview. Factories and styles are inserted by build.py. */
 (function (win, doc) {
   'use strict';
-  var VERSION = '0.10.0 (бета)';
+  var VERSION = '0.10.1 (бета)';
   var OWNER = '__LAMPAGLASS_TEST_TOPNAV__';
   var L = win.Lampa, enabledKey = 'tvos_clean_enabled', materialKey = 'tvos_clean_material';
   var legacy = 'appletv_agnative_duplicate_', scope = 'appletv-agnative-topnav';
@@ -50,7 +50,7 @@
 
   /*@MODULES@*/
   var css = /*@STYLE@*/'';
-  var body, style, ready = false, on = false, modes = {}, current = null, currentMode = '';
+  var body, style, menus, shorts, ready = false, on = false, modes = {}, current = null, currentMode = '';
   var pendingInit = null, lastFull = null, lastFailure = null, subscriptions = [];
   function pref(k, d) { try { return L.Storage.get(k,d); } catch (ignored) { return d; } }
   function active() { return L.Activity && L.Activity.active ? L.Activity.active() : null; }
@@ -204,6 +204,12 @@
   }
   var legacyOn = pref(legacy+'topnav_enabled','on') !== 'off' ? 'on' : 'off';
   var initialMaterial = materialDefault();
+  // The documented CUB Shots add-on checks its own guard before startup.
+  // Normal early loading needs no native callback hooks at all.
+  if(typeof createTVOSShorts==='function'){
+    shorts=createTVOSShorts(ctx);
+    if(pref(enabledKey,legacyOn)==='on')shorts.start();
+  }
   function capable() {
     return !!(win.CSS && typeof win.CSS.supports === 'function' &&
       (win.CSS.supports('backdrop-filter','blur(1px)') || win.CSS.supports('-webkit-backdrop-filter','blur(1px)')));
@@ -212,11 +218,14 @@
     if (!ready) return;
     on = pref(enabledKey,legacyOn) === 'on';
     var live = on && capable() && pref(materialKey,initialMaterial) === 'glass';
-    toggle(body,scope,on); toggle(body,'tvd-glass',live);
+    toggle(body,scope,on); toggle(body,'tvd-theme',on); toggle(body,'tvd-glass',live);
     var sat = String(pref(legacy+'panel_saturation','140'));
     if (!/^(100|110|120|130|140)$/.test(sat)) sat = '140';
     if (live) body.setAttribute('data-tvd-saturation',sat);
     else body.removeAttribute('data-tvd-saturation');
+    if (menus) { if (on) menus.start(); else menus.destroy(); }
+    if (shorts) { if (on) shorts.start(); else shorts.destroy(); }
+    if (modes.home&&modes.home.posterStyle) modes.home.posterStyle(on);
     if (!on) { cleanPage(); forgetParked(); pendingInit = null; lastFull = null; lastFailure = null; }
     else update(active(),'route');
   }
@@ -230,16 +239,17 @@
       api.addParam({component:'agnative',param:param,field:{name:label,description:description},onChange:change});
     }
     row('agnative_about_info','static','ТВ ОС дубль','Версия '+VERSION);
-    row(enabledKey,'select','Оформление','Главная и карточка фильма или сериала.',{on:'Включено',off:'Выключено'},legacyOn,applyPrefs);
+    row(enabledKey,'select','Оформление','Главная, карточка и панели меню.',{on:'Включено',off:'Выключено'},legacyOn,applyPrefs);
     if (capable()) row(materialKey,'select','Панели','Размытие применяется только внутри видимой панели.',{flat:'Матовое',glass:'Размытие'},initialMaterial,applyPrefs);
     // Reserved row identifier is how Diagnostics detects a compatible settings folder.
-    row('agnative_open_service','static','О сборке',capable() ? 'Остальные экраны используют оформление Lampa.' : 'На этом устройстве панели без живого размытия, с контрастной подложкой.');
+    row('agnative_open_service','static','О сборке',(capable() ? 'Каталоги вне главной и плеер используют оформление Lampa.' : 'На этом устройстве панели без живого размытия, с контрастной подложкой.')+' This product uses the TMDB API but is not endorsed or certified by TMDB.');
     if (typeof win.__lampautilsLinkGlassDiagnostics === 'function') win.__lampautilsLinkGlassDiagnostics();
   }
   function start() {
     if (ready || !doc.body) return;
     body = doc.body;
     modes.home = createTVOSHome(ctx); modes.detail = createTVOSDetail(ctx);
+    if (typeof createTVOSMenus === 'function') menus = createTVOSMenus(ctx);
     style = doc.createElement('style'); style.id='tvd-stage-one'; style.textContent=css; (doc.head || body).appendChild(style);
     ready = true; arrangeSettings();
     add('activity',activity); add('full',full); add('line',line);
@@ -250,6 +260,9 @@
   if (win.appready) start(); else add('app',app);
   // One owner for the window lifetime. Native Back changes activities, not the plugin.
   win.addEventListener('unload',function(){
+    if (menus) menus.destroy();
+    if (shorts) shorts.destroy();
+    if (modes.home&&modes.home.posterStyle) modes.home.posterStyle(false);
     cleanPage(); forgetParked(); lastFailure = null; lastFull = null;
     while (subscriptions.length) {
       var s = subscriptions.pop();

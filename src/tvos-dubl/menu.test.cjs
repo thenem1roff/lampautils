@@ -1,0 +1,21 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
+const src=fs.readFileSync(path.join(__dirname,'menu.js'),'utf8');
+test('floating drawer Back closes only its current controller and restores the native callback',()=>{
+ const classes=new Set(['menu--open','tvd-theme','tvd-header']),events=[],listeners=new Map();
+ const original=()=>events.push('native-back');let current={name:'menu',controller:{back:original}};
+ const L={Controller:{enabled:()=>current,toggle:k=>events.push(k),listener:{follow:(n,f)=>listeners.set(n,f),remove:(n,f)=>{if(listeners.get(n)===f)listeners.delete(n)}}}};
+ let editable=false;
+ const doc={body:{classList:{contains:k=>classes.has(k)}},querySelector:k=>k.includes('.editable')&&editable?{}:null};
+ const win={innerWidth:1280,innerHeight:720};
+ const menus=vm.runInNewContext(src+'\ncreateTVOSMenus({Lampa:L,doc,win})',{L,doc,win});
+ menus.start();menus.start();assert.equal(listeners.size,1);
+ let ctl=current.controller;
+ assert.notEqual(ctl.back,original);ctl.back();assert.deepEqual(events,['content']);
+ editable=true;ctl.back();assert.deepEqual(events,['content','native-back']);editable=false;
+ current={name:'content',controller:{}};listeners.get('toggle')({name:'content'});assert.equal(ctl.back,original);
+ current={name:'menu',controller:ctl};classes.add('menu--always');listeners.get('toggle')({name:'menu'});assert.equal(ctl.back,original);
+ classes.delete('menu--always');listeners.get('toggle')({name:'menu'});assert.notEqual(ctl.back,original);
+ menus.destroy();assert.equal(ctl.back,original);assert.equal(listeners.size,0);
+});
