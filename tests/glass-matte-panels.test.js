@@ -75,20 +75,18 @@ test('matte matches the high hue, opacity, text and overlays; only local blur to
   }
   assert.doesNotMatch(css,/linear-gradient|rgb\(16,17,22\)|data-glass-opt-panel-blur="ultra"|url\(|var\(--|setTimeout/);
 });
-test('matte keeps original high text contrast and shadow on white and black',()=>{
+test('matte matches high text contrast with dim off or on; dim helps on white artwork',()=>{
   const lum=rgb=>rgb.map(v=>v/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((a,v,i)=>a+v*[.2126,.7152,.0722][i],0);
   const blend=(color,alpha,background)=>background.map((v,i)=>color[i]*alpha+v*(1-alpha));
-  for(const bg of [[0,0,0],[255,255,255]]){
-    const matte=blend([16,17,22],.5824,bg);
-    const text=blend([255,255,255],.85,matte);
-    // Existing high secondary labels are 85% white + a dark text shadow.
-    // Alpha-only worst-case contrast on a plain white scene is about 3.87
-    // for 85% labels / 4.12 for 90%, without accounting for dark text shadow.
-    // High and matte must match; retain full-white title contrast >=4.5.
-    const high=blend([16,17,22],.5824,bg);
-    assert.equal((lum(text)+.05)/(lum(matte)+.05),(lum(blend([255,255,255],.85,high))+.05)/(lum(high)+.05));
-    assert.ok((lum(text)+.05)/(lum(matte)+.05)>=3.8);
-    assert.ok((lum(blend([255,255,255],.90,matte))+.05)/(lum(matte)+.05)>=4.1);
-    assert.ok((lum([255,255,255])+.05)/(lum(matte)+.05)>=4.5);
+  for(const bg of [[0,0,0],[255,255,255]])for(const dim of [0,.28]){
+    const scene=blend([0,0,0],dim,bg);
+    const matte=blend([22,24,30],.42,scene),high=blend([22,24,30],.42,scene);
+    assert.deepEqual(matte,high);
+    const secondary=blend([255,255,255],.85,matte);
+    assert.equal((lum(secondary)+.05)/(lum(matte)+.05),(lum(blend([255,255,255],.85,high))+.05)/(lum(high)+.05));
+    // Worst-case white artwork, before dark text shadow: full-white title
+    // 2.68:1 without optional dim, 4.64:1 with it. Do not invent a WCAG claim.
+    assert.ok((lum([255,255,255])+.05)/(lum(matte)+.05)>=(dim?4.6:2.6));
+    assert.ok((lum(secondary)+.05)/(lum(matte)+.05)>=(dim?3.8:2.3));
   }
 });

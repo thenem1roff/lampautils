@@ -108,13 +108,15 @@ function layoutHarness(withPlaylist=true){
  const pe={},pl={};
  const Lampa={Player:{render:()=>[root],playdata:()=>work,listener:{follow:(n,f)=>pe[n]=f}}};
  if(withPlaylist)Lampa.PlayerPlaylist={listener:{follow:(n,f)=>pl[n]=f}};
- const api=new Function('BODY_CLASS','Lampa','pluginEnabled',block+';return {bindPlayerLayout,restorePlayerLayout};')('glass',Lampa,()=>enabled);
+ const dims=[];
+ const api=new Function('BODY_CLASS','Lampa','pluginEnabled','syncMenuDim',block+';return {bindPlayerLayout,restorePlayerLayout};')('glass',Lampa,()=>enabled,v=>dims.push(v));
  api.bindPlayerLayout();
- return {api,pe,pl,panel,body,line,now,end,timeline,after,pg,playlist,next,qg,ag,tracks,info,setWork:w=>work=w,setEnabled:v=>enabled=v};
+ return {api,pe,pl,dims,panel,body,line,now,end,timeline,after,pg,playlist,next,qg,ag,tracks,info,setWork:w=>work=w,setEnabled:v=>enabled=v};
 }
 test('native timeline and playlist nodes move once, track visibility and restore exactly',()=>{
  const h=layoutHarness(), data={torrent_hash:'abc'};
  h.setWork(data);h.pe.start(data);h.pe.ready(data);
+ assert.deepEqual(h.dims,[true,true]);
  assert.deepEqual(h.line.children.map(n=>n.name),['now','timeline','end']);
  assert.deepEqual(h.ag.children.map(n=>n.name),['tracks','playlist','info']);
  assert.ok(h.panel.classList.contains('glass-player-torrent'));

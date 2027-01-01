@@ -13,27 +13,28 @@ test('shade is no longer an option, data attribute, storage read or reset write'
   assert.doesNotMatch(source,/appletv_agnative_duplicate_panel_shade|data-glass-panel-shade|panelShade|syncPanelShade|Цвет стекла/);
   assert.doesNotMatch(cssCode,/Lampa\.Storage|localStorage|document\.|setTimeout|requestAnimationFrame/);
 });
-test('approved lighter shade matches the former dim + tinted Settings composite',()=>{
+test('raw original Settings tint is exact and optional .28 dim recreates the former composite',()=>{
   const glass=rules(render(),root+'[data-glass-opt-panel-blur][data-glass-opt-panel-blur="high"] .settings__content')[1];
   const components=v=>v.match(/[\d.]+/g).map(Number);
-  const luminance=rgb=>rgb.map(v=>v/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((a,v,i)=>a+v*[.2126,.7152,.0722][i],0);
-  const [r,g,b,a]=components(glass.match(/background:(rgba\([^)]+\))/)[1]);const bg=[r,g,b].map(v=>v*a+255*(1-a));const secondary=bg.map(v=>v*.1+255*.9);
-  assert.equal(a,.5824);
-  // One-layer equivalent of former black dim .28 + RGB(22,24,30) .42.
-  assert.ok(Math.abs(a-(1-(1-.28)*(1-.42)))<1e-10);
-  for(const [newChannel,oldChannel] of [[r,22],[g,24],[b,30]])assert.ok(Math.abs(newChannel*a-oldChannel*.42)<.3);
-  assert.ok((luminance([255,255,255])+.05)/(luminance(bg)+.05)>=4.5);
-  // The chosen lighter panel retains the existing locally shadowed labels;
-  // no claim of 4.5:1 for translucent secondary text on a pure-white scene.
-  assert.ok((luminance(secondary)+.05)/(luminance(bg)+.05)>=4.1);
+  const lum=rgb=>rgb.map(v=>v/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((a,v,i)=>a+v*[.2126,.7152,.0722][i],0);
+  const [r,g,b,a]=components(glass.match(/background:(rgba\([^)]+\))/)[1]);
+  assert.deepEqual([r,g,b,a],[22,24,30,.42]);
+  const raw=[r,g,b].map(v=>v*a+255*(1-a));
+  const dimmed=[r,g,b].map(v=>v*a+255*(1-.28)*(1-a));
+  assert.ok(Math.abs(1-(1-.28)*(1-a)-.5824)<1e-10);
+  // Raw is purposely brighter; fully white artwork is the theoretical worst
+  // case. Optional dim restores the old contrast without changing text.
+  assert.ok((lum([255,255,255])+.05)/(lum(raw)+.05)>2.6);
+  assert.ok((lum([255,255,255])+.05)/(lum(dimmed)+.05)>4.6);
+  assert.ok(lum(dimmed)<lum(raw));
 });
-test('fixed material keeps the approved equivalent Settings tint across blur and matte, with dense unsupported fallback',()=>{
+test('fixed material keeps the original raw Settings tint across blur and matte, with dense unsupported fallback',()=>{
   const css=render();
   assert.match(source,/singleWindowBlurCSS\(\) \+ '\\n' \+ unifiedPanelAppearanceCSS\(\)/);
   assert.match(css,/@supports \(\(backdrop-filter:blur\(1px\)\) or \(-webkit-backdrop-filter:blur\(1px\)\)\)/);
   assert.doesNotMatch(css,/saturate\(|url\(|var\(--|\.card(?:[-_.:#\s]|$)|\.player(?!--viewing)(?:[-_.:#\s]|$)/);
   {
-    const c={glass:'rgba(16,17,22,0.5824)',dense:'rgba(16,17,22,0.90)'},shadeRoot=root+'[data-glass-opt-panel-blur]';
+    const c={glass:'rgba(22,24,30,0.42)',dense:'rgba(16,17,22,0.90)'},shadeRoot=root+'[data-glass-opt-panel-blur]';
     const mode=m=>shadeRoot+'[data-glass-opt-panel-blur="'+m+'"] ';
     for(const s of [...outer,...dense]){
       const high=rules(css,mode('high')+s);

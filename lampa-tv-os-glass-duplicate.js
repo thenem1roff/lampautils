@@ -99,7 +99,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.9.5 (бета)';
+  const PLUGIN_VERSION = '0.9.6 (бета)';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
   const PLUGIN_UPSTREAM = 'Llowmikee/AppleTVAGNativeNG';
 
@@ -1860,6 +1860,24 @@
     var ADVANCED_COMPONENT = 'agnative_advanced';
     var SERVICE_COMPONENT = 'agnative_service';
     var homeDragKey='appletv_agnative_duplicate_home_mouse_drag', seasonCollapseKey='appletv_agnative_duplicate_season_collapse';
+    var menuDimKey='appletv_agnative_duplicate_menu_dim',menuDimPlaying=false;
+    // Local preference, not part of a graphics profile. Only native storage
+    // and player lifecycle events can change the flag; no menu polling.
+    function syncMenuDim(playing){
+      if(typeof playing==='boolean')menuDimPlaying=playing;
+      else try{
+        if(Lampa.Player&&typeof Lampa.Player.opened==='function')menuDimPlaying=!!Lampa.Player.opened();
+      }catch(e){}
+      if(!document.body)return;
+      var enabled=false;
+      if(pluginEnabled()&&!menuDimPlaying)try{
+        var v=Lampa.Storage.get(menuDimKey,false);
+        enabled=v===true||v==='true'||v==='on';
+      }catch(e){}
+      if(enabled){
+        if(document.body.getAttribute('data-glass-menu-dim')!=='on')document.body.setAttribute('data-glass-menu-dim','on');
+      }else if(document.body.getAttribute('data-glass-menu-dim')!==null)document.body.removeAttribute('data-glass-menu-dim');
+    }
     var contentScaleIds=['player','torrents','episodes'], contentScalePrefix='appletv_agnative_duplicate_scale_';
     var contentScaleStyleId='agnative-content-scales';
     var GRAPHICS = [
@@ -2242,6 +2260,8 @@
           document.body.removeAttribute(FLEX_GAP_ATTR);
           document.body.removeAttribute(TOPNAV_SIZE_ATTR);
           document.body.removeAttribute('data-glass-touch-nav');
+          document.body.removeAttribute('data-glass-menu-dim');
+          document.body.removeAttribute('data-glass-leftdock-visible');
           document.body.style.removeProperty('--glass-nav-unit');
           document.body.style.removeProperty('--glass-header-reserve');
           ['--glass-row-unit','--glass-portrait-unit','--glass-landscape-unit'].forEach(function (key) { document.body.style.removeProperty(key); });
@@ -2604,6 +2624,8 @@
         tvCatalogSettings();
         if(Lampa.Activity && Lampa.Activity.active) syncHome(Lampa.Activity.active());
         Lampa.Storage.set(LEFTDOCK_HIDE_SERVICE_KEY, 'true');
+        Lampa.Storage.set(menuDimKey,false);
+        syncMenuDim();
         Lampa.Storage.set(PLAYER_AUDIO_REMEMBER_KEY, true);
         Lampa.Storage.set(CACHE_SIZE_KEY, '100');
         prune(getCacheMaxBytes());
@@ -2783,6 +2805,10 @@
             onChange:function(){syncContentScales(pluginEnabled(),id);}
           });
         });
+        Lampa.SettingsApi.addParam({component:ADVANCED_COMPONENT,param:{type:'title'},field:{name:'Панели и меню'}});
+        Lampa.SettingsApi.addParam({component:ADVANCED_COMPONENT,param:{name:menuDimKey,type:'trigger',default:'false'},
+          field:{name:'Затемнение фона',description:'Слегка затемняет фон за открытым меню для контраста.'},
+          onChange:function(){syncMenuDim();}});
         Lampa.SettingsApi.addParam({component:ADVANCED_COMPONENT,param:{type:'title'},field:{name:'Верхняя панель'}});
         Lampa.SettingsApi.addParam({
           component: ADVANCED_COMPONENT,
@@ -3432,6 +3458,7 @@
 
           if (!pluginEnabled()) return;
           if (typeof e.name==='string' && e.name.indexOf(contentScalePrefix)===0) {syncContentScales(true,e.name.slice(contentScalePrefix.length));return;}
+          if (e.name === menuDimKey) {syncMenuDim();return;}
           if (e.name === 'appletv_agnative_duplicate_home_poster_progress') {refreshHomePosterProgress();return;}
           if (e.name === homeDragKey) {
             homeScreens.forEach(function(m){m.__glassHome.syncMouseDrag();});
@@ -4299,12 +4326,13 @@
       if(!playerLayoutBound){
         playerLayoutBound=true;
         var sync=function(data){
+          syncMenuDim(true);
           try { syncPlayerLayout(data); }
           catch(e) { recoverPlayerLayout(e); }
         };
         Lampa.Player.listener.follow('start',sync);
         Lampa.Player.listener.follow('ready',sync);
-        Lampa.Player.listener.follow('destroy',function(){try{restorePlayerLayout();}catch(e){reportGlassIssue('restorePlayerLayout',e);}});
+        Lampa.Player.listener.follow('destroy',function(){syncMenuDim(false);try{restorePlayerLayout();}catch(e){reportGlassIssue('restorePlayerLayout',e);}});
         if(Lampa.PlayerPlaylist&&Lampa.PlayerPlaylist.listener&&Lampa.PlayerPlaylist.listener.follow){
           Lampa.PlayerPlaylist.listener.follow('set',function(){if(pluginEnabled())try{syncPlayerPlaylistVisibility();}catch(e){reportGlassIssue('syncPlayerPlaylistVisibility',e);}});
         }
@@ -6823,16 +6851,16 @@
       var blur='backdrop-filter:blur(1.6em) !important; -webkit-backdrop-filter:blur(1.6em) !important;';
       function rule(prefix,selectors,body){rules.push(selectors.map(function(sel){return prefix+' '+sel;}).join(',')+'{'+body+'}');}
       function settingsMode(prefix,value){return prefix+mode+value+'"]';}
-      // Fixed material (former shade 10). Do not read, overwrite or migrate
+      // Fixed material, raw original panel tint. Do not read, overwrite or migrate
       // retired preferences: previous releases can still reuse them on rollback.
       // Keep the material's cascade priority against inherited theme styles.
       var material=root+'[data-glass-opt-panel-blur]';
       rule(settingsMode(material,'high'),all,'background:rgba(16,17,22,0.90) !important; '+noBlur);
       rule(settingsMode(material,'low'),dense,'background:rgba(16,17,22,0.90) !important; '+noBlur);
-      rule(settingsMode(material,'low'),glass,'background:rgba(16,17,22,0.5824) !important; '+noBlur);
+      rule(settingsMode(material,'low'),glass,'background:rgba(22,24,30,0.42) !important; '+noBlur);
       var supportsBlur='@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){';
       rules.push(supportsBlur);
-      rule(settingsMode(material,'high'),glass,'background:rgba(16,17,22,0.5824) !important; '+blur);
+      rule(settingsMode(material,'high'),glass,'background:rgba(22,24,30,0.42) !important; '+blur);
       rules.push('}');
       // Native popups remain non-filtering if they are opened over a player.
       // Keep the player's own high-material styling and control geometry.
@@ -6890,8 +6918,8 @@
       rule(shared,['.settings__content > *'],'visibility:hidden !important;');
       rule(shared,['.selectbox__content','.selectbox__content.layer--height'],'background:transparent !important; '+noBlur);
       // Translucent matte now uses the same fixed-opacity material. Without
-      // the same direct-sheet arrangement, two .62 tints overlap during
-      // the slide and make the menu jump between .86 and .62 at the end.
+      // the same direct-sheet arrangement, two .42 tints overlap during
+      // the slide and make the menu jump between two and one tint at the end.
       var sharedMatte=covered+'[data-glass-opt-panel-blur="low"][data-glass-opt-ui-motion="high"]'+
         ':not(:has(> .modal)):not(:has(> .settings-input))';
       rule(sharedMatte,['.settings__content','.settings__content.layer--height'],
@@ -6901,6 +6929,29 @@
       rule(sharedMatte,['.selectbox__content','.selectbox__content.layer--height'],'background:transparent !important; '+noBlur);
       rules.push('}');
       rules.push('}}');
+      return rules.join('\n');
+    }
+
+    // Optional single dim surface. Keep it behind Settings during nested
+    // Select: moving the dim above the stationary shared pane changes its tint
+    // and makes Back flash. Native layers keep their handlers and geometry.
+    function menuDimCSS(){
+      var base='body.'+BODY_CLASS+':not(.player--viewing)[data-glass-menu-dim="on"][data-glass-opt-panel-blur]',rules=[];
+      var tint='background:rgba(0,0,0,.28) !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important;';
+      var clear='background:transparent !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important;';
+      rules.push(base+'.settings--open .settings__layer{'+tint+'}');
+      rules.push(base+'.selectbox--open:not(.settings--open) .selectbox__layer{'+tint+'}');
+      var free=base+':not(.settings--open):not(.selectbox--open)';
+      rules.push(free+' > .modal:not(.modal--full):not(.hide){'+tint+'}');
+      rules.push(free+' > .modal:not(.modal--full):not(.hide) ~ .modal:not(.modal--full):not(.hide){'+clear+'}');
+      // Left dock has no native overlay (the old menu is hidden). A single
+      // optional painted box behind the dock, without a new DOM node or hit
+      // area, is shown only while its own controller keeps the dock visible.
+      var left=free+'[data-glass-leftdock-visible="on"]';
+      rules.push(left+'::after{content:""; position:fixed; top:0; right:0; bottom:0; left:0; z-index:24; pointer-events:none; '+tint+'}');
+      // Controller handoff hides the dock before a native modal becomes
+      // active. Modern engines also guard a simultaneous modal frame.
+      rules.push('@supports selector(body:has(> .modal:not(.hide))){'+left+':has(> .modal:not(.hide))::after{content:none !important;}}');
       return rules.join('\n');
     }
 
@@ -8339,7 +8390,7 @@
         'body.' + BODY_CLASS + '[data-glass-opt-layers="ultra"][data-glass-opt-layers="ultra"] .card, body.' + BODY_CLASS + '[data-glass-opt-layers="ultra"][data-glass-opt-layers="ultra"] .card__view, body.' + BODY_CLASS + '[data-glass-opt-layers="ultra"][data-glass-opt-layers="ultra"] .card-episode, body.' + BODY_CLASS + '[data-glass-opt-layers="ultra"][data-glass-opt-layers="ultra"] .card-episode .full-episode, body.' + BODY_CLASS + '[data-glass-opt-layers="ultra"][data-glass-opt-layers="ultra"] .full-person, body.' + BODY_CLASS + '[data-glass-opt-layers="ultra"][data-glass-opt-layers="ultra"] .full-start-new__poster { will-change:auto !important; transform-style:flat !important; }',
         'body.' + BODY_CLASS + ' .glass-graphics-value { display:block !important; margin-top:.22em; color:rgba(255,255,255,.8); font-weight:600; }'
       ].join('\n');
-      text = splitPerformanceCSS(text) + '\n' + playerGlassCSS() + '\n' + unifiedControlsCSS() + '\n' + homeCSS() + '\n' + singleWindowBlurCSS() + '\n' + unifiedPanelAppearanceCSS();
+      text = splitPerformanceCSS(text) + '\n' + playerGlassCSS() + '\n' + unifiedControlsCSS() + '\n' + homeCSS() + '\n' + singleWindowBlurCSS() + '\n' + unifiedPanelAppearanceCSS() + '\n' + menuDimCSS();
       if (style.textContent !== text) style.textContent = text;
       if (!style.parentNode) {
         if (document.body) document.body.appendChild(style);
@@ -8901,6 +8952,7 @@
       var dock = qs('.agnative-leftdock');
       if (!dock) return;
       dock.classList.add('is-visible');
+      if(document.body)document.body.setAttribute('data-glass-leftdock-visible','on');
       if (leftdockHoverHideTimer) {
         clearTimeout(leftdockHoverHideTimer);
         leftdockHoverHideTimer = 0;
@@ -8920,11 +8972,13 @@
           leftdockHoverHideTimer = 0;
         }
         dock.classList.remove('is-visible');
+        if(document.body)document.body.removeAttribute('data-glass-leftdock-visible');
         return;
       }
       if (leftdockHoverHideTimer) clearTimeout(leftdockHoverHideTimer);
       leftdockHoverHideTimer = setTimeout(function () {
         dock.classList.remove('is-visible');
+        if(document.body)document.body.removeAttribute('data-glass-leftdock-visible');
         leftdockHoverHideTimer = 0;
       }, 220);
     }
@@ -10695,6 +10749,7 @@
 
 
       syncPerfMode();
+      syncMenuDim();
       installFocusBackgroundHook();
       installSharedFullBackgroundHook();
       installMainRowsHook();
