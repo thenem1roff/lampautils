@@ -65,7 +65,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.9.1 (бета)';
+  const PLUGIN_VERSION = '0.9.2 (бета)';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
   const PLUGIN_UPSTREAM = 'Llowmikee/AppleTVAGNativeNG';
 
@@ -6679,6 +6679,34 @@
       }
     }
 
+    // Keep true glass on the visible settings/select panel only. The native
+    // full-screen dismissal layers must still intercept taps, not blur/dim
+    // the whole catalogue. No native settings or navigation are changed.
+    function singleWindowBlurCSS(){
+      var base='body.'+BODY_CLASS+'[data-glass-opt-panel-blur="high"]',root=base+'[data-glass-opt-panel-blur="high"]',rules=[];
+      function add(s,d,prefix){rules.push(s.split(',').map(function(x){return (prefix||root)+' '+x.trim();}).join(',')+'{'+d+'}');}
+      add('.settings__layer,.selectbox__layer','background:transparent !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important; animation:none !important;');
+      add('.settings__content,.settings__content.layer--height,.selectbox__content,.selectbox__content.layer--height','background:rgba(70,70,70,.36) !important; backdrop-filter:blur(12px) !important; -webkit-backdrop-filter:blur(12px) !important;');
+      var textShadow='text-shadow:0 1px 2px rgba(0,0,0,.95), 0 0 2px rgba(0,0,0,.7) !important;';
+      add('.settings__title,.selectbox__title,.settings-folder:not(.focus):not(.hover) .settings-folder__name,.settings-param:not(.focus):not(.hover) .settings-param__name,.selectbox-item:not(.focus):not(.hover) .selectbox-item__title,.settings-folder.focus .settings-folder__name,.settings-param.focus .settings-param__name',textShadow,base);
+      add('.settings-folder:not(.focus):not(.hover) .settings-folder__descr,.settings-param:not(.focus):not(.hover) .settings-param__descr,.settings-param:not(.focus):not(.hover) .settings-param__value','color:rgba(255,255,255,.85) !important; '+textShadow,base);
+      // Only the modern wide layout guarantees identical bounds. Narrow or
+      // older layouts may expose the lower settings sheet, so keep it there.
+      // Hide just the lower visual sheet after the native Select slides in;
+      // restoring visibility immediately on Back avoids a catalogue flash.
+      var covered=root+'.settings--open.selectbox--open',settings='.settings__content,.settings__content.layer--height';
+      rules.push('@supports (width:min(32em, 42vw)){');
+      rules.push('@media (min-width:768px){');
+      add(settings,'visibility:hidden !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important;',covered);
+      // The other motion levels already disable the slide; the high motion
+      // path keeps the original transform/opacity transitions, and changes
+      // the lower visibility only after the 280ms upper animation finishes.
+      add(settings,'transition:transform .28s cubic-bezier(.22,.61,.36,1), opacity .2s ease, visibility 0s .30s, backdrop-filter 0s .30s, -webkit-backdrop-filter 0s .30s !important;',covered+'[data-glass-opt-ui-motion="high"]');
+      rules.push('}');
+      rules.push('}');
+      return rules.join('\n');
+    }
+
     // The existing low option is the matte panel finish. Use a single static
     // tint/gradient per surface, without sampling or filtering the scene behind it.
     // Keep the native dimming layers for dismissal/contrast but remove their blur.
@@ -8138,7 +8166,7 @@
         'body.' + BODY_CLASS + '[data-glass-opt-layers="ultra"][data-glass-opt-layers="ultra"] .card, body.' + BODY_CLASS + '[data-glass-opt-layers="ultra"][data-glass-opt-layers="ultra"] .card__view, body.' + BODY_CLASS + '[data-glass-opt-layers="ultra"][data-glass-opt-layers="ultra"] .card-episode, body.' + BODY_CLASS + '[data-glass-opt-layers="ultra"][data-glass-opt-layers="ultra"] .card-episode .full-episode, body.' + BODY_CLASS + '[data-glass-opt-layers="ultra"][data-glass-opt-layers="ultra"] .full-person, body.' + BODY_CLASS + '[data-glass-opt-layers="ultra"][data-glass-opt-layers="ultra"] .full-start-new__poster { will-change:auto !important; transform-style:flat !important; }',
         'body.' + BODY_CLASS + ' .glass-graphics-value { display:block !important; margin-top:.22em; color:rgba(255,255,255,.8); font-weight:600; }'
       ].join('\n');
-      text = splitPerformanceCSS(text) + '\n' + playerGlassCSS() + '\n' + unifiedControlsCSS() + '\n' + homeCSS() + '\n' + mattePanelCSS();
+      text = splitPerformanceCSS(text) + '\n' + playerGlassCSS() + '\n' + unifiedControlsCSS() + '\n' + homeCSS() + '\n' + mattePanelCSS() + '\n' + singleWindowBlurCSS();
       if (style.textContent !== text) style.textContent = text;
       if (!style.parentNode) {
         if (document.body) document.body.appendChild(style);
