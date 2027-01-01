@@ -45,5 +45,5 @@ test('low and ultra use top bar colors without additional blur',()=>{
     assert.match(source,/\[.*?PERF_ATTR.*?="ultra"\].*?\.navigation-bar__body \{ background: rgba\(22,24,30,.96\) !important; box-shadow: none/);
     assert.match(source,/\[.*?PERF_ATTR.*?="low"\].*?\.navigation-bar__body,[\s\S]*?backdrop-filter: none !important; -webkit-backdrop-filter: none !important;/);
     assert.match(source,/data-glass-opt-panel-blur="ultra"[^\n]*\.navigation-bar__body[^\n]*backdrop-filter:none !important/);
-    assert.match(source,/data-glass-opt-badge-blur="ultra"[^\n]*\.nfx-card-rating[^\n]*backdrop-filter:none !important/);
+    assert.match(source,/data-glass-opt-badge-blur="ultra"[^\n]*\.card-episode \.full-episode__num[^\n]*backdrop-filter:none !important/);
 });

@@ -30,11 +30,10 @@ function fixture() {
     'setTimeout','clearTimeout','setInterval','clearInterval',
     source.replace('    var startupRequested = false', `
       window.testApi = {
-        switchCardToBackdrop,resetOneCard,grid(load){imgLoad=load;getCardImageMode=()=>"poster";badgeEnabled=()=>false;},
-        beginActivityCards,trackCards(fn){switchCardToBackdrop=fn;switchEpisodeCardToBackdrop=fn;},
-        resolveCardPoster,syncEpisodeCards,queueDepth(){return posterQueue.length;},
+        beginActivityCards,trackCards(fn){extractCardData=c=>{fn(c);return c.ready?{}:null;};paintStandardPoster=()=>{};switchEpisodeCardToBackdrop=fn;},
+        syncEpisodeCards,
         episodes(level){graphicsRuntimeValues={episodes:level};},
-        requestVisibleLogo,setCardImage,fetchCleanPoster,fetchTitledBackdrop,removePluginUi,observeCards,
+        requestVisibleLogo,removePluginUi,observeCards,
         startClock,patchActivityPushForMenu,patchControllerToggleForLeftdock,attemptStore,cancelArtworkWork,
         validMeta,updateImageStore,config(db,limit){_db=db;cacheMaxBytes=limit;},
         writes(){return Object.keys(_fetchTried).length;},
@@ -84,68 +83,9 @@ test('a failed logo file can retry on later focus, successful replacement stops 
   } finally {Date.now=now;}
 });
 
-test('native load, direct errors and native timeout survive a broken cached poster',()=>{
-  const {api,revoked}=fixture();
-  const handlers={}, fail=()=>{}, load=()=>{};
-  const img={tagName:'IMG',style:{},src:'old',onerror:fail,onload:load,
-    addEventListener:(k,fn)=>handlers[k]=fn, removeEventListener:k=>delete handlers[k],
-    getAttribute(k){return this[k];}};
-  let removed=0,stopped=0;
-  api.setCardImage(img,'blob:broken','direct',()=>true,()=>removed++);
-  handlers.error({stopImmediatePropagation(){stopped++;}});
-  assert.equal(img.src,'direct');
-  assert.equal(img.onerror,fail);assert.equal(img.onload,load);
-  assert.equal(removed,1);assert.equal(stopped,1);
-  assert.deepEqual(revoked,['blob:broken']);assert.deepEqual(handlers,{});
-  api.setCardImage(img,'blob:valid','new',()=>true);
-  handlers.load();
-  assert.deepEqual(revoked,['blob:broken','blob:valid']);assert.deepEqual(handlers,{});
-  assert.equal(img.onerror,fail);assert.equal(img.onload,load);
-});
 
-test('429, invalid JSON and network failures never persist missing alternatives',async()=>{
-  for (const method of ['fetchCleanPoster','fetchTitledBackdrop']){
-    const {api,win,calls}=fixture(), writes=[];
-    api.metadata((k,cb)=>cb(),(k,v)=>writes.push(v));
-    const read=()=>new Promise(resolve=>api[method](1,'tv',resolve));
-    for (const response of [
-      async()=>({ok:false,status:429,json:async()=>({})}),
-      async()=>({ok:true,json:async()=>{throw Error('json');}}),
-      async()=>({ok:true,json:async()=>({status_message:'invalid'})}),
-      async()=>{throw Error('offline');}
-    ]){
-      win.reply=response;assert.equal(await read(),null);
-    }
-    assert.deepEqual(writes,[]);
-    win.reply=async()=>({ok:true,json:async()=>({posters:[{file_path:'/a.jpg'}],backdrops:[{iso_639_1:'ru',file_path:'/a.jpg'}]})});
-    assert.equal(await read(),'/a.jpg');assert.equal(await read(),'/a.jpg');
-    assert.deepEqual(writes,['/a.jpg']);assert.equal(calls.length,5);
-  }
-});
 
-test('legacy null is rechecked, valid negative metadata expires and old paths survive migration',()=>{
-  const {api}=fixture(), t=Date.now(), key='poster/movie/4';
-  assert.ok(!api.validMeta({key,v:null,t}));
-  assert.ok(api.validMeta({key,v:'/good.jpg',t}));
-  assert.ok(api.validMeta({key,v:null,t,until:t+60000}));
-  assert.ok(!api.validMeta({key,v:null,t,until:t-1}));
-  assert.ok(!api.validMeta({key:'logo-v3/movie/4/ru/',v:{until:t-1}}));
-});
 
-test('poster queue limits concurrent work, merges matching requests and discards late results',async()=>{
-  const {api,win,calls}=fixture(), pending=[], done=[];
-  api.metadata((k,cb)=>cb(),()=>{});
-  win.reply=()=>new Promise(r=>pending.push(r));
-  for (let id=1;id<=12;id++) api.fetchCleanPoster(id,'movie',x=>done.push(x));
-  api.fetchCleanPoster(1,'movie',x=>done.push(x));
-  assert.equal(calls.length,4);
-  const result={ok:true,json:async()=>({posters:[{file_path:'/a.jpg'}]})};
-  pending[0](result);await tick();
-  assert.equal(calls.length,5);assert.deepEqual(done,['/a.jpg','/a.jpg']);
-  api.cancelArtworkWork();
-  pending.forEach(cb=>cb(result));await tick();
-  assert.equal(calls.length,5);assert.equal(done.length,2);
-});
 
 test('aborted body and HTTP failures release cache attempts for retry, parallel duplicates coalesce',async()=>{
   const {api,win,calls}=fixture();
@@ -229,56 +169,9 @@ function artworkCard(){
     removeAttribute:k=>attrs.delete(k),querySelectorAll:()=>[],contains:()=>true};
 }
 
-const posterReply=async()=>({ok:true,status:200,json:async()=>({posters:[{file_path:'/ok.jpg'}]})});
 
-test('burst of 280 posters drains in batches with four active and 128 queued',async()=>{
-  const {api,doc,win,calls}=fixture();
-  const cards=Array.from({length:280},artworkCard), results=[];
-  doc.querySelectorAll=sel=>cards.filter(c=>sel==='[data-glass-poster-wait="queue"]' &&
-    c.getAttribute('data-glass-poster-wait')==='queue');
-  api.metadata((k,cb)=>cb(),()=>{});
-  win.reply=posterReply;
-  cards.forEach((card,i)=>api.resolveCardPoster(card,()=>true,api.fetchCleanPoster,i+1,'movie',v=>results.push(v)));
-  assert.equal(calls.length,4);
-  assert.equal(api.queueDepth(),128);
-  assert.equal(cards.filter(c=>c.__glassPosterResume).length,148);
-  await tick();
-  assert.equal(calls.length,280);
-  assert.deepEqual(results,Array(280).fill('/ok.jpg'));
-  assert.equal(cards.some(c=>c.__glassPosterResume),false);
-  assert.equal(api.queueDepth(),0);
-});
 
-test('temporary poster failure keeps fallback and allows recovery on the same card',async()=>{
-  const {api,win,calls}=fixture(), card=artworkCard(), results=[];
-  api.metadata((k,cb)=>cb(),()=>{});
-  win.reply=async()=>({ok:false,status:429});
-  api.resolveCardPoster(card,()=>true,api.fetchCleanPoster,1,'movie',v=>results.push(v));
-  await tick();
-  assert.deepEqual(results,[null]);
-  assert.equal(card.getAttribute('data-glass-poster-wait'),'retry');
-  win.reply=posterReply;
-  card.__glassPosterResume();
-  assert.equal(calls.length,1);
-  card.__glassPosterResume(true);
-  await tick();
-  assert.deepEqual(results,[null,'/ok.jpg']);
-  assert.equal(card.getAttribute('data-glass-poster-wait'),null);
-});
 
-test('online event respects Retry-After and missing art does not trigger retries',async()=>{
-  const {api,win,calls}=fixture(), cards=Array.from({length:3},artworkCard);
-  const responses=[{ok:false,status:503,headers:{get:()=> '60'}},
-    {ok:false,status:404},{ok:true,status:200,json:async()=>({posters:[]})}];
-  api.metadata((k,cb)=>cb(),()=>{});
-  win.reply=async()=>responses.shift();
-  cards.forEach((c,i)=>api.resolveCardPoster(c,()=>true,api.fetchCleanPoster,i+1,'movie',()=>{}));
-  await tick();
-  cards[0].__glassPosterResume(true);
-  assert.equal(calls.length,3);
-  assert.equal(cards[1].__glassPosterResume,null);
-  assert.equal(cards[2].__glassPosterResume,null);
-});
 
 test('episode graphics switch restores the number and reapplies on the existing card',()=>{
   const {api,doc,win}=fixture(), card=artworkCard();
@@ -307,7 +200,7 @@ function scanFixture(){
     }};
   const cards=['card','card-episode'].map(type=>({
     connected:true,nodeType:1,parentNode:root,ready:true,done:false,
-    classList:{contains:k=>k===type},querySelectorAll:()=>[]
+    classList:{contains:k=>k===type},querySelectorAll:()=>[],querySelector:()=>({})
   }));
   api.trackCards(card=>{visits.push(card);if(card.ready)card.done=true;});
   cards.forEach(c=>{c.hasAttribute=()=>c.done;});
@@ -354,83 +247,18 @@ test('a late mount is recovered while detached cards and cancelled batches are i
   assert.equal(timers.size,0);
 });
 
-test('horizontal artwork ignores English lettering and the old bilingual cache',async()=>{
-  const {api,win}=fixture();
-  let key;
-  api.metadata((k,cb)=>{key=k;cb()},()=>{});
-  win.reply=async()=>({ok:true,json:async()=>({backdrops:[{iso_639_1:'en',file_path:'/english.jpg'}]})});
-  assert.equal(await new Promise(done=>api.fetchTitledBackdrop(42,'movie',done)),null);
-  assert.equal(key,'titled_backdrop_v2/movie/42/ru');
-});
 
-function gridCard(id) {
-  const events={}, attrs={}, view={querySelector:()=>null};
-  const image=()=>({tagName:'IMG',style:{},src:'',naturalWidth:0,complete:true,
-    getAttribute(k){return this[k];},removeAttribute(k){delete this[k];},closest:()=>true});
-  return {connected:true,card_data:{id,media_type:'movie',title:'Film',poster_path:'/p'+id+'.jpg'},
-    classList:{contains:()=>false},closest:s=>s==='.mapping--grid',events,img:image(),
-    replace(){this.img=image();},querySelector(s){return s==='.card__img'?this.img:view;},
-    querySelectorAll:()=>[],getAttribute:k=>attrs[k],setAttribute:(k,v)=>attrs[k]=v,removeAttribute:k=>delete attrs[k],
-    addEventListener(k,f){assert.ok(!events[k]);events[k]=f;},
-    removeEventListener(k,f){assert.equal(events[k],f);delete events[k];}};
-}
 
-test('deep grid restores cleared and replaced posters after return without reloading healthy rows',()=>{
-  const {api}=fixture();
-  let calls=0;
-  api.grid((url,done)=>{calls++;done(url);});
-  const cards=Array.from({length:200},(_,i)=>gridCard(i+1));
-  cards.forEach(c=>{api.switchCardToBackdrop(c);c.img.naturalWidth=500;});
-  for(const start of [120,140,160,180]){
-    const rows=cards.slice(start,start+10);
-    rows.forEach((c,j)=>{if(j%2)c.replace();else {c.img.src='';c.img.naturalWidth=0;}});
-    cards.forEach(api.switchCardToBackdrop);
-    rows.forEach(c=>{
-      assert.ok(c.img.src.endsWith(c.card_data.poster_path));
-      c.img.naturalWidth=500;
-      c.events.load({type:'load',target:c.img});
-      c.events.visible();
-    });
-  }
-  assert.equal(calls,240);
-  api.resetOneCard(cards[120]);
-  assert.deepEqual(cards[120].events,{});
-});
 
-test('grid visibility respects pending, detached and stale cards and bounds failed retries',()=>{
-  const {api}=fixture(),c=gridCard(8),requests=[];
-  api.grid((url,done)=>requests.push(()=>done(url)));
-  api.switchCardToBackdrop(c);
-  c.events.visible();
-  c.replace();
-  requests[0]();
-  assert.ok(c.img.src.endsWith('/p8.jpg'));
-  c.img.complete=false;
-  c.events.visible();
-  c.img.complete=true;
-  c.connected=false;
-  c.events.visible();
-  assert.equal(requests.length,1);
-  c.connected=true;
-  c.events.visible();
-  requests[1]();
-  c.events.visible();
-  assert.equal(requests.length,2);
-  c.img.naturalWidth=500;
-  c.events.load({type:'load',target:c.img});
-  c.img.src='';c.img.naturalWidth=0;
-  c.card_data.id=9;
-  c.events.visible();
-  assert.equal(requests.length,2);
-});
 
-test('a removed card releases its owned metadata request and resumes on reattachment',()=>{
- const {api,Lampa}=fixture();const requests=[],shown=[];
- api.metadata((key,done)=>done(),()=>{});Lampa.Reguest=function(){const r={cleared:0};this.native=(url,ok)=>{r.ok=ok;requests.push(r)};this.clear=()=>r.cleared++;};
- const target={connected:true,classList:{contains:()=>true}};
- api.requestVisibleLogo(target,{media_type:'movie',id:10,title:'Система'},(logos,settle)=>{shown.push(logos[0].path);settle(true);});
- target.connected=false;target.__glassPauseLogo();assert.equal(requests[0].cleared,1);
- target.connected=true;target.__glassLogoResume();assert.equal(requests.length,2);
- requests[0].ok({logos:[{iso_639_1:'ru',file_path:'/stale.png'}]});assert.deepEqual(shown,[]);
- requests[1].ok({logos:[{iso_639_1:'ru',file_path:'/current.png'}]});assert.deepEqual(shown,['/current.png']);
+
+test('our own preview-only churn never queues general card or torrent scans',()=>{
+ const {api,timers,observers}=fixture();api.observeCards();
+ const owned={nodeType:1,__glassPreviewOwned:true},child={nodeType:1,parentNode:owned};
+ const ordinary={nodeType:1,connected:true,parentNode:null};
+ observers[0].fn([{target:owned,addedNodes:[child],removedNodes:[]}]);
+ observers[0].fn([{target:ordinary,addedNodes:[owned],removedNodes:[]}]);
+ assert.equal(timers.size,0);
+ observers[0].fn([{target:ordinary,addedNodes:[ordinary],removedNodes:[]}]);
+ assert.equal(timers.size,1);
 });

@@ -25,11 +25,7 @@ test('unavailable and unrecognized common facts remain unknown and do not leak i
  const f=gather({platform:'private-device',language:'private-language',version:'private-version'});assert.equal(f.r.result.platform,null);assert.equal(f.r.result.app_version,null);assert.equal(f.r.result.language,null);assert.doesNotMatch(JSON.stringify(f.r),/private-/);assert.equal(gather({missing:true}).r.status,'ok');
 });
 
-test('Collect copies only a typed last rail failure; no user URL, arbitrary source, selected title or raw response',()=>{
- for(const [marker,kind,code] of [['cub:2:http500:2','http',500],['cub:2:timeout:2','timeout',null],['tmdb:2:invalid:2','invalid',null]]){
-   const f=gather({marker});assert.deepEqual(f.r.context.last_rail_failure,{source:marker.split(':')[0],page:2,kind,http:code,attempt:2});
- }
- for(const marker of [null,'','cub:2:http200:1','cub:2:http500:1?token=private','private:1:unknown:1','cub:1:unknown:99999']){
-   const f=gather({marker});assert.ok(!('last_rail_failure' in f.r.context));assert.doesNotMatch(JSON.stringify(f.r),/private/);
- }
+test('Collect ignores stale markers from retired carousel prefetching',()=>{
+ const f=gather({marker:'cub:2:http500:2?token=private'});
+ assert.ok(!('last_rail_failure' in f.r.context));assert.doesNotMatch(JSON.stringify(f.r),/private/);
 });

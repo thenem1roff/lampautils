@@ -27,12 +27,8 @@
     TOPNAV_ITEMS_KEY: 'appletv_agnative_topnav_items',
     FONT_SIZE_KEY: 'appletv_agnative_font_size',
     UI_LANG_KEY: 'appletv_agnative_ui_lang',
-    BACKDROP_KEY: 'appletv_agnative_backdrop',
-    BADGE_KEY: 'appletv_agnative_badge',
-    RATING_KEY: 'appletv_agnative_rating',
-    RATING_STYLE_KEY: 'appletv_agnative_rating_style',
     CATEGORY_SIZE_KEY: 'appletv_agnative_category_size',
-    CARD_SIZE_KEY: 'appletv_agnative_card_size',
+    CARD_SIZE_KEY: 'appletv_agnative_cinema_caption_size',
     CLOCK_SECONDS_KEY: 'appletv_agnative_clock_seconds',
 
     PERF_MODE_KEY: 'appletv_agnative_perf_mode',
@@ -42,23 +38,11 @@
     TOPNAV_SETTINGS_COMPONENT: 'agnative_topnav',
     GLARE_CLASS: 'appletv-agnative-topnav-glare',
     FONT_SIZE_ATTR: 'data-agnative-font',
-    BACKDROP_ATTR: 'data-agnative-backdrop',
-    BADGE_ATTR: 'data-agnative-badge',
-    RATING_ATTR: 'data-agnative-rating',
-    RATING_STYLE_ATTR: 'data-agnative-rating-style',
     CATEGORY_SIZE_ATTR: 'data-agnative-category',
     CARD_SIZE_ATTR: 'data-agnative-card-size',
-    LOGO_SIZE_KEY: 'appletv_agnative_logo_size',
-    LOGO_SIZE_ATTR: 'data-agnative-logo-size',
     CACHE_SIZE_KEY: 'appletv_agnative_cache_size',
-    POSTER_QUALITY_KEY: 'appletv_agnative_poster_quality',
     PERF_ATTR: 'data-agnative-perf',
     FLEX_GAP_ATTR: 'data-agnative-flex-gap',
-    OVERLAY_ALIGN_KEY: 'appletv_agnative_overlay_align',
-    OVERLAY_ALIGN_ATTR: 'data-agnative-overlay-align',
-    CARD_IMAGE_MODE_KEY: 'appletv_agnative_card_image_mode',
-    CARD_IMAGE_MODE_ATTR: 'data-agnative-card-image-mode',
-    LOGO_TITLE_KEY: 'appletv_agnative_logo_title_fallback',
 
 
 
@@ -81,7 +65,7 @@
     SETTINGS_HIDE_COMPONENT: 'agnative_settings_hide'
   };
 
-  const PLUGIN_VERSION = '0.8.68 (бета)';
+  const PLUGIN_VERSION = '0.9.0 (бета)';
   const PLUGIN_AUTHORS = 'llowmikee, nrsua, gwynnbleiidd, arabianq, ang3el7z, dimir96';
   const PLUGIN_UPSTREAM = 'Llowmikee/AppleTVAGNativeNG';
 
@@ -113,29 +97,14 @@
     val_auto: 'Автоматически',
     val_size_xs: 'Мелкий', val_size_sm: 'Маленький',
     val_size_md: 'Обычный', val_size_lg: 'Крупный', val_size_xl: 'Огромный',
-    val_rating_color: 'Цветной', val_rating_mono: 'Монохромный',
-    set_backdrop_name: 'Горизонтальные карточки медиаконтента',
-    set_backdrop_desc: 'Горизонтальные — 3 ряда, вертикальные — 2 ряда. После переключения плотность можно изменить вручную.',
-    set_badge_name: 'Бейдж «Фильм/Сериал»',
-    set_badge_desc: 'Бейдж в левом верхнем углу карточки',
-    set_rating_desc: 'Показывать оценку в правом верхнем углу карточки',
-    set_rating_style_name: 'Стиль рейтинга TMDB',
-    set_rating_style_desc: 'Цветной или монохромный стиль рейтинга tmdb',
     set_reset_name: 'Сбросить настройки',
     set_reset_desc: 'Вернуть все параметры плагина к значениям по умолчанию',
     set_reset_done: 'Настройки Lampa tvOS Glass сброшены',
     set_category_size_name: 'Размер названий категорий',
     set_category_size_desc: 'Заголовки полок (Популярное, Новинки и т.д.)',
-    set_card_size_name: 'Плотность каталога',
-    set_card_size_desc: 'Размер карточек, надписей и заголовков под экран. Ручной выбор плотности не меняет ориентацию карточек.',
-    val_density_2: '2 ряда — крупно',
-    val_density_3: '3 ряда — стандарт',
-    val_density_4: '4 ряда — компактно',
     val_density_manual: 'Ручной:',
     set_card_rows_name: 'Строк на экране',
     set_card_rows_desc: 'В режиме «Авто»: целевое число обычных рядов. Ширина определяет число карточек.',
-    set_logo_size_name: 'Размер логотипа фильма',
-    set_logo_size_desc: 'Максимальная ширина логотипа на карточке относительно карточки медиаконтента',
     set_clock_seconds_name: 'Секунды в часах',
     set_clock_seconds_desc: 'Показывать секунды рядом с часами в шапке',
 
@@ -143,23 +112,10 @@
     val_unlimited: 'Без ограничений',
     set_cache_size_name: 'Размер кеша изображений',
     set_cache_size_desc: 'Максимальный объём изображений в локальном кеше. При превышении удаляются самые старые записи',
-    set_poster_quality_name: 'Качество постеров',
-    set_poster_quality_desc: 'Разрешение изображений постеров с TMDB',
-    set_overlay_align_name: 'Выравнивание подписи карточки',
-    set_overlay_align_desc: 'Горизонтальное выравнивание названия и метаданных на карточке',
-    val_overlay_align_start: 'По левому краю',
-    val_overlay_align_center: 'По центру',
-    val_overlay_align_end: 'По правому краю',
     set_section_cards: 'Карточки',
     set_section_text: 'Текст и шрифты',
     set_section_clock: 'Часы',
     set_section_data: 'Данные',
-    set_card_image_mode_name: 'Тип изображения карточки',
-    set_card_image_mode_desc: 'Бекдроп + логотип или постер без логотипа',
-    val_card_image_backdrop: 'Бекдроп + Логотип',
-    val_card_image_poster: 'Постер',
-    set_logo_title_name: 'Название на локальном языке',
-    set_logo_title_desc: 'Показывать перевод названия на постерах иностранных фильмов и сериалов',
 
 
 
@@ -236,29 +192,14 @@
     val_auto: 'Auto',
     val_size_xs: 'Extra small', val_size_sm: 'Small',
     val_size_md: 'Normal', val_size_lg: 'Large', val_size_xl: 'Extra large',
-    val_rating_color: 'Colored', val_rating_mono: 'Monochrome',
-    set_backdrop_name: 'Landscape media cards',
-    set_backdrop_desc: 'If enabled shows landscape cards, if disabled shows portrait cards',
-    set_badge_name: '"Movie/TV" badge',
-    set_badge_desc: 'Badge in the top-left corner of the card',
-    set_rating_desc: 'Show score in the top-right corner of the card',
-    set_rating_style_name: 'TMDB rating style',
-    set_rating_style_desc: 'Colored or monochrome tmdb rating style',
     set_reset_name: 'Reset settings',
     set_reset_desc: 'Restore all plugin options to defaults',
     set_reset_done: 'Lampa tvOS Glass settings reset',
     set_category_size_name: 'Category title size',
     set_category_size_desc: 'Section titles (Popular, New, etc.)',
-    set_card_size_name: 'Catalog density',
-    set_card_size_desc: 'Automatically scales cards, labels and headings to the screen. Three rows recommended.',
-    val_density_2: '2 rows — large',
-    val_density_3: '3 rows — standard',
-    val_density_4: '4 rows — compact',
     val_density_manual: 'Manual:',
     set_card_rows_name: 'Rows on screen',
     set_card_rows_desc: 'Auto mode: target number of ordinary rows. Width determines the number of cards.',
-    set_logo_size_name: 'Movie logo size',
-    set_logo_size_desc: 'Maximum logo width relative to the media card',
     set_clock_seconds_name: 'Seconds in clock',
     set_clock_seconds_desc: 'Show seconds next to the header clock',
 
@@ -266,23 +207,10 @@
     val_unlimited: 'Unlimited',
     set_cache_size_name: 'Image cache size',
     set_cache_size_desc: 'Maximum size of locally cached images. Oldest entries are removed when the limit is exceeded',
-    set_poster_quality_name: 'Poster quality',
-    set_poster_quality_desc: 'Resolution of poster images from TMDB',
-    set_overlay_align_name: 'Card overlay alignment',
-    set_overlay_align_desc: 'Horizontal alignment of title and metadata on the card',
-    val_overlay_align_start: 'Left',
-    val_overlay_align_center: 'Center',
-    val_overlay_align_end: 'Right',
     set_section_cards: 'Cards',
     set_section_text: 'Text & Fonts',
     set_section_clock: 'Clock',
     set_section_data: 'Data',
-    set_card_image_mode_name: 'Card image type',
-    set_card_image_mode_desc: 'Backdrop + logo or poster without logo',
-    val_card_image_backdrop: 'Backdrop + Logo',
-    val_card_image_poster: 'Poster',
-    set_logo_title_name: 'Local language title',
-    set_logo_title_desc: 'Show translated titles on posters of foreign films and series',
 
 
 
@@ -359,29 +287,14 @@
     val_auto: 'Автоматично',
     val_size_xs: 'Дрібний', val_size_sm: 'Малий',
     val_size_md: 'Звичайний', val_size_lg: 'Великий', val_size_xl: 'Величезний',
-    val_rating_color: 'Кольоровий', val_rating_mono: 'Монохромний',
-    set_backdrop_name: 'Горизонтальні картки медіаконтенту',
-    set_backdrop_desc: 'Якщо опція увімкнена відображаються горизонтальні картки, якщо вимкнена то вертикальні',
-    set_badge_name: 'Бейдж «Фільм/Серіал»',
-    set_badge_desc: 'Бейдж у лівому верхньому куті картки',
-    set_rating_desc: 'Показувати оцінку у правому верхньому куті картки',
-    set_rating_style_name: 'Стиль рейтингу TMDB',
-    set_rating_style_desc: 'Кольоровий або монохромний вигляд стилю рейтингу tmdb',
     set_reset_name: 'Скинути налаштування',
     set_reset_desc: 'Повернути всі параметри плагіна до значень за замовчуванням',
     set_reset_done: 'Налаштування Lampa tvOS Glass скинуто',
     set_category_size_name: 'Розмір назв категорій',
     set_category_size_desc: 'Заголовки поличок (Популярне, Новинки тощо)',
-    set_card_size_name: 'Щільність каталогу',
-    set_card_size_desc: 'Автоматично масштабує картки, написи та заголовки. Рекомендовано 3 ряди.',
-    val_density_2: '2 ряди — великі',
-    val_density_3: '3 ряди — стандарт',
-    val_density_4: '4 ряди — компактні',
     val_density_manual: 'Ручний:',
     set_card_rows_name: 'Рядів на екрані',
     set_card_rows_desc: 'В авторежимі: кількість звичайних рядів. Ширина визначає число карток.',
-    set_logo_size_name: 'Розмір логотипу фільму',
-    set_logo_size_desc: 'Максимальна ширина логотипу на картці відносно картки медіаконтенту',
     set_clock_seconds_name: 'Секунди в годиннику',
     set_clock_seconds_desc: 'Показувати секунди поруч із годинником у шапці',
 
@@ -389,23 +302,10 @@
     val_unlimited: 'Без обмежень',
     set_cache_size_name: 'Розмір кешу зображень',
     set_cache_size_desc: 'Максимальний обсяг зображень у локальному кеші. При перевищенні видаляються найстаріші записи',
-    set_poster_quality_name: 'Якість постерів',
-    set_poster_quality_desc: 'Роздільна здатність зображень постерів з TMDB',
-    set_overlay_align_name: 'Вирівнювання підпису картки',
-    set_overlay_align_desc: 'Горизонтальне вирівнювання назви та метаданих на картці',
-    val_overlay_align_start: 'Ліворуч',
-    val_overlay_align_center: 'По центру',
-    val_overlay_align_end: 'Праворуч',
     set_section_cards: 'Картки',
     set_section_text: 'Текст і шрифти',
     set_section_clock: 'Годинник',
     set_section_data: 'Дані',
-    set_card_image_mode_name: 'Тип зображення картки',
-    set_card_image_mode_desc: 'Бекдроп + логотип або постер без логотипу',
-    val_card_image_backdrop: 'Бекдроп + Логотип',
-    val_card_image_poster: 'Постер',
-    set_logo_title_name: 'Назва на локальній мові',
-    set_logo_title_desc: 'Показувати переклад назви на постерах іноземних фільмів і серіалів',
 
 
 
@@ -482,29 +382,14 @@
     val_auto: 'Аўтаматычна',
     val_size_xs: 'Дробны', val_size_sm: 'Маленькі',
     val_size_md: 'Звычайны', val_size_lg: 'Крупны', val_size_xl: 'Велізарны',
-    val_rating_color: 'Каляровы', val_rating_mono: 'Манахромны',
-    set_backdrop_name: 'Гарызантальныя карткі медыякантэнту',
-    set_backdrop_desc: 'Калі опцыя ўключана адлюстроўваюцца гарызантальныя карткі, калі выключана то вертыкальныя',
-    set_badge_name: 'Бэйдж «Фільм/Серыял»',
-    set_badge_desc: 'Бэйдж у левым верхнім куце карткі',
-    set_rating_desc: 'Паказваць ацэнку ў правым верхнім куце карткі',
-    set_rating_style_name: 'Стыль рэйтынгу TMDB',
-    set_rating_style_desc: 'Каляровы ці манахромны выгляд стылю рэйтынгу tmdb',
     set_reset_name: 'Скінуць налады',
     set_reset_desc: 'Вярнуць усе параметры плагіна да значэнняў па змаўчанні',
     set_reset_done: 'Налады Lampa tvOS Glass скінуты',
     set_category_size_name: 'Памер назваў катэгорый',
     set_category_size_desc: 'Загалоўкі паліц (Папулярнае, Навінкі і г.д.)',
-    set_card_size_name: 'Шчыльнасць каталога',
-    set_card_size_desc: 'Аўтаматычна маштабуе карткі, надпісы і загалоўкі. Рэкамендавана 3 рады.',
-    val_density_2: '2 рады — буйна',
-    val_density_3: '3 рады — стандарт',
-    val_density_4: '4 рады — кампактна',
     val_density_manual: 'Ручны:',
     set_card_rows_name: 'Радкоў на экране',
     set_card_rows_desc: 'У аўтарэжыме: колькасць звычайных радкоў. Шырыня вызначае колькасць картак.',
-    set_logo_size_name: 'Памер лагатыпа фільма',
-    set_logo_size_desc: 'Максімальная шырыня лагатыпа на картцы адносна карткі медыякантэнту',
     set_clock_seconds_name: 'Секунды ў гадзінніку',
     set_clock_seconds_desc: 'Паказваць секунды побач з гадзіннікам у шапцы',
 
@@ -512,23 +397,10 @@
     val_unlimited: 'Без абмежаванняў',
     set_cache_size_name: 'Памер кэша выяў',
     set_cache_size_desc: 'Максімальны аб\'ём выяў у лакальным кэшы. Пры перавышэнні выдаляюцца самыя старыя запісы',
-    set_poster_quality_name: 'Якасць постэраў',
-    set_poster_quality_desc: 'Разрозненне выяў постэраў з TMDB',
-    set_overlay_align_name: 'Выраўноўванне подпісу карткі',
-    set_overlay_align_desc: 'Гарызантальнае выраўноўванне назвы і метададзеных на картцы',
-    val_overlay_align_start: 'Па левым краі',
-    val_overlay_align_center: 'Па цэнтры',
-    val_overlay_align_end: 'Па правым краі',
     set_section_cards: 'Карткі',
     set_section_text: 'Тэкст і шрыфты',
     set_section_clock: 'Гадзіннік',
     set_section_data: 'Даныя',
-    set_card_image_mode_name: 'Тып выявы карткі',
-    set_card_image_mode_desc: 'Бэкдроп + лагатып ці постэр без лагатыпа',
-    val_card_image_backdrop: 'Бэкдроп + Лагатып',
-    val_card_image_poster: 'Постэр',
-    set_logo_title_name: 'Назва на мясцовай мове',
-    set_logo_title_desc: 'Паказваць пераклад назвы на постарах замежных фільмаў і серыялаў',
 
 
 
@@ -1018,15 +890,9 @@
     var TOPNAV_ITEMS_KEY = AGNATIVE_KEYS.TOPNAV_ITEMS_KEY;
     var FONT_SIZE_KEY = AGNATIVE_KEYS.FONT_SIZE_KEY;
     var UI_LANG_KEY = AGNATIVE_KEYS.UI_LANG_KEY;
-    var BACKDROP_KEY = AGNATIVE_KEYS.BACKDROP_KEY;
-    var BADGE_KEY = AGNATIVE_KEYS.BADGE_KEY;
-    var RATING_KEY = AGNATIVE_KEYS.RATING_KEY;
-    var RATING_STYLE_KEY = AGNATIVE_KEYS.RATING_STYLE_KEY;
     var CATEGORY_SIZE_KEY = AGNATIVE_KEYS.CATEGORY_SIZE_KEY;
     var CARD_SIZE_KEY = AGNATIVE_KEYS.CARD_SIZE_KEY;
-    var LOGO_SIZE_KEY = AGNATIVE_KEYS.LOGO_SIZE_KEY;
     var CACHE_SIZE_KEY = AGNATIVE_KEYS.CACHE_SIZE_KEY;
-    var POSTER_QUALITY_KEY = AGNATIVE_KEYS.POSTER_QUALITY_KEY;
     var CLOCK_SECONDS_KEY = AGNATIVE_KEYS.CLOCK_SECONDS_KEY;
     var PERF_MODE_KEY = AGNATIVE_KEYS.PERF_MODE_KEY;
     var FOCUS_BG_QUALITY_KEY = AGNATIVE_KEYS.FOCUS_BG_QUALITY_KEY;
@@ -1035,44 +901,28 @@
     var TOPNAV_SETTINGS_COMPONENT = AGNATIVE_KEYS.TOPNAV_SETTINGS_COMPONENT;
     var GLARE_CLASS = AGNATIVE_KEYS.GLARE_CLASS;
     var FONT_SIZE_ATTR = AGNATIVE_KEYS.FONT_SIZE_ATTR;
-    var BACKDROP_ATTR = AGNATIVE_KEYS.BACKDROP_ATTR;
-    var BADGE_ATTR = AGNATIVE_KEYS.BADGE_ATTR;
-    var RATING_ATTR = AGNATIVE_KEYS.RATING_ATTR;
-    var RATING_STYLE_ATTR = AGNATIVE_KEYS.RATING_STYLE_ATTR;
     var CATEGORY_SIZE_ATTR = AGNATIVE_KEYS.CATEGORY_SIZE_ATTR;
     var CARD_SIZE_ATTR = AGNATIVE_KEYS.CARD_SIZE_ATTR;
-    var LOGO_SIZE_ATTR = AGNATIVE_KEYS.LOGO_SIZE_ATTR;
     var PERF_ATTR = AGNATIVE_KEYS.PERF_ATTR;
     var FLEX_GAP_ATTR = AGNATIVE_KEYS.FLEX_GAP_ATTR;
-    var OVERLAY_ALIGN_KEY = AGNATIVE_KEYS.OVERLAY_ALIGN_KEY;
-    var OVERLAY_ALIGN_ATTR = AGNATIVE_KEYS.OVERLAY_ALIGN_ATTR;
-    var CARD_IMAGE_MODE_KEY = AGNATIVE_KEYS.CARD_IMAGE_MODE_KEY;
-    var CARD_IMAGE_MODE_ATTR = AGNATIVE_KEYS.CARD_IMAGE_MODE_ATTR;
-    var LOGO_TITLE_KEY = AGNATIVE_KEYS.LOGO_TITLE_KEY;
     var TOPNAV_SIZE_KEY = AGNATIVE_KEYS.TOPNAV_SIZE_KEY;
     var TOPNAV_SIZE_ATTR = AGNATIVE_KEYS.TOPNAV_SIZE_ATTR;
     var LEFTDOCK_HIDE_SERVICE_KEY = AGNATIVE_KEYS.LEFTDOCK_HIDE_SERVICE_KEY;
     var SETTINGS_HIDE_KEY = AGNATIVE_KEYS.SETTINGS_HIDE_KEY;
     var SETTINGS_HIDE_COMPONENT = AGNATIVE_KEYS.SETTINGS_HIDE_COMPONENT;
 
-    var scheduled = 0, startTimer = 0, activityTimer = 0, scrollTimer = 0, scrollResetTimer = 0;
+    var scheduled = 0, startTimer = 0, activityTimer = 0;
     var cardObserver = null, settingsAttachTimer = 0;
-    var pendingScroll = null, running = false;
+    var running = false;
     var clockTimer = null;
     var logoCache = {};
     var logoPending = {};
     var logoQueue = [], logoActive = 0, logoObserver = null;
-    var artworkRecords = Object.create(null), artworkOrder = [], artworkQueue = [], artworkActive = 0, artworkTimer = null;
-    var posterCache = {};
-    var posterPending = Object.create(null), posterQueue = [], posterActive = 0;
-    var posterOverflow = false, posterRetryTimer = 0, posterWakeAt = 0;
-    var titledBackdropCache = {};
 
     var storageListenerBound = false;
     var activityListenerBound = false;
     var fullListenerBound = false;
     var topnavSettingsOpen = false;
-    var perfModeDirty = false;
 
 
 
@@ -1118,9 +968,9 @@
       var active, mode = getPerfMode();
       try { active = Lampa.Activity && Lampa.Activity.active && Lampa.Activity.active(); } catch (ignored) {}
       if (data && data.nodeType === 1) data = extractCardData(data);
-      var context = {profile:mode, image_mode:getCardImageMode(), horizontal:backdropEnabled(),
-        section:active && active.component, source:(data && data.source) || (active && active.source),
-        poster_queue:posterQueue.length, logo_queue:logoQueue.length};
+       var context = {profile:mode,
+         section:active && active.component, source:(data && data.source) || (active && active.source),
+         logo_queue:logoQueue.length};
       var id = logoIdOf(data), type = logoTypeOf(data);
       if (id && type) {
         context.card_id = id;
@@ -1202,13 +1052,6 @@
       } catch (e) { return 'ru'; }
     }
 
-    function logoTitleEnabled() {
-      try {
-        if (!window.Lampa || !Lampa.Storage) return false;
-        var v = Lampa.Storage.get(LOGO_TITLE_KEY, 'false');
-        return v === true || v === 'true' || v === 'on';
-      } catch (e) { return false; }
-    }
 
     function getFontSize() {
       try {
@@ -1224,18 +1067,35 @@
       } catch (e) { return 'md'; }
     }
 
+    // Only the old text/episode dimensions are migrated. This reference no
+    // longer selects an artwork format or a catalogue mode. Keep legacy
+    // storage untouched so returning to 0.8.68 restores the user's choices.
+    var CAPTION_REF_KEY='appletv_agnative_cinema_caption_reference';
+    var CAPTION_REF_ATTR='data-glass-caption-reference';
+    function captionReference(){
+      return Lampa.Storage.get(CAPTION_REF_KEY,'portrait')==='landscape'?'landscape':'portrait';
+    }
+    function migrateCaptionSettings(){
+      var ref=Lampa.Storage.get(CAPTION_REF_KEY,'');
+      if(ref!=='portrait'&&ref!=='landscape'){
+        ref=Lampa.Storage.get('appletv_agnative_backdrop','off')==='on'?'landscape':'portrait';
+        Lampa.Storage.set(CAPTION_REF_KEY,ref,true);
+      }
+      var old=Lampa.Storage.get('appletv_agnative_card_size','auto');
+      if(!/^(auto[234]|xs|sm|md|lg|xl)$/.test(old)){
+        var fallback=ref==='landscape'?3:2;
+        old='auto'+Math.max(2,Math.min(4,Math.round(Number(Lampa.Storage.get('appletv_agnative_card_size_rows',String(fallback)))||fallback)));
+      }
+      var current=Lampa.Storage.get(CARD_SIZE_KEY,'');
+      if(!/^(auto[234]|xs|sm|md|lg|xl)$/.test(current)){
+        Lampa.Storage.set(CARD_SIZE_KEY,old,true);
+      }
+    }
     function getCardSize() {
       try {
-        var size = Lampa.Storage.get(CARD_SIZE_KEY, 'auto');
+        var size = Lampa.Storage.get(CARD_SIZE_KEY, 'auto2');
         return /^(xs|sm|md|lg|xl)$/.test(size) ? size : 'auto';
       } catch (e) { return 'auto'; }
-    }
-
-    function getLogoSize() {
-      try {
-        if (!window.Lampa || !Lampa.Storage) return 'md';
-        return Lampa.Storage.get(LOGO_SIZE_KEY, 'md') || 'md';
-      } catch (e) { return 'md'; }
     }
 
     function getCacheMaxBytes() {
@@ -1247,30 +1107,6 @@
       } catch (e) { return 100 * 1024 * 1024; }
     }
 
-    function getPosterQuality() {
-      try {
-        if (!window.Lampa || !Lampa.Storage) return 'w500';
-        var v = Lampa.Storage.get(POSTER_QUALITY_KEY, 'w500') || 'w500';
-        var valid = ['w185', 'w342', 'w500', 'w780', 'original'];
-        return valid.indexOf(v) > -1 ? v : 'w500';
-      } catch (e) { return 'w500'; }
-    }
-
-    function getCardImageMode() {
-      try {
-        if (!window.Lampa || !Lampa.Storage) return 'backdrop';
-        var v = Lampa.Storage.get(CARD_IMAGE_MODE_KEY, 'backdrop') || 'backdrop';
-        return v === 'poster' ? 'poster' : 'backdrop';
-      } catch (e) { return 'backdrop'; }
-    }
-
-    function getBackdropQuality() {
-      var q = getPosterQuality();
-      if (q === 'w185' || q === 'w342') return 'w300';
-      if (q === 'w500') return 'w780';
-      if (q === 'w780') return 'w1280';
-      return 'original';
-    }
 
     // Change only the backdrop URL returned by Lampa's own focus helper.
     // Keep its background toggle/type, routing, debounce, cache and fallback.
@@ -1484,7 +1320,7 @@
         });
         cinemaLayerRoot=null;
       }
-      if(document.body)document.body.classList.remove('glass-cinema-active');
+      if(document.body&&document.body.classList.contains('glass-cinema-active'))document.body.classList.remove('glass-cinema-active');
     }
     function cinemaAvailableHeight(viewportHeight, scrollTop, scrollBottom, initialInset, bottomReserve) {
       var top=Math.max(0,scrollTop)+Math.max(0,initialInset);
@@ -1911,13 +1747,6 @@
       } catch (e) { }
     }
 
-    function getRatingStyle() {
-      try {
-        if (!window.Lampa || !Lampa.Storage) return 'color';
-        var value = Lampa.Storage.get(RATING_STYLE_KEY, 'color') || 'color';
-        return value === 'mono' ? 'mono' : 'color';
-      } catch (e) { return 'color'; }
-    }
 
     function storageFlagOn(key, def) {
       try {
@@ -1926,9 +1755,6 @@
       } catch (e) { return def !== 'off'; }
     }
 
-    function backdropEnabled() { return storageFlagOn(BACKDROP_KEY, 'off'); }
-    function badgeEnabled() { return storageFlagOn(BADGE_KEY, 'on'); }
-    function ratingEnabled() { return storageFlagOn(RATING_KEY, 'on'); }
     function clockSecondsEnabled() { return storageFlagOn(CLOCK_SECONDS_KEY, 'off'); }
 
 
@@ -1940,34 +1766,28 @@
     var contentScaleStyleId='agnative-content-scales';
     var GRAPHICS = [
       {id:'panel_blur',name:'Стекло панелей и меню',desc:'Размытие и прозрачность верхней панели, бокового меню и окон. Размытие повышает нагрузку на GPU, особенно на слабых ТВ.',values:{high:'Размытие',low:'Без размытия, плотнее',ultra:'Непрозрачные'}},
-      {id:'badge_blur',name:'Стекло плашек',desc:'Размытие и фон рейтинга, типа фильма и номера серии. Размытие множества плашек заметно увеличивает нагрузку GPU; без размытия предпочтительнее.',values:{high:'Размытие',low:'Без размытия',ultra:'Плотный фон'}},
-      {id:'shadows',name:'Тени и подсветка',desc:'Тени карточек, текста, кнопок и окон. Полные тени увеличивают расходы на отрисовку.',values:{high:'Полные',low:'Облегчённые',ultra:'Минимальные',off:'Без теней'}},
-      {id:'clip',name:'Обрезка по форме',desc:'Дополнительный clip-path; обычное скругление сохраняется. Включённая обрезка может увеличить нагрузку на отрисовку.',values:{high:'Включена',ultra:'Выключена'},lowAs:'high'},
-      {id:'filters',name:'Цветовые фильтры',desc:'Яркость и насыщенность выбранных карточек. Включённые фильтры повышают нагрузку GPU.',values:{high:'Включены',ultra:'Выключены'},lowAs:'ultra'},
-      {id:'focus',name:'Увеличение при выборе',desc:'Карточки, серии, актёры и элементы меню; без наклонов. Обычное увеличение может потребовать больше перерисовок.',values:{high:'Обычное',low:'Умеренное',ultra:'Без увеличения'}},
-      {id:'card_motion',name:'Переходы карточек',desc:'Плавность изменения масштаба и оформления. Плавные переходы увеличивают работу отрисовки при перемещении фокуса.',values:{high:'Плавные',low:'Короткие',ultra:'Мгновенные'}},
-      {id:'ui_motion',name:'Переходы меню и списков',desc:'Анимации окон, кнопок, бокового меню, торрентов и источников. Плавные переходы повышают нагрузку во время движения меню.',values:{high:'Плавные',low:'Упрощённые',ultra:'Минимальные'}},
-      {id:'layers',name:'Подготовка слоёв карточек',desc:'Подсказки GPU will-change. Могут повышать расход памяти. Включение может увеличить расход видеопамяти; ускорение не гарантировано.',values:{high:'Включена',ultra:'Выключена'},lowAs:'high'},
-      {id:'overlay',name:'Фон метаданных карточек',desc:'Дополнительный фон текстового блока; основной градиент остаётся. Обычный дополнительный фон немного увеличивает работу отрисовки.',values:{high:'Обычный',ultra:'Прозрачный'},lowAs:'high'},
-
-
-      {id:'logo_quality',name:'Разрешение логотипов',desc:'Размер запрашиваемых PNG логотипов; исходник остаётся fallback. w300 требует больше трафика и памяти, чем w185.',values:{high:'w300',ultra:'w185'},lowAs:'ultra'},
-      {id:'logo_queue',name:'Параллельная загрузка логотипов',desc:'Количество одновременно выполняемых запросов. 4 запроса одновременно повышают пиковую нагрузку сети и декодирования.',values:{high:'4',low:'2',ultra:'1'}},
-      {id:'art_queue',name:'Проверка изображений',desc:'Количество параллельных проверок метаданных изображений. 2 проверки одновременно повышают пиковую сетевую нагрузку.',values:{high:'2',ultra:'1'},lowAs:'ultra'},
-      {id:'poster_logos',name:'Логотипы на горизонтальных постерах',desc:'Дополнительные логотипы в режиме исходных постеров. Да — дополнительные запросы, декодирование и память.',values:{high:'Да',ultra:'Нет'},lowAs:'high'},
-      {id:'episodes',name:'Оформление карточек серий',desc:'Дополнительная обработка карточек серий и их логотипов. Да — дополнительная обработка DOM и изображений.',values:{high:'Да',ultra:'Нет'},lowAs:'high'},
-      {id:'patch_delay',name:'Обработка новых карточек',desc:'Пауза перед пакетной обработкой добавленного DOM. 60 мс — обработка чаще, выше риск нагрузки при массовом добавлении карточек.',values:{high:'60 мс',ultra:'160 мс'},lowAs:'high'}
+      {id:'badge_blur',name:'Стекло плашек',desc:'Размытие плашки номера серии. Без размытия предпочтительнее для слабых устройств.',values:{high:'Размытие',low:'Без размытия',ultra:'Плотный фон'}},
+      {id:'shadows',name:'Тени и подсветка',desc:'Тени карточек, текста, кнопок и окон.',values:{high:'Полные',low:'Облегчённые',ultra:'Минимальные',off:'Без теней'}},
+      {id:'clip',name:'Обрезка по форме',desc:'Дополнительный clip-path; обычное скругление сохраняется.',values:{high:'Включена',ultra:'Выключена'},lowAs:'high'},
+      {id:'filters',name:'Цветовые фильтры',desc:'Яркость и насыщенность выбранных карточек.',values:{high:'Включены',ultra:'Выключены'},lowAs:'ultra'},
+      {id:'focus',name:'Увеличение при выборе',desc:'Серии, актёры и элементы меню; без наклонов.',values:{high:'Обычное',low:'Умеренное',ultra:'Без увеличения'}},
+      {id:'card_motion',name:'Переходы карточек',desc:'Плавность изменения масштаба и оформления.',values:{high:'Плавные',low:'Короткие',ultra:'Мгновенные'}},
+      {id:'ui_motion',name:'Переходы меню и списков',desc:'Анимации окон, кнопок, бокового меню, торрентов и источников.',values:{high:'Плавные',low:'Упрощённые',ultra:'Минимальные'}},
+      {id:'logo_quality',name:'Разрешение логотипов серий',desc:'Размер PNG логотипов на карточках серий; оригинал остаётся резервом.',values:{high:'w300',ultra:'w185'},lowAs:'ultra'},
+      {id:'episodes',name:'Оформление карточек серий',desc:'Дополнительный заголовок и логотип сериала на карточках отдельных серий.',values:{high:'Да',ultra:'Нет'},lowAs:'high'}
     ];
     var graphicsDefs={},graphicsRuntimeValues=null,graphicsSnapshotKey='';
     GRAPHICS.forEach(function(def){graphicsDefs[def.id]=def;});
     function graphicsKey(id){return 'appletv_agnative_graphics_'+id;}
     function graphicsDef(id){return graphicsDefs[id];}
     var MIN_GRAPHICS={panel_blur:'low',badge_blur:'low',shadows:'off',clip:'ultra',filters:'ultra',
-      focus:'ultra',card_motion:'ultra',ui_motion:'ultra',layers:'ultra',overlay:'high',
-      logo_quality:'high',logo_queue:'high',art_queue:'high',poster_logos:'ultra',episodes:'ultra',patch_delay:'ultra'};
+      focus:'ultra',card_motion:'ultra',ui_motion:'ultra',logo_quality:'high',episodes:'ultra'};
     var COMMON_GRAPHICS={panel_blur:'high',badge_blur:'low',shadows:'low',clip:'high',filters:'ultra',
-      focus:'high',card_motion:'high',ui_motion:'high',layers:'ultra',overlay:'ultra',
-      logo_quality:'high',logo_queue:'high',art_queue:'high',poster_logos:'high',episodes:'high',patch_delay:'ultra'};
+      focus:'high',card_motion:'high',ui_motion:'high',logo_quality:'high',episodes:'high'};
+    function automaticLayers(mode){
+      if(mode==='custom')mode=Lampa.Storage.get(graphicsKey('base'),'common');
+      return mode==='max'?'high':'ultra';
+    }
     function presetGraphics(id,mode){
       if(mode==='min')return MIN_GRAPHICS[id];
       return mode==='max' ? (id==='badge_blur'?'low':'high') : COMMON_GRAPHICS[id]||'high';
@@ -2004,7 +1824,16 @@
           if(document.body.getAttribute(attr)!==value)document.body.setAttribute(attr,value);
         }else document.body.removeAttribute(attr);
       });
-      if(!enabled)invalidateGraphicsSnapshot();
+      // Preparation is internal; keep the visible compositing of the base
+      // profile, while the carousel itself can limit invisible layers.
+      if(enabled){
+        var layers=automaticLayers(mode);
+        if(document.body.getAttribute('data-glass-opt-layers')!==layers)
+          document.body.setAttribute('data-glass-opt-layers',layers);
+      }else{
+        document.body.removeAttribute('data-glass-opt-layers');
+        invalidateGraphicsSnapshot();
+      }
     }
     function enterManualGraphics(){
       if(getPerfMode()==='custom')return;
@@ -2017,7 +1846,6 @@
     function applyGraphicsChanges(){
       invalidateGraphicsSnapshot();
       syncPerfMode();
-      perfModeDirty=true;
       schedulePatch();
     }
     function chooseGraphicsValue(id,value){
@@ -2031,15 +1859,14 @@
     // The fallback profile selector is retained only for old external benchmark
     // fixtures which do not set the new attributes.
     function performanceCSSGroup(selector,property){
-      var card=/\.card(?:[.:\s\[]|$)|\.card-episode|\.full-episode|\.nfx-card|\.full-person|\.full-start-new__poster|\.full-start__img/.test(selector);
-      var badge=/\.nfx-card-(?:logo|rating)|\.full-episode__num/.test(selector);
-      if(/backdrop-filter/.test(property)||(/^(background|background-color)$/.test(property)&&!/\.nfx-card-overlay|\.focus|\.hover|\.selector/.test(selector)))return badge?'badge_blur':'panel_blur';
+      var card=/\.card(?:[.:\s\[]|$)|\.card-episode|\.full-episode|\.full-person|\.full-start-new__poster|\.full-start__img/.test(selector);
+      var badge=/\.full-episode__num/.test(selector);
+      if(/backdrop-filter/.test(property)||(/^(background|background-color)$/.test(property)&&!/\.focus|\.hover|\.selector/.test(selector)))return badge?'badge_blur':'panel_blur';
       if(/^(box-shadow|text-shadow)$/.test(property))return 'shadows';
       if(/clip-path/.test(property))return 'clip';
       if(property==='filter')return 'filters';
       if(/^(will-change|transform-style)$/.test(property))return 'layers';
       if(/^(transition|animation)/.test(property))return card?'card_motion':'ui_motion';
-      if(/\.nfx-card-overlay/.test(selector)&&/^background/.test(property))return 'overlay';
       if(/^(transform|outline|outline-offset|border-color|background|background-color|box-sizing)$/.test(property)&&/\.focus|\.hover|\.traverse|\.is-active/.test(selector))return 'focus';
       return 'ui_motion';
     }
@@ -2084,11 +1911,8 @@
     }
     function currentGraphicsProfileLabel(){return profileLabels()[getPerfMode()];}
     function tvCatalogSettings(){
-      // Only theme keys. Apply once, so subsequent edits survive restarts.
-      var settings=[[TOPNAV_SIZE_KEY,'md'],[BACKDROP_KEY,'off'],
-        [CARD_IMAGE_MODE_KEY,'poster'],[CARD_SIZE_KEY,'auto2'],[CARD_SIZE_KEY+'_rows','2'],
-        [OVERLAY_ALIGN_KEY,'start'],[BADGE_KEY,'on'],[RATING_KEY,'on'],[RATING_STYLE_KEY,'color'],
-        [LOGO_TITLE_KEY,'false'],[POSTER_QUALITY_KEY,'w500'],[CLOCK_SECONDS_KEY,'off']];
+      var settings=[[TOPNAV_SIZE_KEY,'md'],[CARD_SIZE_KEY,'auto2'],
+        ['appletv_agnative_cinema_caption_reference','portrait'],[CLOCK_SECONDS_KEY,'off']];
       settings.forEach(function(pair){Lampa.Storage.set(pair[0],pair[1],true);});
     }
     function chooseProfile(value){
@@ -2135,14 +1959,14 @@
     function backgroundQualityLabels(){return {original:'Оригинал',medium:'w1280',low:'w780'};}
     function registerGraphicsSettings(){
       var title=function(name){Lampa.SettingsApi.addParam({component:EXPERIMENTAL_COMPONENT,param:{type:'title'},field:{name:name}});};
-      graphicsButton('agnative_graphics_profile','Профиль','Минимальный — для телевизоров, с кинематографическим каталогом и вертикальными постерами. Общий — для ТВ-приставок. Максимальный — все эффекты на максимум. Только для мощных систем.',
+      graphicsButton('agnative_graphics_profile','Профиль','Минимальный — для телевизоров. Общий — для ТВ-приставок. Максимальный — для мощных систем.',
         getPerfMode,profileLabels,chooseProfile);
       graphicsButton('agnative_graphics_background_quality','Качество фонового изображения','Меняется профилем; ручной выбор сохраняется. Оригинал требует больше трафика, памяти и декодирования, чем w1280 и w780.',
         getFocusBackgroundQuality,backgroundQualityLabels,function(value){enterManualGraphics();Lampa.Storage.set(FOCUS_BG_QUALITY_KEY,value);applyGraphicsChanges();});
       title('Графика темы');
-      GRAPHICS.slice(0,10).forEach(function(def){graphicsButton(graphicsKey(def.id),def.name,def.desc,function(){return graphicsLevel(def.id);},function(){return def.values;},function(v){chooseGraphicsValue(def.id,v);});});
-      title('Обработка изображений');
-      GRAPHICS.slice(10).forEach(function(def){graphicsButton(graphicsKey(def.id),def.name,def.desc,function(){return graphicsLevel(def.id);},function(){return def.values;},function(v){chooseGraphicsValue(def.id,v);});});
+      GRAPHICS.slice(0,8).forEach(function(def){graphicsButton(graphicsKey(def.id),def.name,def.desc,function(){return graphicsLevel(def.id);},function(){return def.values;},function(v){chooseGraphicsValue(def.id,v);});});
+      title('Карточки серий');
+      GRAPHICS.slice(8).forEach(function(def){graphicsButton(graphicsKey(def.id),def.name,def.desc,function(){return graphicsLevel(def.id);},function(){return def.values;},function(v){chooseGraphicsValue(def.id,v);});});
     }
     function getPerfMode() {
       try {
@@ -2188,31 +2012,16 @@
     function cancelArtworkWork() {
       if(typeof homeBackdrop!=='undefined' && homeBackdrop){detachBridge();homeBackdrop=null;}
       resetImageWrites();
-      clearTimeout(posterRetryTimer);
-      posterRetryTimer = posterWakeAt = 0;
-      posterOverflow = false;
       if (logoObserver) logoObserver.disconnect();
       logoObserver = null;
-      var logos = logoPending, posters = posterPending;
+      var logos = logoPending;
       logoOverflow=false;
-      logoQueue.length = posterQueue.length = 0;
+      logoQueue.length = 0;
       logoPending = {};
-      posterPending = Object.create(null);
-      logoActive = posterActive = 0;
-      [logos,posters].forEach(function (pending) {
-        Object.keys(pending).forEach(function (key) {
-          if (pending[key].cancel) pending[key].cancel();
-        });
+      logoActive = 0;
+      Object.keys(logos).forEach(function (key) {
+        if (logos[key].cancel) logos[key].cancel();
       });
-      clearTimeout(artworkTimer);
-      artworkTimer = null;
-      artworkQueue.length = 0;
-      Object.keys(artworkRecords).forEach(function (key) {
-        var record = artworkRecords[key];
-        if (record.cancel) record.cancel();
-      });
-      artworkRecords = Object.create(null);
-      artworkOrder.length = 0;
     }
 
     function cleanThemeNodes(root) {
@@ -2265,7 +2074,6 @@
         if(m.items[m.active]) m.scroll.update(m.items[m.active].render(true));
         if(Lampa.Layer && Lampa.Layer.visible && document.body.contains(m.html))Lampa.Layer.visible(m.html);
       });
-      window.removeEventListener && window.removeEventListener('online', resumeOnlinePosters);
       if (cardObserver) cardObserver.disconnect();
       cardObserver = queueCardRoot = activityWork = startupMissing = null;
       cardsDirty = false;
@@ -2281,7 +2089,7 @@
       scheduled = startTimer = activityTimer = cardPatchTimer = 0;
       clearInterval(clockTimer);
       clockTimer = null;
-      cancelRowRender();
+
       if (topnavResizeBound) window.removeEventListener('resize', onTopnavResize);
       topnavResizeBound = false;
       disconnectMenuObserver();
@@ -2306,7 +2114,7 @@
         syncCinemaMetadataPolicy(false);
         releaseShotsGuard();
         releaseMixedHome();
-        if (running || cardObserver || scheduled || startTimer || clockTimer || logoObserver || logoActive || posterActive) {
+        if (running || cardObserver || scheduled || startTimer || clockTimer || logoObserver || logoActive) {
           running = false;
           stopCardWork();
         }
@@ -2323,24 +2131,19 @@
           document.body.classList.remove(BODY_CLASS);
           document.body.classList.remove(GLARE_CLASS);
           GRAPHICS.forEach(function(def){document.body.removeAttribute('data-glass-opt-'+def.id.replace(/_/g,'-'));});
+           document.body.removeAttribute('data-glass-opt-layers');
           document.body.removeAttribute(CARD_ANIM_ATTR);
           document.body.removeAttribute(FONT_SIZE_ATTR);
           document.body.removeAttribute(CATEGORY_SIZE_ATTR);
           document.body.removeAttribute(CARD_SIZE_ATTR);
-          document.body.removeAttribute(LOGO_SIZE_ATTR);
-          document.body.removeAttribute(BACKDROP_ATTR);
-          document.body.removeAttribute(BADGE_ATTR);
-          document.body.removeAttribute(RATING_ATTR);
-          document.body.removeAttribute(RATING_STYLE_ATTR);
-          document.body.removeAttribute(OVERLAY_ALIGN_ATTR);
+           document.body.removeAttribute(CAPTION_REF_ATTR);
           document.body.removeAttribute(PERF_ATTR);
           document.body.removeAttribute(FLEX_GAP_ATTR);
-          document.body.removeAttribute(CARD_IMAGE_MODE_ATTR);
           document.body.removeAttribute(TOPNAV_SIZE_ATTR);
           document.body.removeAttribute('data-glass-touch-nav');
           document.body.style.removeProperty('--glass-nav-unit');
           document.body.style.removeProperty('--glass-header-reserve');
-          ['--glass-row-unit','--glass-portrait-cols','--glass-landscape-cols','--glass-portrait-width','--glass-landscape-width','--glass-portrait-unit','--glass-landscape-unit'].forEach(function (key) { document.body.style.removeProperty(key); });
+          ['--glass-row-unit','--glass-portrait-unit','--glass-landscape-unit'].forEach(function (key) { document.body.style.removeProperty(key); });
         }
         var style = document.getElementById(STYLE_ID);
         if (style) style.remove();
@@ -2610,28 +2413,18 @@
 
     function syncFontSize() {
       if (!document.body || !pluginEnabled()) return;
-      document.body.setAttribute(FONT_SIZE_ATTR, getFontSize());
-      document.body.setAttribute(CATEGORY_SIZE_ATTR, getCategorySize());
+      var font=getFontSize(),category=getCategorySize();
+      if(document.body.getAttribute(FONT_SIZE_ATTR)!==font)document.body.setAttribute(FONT_SIZE_ATTR,font);
+      if(document.body.getAttribute(CATEGORY_SIZE_ATTR)!==category)document.body.setAttribute(CATEGORY_SIZE_ATTR,category);
     }
 
     function syncCardSize() {
       if (!document.body || !pluginEnabled()) return;
-      document.body.setAttribute(CARD_SIZE_ATTR, getCardSize());
+      var size=getCardSize(),reference=captionReference();
+      if(document.body.getAttribute(CARD_SIZE_ATTR)!==size)document.body.setAttribute(CARD_SIZE_ATTR,size);
+      if(document.body.getAttribute(CAPTION_REF_ATTR)!==reference)document.body.setAttribute(CAPTION_REF_ATTR,reference);
     }
 
-    function syncLogoSize() {
-      if (!document.body || !pluginEnabled()) return;
-      document.body.setAttribute(LOGO_SIZE_ATTR, getLogoSize());
-    }
-
-    function syncCardFlags() {
-      if (!document.body || !pluginEnabled()) return;
-      document.body.setAttribute(BACKDROP_ATTR, backdropEnabled() ? 'on' : 'off');
-      document.body.setAttribute(BADGE_ATTR, badgeEnabled() ? 'on' : 'off');
-      document.body.setAttribute(RATING_ATTR, ratingEnabled() ? 'on' : 'off');
-      document.body.setAttribute(RATING_STYLE_ATTR, getRatingStyle());
-      document.body.setAttribute(CARD_IMAGE_MODE_ATTR, getCardImageMode());
-    }
 
     function syncPerfMode() {
       if (!document.body || !pluginEnabled()) return;
@@ -2640,128 +2433,19 @@
       syncBackdropQuality();
       if(document.body.getAttribute(PERF_ATTR)!==level)document.body.setAttribute(PERF_ATTR, level);
       var previousEpisodes = document.body.getAttribute('data-glass-opt-episodes');
+      var previousLogoQuality = document.body.getAttribute('data-glass-opt-logo-quality');
       syncGraphicsEffects();
-      if (previousEpisodes !== graphicsRuntimeLevel('episodes')) syncEpisodeCards();
+      if (previousEpisodes !== graphicsRuntimeLevel('episodes') ||
+          previousLogoQuality !== graphicsRuntimeLevel('logo_quality')) syncEpisodeCards();
       syncGlareClass();
     }
 
     function syncFlexGapFlag() {
       if (!document.body) return;
-      document.body.setAttribute(FLEX_GAP_ATTR, detectFlexGapSupport() ? 'yes' : 'no');
+      var flag=detectFlexGapSupport()?'yes':'no';
+      if(document.body.getAttribute(FLEX_GAP_ATTR)!==flag)document.body.setAttribute(FLEX_GAP_ATTR,flag);
     }
 
-    function getOverlayAlign() {
-      try {
-        if (!window.Lampa || !Lampa.Storage) return 'start';
-        var v = Lampa.Storage.get(OVERLAY_ALIGN_KEY, 'start') || 'start';
-        return (v === 'center' || v === 'end') ? v : 'start';
-      } catch (e) { return 'start'; }
-    }
-
-    function syncOverlayAlign() {
-      if (!document.body || !pluginEnabled()) return;
-      document.body.setAttribute(OVERLAY_ALIGN_ATTR, getOverlayAlign());
-    }
-
-    // Lampa owns onload/onerror and uses both in its own retry timer. Listen
-    // only for our temporary Blob and let all direct URL events reach Lampa.
-    var cardBlobLeases=0;
-    function setCardImage(img, src, url, current, discard) {
-      if (img.__glassRelease) img.__glassRelease();
-      var isImg = img.tagName === 'IMG', style = img.style;
-      if (!img.__glassOriginal) {
-        img.__glassOriginal = isImg ?
-          {src:img.getAttribute('src'),fit:style.objectFit,position:style.objectPosition} :
-          {bg:style.backgroundImage,size:style.backgroundSize,position:style.backgroundPosition};
-      }
-      if (isImg) {
-        if (img.__glassSource && img.getAttribute('src') !== img.__glassSource) img.__glassOriginal.src = img.getAttribute('src');
-        style.objectFit = 'cover';
-        style.objectPosition = 'center';
-      } else {
-        style.backgroundSize = 'cover';
-        style.backgroundPosition = 'center';
-      }
-      if (src !== url) {
-        // A DIV background must retain its URL while painted, but not after
-        // removal/replacement. Use the existing card observer, not a new scan.
-        cardBlobLeases++;
-        if (img.setAttribute) img.setAttribute('data-glass-blob-image','');
-        function release() {
-          if (img.__glassRelease !== release) return;
-          img.__glassRelease = null;cardBlobLeases--;
-          if (img.removeAttribute) img.removeAttribute('data-glass-blob-image');
-          if (isImg) {
-            img.removeEventListener('load', release, true);
-            img.removeEventListener('error', fallback, true);
-          }
-          try { URL.revokeObjectURL(src); } catch (e) {}
-        }
-        function fallback(event) {
-          release();
-          if (img.getAttribute('src') !== src || !current()) return;
-          // Do not report a damaged local copy as a broken upstream server.
-          event.stopImmediatePropagation();
-          if (discard) discard();
-          img.src = img.__glassSource = url;
-        }
-        img.__glassRelease = release;
-        if (isImg) {
-          img.addEventListener('load', release, true);
-          img.addEventListener('error', fallback, true);
-        }
-      }
-      if (isImg) {
-        img.__glassSource = src;
-        if (img.getAttribute('src') !== src || (img.complete && !img.naturalWidth && img.closest && img.closest('.mapping--grid'))) img.src = src;
-      } else {
-        style.backgroundImage = 'url(' + src + ')';
-        img.__glassSource = style.backgroundImage;
-      }
-    }
-
-    function releaseDetachedCardImage(img) {
-      if (!img.__glassRelease || document.body.contains(img)) return;
-      var card = img.closest && img.closest('.card[data-nfx-switched]');
-      if (card && !document.body.contains(card)) resetOneCard(card);
-      else img.__glassRelease();
-    }
-
-    function restoreOriginalImg(cardEl) {
-      var img = cardEl.querySelector('.card__img'), old = img && img.__glassOriginal;
-      if (!old) return;
-      if (img.__glassRelease) img.__glassRelease();
-      if (img.tagName === 'IMG') {
-        if (img.getAttribute('src') === img.__glassSource && old.src !== img.__glassSource) {
-          if (old.src) img.src = old.src;
-          else img.removeAttribute('src');
-        }
-        img.style.objectFit = old.fit;
-        img.style.objectPosition = old.position;
-      } else {
-        if (img.style.backgroundImage === img.__glassSource) img.style.backgroundImage = old.bg;
-        img.style.backgroundSize = old.size;
-        img.style.backgroundPosition = old.position;
-      }
-      img.__glassOriginal = img.__glassSource = null;
-    }
-
-    function resetOneCard(c) {
-      if(typeof clearHomePosterCard==='function')clearHomePosterCard(c);
-      forgetLogo(c);
-      clearPosterWait(c);
-      if (c.__glassCheckGrid) {
-        c.removeEventListener('visible', c.__glassCheckGrid);
-        c.removeEventListener('load', c.__glassCheckGrid, true);
-      }
-      c.__glassCheckGrid = null;
-      c.__glassArtToken = c.__glassApplyArtwork = c.__glassResumeArt = null;
-      c.removeAttribute('data-glass-art-key');
-      c.removeAttribute('data-glass-art-path');
-      restoreOriginalImg(c);
-      c.removeAttribute('data-nfx-switched');
-      qsa('.nfx-card-overlay,.nfx-card-logo,.nfx-card-rating', c).forEach(function (el) { el.remove(); });
-    }
 
     function resetEpisode(c) {
       forgetLogo(c);
@@ -2776,7 +2460,6 @@
 
     function resetCardSwitches(root) {
       if (!root) cardsDirty = true;
-      qsa('.card[data-nfx-switched]',root).forEach(resetOneCard);
       qsa('.card-episode[data-nfx-ep-switched]',root).forEach(resetEpisode);
     }
 
@@ -2791,8 +2474,6 @@
       imageCacheClearing=true;
       cancelArtworkWork();
       logoCache = {};
-      posterCache = {};
-      titledBackdropCache = {};
       var ended=false,timer=setTimeout(function(){finish(false);},10000);
       function finish(ok){
         if(ended)return;ended=true;clearTimeout(timer);
@@ -2820,7 +2501,6 @@
         Lampa.Storage.set(FONT_SIZE_KEY, 'md');
         Lampa.Storage.set(CATEGORY_SIZE_KEY, 'md');
         tvCatalogSettings();
-        Lampa.Storage.set(homeModeKey,defaultHomeMode,true);
         if(Lampa.Activity && Lampa.Activity.active) syncHome(Lampa.Activity.active());
         Lampa.Storage.set(LEFTDOCK_HIDE_SERVICE_KEY, 'true');
         Lampa.Storage.set(PLAYER_AUDIO_REMEMBER_KEY, true);
@@ -2841,20 +2521,14 @@
         GRAPHICS.forEach(function(def){Lampa.Storage.set(graphicsKey(def.id),'');Lampa.Storage.set('appletv_agnative_exp_'+def.id,'on');});
         Lampa.Storage.set(graphicsKey('base'),'min');
         Lampa.Storage.set(FOCUS_BG_QUALITY_KEY, focusBackgroundProfileQuality(resolvePerfLevel()));
-        Lampa.Storage.set(LOGO_SIZE_KEY, 'md');
         Lampa.Storage.set(cinemaScaleKey, '92');
         restartClock();
         setStoredTopnavActions(['main', 'movie', 'cartoon', 'tv']);
         logoCache = {};
-        titledBackdropCache = {};
-        posterCache = {};
         syncGlareClass();
         syncFontSize();
         syncCardSize();
-        syncLogoSize();
-        syncCardFlags();
         syncPerfMode();
-        syncOverlayAlign();
         syncTopnavSize();
         resetCardSwitches();
         setTimeout(function () { schedulePatch(); }, 80);
@@ -2918,8 +2592,7 @@
         // Preserve the saved manual preset, or migrate the old separate auto-row choice.
         try {
           if (Lampa.Storage.get(TOPNAV_SIZE_KEY,'') === 'auto') Lampa.Storage.set(TOPNAV_SIZE_KEY,'md');
-          var savedCardSize = Lampa.Storage.get(CARD_SIZE_KEY, 'auto');
-          if (!savedCardSize || savedCardSize === 'auto') Lampa.Storage.set(CARD_SIZE_KEY, 'auto' + getCardRows());
+          migrateCaptionSettings();
         } catch (e) {}
 
         if (Lampa.Template && Lampa.Template.add) {
@@ -2989,7 +2662,7 @@
         Lampa.SettingsApi.addParam({
           component: SETTINGS_COMPONENT,
           param: { name: 'agnative_open_performance', type: 'button' },
-          field: { name: 'Производительность', description: 'Два готовых профиля и ручные настройки для тестов.' },
+           field: { name: 'Производительность', description: 'Три готовых профиля и ручные настройки оформления.' },
           onChange: function(){openSettingsSection(EXPERIMENTAL_COMPONENT,'agnative_open_performance');}
         });
         Lampa.SettingsApi.addParam({
@@ -3053,35 +2726,6 @@
         // 4. Карточки
         // ═══════════════════════════════════════════════════════════
 
-        Lampa.SettingsApi.addParam({component:ADVANCED_COMPONENT,param:{type:'title'},field:{name:'Главная и подборки'}});
-        var homeLabel='Кинематографический <b class="agnative-beta-badge">BETA</b>';
-        function homeChoice(row){
-          row.find('.settings-param__value').html(getHomeMode()==='cinema'?homeLabel:'Классический');
-        }
-        Lampa.SettingsApi.addParam({
-          component:ADVANCED_COMPONENT,
-          param:{name:homeModeKey,type:'button'},
-          field:{name:'Режим каталога',description:'На главной, в подборках и каталогах фильмов и сериалов можно показывать ряд постеров с описанием выбранного фильма или сериала.'},
-          onRender:function(row){
-            row.find('.settings-param__name').after('<div class="settings-param__value glass-graphics-value"></div>');
-            homeChoice(row);
-          },
-          onChange:function(){
-            var previous=Lampa.Controller.enabled().name;
-            var cinema=getHomeMode()==='cinema';
-            function back(){Lampa.Controller.toggle(previous);}
-            Lampa.Select.show({title:'Режим каталога',items:[
-              {title:'Классический',value:'classic',selected:!cinema},
-              {title:homeLabel,value:'cinema',selected:cinema}
-            ],onBack:back,onSelect:function(option){
-              Lampa.Storage.set(homeModeKey,option.value);
-              homeChoice($('[data-name="'+homeModeKey+'"]'));
-              syncHome(Lampa.Activity.active());
-              back();
-            }});
-          }
-        });
-
         Lampa.SettingsApi.addParam({component:ADVANCED_COMPONENT,param:{type:'title'},field:{name:'Карточки каталога'}});
         Lampa.SettingsApi.addParam({component:ADVANCED_COMPONENT,param:{name:'appletv_agnative_home_poster_progress',type:'trigger',default:'true'},
           field:{name:'Прогресс на постерах',description:'Показывать подтверждённый прогресс просмотра на карточках фильмов и сериалов.'},
@@ -3089,95 +2733,30 @@
         Lampa.SettingsApi.addParam({
           component: ADVANCED_COMPONENT,
           param: {
-            name: BACKDROP_KEY,
-            type: 'select',
-            values: { on: t('val_on'), off: t('val_off') },
-            default: 'off'
-          },
-          field: {
-            name: t('set_backdrop_name'),
-            description: t('set_backdrop_desc')
-          },
-          onChange: function (value) {
-            applyOrientationDensity(value);
-            syncCardFlags();
-            resetCardSwitches();
-            setTimeout(function () { schedulePatch(); }, 80);
-          }
-        });
-
-        Lampa.SettingsApi.addParam({
-          component: ADVANCED_COMPONENT,
-          param: {
-            name: CARD_IMAGE_MODE_KEY,
-            type: 'select',
-            values: {
-              backdrop: t('val_card_image_backdrop'),
-              poster: t('val_card_image_poster')
-            },
-            default: 'backdrop'
-          },
-          field: {
-            name: t('set_card_image_mode_name'),
-            description: t('set_card_image_mode_desc')
-          },
-          onChange: function () {
-            posterCache = {};
-            logoCache = {};
-            titledBackdropCache = {};
-            syncCardFlags();
-            resetCardSwitches();
-            setTimeout(function () { schedulePatch(); }, 80);
-          }
-        });
-
-        Lampa.SettingsApi.addParam({
-          component: ADVANCED_COMPONENT,
-          param: {
             name: CARD_SIZE_KEY,
             type: 'select',
             values: {
-              auto2: t('val_density_2'),
-              auto3: t('val_density_3'),
-              auto4: t('val_density_4'),
+               auto2: 'Крупные (авто)',
+               auto3: 'Средние (авто)',
+               auto4: 'Компактные (авто)',
               xs: t('val_density_manual') + ' ' + t('val_size_xs'),
               sm: t('val_density_manual') + ' ' + t('val_size_sm'),
               md: t('val_density_manual') + ' ' + t('val_size_md'),
               lg: t('val_density_manual') + ' ' + t('val_size_lg'),
               xl: t('val_density_manual') + ' ' + t('val_size_xl')
             },
-            default: backdropEnabled() ? 'auto3' : 'auto2'
-          },
-          field: {
-            name: t('set_card_size_name'),
-            description: t('set_card_size_desc')
-          },
+             default: 'auto2'
+           },
+           field: {
+             name: 'Размер подписей и серий',
+             description: 'Размер текста на постерах и вспомогательных карточек. Ширина основной карусели подбирается автоматически.'
+           },
           onChange: function () {
             syncCardSize();
             syncTopnavSize();
           }
         });
 
-        Lampa.SettingsApi.addParam({
-          component: ADVANCED_COMPONENT,
-          param: {
-            name: OVERLAY_ALIGN_KEY,
-            type: 'select',
-            values: {
-              start: t('val_overlay_align_start'),
-              center: t('val_overlay_align_center'),
-              end: t('val_overlay_align_end')
-            },
-            default: 'start'
-          },
-          field: {
-            name: t('set_overlay_align_name'),
-            description: t('set_overlay_align_desc')
-          },
-          onChange: function () {
-            syncOverlayAlign();
-          }
-        });
 
         Lampa.SettingsApi.addParam({component:ADVANCED_COMPONENT,param:{type:'title'},field:{name:'Карточка фильма и сериала'}});
         Lampa.SettingsApi.addParam({
@@ -3187,151 +2766,6 @@
           onChange:function(){syncCinemaLayer(true);}
         });
 
-        Lampa.SettingsApi.addParam({component:ADVANCED_COMPONENT,param:{type:'title'},field:{name:'Плашки и рейтинг'}});
-        Lampa.SettingsApi.addParam({
-          component: ADVANCED_COMPONENT,
-          param: {
-            name: BADGE_KEY,
-            type: 'select',
-            values: { on: t('val_on'), off: t('val_off') },
-            default: 'on'
-          },
-          field: {
-            name: t('set_badge_name'),
-            description: t('set_badge_desc')
-          },
-          onChange: function () {
-            syncCardFlags();
-            if (badgeEnabled()) {
-              resetCardSwitches();
-              setTimeout(function () { schedulePatch(); }, 80);
-            }
-          }
-        });
-
-        Lampa.SettingsApi.addParam({
-          component: ADVANCED_COMPONENT,
-          param: {
-            name: RATING_KEY,
-            type: 'select',
-            values: { on: t('val_on'), off: t('val_off') },
-            default: 'on'
-          },
-          field: {
-            name: langText('title_rating', t('set_rating_name')),
-            description: t('set_rating_desc')
-          },
-          onChange: function () {
-            syncCardFlags();
-            if (ratingEnabled()) {
-              resetCardSwitches();
-              setTimeout(function () { schedulePatch(); }, 80);
-            }
-          }
-        });
-
-        Lampa.SettingsApi.addParam({
-          component: ADVANCED_COMPONENT,
-          param: {
-            name: RATING_STYLE_KEY,
-            type: 'select',
-            values: { color: t('val_rating_color'), mono: t('val_rating_mono') },
-            default: 'color'
-          },
-          field: {
-            name: t('set_rating_style_name'),
-            description: t('set_rating_style_desc')
-          },
-          onChange: function () {
-            syncCardFlags();
-          }
-        });
-
-
-
-        // ═══════════════════════════════════════════════════════════
-        // 5. Логотипы и постеры
-        // ═══════════════════════════════════════════════════════════
-
-        Lampa.SettingsApi.addParam({component:ADVANCED_COMPONENT,param:{type:'title'},field:{name:'Подписи постеров'}});
-
-        try {
-          if (window.Lampa && Lampa.Storage) {
-            var legacyLogoTitle = Lampa.Storage.get(LOGO_TITLE_KEY, 'false');
-            if (legacyLogoTitle === 'below' || legacyLogoTitle === 'above' || legacyLogoTitle === 'on') {
-              Lampa.Storage.set(LOGO_TITLE_KEY, 'true');
-            } else if (legacyLogoTitle === 'off') {
-              Lampa.Storage.set(LOGO_TITLE_KEY, 'false');
-            }
-          }
-        } catch (e) { }
-
-        Lampa.SettingsApi.addParam({
-          component: ADVANCED_COMPONENT,
-          param: {
-            name: LOGO_TITLE_KEY,
-            type: 'trigger',
-            default: 'false'
-          },
-          field: {
-            name: t('set_logo_title_name'),
-            description: t('set_logo_title_desc')
-          },
-          onChange: function () {
-            logoCache = {};
-            resetCardSwitches();
-            setTimeout(function () { schedulePatch(); }, 80);
-          }
-        });
-
-        Lampa.SettingsApi.addParam({
-          component: ADVANCED_COMPONENT,
-          param: {
-            name: LOGO_SIZE_KEY,
-            type: 'select',
-            values: {
-              xs: t('val_size_xs'),
-              sm: t('val_size_sm'),
-              md: t('val_size_md'),
-              lg: t('val_size_lg'),
-              xl: t('val_size_xl')
-            },
-            default: 'md'
-          },
-          field: {
-            name: t('set_logo_size_name'),
-            description: t('set_logo_size_desc')
-          },
-          onChange: function () {
-            syncLogoSize();
-          }
-        });
-
-        Lampa.SettingsApi.addParam({component:ADVANCED_COMPONENT,param:{type:'title'},field:{name:'Качество изображений'}});
-        Lampa.SettingsApi.addParam({
-          component: ADVANCED_COMPONENT,
-          param: {
-            name: POSTER_QUALITY_KEY,
-            type: 'select',
-            values: {
-              w185: t('val_size_xs'),
-              w342: t('val_size_sm'),
-              w500: t('val_size_md'),
-              w780: t('val_size_lg'),
-              original: t('val_size_xl')
-            },
-            default: 'w500'
-          },
-          field: {
-            name: t('set_poster_quality_name'),
-            description: t('set_poster_quality_desc')
-          },
-          onChange: function () {
-            posterCache = {};
-            resetCardSwitches();
-            setTimeout(function () { schedulePatch(); }, 80);
-          }
-        });
 
         // ═══════════════════════════════════════════════════════════
         // 7. Часы и панель
@@ -3834,15 +3268,10 @@
           if (e.type === 'start' && isStaleCatalogPage(e.object)) queueCatalogRefresh();
           if (e.type === 'start' || e.type === 'activity') {
             syncCinemaLayer(false);
-            if (perfModeDirty) {
-              perfModeDirty = false;
-              resetCardSwitches();
-              setTimeout(function () { schedulePatch(); }, 80);
-            }
             clearTimeout(activityTimer);
-            cancelRowRender();
+
             beginActivityCards(e.object);
-            if (isMobile()) scrollTimer = setTimeout(triggerExtraRowRender, 900);
+
             schedulePatch();
           }
         });
@@ -3939,7 +3368,7 @@
             return;
           }
 
-          if (e.name === CARD_SIZE_KEY || e.name === CARD_SIZE_KEY + '_rows') {
+           if (e.name === CARD_SIZE_KEY) {
             syncCardSize();
             syncTopnavSize();
             return;
@@ -3958,14 +3387,6 @@
             return;
           }
 
-          if (e.name === BACKDROP_KEY || e.name === BADGE_KEY || e.name === RATING_KEY) {
-            syncCardFlags();
-            if (e.name === BACKDROP_KEY || (e.value && e.value !== 'off')) {
-              resetCardSwitches();
-              setTimeout(function () { schedulePatch(); }, 80);
-            }
-            return;
-          }
 
           if (String(e.name||'').indexOf('appletv_agnative_graphics_')===0) {
             invalidateGraphicsSnapshot();
@@ -3974,11 +3395,9 @@
           }
 
           if (e.name === PERF_MODE_KEY) {
-            if(typeof homeScreens!=='undefined')homeScreens.forEach(function(m){if(m.__glassHome&&m.__glassHome.syncRailBudget)m.__glassHome.syncRailBudget();});
             invalidateGraphicsSnapshot();
             syncPerfMode();
 
-            perfModeDirty = true;
             return;
           }
 
@@ -4005,24 +3424,6 @@
 
     function isMobile() {
       return window.innerWidth < 768 || (window.innerWidth < 1024 && 'ontouchstart' in window);
-    }
-
-    function cancelRowRender() {
-      clearTimeout(scrollTimer);
-      clearTimeout(scrollResetTimer);
-      if (pendingScroll && pendingScroll.el.scrollTop === pendingScroll.offset) pendingScroll.el.scrollTop = 0;
-      pendingScroll = null;
-    }
-
-    // Only undo our own movement on the original node, never a new activity.
-    function triggerExtraRowRender() {
-      if (!pluginEnabled() || !isMobile()) return;
-      var scroll = document.querySelector('.activity--active .scroll.scroll--mask.scroll--over') ||
-                   document.querySelector('.activity--active .scroll');
-      if (!scroll || scroll.scrollTop !== 0 || (scroll.closest && scroll.closest('.glass-home'))) return;
-      scroll.scrollTop = Math.round(window.innerHeight * 0.38) * 2;
-      pendingScroll = {el:scroll,offset:scroll.scrollTop};
-      scrollResetTimer = setTimeout(cancelRowRender, 120);
     }
 
     function escapeHtml(str) {
@@ -6013,13 +5414,8 @@
     // END PLAYER GLASS
 
     // One native Main per activity. Keep Lampa's horizontal controllers and card actions.
-    var homeModeKey = 'appletv_agnative_home_mode';
-    var defaultHomeMode = 'cinema';
     var homeScreens = [],gridScreens=[];
 
-    function getHomeMode(){
-      return Lampa.Storage.get(homeModeKey,defaultHomeMode);
-    }
 
     function glassConnected(node){
       if(!node)return false;
@@ -6071,8 +5467,8 @@
           sel+' .glass-home-info{bottom:'+px(poster+h*.10)+';max-height:'+px(Math.max(0,available-poster-h*.11))+'}',
           card+','+track+'.card-more{width:'+px(m.width)+'!important;flex:0 0 '+px(m.width)+'!important;margin:0 '+px(m.gap)+' 0 0!important}',
           line+'.card.card .card__view{height:'+px(poster)+'!important}',
+          line+'.card-more .card-more__box{height:'+px(poster)+'!important}',
           line+'.card.card.focus .card__view,'+line+'.card.card.hover .card__view{outline:2px solid white!important;outline-offset:-2px}',
-          sel+' .glass-rail-window::before{display:none!important}'
         ].join('\n');key=next;
       }
       return {size:size,release:release};
@@ -6094,8 +5490,6 @@
         '.activity:not(.activity--active) .glass-home-info{opacity:0;animation:none!important}',
         'body:not(.no--animation) .activity:not(.activity--active) .glass-home-info{transition:opacity .1s ease-out}',
         '.glass-home .items-line .scroll{overflow-anchor:none}',
-        '.glass-home .glass-rail-direct{touch-action:pinch-zoom}',
-        '.glass-home .glass-rail-window.glass-rail-panning{-webkit-transition:none!important;transition:none!important}',
         '.glass-grid-cinema>.scroll{display:none!important}',
         'body.appletv-agnative-topnav .head__navigator.glass-grid-page.focus{outline:2px solid currentColor;outline-offset:2px}',
         'body.appletv-agnative-topnav .glass-grid-explorer .explorer.layer--width{display:flex!important}',
@@ -6105,8 +5499,6 @@
         '.glass-grid-explorer .explorer__files-body>.scroll{display:none!important}',
         '.glass-grid-explorer .glass-home-info{left:2%;width:70%}',
         'body .glass-grid-explorer .glass-home .items-line.glass-current .items-line__head,body .glass-grid-explorer .glass-home .items-line .items-line__body .scroll__content{padding-inline:2%!important}',
-        '.glass-home .items-line .glass-rail-window::before{content:"";flex:0 0 calc(var(--glass-rail-base,0) * (var(--poster-w) + var(--poster-space)));pointer-events:none}',
-        '.glass-home .glass-rail-status{margin-inline-start:.85em;font-size:.73em;color:#e3e3e3;align-self:center;white-space:nowrap;pointer-events:none}',
         '.glass-home-info--main{left:2vw;inset-inline-start:2vw}',
         '.glass-home-title{font-size:4.7vh;font-weight:700;line-height:1.08;max-height:2.16em;overflow:hidden}',
         '.glass-home-logo{display:block;max-height:15vh;max-width:85%;object-fit:contain;object-position:left bottom}',
@@ -6131,6 +5523,7 @@
         'body .glass-home .items-line .items-line__body .scroll__content{padding:0 2vw!important;overflow:visible!important}',
         'body .glass-home .items-line .items-line__body .scroll__body{display:flex!important;flex-wrap:nowrap!important;padding:0!important;gap:0!important}',
         'body .glass-home .items-line .items-line__body .scroll__body .card.card,body .glass-home .items-line .items-line__body .scroll__body .card-more{box-sizing:border-box!important;transform:none!important;width:var(--poster-w)!important;flex:0 0 var(--poster-w)!important;margin:0 var(--poster-space) 0 0!important;padding:0!important}',
+        'body .glass-home .items-line .card-more .card-more__box{height:var(--poster-h)!important}',
         'body .glass-home .items-line .items-line__body .card.card .card__view{height:var(--poster-h)!important;padding:0!important;opacity:1!important;transform:none!important;clip-path:none!important;-webkit-clip-path:none!important;border-radius:1.2vh!important;overflow:hidden!important}',
         'body .glass-home .items-line .card .card__view img{border-radius:0!important}',
         'body .glass-home .items-line .card .card__view:before,body .glass-home .items-line .card .card__view:after,.glass-home .card__age,.glass-home .card__title,.glass-home .card__quality,.glass-home .card__vote,.glass-home .card__type{display:none!important}',
@@ -6156,98 +5549,6 @@
         '@media(max-aspect-ratio:3/2){.glass-home-info{width:63%;font-size:1.9vh}.glass-home-logo{max-height:12vh}}',
         '@media(prefers-reduced-motion:reduce){.glass-home *{animation:none!important}.glass-home-info{transition:none!important}}'
       ].join('\n');
-    }
-
-    // Resolve only rows whose stock More button opens a paginated category_full.
-    // The native API owns routing, language, account/profile, filtering and cache.
-    function homeRowFeed(line,page){
-      var data=line&&line.data,api=Lampa.Api;
-      if(!data||!page||page.component!=='main'&&page.component!=='category'||
-         !api||typeof api.list!=='function'||!Array.isArray(data.results)||!data.results.length||
-         data.glass_continue_mixed||data.nomore||data.row_name&&/^(continue_watch|shots(?:_|$))/.test(data.row_name))return null;
-      var source=data.source,url=data.url;
-      if(source!=='cub'&&source!=='tmdb'||typeof url!=='string'||url.length>600||
-         /(?:^|[?&])(?:page|api_key|email|token|key)=/i.test(url))return null;
-      // Only methods produced by CUB/TMDB main/category/keyword builders;
-      // external links, person credits, local rows and search are not guessed.
-      var cub=/^(?:top\/(?:fire|hundred)\/(?:movie|tv)|collections\/\d+|\?(?:(?:cat=(?:movie|tv|anime)?|sort=(?:now_playing|latest|top|airing|now)|genre=[\d,]+|airdate=[\d-]+|vote=[\d-]+|uhd=true)&?)+)$/;
-      var tmdb=/^(?:(?:movie|tv)\/(?:popular|top_rated|upcoming|now_playing|airing_today|on_the_air)|trending\/(?:movie|tv)\/(?:day|week)|discover\/(?:movie|tv))(?:\?(?:(?:with_genres|with_keywords|with_original_language|with_release_type|release_date\.(?:lte|gte)|primary_release_date\.(?:lte|gte)|first_air_date\.(?:lte|gte)|primary_release_year|first_air_date_year|sort_by|vote_average\.(?:lte|gte))=[\w.,|%+-]+&?)+)?$/;
-      if(!(source==='cub'?cub:tmdb).test(url))return null;
-      function int(v){return (typeof v==='number'||typeof v==='string'&&/^\d+$/.test(v))&&isFinite(+v)&&+v>=1&&Math.floor(+v)===+v?+v:0;}
-      var provider=api.sources&&api.sources[source],get=provider&&typeof provider.get==='function'?provider.get:null;
-      // Some builds expose only list(), which omits the private title filter.
-      // In an active parental profile, end the carousel at the original batch instead of
-      // introducing differently filtered cards into the home screen.
-      function restricted(){
-        try{
-          if(Lampa.ParentalControl&&typeof Lampa.ParentalControl.enabled==='function'&&Lampa.ParentalControl.enabled())return true;
-          var permit=Lampa.Account&&Lampa.Account.Permit;
-          if(permit&&(permit.child||permit.child_small))return true;
-          return !!(Lampa.Storage&&Lampa.Storage.field&&Lampa.Storage.field('parental_control'));
-        }catch(e){return true;}
-      }
-      if(!get&&restricted())return null;
-      var current=int(data.page)||1,total=int(data.total_pages);
-      if(source==='tmdb')total=Math.min(total,500);
-      if(!total||current>=total)return null;
-      // The first complete batch is already in data.results (native line.view
-      // materializes only a window). Preserve the stock route's filters exactly.
-      var base={source:source,url:url,component:'category_full',genres:(page.component==='category'?page.genres:data.genres)||'',
-        keywords:data.keywords||'',companies:data.companies||'',query:data.query||'',filter:data.filter||'',title:data.title||''};
-      // Direct category/main requests inherit filters from the active page.
-      // The separate keyword/collection builders explicitly construct their
-      // own query and do not receive the parent page's extra filters.
-      var direct=page.source===source&&!/^collections\//.test(url)&&!/(?:[?&])with_keywords=/.test(url);
-      if(direct){
-        ['genres','keywords','companies','query','filter','watch_region','watch_providers','networks','sort_by','orig_lang','langs'].forEach(function(key){
-          if(!base[key]&&page[key])base[key]=page[key];
-        });
-      }
-      if(base.filter&&typeof base.filter==='object')base.filter=Object.assign({},base.filter);
-      var wide=data.results.every(function(card){return card&&card.params&&card.params.style&&card.params.style.name==='wide';});
-      var startPage=current+1;
-      function load(number,onSuccess,onError){
-        var settled=false,cancel=function(){settled=true;};
-        function fail(reason){if(!settled){settled=true;onError(reason);}}
-        function transport(error){
-          var status=error&&error.status;
-          var reason=typeof status==='number'&&status>=400&&status<=599&&Math.floor(status)===status?'http'+status:
-            error&&error.statusText==='timeout'?'timeout':'unknown';
-          fail(reason); // no URLs, raw messages, account identifiers or request objects
-        }
-        if(!int(number)||number<startPage||number>total||!get&&restricted()){fail();return cancel;}
-        var params=Object.assign({},base,{page:+number});
-        if(base.filter&&typeof base.filter==='object')params.filter=Object.assign({},base.filter);
-        try{
-          var complete=function(result){
-            if(settled)return;
-            if(!get&&restricted())return fail();
-            if(!result||!Array.isArray(result.results))return fail('invalid');
-            // TMDB list may advance params.page after a wholly filtered page.
-            var actual=int(result.page)||int(params.page),max=int(result.total_pages);
-            if(!result.results.length&&(result.total_pages===0||result.total_pages==='0')){
-              settled=true;onSuccess({cards:[],more:false,page:number,nextPage:number+1});return;
-            }
-            if(source==='tmdb')max=Math.min(max,500);
-            if(!actual||actual<number||!max||actual>total&&actual>max)return fail('invalid');
-            total=max;
-            settled=true;
-            var cards=wide?result.results.map(function(card){
-              if(!card||card.params&&card.params.style)return card;
-              return Object.assign({},card,{params:Object.assign({},card.params||{},{style:{name:'wide'}})});
-            }):result.results;
-            onSuccess({cards:cards,more:actual<max,page:actual,nextPage:actual+1});
-          };
-          // TMDB.get is publicly exported and applies exactly the same title
-          // and released-content filters as the original catalog row.
-          if(get)get.call(provider,url,params,complete,transport,{life:60*24*2});
-          else api.list(params,complete,transport);
-        }catch(e){if(!settled)fail();}
-        // Stock list uses a shared Request. Never clear or abort other
-        // screens; invalidate just this consumer's delivery.
-        return cancel;
-      }
-      return {startPage:startPage,load:load};
     }
 
     function homeMetrics(width,height){
@@ -6425,16 +5726,33 @@
       var panel = document.createElement('div'), info = document.createElement('div');
       panel.className='glass-home-preview';
       info.className=isMain?'glass-home-info glass-home-info--main':'glass-home-info';
+      panel.__glassPreviewOwned=info.__glassPreviewOwned=true;
       var layer=document.querySelector && document.querySelector('.background');
       if(layer) layer.appendChild(panel);
       else root.insertBefore(panel,root.firstChild);
       root.insertBefore(info,root.firstChild);
       function visible(on){
         if(!layer) return;
-        panel.style.display=on?'block':'none';
-        layer.classList.toggle('glass-home-open',on);
+        var display=on?'block':'none';
+        if(panel.style.display!==display)panel.style.display=display;
+        if(layer.classList.contains('glass-home-open')!==on)layer.classList.toggle('glass-home-open',on);
       }
       var selected, revision=0, timer, titleTimer, request, cancel, cancelLookup, cache={}, keys=[], reloadArt;
+      var previewNodes=null,badgeKey=null;
+      function previewText(node,value){
+        if(node.textContent!==value)node.textContent=value;
+      }
+      function stablePreviewNodes(){
+        if(!previewNodes||previewNodes.length!==info.children.length||!previewNodes.every(function(node,i){return info.children[i]===node;})){
+          info.innerHTML='<div class="glass-home-title"></div><div></div><div class="glass-home-ratings"></div><div class="glass-home-description"></div><div class="glass-home-facts"></div>';
+          previewNodes=Array.prototype.slice.call(info.children);badgeKey=null;
+        }
+        // A new title still waits for its own logo. Never expose the previous film.
+        var titleNode=previewNodes[0];
+        if(titleNode.children.length||titleNode.textContent)titleNode.textContent='';
+        if(titleNode.style.maxHeight)titleNode.style.maxHeight='';
+        return previewNodes;
+      }
       function refreshBackdrop(){
         panel.textContent='';
         if(reloadArt)reloadArt();
@@ -6461,35 +5779,41 @@
         var source=data.source || Lampa.Storage.field('source');
         var key=[source,type,id,lang].join('/');
         var title=data.title || data.name || data.original_title || '';
-        info.innerHTML='<div class="glass-home-title"></div><div></div><div class="glass-home-ratings"></div><div class="glass-home-description"></div><div class="glass-home-facts"></div>';
-        var nodes=info.children;
+        var nodes=stablePreviewNodes();
         var titleDone=false;
         function fallbackTitle(){
           if(titleDone || !current()) return;
           titleDone=true;
           clearTimeout(titleTimer);
-          nodes[0].textContent=title;
+          previewText(nodes[0],title);
         }
-        if(!id || !type || data.adult) nodes[0].textContent=title;
+        if(!id || !type || data.adult) previewText(nodes[0],title);
         function update(details){
           var previous=homeMovieQuality && homeMovieQuality.owner===root && homeMovieQuality.id===id;
           var fields=homeFields(data,details,type,previous && homeMovieQuality.quality);
           homeMovieQuality=id && type==='movie' && !data.adult ? {owner:root,id:id,quality:fields.quality} : null;
-          nodes[1].textContent=fields.caption;
-          nodes[2].textContent='';
-          fields.badges.forEach(function(rating){
-            var badge=document.createElement('div'), value=document.createElement('div'), label=document.createElement('div');
-            badge.className='full-start__rate';
-            value.textContent=rating[0];label.textContent=rating[1];
-            if(rating[1]==='KP'){badge.className+=' rate--kp';syncKpLabel(label,russianKpLabel());}
-            badge.appendChild(value);badge.appendChild(label);nodes[2].appendChild(badge);
-          });
-          [[fields.age,'full-start__pg'],[fields.status,'full-start__status']].forEach(function(field){
-            if(!field[0])return;
-            var badge=document.createElement('div');badge.className=field[1];badge.textContent=field[0];nodes[2].appendChild(badge);
-          });
-          nodes[3].textContent=fields.description;
-          nodes[4].textContent=fields.facts;
+          previewText(nodes[1],fields.caption);
+          var russianKp=fields.badges.some(function(rating){return rating[1]==='KP';})&&russianKpLabel();
+          var nextBadgeKey=JSON.stringify([fields.badges,fields.age,fields.status,russianKp]);
+          // A preview detail reply often returns exactly the same badges.
+          // Repaint only when their visible value, order or language changes.
+          if(nextBadgeKey!==badgeKey){
+            nodes[2].textContent='';
+            fields.badges.forEach(function(rating){
+              var badge=document.createElement('div'), value=document.createElement('div'), label=document.createElement('div');
+              badge.className='full-start__rate';
+              value.textContent=rating[0];label.textContent=rating[1];
+              if(rating[1]==='KP'){badge.className+=' rate--kp';syncKpLabel(label,russianKp);}
+              badge.appendChild(value);badge.appendChild(label);nodes[2].appendChild(badge);
+            });
+            [[fields.age,'full-start__pg'],[fields.status,'full-start__status']].forEach(function(field){
+              if(!field[0])return;
+              var badge=document.createElement('div');badge.className=field[1];badge.textContent=field[0];nodes[2].appendChild(badge);
+            });
+            badgeKey=nextBadgeKey;
+          }
+          previewText(nodes[3],fields.description);
+          previewText(nodes[4],fields.facts);
         }
         update(cache[key]);
         var useArt=data.backdrop_path && !data.adult && Lampa.Storage.field('background') && !Lampa.Storage.field('light_version');
@@ -6511,7 +5835,7 @@
               if(!current()) return;
               if(ruTitle){
                 title=ruTitle;
-                if(titleDone&&!nodes[0].children.length)nodes[0].textContent=title;
+                if(titleDone&&!nodes[0].children.length)previewText(nodes[0],title);
               }
               if(titleDone) return;
               if(!logos || !logos.length) return fallbackTitle();
@@ -6622,416 +5946,6 @@
       return {sync:sync,cancel:cancel};
     }
 
-    // One bounded window of native Cards. Keep only the catalogue records behind it:
-    // no hidden image elements or synthetic "More" tile.
-    function homeCarousel(page,active,gridOptions){
-      var states=[],slot=null,queued=null,dead=false;
-      var map=Lampa.Maker&&Lampa.Maker.map&&Lampa.Maker.map('Line');
-      function find(line){return states.find(function(s){return s.line===line;});}
-      function count(){return (gridOptions&&gridOptions.metrics?gridOptions.metrics():homeMetrics(window.innerWidth,window.innerHeight)).count;}
-      function profileBudget(){
-        var mode=typeof getPerfMode==='function'?getPerfMode():'min';
-        if(mode==='custom')mode=Lampa.Storage.get(graphicsKey('base'),'common');
-        return mode==='max'?25:mode==='common'?20:13;
-      }
-      var budget=profileBudget(),previousStride=0;
-      function cap(){return Math.max(budget,count());}
-      function own(l){return Lampa.Controller&&Lampa.Controller.own&&Lampa.Controller.own(l);}
-      function node(item){return item&&item.render(true);}
-      function visible(l){if(Lampa.Layer&&Lampa.Layer.visible)Lampa.Layer.visible(l.scroll.render(true));}
-      function note(s,text){
-        if(!text){if(s.note){s.note.remove();s.note=null;}return;}
-        if(!s.note){var head=s.line.html.querySelector('.items-line__head');if(!head)return;
-          s.note=document.createElement('span');s.note.className='glass-rail-status';s.note.setAttribute('role','status');head.appendChild(s.note);}
-        if(s.note.textContent!==text)s.note.textContent=text;
-      }
-      function key(c,s){
-        var kind=c&&logoTypeOf(c);
-        return c&&kind&&c.id!=null&&c.id!==''?JSON.stringify([String(c.source||s.source),kind,String(c.id)]):'';
-      }
-      function discard(l,item){
-        if(!item)return;
-        var el=node(item);
-        if(own(l)&&typeof Navigator!=='undefined'&&Navigator.remove)Navigator.remove(el);
-        if(item.destroy)item.destroy();else if(el)el.remove();
-      }
-      function append(s,index,front){
-        var l=s.line,items=l.items,n=items.length;
-        l.emit('createAndAppend',s.data[index]);
-        if(items.length!==n+1)return false;
-        if(front&&n){var item=items.pop();l.scroll.body(true).insertBefore(node(item),node(items[0]));items.unshift(item);}
-        return true;
-      }
-      // A CSS flex spacer keeps surviving Cards at the same track coordinates. Do not
-      // call Scroll.shift during discrete navigation: it snaps to the queued end of the animation.
-      function stride(){var m=gridOptions&&gridOptions.metrics?gridOptions.metrics():homeMetrics(window.innerWidth,window.innerHeight);return m.width+m.gap;}
-      function offset(s,base){
-        var style=s.track.style;
-        if(!s.legacy){style.setProperty('--glass-rail-base',String(base));return;}
-        var key='padding-left';
-        if(s.written===undefined){s.savedPad=style.getPropertyValue(key);s.savedPriority=style.getPropertyPriority(key);}
-        style.setProperty(key,(base*stride())+'px','important');
-        s.written=style.getPropertyValue(key);s.priority=style.getPropertyPriority(key);
-      }
-      function clearOffset(s){
-        var style=s.track.style,key='padding-left';
-        if(!s.legacy){style.removeProperty('--glass-rail-base');return;}
-        if(s.written===undefined||style.getPropertyValue(key)!==s.written||style.getPropertyPriority(key)!==s.priority)return;
-        if(s.savedPad)style.setProperty(key,s.savedPad,s.savedPriority);else style.removeProperty(key);
-      }
-      function setBase(s,previous){
-        if(previous===s.base)return;
-        if(s.free||s.panning)s.line.scroll.shift((previous-s.base)*stride());
-        else offset(s,s.base);
-      }
-      // A raw swipe can pan independently of focus. Keep its track bounded to the live
-      // cards; Lampa itself clamps touch movement to 30,000px on its TV scroll path.
-      function pan(line,on){
-        var s=find(line);if(!s)return;
-        if(on){s.touch=true;s.panAt=null;s.panDir=0;s.want=null;s.panIntent=false;
-          s.panRetry=!!s.retry&&(!s.failedAt||Date.now()-s.failedAt>=1400);}
-        if(s.free){s.finger=on;if(on)beginPan(s);return true;}
-        if(!!s.panning===on)return;
-        s.panning=on;s.track.classList[on?'add':'remove']('glass-rail-panning');
-        if(s.base){offset(s,on?0:s.base);s.line.scroll.shift((on?-1:1)*s.base*stride());}
-        if(on)beginPan(s);
-      }
-      // Scroll.vieport() is Lampa's native API (the spelling is intentional).
-      // On touch devices onScroll reports physical scrollLeft during the gesture AND
-      // its inertia. TV Scroll instead uses a negative transform and only emits on
-      // touchend, so mountHome also forwards its actual touchmove events.
-      function panViewport(s){
-        var scroll=s.line.scroll,v=scroll.vieport&&scroll.vieport();
-        if(!v||!(v.content>0))return null;
-        var step=stride(),p=s.free?v.position:Math.abs(v.position);
-        if(!s.free&&!s.panning)p-=s.base*step;
-        if(!(step>0&&isFinite(p)))return null;
-        return {step:step,p:Math.max(0,Math.min(p,Math.max(0,s.line.items.length*step-v.content+step))),width:v.content};
-      }
-      function beginPan(s){var v=panViewport(s);if(v)s.panAt=s.base*v.step+v.p;}
-      function panFill(s,v,dir,request){
-        var l=s.line,items=l.items;
-        if(!items.length||s.moving||!active(l))return false;
-        var left=dir<0&&s.base>0&&v.p<=v.step*2;
-        var right=dir>0&&items.length*v.step-v.p-v.width<=v.step*2;
-        if(!left&&!right)return false;
-        var previous=s.base,added=0,limit=cap(),ref=items[l.active];
-        // Never evict a partially visible poster. Retain one card outside the
-        // viewport when possible; otherwise stop until the next movement.
-        var off=left?Math.max(0,items.length-Math.ceil((v.p+v.width)/v.step)-1):Math.max(0,Math.floor(v.p/v.step)-1);
-        s.moving=true;
-        try{
-          while(added<3){
-            var prepend=left&&s.base>0,tail=right&&s.base+items.length<s.data.length;
-            if(!prepend&&!tail)break;
-            if(items.length>=limit){
-              if(off<=0)break;
-              var kicked=prepend?items.pop():items.shift();
-              if(!prepend)s.base++;
-              discard(l,kicked);off--;
-            }
-            if(prepend){if(!append(s,s.base-1,true))break;s.base--;}
-            else if(!append(s,s.base+items.length,false))break;
-            added++;
-          }
-          var index=items.indexOf(ref);
-          // Keep the selected object whenever it survives. A distant evicted
-          // object cannot remain in a bounded window: retain a visible resume
-          // anchor in the native line, without firing any hover/focus events.
-          if(index<0&&items.length){
-            index=Math.max(0,Math.min(items.length-1,Math.floor(v.p/v.step)+previous-s.base));
-            l.last=node(items[index]);s.lastPos=s.base+index;
-          }
-          l.active=Math.max(0,index);
-          if(previous!==s.base){
-            if(s.free){
-              // Native Scroll's private position may be stale in a network reply.
-              // Use the physical position read before the DOM mutation, not shift().
-              l.scroll.render(true).scrollLeft=Math.max(0,v.p+(previous-s.base)*v.step);
-            }else setBase(s,previous);
-          }
-          if(added)visible(l);
-        }finally{s.moving=false;}
-        // Load only from new horizontal user movement, never recursively from a
-        // network response or from our own compensating scroll event.
-        if(request&&right&&s.base+items.length>=s.data.length){
-          var retry=s.panRetry;s.panRetry=false;load(s,retry);
-        }
-        return added>0;
-      }
-      function panScroll(s,intent){
-        if(!s.touch||s.gone||dead||!active(s.line)||s.moving)return false;
-        var v=panViewport(s);if(!v)return false;
-        var at=s.base*v.step+v.p,delta=s.panAt===null?0:at-s.panAt;
-        s.panAt=at;
-        // A gesture at an already-clamped edge can have no native scroll event.
-        // Consume its first horizontal intent once. Compensating events have
-        // the same logical offset (allow rounding on older WebViews).
-        var dir=Math.abs(delta)>1.5?(delta>0?1:-1):0;
-        if(!dir&&intent&&!s.panIntent)dir=intent;
-        if(dir||intent)s.panIntent=true;
-        if(!dir)return false;
-        s.panDir=dir;
-        return panFill(s,v,dir,true);
-      }
-      function panMove(line,dir,delta){
-        var s=find(line);
-        if(!s)return;
-        if(s.viewport&&s.finger&&typeof delta==='number'){
-          // One finger owns this bounded native viewport. Do not let a browser
-          // fling keep running through each newly materialized batch after release.
-          s.viewport.scrollLeft+=delta;
-          panScroll(s,dir);
-        }else if(!s.free||!s.panIntent)panScroll(s,dir);
-      }
-      function extend(s,dir){
-        var l=s.line,items=l.items,ref=items[l.active],w=count(),pad=Math.ceil(w/2)+1,limit=Math.max(budget,w);
-        if(!ref||s.moving)return;
-        var left=dir<0&&s.base>0&&l.active<=pad;
-        var right=dir>=0&&s.base+items.length<s.data.length&&items.length-l.active<=pad+1;
-        if(!left&&!right)return;
-        s.moving=true;
-        try{
-          var previous=s.base,added=0;
-          // Evict before building: no temporary overshoot (including fast key repeat).
-          while(added<3){
-            var prepend=left&&s.base>0,tail=right&&s.base+items.length<s.data.length;
-            if(!prepend&&!tail)break;
-            if(items.length>=limit){
-              if(prepend&&items[items.length-1]!==ref)discard(l,items.pop());
-              else if(tail&&items[0]!==ref){discard(l,items.shift());s.base++;}
-              else break;
-            }
-            if(prepend){if(!append(s,s.base-1,true))break;s.base--;}
-            else if(!append(s,s.base+items.length,false))break;
-            added++;
-          }
-          l.active=items.indexOf(ref);
-          setBase(s,previous);
-          if(added)visible(l);
-          return added>0;
-        }finally{s.moving=false;}
-      }
-      function focus(s,at){
-        var l=s.line,item=l.items[at-s.base];
-        if(!item||!own(l)||!active(l))return false;
-        Lampa.Controller.collectionFocus(node(item),l.scroll.render(true));return true;
-      }
-      function drain(){var q=queued;queued=null;if(q&&!dead&&active(q.s.line)&&!q.s.gone)
-        load(q.s,q.s.want!==null||q.swipe&&q.s.touch&&q.s.panDir>0);}
-      function load(s,explicit){
-        var l=s.line;
-        if(dead||s.gone||!active(l)||!s.feed||s.end||s.retry&&!explicit)return;
-        if(s.flight&&s.flight.epoch===s.epoch)return;
-        if(slot){queued={s:s,swipe:!!(explicit&&s.touch||queued&&queued.s===s&&queued.swipe)};
-          if(explicit)note(s,'Загрузка…');return;}
-        var ticket={s:s,epoch:s.epoch,number:s.next};
-        var attempt=s.attemptPage===s.next?Math.min(999,s.attempt+1):1;
-        s.attempt=attempt;s.attemptPage=s.next;
-        slot=ticket;s.flight=ticket;s.retry=false;
-        if(s.want!==null||explicit)note(s,'Загрузка · стр. '+ticket.number+'…');
-        function done(batch,reason){
-          if(slot!==ticket)return;
-          clearTimeout(ticket.timer);s.flight=null;slot=null;
-          if(!dead&&!s.gone&&s.epoch===ticket.epoch&&active(l)){
-            if(!batch){
-              reason=typeof reason==='string'&&/^(http[45][0-9]{2}|timeout|wait|invalid)$/.test(reason)?reason:'unknown';
-              var cause=reason.slice(0,4)==='http'?'HTTP '+reason.slice(4):reason==='timeout'?'таймаут источника':
-                reason==='wait'?'нет ответа вовремя':reason==='invalid'?'неверные данные страницы':'';
-              s.retry=true;s.failedAt=Date.now();s.want=null;
-              note(s,'Не загрузилось'+(cause?' ('+cause+')':'')+' · стр. '+ticket.number+
-                (attempt>1?' · попытка '+attempt:'')+' · повторить →');
-              // Only the last typed failure in this document, no history, URLs or card identifiers.
-              var root=l.html&&l.html.ownerDocument&&l.html.ownerDocument.documentElement;
-              if(root&&/^(cub|tmdb)$/.test(s.source))root.setAttribute('data-glass-rail-failure',
-                s.source+':'+ticket.number+':'+reason+':'+attempt);
-            }
-            else{
-              if(!s.seen){s.seen=Object.create(null);s.data=s.data.slice();s.data.forEach(function(c){var k=key(c,s);if(k)s.seen[k]=true;});}
-              var before=s.data.length;
-              batch.cards.forEach(function(c){var k=key(c,s);if(k&&!s.seen[k]){s.seen[k]=true;s.data.push(c);}});
-              s.next=batch.nextPage;s.end=!batch.more;s.retry=s.data.length===before&&!s.end;
-              if(gridOptions)gridOptions.pageReady();
-              s.failedAt=0;note(s,s.retry?'Дальше →':'');
-              if(s.touch){var v=panViewport(s);if(v&&s.panDir>0)panFill(s,v,1,false);}
-              else extend(s,1);
-              var target=s.want;s.want=null;
-              if(target!==null&&s.base+l.active===target-1&&target<s.data.length)focus(s,target);
-            }
-          }
-          drain();
-        }
-        ticket.abandon=function(){if(slot===ticket){if(ticket.cancel)ticket.cancel();done(null,'wait');}};
-        ticket.timer=setTimeout(function(){
-          if(slot!==ticket)return;
-          if(!gridOptions&&s.source==='cub'&&!dead&&!s.gone&&s.epoch===ticket.epoch&&active(l)){
-            // Native CUB may spend 30s per mirror. Don't discard an eventual successful page at 18s.
-            // Still bound missing callbacks; navigating away releases a slow ticket immediately.
-            ticket.slow=true;note(s,'CUB ещё загружает · стр. '+ticket.number);
-            ticket.timer=setTimeout(ticket.abandon,108000);
-          }else ticket.abandon();
-        },18000);
-        ticket.cancel=s.feed.load(ticket.number,done,function(reason){done(null,reason);});
-      }
-      function step(s,d,fallback){
-        var l=s.line;if(dead||!active(l)||!own(l))return fallback&&fallback();
-        s.touch=false;
-        var i=s.base+l.active,next=i+d,now=Date.now(),fresh=now-s.lastRight>350;
-        if(d>0)s.lastRight=now;else{s.want=null;s.lastRight=0;}
-        if(next<0)return gridOptions&&gridOptions.leftEdge?gridOptions.leftEdge():fallback&&fallback();
-        // collectionFocus emits onActive, which replenishes the window. Only
-        // prebuild here if the next card doesn't exist in the live DOM yet.
-        if(next<s.data.length&&(next<s.base||next>=s.base+l.items.length))extend(s,d);
-        if(next<s.data.length){
-          if(!focus(s,next))return fallback&&fallback();
-          if(d>0&&next>=s.data.length-3)load(s,false);
-        }else if(d>0&&!s.end&&s.feed){
-          if(s.retry&&(!fresh||now-s.failedAt<1400))return;
-          s.want=next;if(!s.flight||!s.flight.slow)note(s,'Загрузка…');load(s,true);
-        }else if(d>0&&s.end&&gridOptions)gridOptions.endRight();
-      }
-      function attach(l){
-        if(!map||!map.Items||!map.More||!l.has||!l.has(map.Items)||l.has(map.MoreFirst)||!Array.isArray(l.components)||
-           !l.scroll||!l.scroll.body||!l.scroll.shift||!l.data||!Array.isArray(l.data.results)||!Array.isArray(l.items)||find(l))return;
-        var track=l.scroll.body(true);if(!track||!track.style||!track.classList)return;
-        var orig=l.data.results,feed=gridOptions?gridOptions.feed:homeRowFeed(l,page);
-        var s={line:l,track:track,free:Lampa.Platform&&Lampa.Platform.screen&&!Lampa.Platform.screen('tv'),source:l.data.source||page.source,feed:feed,next:feed&&feed.startPage,end:!feed,
-          data:orig,seen:null,base:0,want:null,epoch:0,lastPos:l.active||0,lastRight:0,failedAt:0,patches:[]};
-        s.legacy=!glassModernLayout();if(!previousStride)previousStride=stride();
-        track.classList.add('glass-rail-window');
-        s.viewport=s.free&&l.scroll.render&&l.scroll.render(true);
-        if(s.viewport&&s.viewport.classList)s.viewport.classList.add('glass-rail-direct');
-        states.push(s);
-        function patch(mod,change){
-          var i=l.components.indexOf(mod);if(i<0)return;
-          var local=Object.assign(Object.create(mod),change);l.components[i]=local;s.patches.push([local,mod]);
-        }
-        // Replace only these instance-local hooks from Maker's verified map; keep add-on scroll handlers.
-        patch(map.Items,{onScroll:function(){if(active(l)&&!s.moving){if(!(s.touch?panScroll(s,0):extend(s,0)))visible(l);}}});
-        patch(map.More,{onVisible:function(){},onScroll:function(){}});
-        if(l.more&&l.items.indexOf(l.more)>=0){
-          var idx=l.items.indexOf(l.more);l.items.splice(idx,1);discard(l,l.more);l.more=null;
-          if(l.active>=l.items.length){l.active=Math.max(0,l.items.length-1);l.last=node(l.items[l.active]);}
-        }
-        trim(s,cap());
-        s.events={onController:function(ctl){
-          var right=ctl.right,left=ctl.left;
-          ctl.right=function(){return s.gone?right():step(s,1,right);};
-          ctl.left=function(){return s.gone?left():step(s,-1,left);};
-        },onActive:function(card){
-          if(!active(l)||!card||s.moving)return;
-          // Lampa selects the touched poster on touchstart, before the user
-          // has decided to tap or drag. Keep that selection but don't scroll to it.
-          if(s.touch&&s.finger){s.lastPos=s.base+l.active;return;}
-          s.touch=false;
-          var pos=s.base+l.active,dir=pos<s.lastPos?-1:1;
-          if(s.want!==null&&s.want!==pos+1)s.want=null;
-          var advanced=pos>s.lastPos;s.lastPos=pos;extend(s,dir);
-          if(advanced&&pos>=s.data.length-3)load(s,false);
-        },onDestroy:function(){release(s,true);}};
-        l.use(s.events);
-      }
-      function trim(s,n){
-        var l=s.line,items=l.items,ref=items[l.active];if(!ref||items.length<=n)return;
-        var previous=s.base;
-        var first=Math.max(0,Math.min(l.active-Math.floor(n/2),items.length-n));
-        while(first--){discard(l,items.shift());s.base++;l.active--;}
-        while(items.length>n)discard(l,items.pop());
-        setBase(s,previous);
-      }
-      // After rotating/resizing, fill real empty spaces from already fetched records only.
-      function warm(s){
-        if(!s||s.gone||dead||!active(s.line)||s.frame||s.moving)return;
-        var l=s.line,items=l.items,ref=items[l.active],want=Math.min(count(),s.data.length);
-        if(!ref||items.length>=want)return;
-        var previous=s.base,added=0;
-        s.moving=true;
-        try{
-          while(items.length<want&&added<3){
-            if(s.base+items.length<s.data.length){if(!append(s,s.base+items.length,false))break;}
-            else if(s.base>0){if(!append(s,s.base-1,true))break;s.base--;}else break;
-            added++;
-          }
-          l.active=items.indexOf(ref);
-          setBase(s,previous);
-          if(added)visible(l);
-        }finally{s.moving=false;}
-        if(added&&items.length<want&&window.requestAnimationFrame)s.frame=window.requestAnimationFrame(function(){s.frame=0;warm(s);});
-      }
-      function leave(l,park){
-        var s=find(l);if(!s)return;
-        s.epoch++;s.want=null;s.touch=false;if(queued&&queued.s===s)queued=null;note(s,'');
-        if(slot&&slot.s===s&&slot.slow)slot.abandon();
-        if(s.frame&&window.cancelAnimationFrame)window.cancelAnimationFrame(s.frame);s.frame=0;
-        if(park&&!s.gone)trim(s,count());
-      }
-      function release(s,removed){
-        if(s.gone)return;s.gone=true;leave(s.line);var l=s.line;
-        if(s.viewport&&s.viewport.classList)s.viewport.classList.remove('glass-rail-direct');
-        s.viewport=null;
-        clearOffset(s);s.track.classList.remove('glass-rail-window');s.track.classList.remove('glass-rail-panning');
-        l.unuse(s.events);s.patches.forEach(function(p){var i=l.components.indexOf(p[0]);if(i>=0)l.components[i]=p[1];});
-        var at=states.indexOf(s);if(at>=0)states.splice(at,1);
-        // A stopped controller can still retain its old arrow handlers. Release records explicitly.
-        s.data=null;s.feed=null;s.seen=null;s.patches=[];
-        if(removed)return;
-        var orig=l.data.results,restore=s.base!==0||l.items.length>orig.length;
-        if(restore){
-          var ref=l.items[l.active],index=ref?orig.indexOf(ref.data):-1;
-          if(index<0)index=Math.max(0,orig.length-1);
-          l.items.splice(0).forEach(function(it){discard(l,it);});l.last=null;l.active=0;
-          var limit=Math.min(orig.length,Math.max(index+1,l.view||1));
-          for(var j=0;j<limit;j++)l.emit('createAndAppend',orig[j]);
-          l.active=Math.min(index,Math.max(0,l.items.length-1));l.last=node(l.items[l.active]);
-          if(l.last)l.scroll.immediate(l.last,!(l.params.items&&l.params.items.align_left));
-          if(own(l)&&l.last){Lampa.Controller.collectionSet(l.scroll.render(true));Lampa.Controller.collectionFocus(l.last,l.scroll.render(true));}
-        }
-        if(restore&&l.last&&own(l)&&glassConnected(l.html)&&window.requestAnimationFrame){
-          // Theme teardown changes poster dimensions after releasing the native row.
-          // Recenter only this still-selected entry using its final, native width.
-          var anchor=l.last;window.requestAnimationFrame(function(){
-            if(!glassConnected(l.html)||l.last!==anchor||!own(l)||l.html.closest('.glass-home'))return;
-            l.scroll.immediate(anchor,!(l.params.items&&l.params.items.align_left));
-          });
-        }
-        if(l.has(map.More)&&l.data.total_pages>1&&l.items.length&&glassConnected(l.html)){
-          if(!l.html.querySelector('.items-line__more'))map.More.onVisible.call(l);
-          if(!l.more&&l.items.length===orig.length)map.More.onScroll.call(l);
-        }
-      }
-      function seek(l,at){
-        var s=find(l);if(!s||!(at>=0&&at<s.data.length))return;
-        if(at<s.base||at>=s.base+l.items.length){
-          l.items.splice(0).forEach(function(it){discard(l,it);});l.last=null;
-          var n=Math.min(cap(),count()+2,s.data.length),previous=s.base;
-          s.base=Math.min(s.data.length-n,Math.max(0,at-Math.floor(n/2)));
-          for(var j=0;j<n;j++)if(!append(s,s.base+j,false))break;
-          setBase(s,previous);
-        }
-        var item=l.items[at-s.base];if(!item)return;
-        l.active=at-s.base;s.lastPos=at;l.last=node(item);
-        l.scroll.immediate(l.last,!(l.params.items&&l.params.items.align_left));visible(l);
-      }
-      return {attach:attach,seek:seek,pan:pan,panMove:panMove,leave:leave,cap:cap,show:function(l){warm(find(l));},resize:function(){
-        var next=stride(),changed=!!previousStride&&next!==previousStride;previousStride=next;budget=profileBudget();
-        states.forEach(function(s){
-          var l=s.line,current=active(l);
-          trim(s,current?cap():count());
-          if(changed&&!s.free&&!s.panning&&s.base&&s.legacy)offset(s,s.base);
-          if(changed&&current&&!s.panning&&l.last&&l.scroll.immediate){
-            l.scroll.immediate(l.last,!(l.params.items&&l.params.items.align_left));
-            // Scroll.immediate clears notransition after 5ms, possibly before
-            // the next paint. Commit only this rare resize, never on a swipe.
-            if(!s.free&&s.base)s.track.getBoundingClientRect();
-          }
-          warm(s);
-        });
-      },has:function(l){return !!find(l);},destroy:function(){
-        dead=true;queued=null;if(slot){clearTimeout(slot.timer);if(slot.cancel)slot.cancel();slot=null;}
-        states.slice().forEach(function(s){release(s,false);});
-      }};
-    }
-
     function homePosterProgressEnabled(){
       try{var value=Lampa.Storage.get('appletv_agnative_home_poster_progress',true);return value===true||value==='true'||value==='on';}catch(e){return false;}
     }
@@ -7050,7 +5964,12 @@
         var enabled=homePosterProgressEnabled();
         if(!enabled || !(Lampa.Player&&Lampa.Player.opened&&Lampa.Player.opened())){
           var cards=document.querySelectorAll(enabled?'.card':'.glass-poster-progress-active');
-          for(var i=0;i<cards.length;i++)paintStandardPoster(cards[i]);
+          for(var i=0;i<cards.length;i++){
+            // Each active cinema shelf refreshes its own bounded near window.
+            // When disabled, explicitly clear all existing rendered captions.
+            if(enabled&&cards[i].closest&&cards[i].closest('.glass-home'))continue;
+            paintStandardPoster(cards[i]);
+          }
         }
       }
       homeScreens.forEach(function(m){if(m.__glassHome&&m.__glassHome.refreshPosterProgress)m.__glassHome.refreshPosterProgress();});
@@ -7294,18 +6213,19 @@
 
     // Old WebViews treat an options object as capture=true. Probe once so
     // observing a gesture never blocks native scrolling or changes event order.
-    var railTouchOptions;
-    function passiveRailEvents(host){
-      if(railTouchOptions===undefined){
-        railTouchOptions=false;
+    var homeTouchOptions;
+    var glassMoreDepth=0,glassMoreEvent=null;
+    function passiveHomeEvents(host){
+      if(homeTouchOptions===undefined){
+        homeTouchOptions=false;
         try{
-          var options=Object.defineProperty({},'passive',{get:function(){railTouchOptions={capture:false,passive:true};return true;}});
+          var options=Object.defineProperty({},'passive',{get:function(){homeTouchOptions={capture:false,passive:true};return true;}});
           var noop=function(){};
-          host.addEventListener('glass-rail-passive',noop,options);
-          host.removeEventListener('glass-rail-passive',noop,options);
-        }catch(e){railTouchOptions=false;}
+          host.addEventListener('glass-home-passive',noop,options);
+          host.removeEventListener('glass-home-passive',noop,options);
+        }catch(e){homeTouchOptions=false;}
       }
-      return railTouchOptions;
+      return homeTouchOptions;
     }
 
     function mountHome(main,isMain,page,gridOptions){
@@ -7314,8 +6234,8 @@
       var root=main.html, sc=main.scroll, rows=main.items, geometry=legacyHomeGeometry(root),lastPosterStep=null;
       var live=true, paused=!!(main.activity && main.activity.is_started===false), loading=false, exhausted=false, waiting=false, picked=null, near=[], bound=[], viewChanges=[];
       var retryPending=false, unknownEnd=false, retriedUnknown=false, lastRetry=null;
-      var oldUpdate=sc.update, oldImmediate=sc.immediate, preview, touch, wheelAt=0,railWheelAt=0;
-      var rail=homeCarousel(page,function(line){return live&&!paused&&line===picked;},gridOptions);
+      var oldUpdate=sc.update, oldImmediate=sc.immediate, preview, touch, wheelAt=0;
+      var moreHooks=[];
       var mouseDrag=bindHomeMouseDrag(root,function(){return live && !paused && preview ? picked : null;});
       function syncMouseDrag(){mouseDrag.sync(!paused && optionalGlassFlag(homeDragKey));}
       function hold(){}
@@ -7334,10 +6254,20 @@
         // Before the native first Layer.visible pass, keep distant rows outside its viewport.
         root.classList.add('glass-home');
         bound.push(line);
-        rail.attach(line);
+        // Preserve the actual native More module and all of its routing logic.
+        // Early binding covers native emit() and late enable uses capture below.
+        var lineMap=Lampa.Maker&&Lampa.Maker.map&&Lampa.Maker.map('Line');
+        if(lineMap&&lineMap.More&&line.has&&line.has(lineMap.More)&&typeof line.emit==='function'){
+          var original=line.emit,own=Object.prototype.hasOwnProperty.call(line,'emit');
+          function wrapped(event){
+            if(event!=='more'||!live||paused||!pluginEnabled())return original.apply(this,arguments);
+            glassMoreDepth++;
+            try{return original.apply(this,arguments);}finally{glassMoreDepth--;}
+          }
+          line.emit=wrapped;moreHooks.push({line:line,original:original,own:own,wrapped:wrapped});
+        }
         var columns=(gridOptions&&gridOptions.metrics?gridOptions.metrics():homeMetrics(window.innerWidth,window.innerHeight)).count;
         var prepared=Math.max(line.view || 1,columns+1);
-        if(rail.has(line))prepared=Math.min(prepared,rail.cap());
         if(line.view!==prepared){
           viewChanges.push({line:line,original:line.view,own:Object.prototype.hasOwnProperty.call(line,'view'),prepared:prepared});
           line.view=prepared;
@@ -7375,11 +6305,11 @@
         });
       }
       var progressRecords=null,progressCache=Object.create(null),progressPaints=0;
-      function refreshPosterProgress(){
+      function refreshPosterProgress(visibleRows){
         var enabled=homePosterProgressEnabled();
         if(enabled&&paused)return;
         progressRecords=enabled?homePosterRecords():null;progressCache=Object.create(null);progressPaints=0;
-        (enabled?near:rows).forEach(function(r){(r.items||[]).forEach(function(item){paintHomePoster(item,progressRecords,progressCache);});});
+        (enabled?(visibleRows||near):rows).forEach(function(r){(r.items||[]).forEach(function(item){paintHomePoster(item,progressRecords,progressCache);});});
       }
       function paint(direction){
         var line=rows[main.active];
@@ -7392,24 +6322,28 @@
           size();
           preview=homePreview(root,isMain);
           sc.update=sc.immediate=hold;
-          resetCardSwitches(root);
         }
         homeBackdropHost=root;
         var previous=picked;
-        if(previous&&previous!==line){stopPan();rail.leave(previous,true);}
+        if(previous&&previous!==line)touch=null;
         picked=line;
-        rail.show(line);
-        near.forEach(function(r){r.html.classList.remove('glass-current','glass-near','glass-step');});
+        var oldNear=near;
         near=rows.slice(Math.max(0,main.active-1),main.active+2);
-        near.forEach(function(r){r.html.classList.add('glass-near');});
+        if(previous){previous.html.classList.remove('glass-step');if(previous!==line)previous.html.classList.remove('glass-current');}
+        oldNear.forEach(function(r){if(near.indexOf(r)<0)r.html.classList.remove('glass-near');});
+        near.forEach(function(r){if(oldNear.indexOf(r)<0)r.html.classList.add('glass-near');});
         line.html.classList.add('glass-current');
         if(direction && previous!==picked){
           root.style.setProperty('--row-enter',direction>0?'2.8vh':'-2.8vh');
           line.html.classList.add('glass-step');
         }
-        if(Lampa.Layer && Lampa.Layer.visible) near.forEach(function(r){Lampa.Layer.visible(r.html);});
+        // An unchanged hidden neighbour has already been warmed. Only skip it
+        // on actual row navigation; same-row repaint/resume must recheck all.
+        var entering=direction&&previous!==line?near.filter(function(r){return r===line||oldNear.indexOf(r)<0;}):near;
+        if(Lampa.Layer && Lampa.Layer.visible) entering.forEach(function(r){Lampa.Layer.visible(r.html);});
         var card=line.items && line.items[line.active || 0];
-        refreshPosterProgress();
+        if(card&&!card.data)for(var j=(line.active||0)-1;j>=0;j--){if(line.items[j]&&line.items[j].data){card=line.items[j];break;}}
+        refreshPosterProgress(entering);
         preview.show(card && card.data || (line.data && line.data.results && line.data.results[0]) || line.data || {});
         load();
       }
@@ -7431,66 +6365,57 @@
         onDestroy:function(){
           var i=bound.indexOf(this);if(i>=0)bound.splice(i,1);
           for(var n=viewChanges.length-1;n>=0;n--)if(viewChanges[n].line===this)viewChanges.splice(n,1);
+          for(var k=moreHooks.length-1;k>=0;k--)if(moreHooks[k].line===this){
+            var hook=moreHooks[k];
+            if(this.emit===hook.wrapped){if(hook.own)this.emit=hook.original;else delete this.emit;}
+            moreHooks.splice(k,1);
+          }
         },
         onActive:function(card,data){
-          if(preview && !paused && this===picked) preview.show(data || card.data);
+          if(preview && !paused && this===picked && (data||card&&card.data)) preview.show(data || card.data);
         }
       };
       function hover(e){
         var card=e.target.closest && e.target.closest('.card');
         if(preview && !paused && picked && card && picked.html.contains(card) && card.card_data) preview.show(card.card_data);
       }
-      var panLine=null,directPan=false;
-      function stopPan(){
-        if(panLine)rail.pan(panLine,false);
-        panLine=null;directPan=false;touch=null;
+      function captureMore(e){
+        var button=e.target&&e.target.closest&&e.target.closest('.card-more,.items-line__more');
+        if(live&&!paused&&picked&&button&&picked.html.contains(button))glassMoreEvent=e;
       }
+      function clearMoreCapture(e){if(glassMoreEvent===e)glassMoreEvent=null;}
       function startTouch(e){
-        stopPan();
+        touch=null;
         if(!live||paused||!e.touches||e.touches.length!==1)return;
-        var pt=e.touches[0];
-        touch={x:pt.clientX,y:pt.clientY,lastX:pt.clientX,id:pt.identifier,axis:''};
-        if(picked&&picked.scroll.render(true).contains(e.target)){
-          panLine=picked;directPan=rail.pan(panLine,true)===true;
-        }
-      }
-      function moveTouch(e){
-        if(!panLine||!touch||!e.touches||e.touches.length!==1)return;
-        var point=e.touches[0];if(point.identifier!==touch.id)return;
-        var dx=point.clientX-touch.x,dy=point.clientY-touch.y;
-        if(!touch.axis){
-          if(Math.abs(dx)>Math.max(8,Math.abs(dy)*1.3))touch.axis='x';
-          else if(Math.abs(dy)>Math.max(8,Math.abs(dx)*1.3))touch.axis='y';
-        }
-        if(touch.axis!=='x')return;
-        if(directPan){if(!e.cancelable)return;e.preventDefault();}
-        var delta=touch.lastX-point.clientX;
-        touch.lastX=point.clientX;
-        if(delta)rail.panMove(panLine,delta>0?1:-1,directPan?delta:undefined);
+        var pt=e.touches[0];touch={x:pt.clientX,y:pt.clientY,id:pt.identifier};
       }
       function endTouch(e){
-        var start=touch;
-        stopPan();
+        var start=touch;touch=null;
         if(!start||e.touches&&e.touches.length||!e.changedTouches||!e.changedTouches.length)return;
         var point=e.changedTouches[0];if(point.identifier!==start.id)return;
         var dx=point.clientX-start.x,dy=point.clientY-start.y;
-        if(start.axis!=='x'&&Math.abs(dy)>Math.max(45,Math.abs(dx)*1.3))move(dy<0?1:-1);
+        if(Math.abs(dy)>Math.max(45,Math.abs(dx)*1.3))move(dy<0?1:-1);
       }
+      function cancelTouch(){touch=null;}
       function wheel(e){
-        if(!preview)return;
-        if(Math.abs(e.deltaX)>Math.abs(e.deltaY||0)){
-          if(!picked||!rail.has(picked)||!picked.wheel)return;
-          e.preventDefault();e.stopPropagation();
-          if(Date.now()-railWheelAt>110){railWheelAt=Date.now();picked.wheel(e.deltaX>0?1:-1);}return;
-        }
-        if(!e.deltaY)return;
+        if(!preview||Math.abs(e.deltaX)>Math.abs(e.deltaY||0)||!e.deltaY)return;
         e.preventDefault();e.stopPropagation();
         if(Date.now()-wheelAt>210){wheelAt=Date.now();move(e.deltaY>0?1:-1);}
+      }
+      function resizeHome(){
+        if(!preview||paused||!size())return;
+        if(picked&&picked.last&&picked.scroll&&picked.scroll.immediate)
+          picked.scroll.immediate(picked.last,!(picked.params.items&&picked.params.items.align_left));
       }
       function destroy(){
         if(!live) return;
         live=false;
-        rail.destroy();geometry.release();
+        glassMoreEvent=null;geometry.release();
+        moreHooks.forEach(function(h){
+          if(h.line.emit!==h.wrapped)return;
+          if(h.own)h.line.emit=h.original;else delete h.line.emit;
+        });
+        moreHooks=[];
         mouseDrag.sync(false);
         main.unuse(module);
         bound.forEach(function(r){r.unuse(events);});
@@ -7516,28 +6441,29 @@
         root.removeEventListener('mouseover',hover);
         root.removeEventListener('wheel',wheel,true);
         root.removeEventListener('mousewheel',wheel,true);
-        root.removeEventListener('touchstart',startTouch,!!freeTouch);
-        root.removeEventListener('touchmove',moveTouch);
+        root.removeEventListener('hover:enter',captureMore,true);
+        root.removeEventListener('hover:enter',clearMoreCapture);
+        root.removeEventListener('touchstart',startTouch);
         root.removeEventListener('touchend',endTouch);
-        root.removeEventListener('touchcancel',stopPan);
+        root.removeEventListener('touchcancel',cancelTouch);
         homeScreens.splice(homeScreens.indexOf(main),1);
         delete main.__glassHome;
       }
       var module={
         repaintMixed:function(){if(!paused)paint(0);},
         refreshBackdrop:function(){if(preview)preview.refreshBackdrop();},
-        syncMouseDrag:syncMouseDrag,syncRailBudget:function(){if(preview&&!paused)size();rail.resize();},seekGrid:rail.seek,
+        syncMouseDrag:syncMouseDrag,
         refreshPosterProgress:refreshPosterProgress,
         onInstance:attach,
         onlyLoadNext:function(){load();},
         onBuild:function(){paint(0);},
         onInsertLines:function(){if(!paused) paint(0);},
-        onStart:function(){paused=false;syncMouseDrag();if(preview&&size())rail.resize();paint(0);},
-        onPause:function(){paused=true;geometry.release();stopPan();rail.leave(picked);mouseDrag.sync(false);waiting=false;if(preview) preview.stop();},
-        onResize:function(){if(preview && !paused){size();rail.resize();}},
+        onStart:function(){paused=false;syncMouseDrag();resizeHome();paint(0);},
+        onPause:function(){paused=true;glassMoreEvent=null;geometry.release();cancelTouch();mouseDrag.sync(false);waiting=false;if(preview) preview.stop();},
+        onResize:resizeHome,
         onlyDown:function(){move(1);},
         onlyUp:function(){move(-1);},
-        onlyBack:function(){waiting=false;rail.leave(picked);Lampa.Controller.toggle('head');},
+        onlyBack:function(){waiting=false;Lampa.Controller.toggle('head');},
         onDestroy:destroy
       };
       main.__glassHome=module;
@@ -7546,127 +6472,20 @@
       root.addEventListener('mouseover',hover);
       root.addEventListener('wheel',wheel,true);
       root.addEventListener('mousewheel',wheel,true);
-      // Arm before the selected poster's hover:touch. Only the mobile path
-      // cancels horizontal movement; TV/remote and unrelated screens stay native.
-      var freeTouch=Lampa.Platform&&Lampa.Platform.screen&&!Lampa.Platform.screen('tv');
-      root.addEventListener('touchstart',startTouch,freeTouch?true:passiveRailEvents(root));
-      root.addEventListener('touchmove',moveTouch,freeTouch?false:passiveRailEvents(root));
-      root.addEventListener('touchend',endTouch,passiveRailEvents(root));
-      root.addEventListener('touchcancel',stopPan,passiveRailEvents(root));
+      root.addEventListener('hover:enter',captureMore,true);
+      root.addEventListener('hover:enter',clearMoreCapture);
+      root.addEventListener('touchstart',startTouch,passiveHomeEvents(root));
+      root.addEventListener('touchend',endTouch,passiveHomeEvents(root));
+      root.addEventListener('touchcancel',cancelTouch,passiveHomeEvents(root));
       rows.forEach(attach);
       syncMouseDrag();
       paint(0);
     }
 
-    // Use the native grid's own Next event. Keep raw batches for returning to
-    // the native screen; only this consumer is cancelled, never shared transport.
-    function cinemaGridFeed(grid,page,initialPage,firstBatch){
-      function integer(value){return (typeof value==='number'||typeof value==='string'&&/^\d+$/.test(value))&&isFinite(+value)&&+value>=1&&Math.floor(+value)===+value?+value:0;}
-      initialPage=integer(initialPage)||1;
-      var batches=Object.create(null),byKey=Object.create(null),byObject=typeof WeakMap==='function'?new WeakMap():null;
-      var first=Array.isArray(firstBatch)?firstBatch:firstBatch&&firstBatch.results;
-      var total=Math.max(initialPage,integer(firstBatch&&firstBatch.total_pages)||integer(grid&&grid.total_pages)||initialPage);
-      var active=null,dead=false;
-      function identity(card){
-        if(!card||card.id===undefined||card.id===null||card.id==='')return '';
-        var type=card.media_type||card.method||card.type;
-        if(type&&type!=='movie'&&type!=='tv')return '';
-        if(!type)type=card.original_name||card.first_air_date||card.number_of_seasons||card.name&&!card.title?'tv':card.original_title||card.release_date||card.title?'movie':'';
-        if(!type)return '';
-        return JSON.stringify([String(card.source||page.source||'tmdb'),type,String(card.id)]);
-      }
-      function remember(number,cards){
-        number=integer(number);if(dead||!number||!Array.isArray(cards)||number<initialPage)return false;
-        if(Object.prototype.hasOwnProperty.call(batches,number))return batches[number]===cards;
-        batches[number]=cards;
-        cards.forEach(function(card){
-          if(!card||typeof card!=='object')return;
-          if(byObject&&!byObject.has(card))byObject.set(card,number);
-          var key=identity(card);if(key&&!Object.prototype.hasOwnProperty.call(byKey,key))byKey[key]=number;
-        });
-        total=Math.max(total,number);return true;
-      }
-      remember(initialPage,Array.isArray(first)?first:[]);
-      function route(){
-        // Native Next receives the same Activity object; compare only the routing
-        // fields so unrelated UI metadata can change while a request is pending.
-        try{return JSON.stringify(['component','url','source','type','filter','query','genres','keywords','companies','media','watch_region','watch_providers','networks','sort_by','orig_lang','langs'].map(function(k){return page[k];}));}
-        catch(e){return null;}
-      }
-      var initialRoute=route();
-      function live(){return !dead&&grid&&page&&!grid.destroyed&&(!grid.object||grid.object===page)&&initialRoute!==null&&route()===initialRoute;}
-      function locate(card){
-        if(card&&typeof card==='object'&&byObject&&byObject.has(card))return byObject.get(card);
-        var key=identity(card);return key&&byKey[key]||initialPage;
-      }
-      function batch(number){return batches[number]||[];}
-      function load(number,ok,fail){
-        number=integer(number);
-        var noop=function(){};
-        if(!live()||!number||number<initialPage+1||active||grid.next_wait){fail();return noop;}
-        if(number>total){ok({cards:[],more:false,nextPage:number+1,page:number});return noop;}
-        if(Object.prototype.hasOwnProperty.call(batches,number)){
-          ok({cards:batches[number],more:number<total,nextPage:number+1,page:number});return noop;
-        }
-        var direct=page.component==='category_full'&&typeof Lampa!=='undefined'&&Lampa.Api&&typeof Lampa.Api.list==='function';
-        if(page.component==='category_full'&&!direct||!direct&&typeof grid.emit!=='function'){fail();return noop;}
-        // TMDB list's asynchronous released-content filtering can increment its
-        // params.page even after cancellation. A shallow native request copy
-        // isolates that mutation; other Full routes retain their own Next logic.
-        var request=direct?Object.assign({},page,{page:number}):null;
-        var ticket=active={number:number,previous:page.page,hadPage:Object.prototype.hasOwnProperty.call(page,'page'),hadWait:Object.prototype.hasOwnProperty.call(grid,'next_wait'),previousWait:grid.next_wait,timer:null,settled:false};
-        function restoreWait(){if(grid.next_wait===true){if(ticket.hadWait)grid.next_wait=ticket.previousWait;else delete grid.next_wait;}}
-        function rollback(){
-          // Never roll back a later explicit page or a replaced/filtered activity.
-          if(!direct&&live()&&page.page===ticket.number){if(ticket.hadPage)page.page=ticket.previous;else delete page.page;}
-        }
-        function close(restore){
-          if(ticket.settled||active!==ticket)return false;
-          ticket.settled=true;active=null;clearTimeout(ticket.timer);
-          if(restore)rollback();restoreWait();return true;
-        }
-        function error(){if(close(true))fail();}
-        function cancel(){close(true);}
-        ticket.cancel=cancel;
-        if(!direct)page.page=number;grid.next_wait=true;
-        ticket.timer=setTimeout(error,12000);
-        function receive(result){
-          if(ticket.settled||active!==ticket)return;
-          if(!live()||!result||!Array.isArray(result.results)){error();return;}
-          var actual=integer(result.page)||integer(request&&request.page)||number,reported=integer(result.total_pages);
-          // Native TMDB may skip completely filtered pages. Its result.page is
-          // authoritative only when the native page advanced to the same value.
-          var pageUnchanged=direct?page.page===ticket.previous:page.page===number;
-          if(!pageUnchanged||actual<number||!direct&&actual!==number||direct&&actual>number&&integer(request.page)!==actual||result.results.length&&reported&&actual>reported){error();return;}
-          if(!result.results.length){
-            // An empty successful page is a genuine end for our carousel. A
-            // non-empty later page cannot be inferred without a native result.
-            if(!close(false))return;
-            remember(actual,result.results);total=Math.max(initialPage,Math.min(actual,reported||actual));
-            // If the server shrank the page count, leave the last valid native
-            // cursor rather than installing an out-of-range empty page.
-            page.page=Math.min(actual,total);
-            ok({cards:result.results,more:false,nextPage:actual+1,page:actual});return;
-          }
-          if(!close(false))return;page.page=actual;
-          if(reported)total=reported;else total=Math.max(actual,total);
-          remember(actual,result.results);
-          ok({cards:result.results,more:actual<total,nextPage:actual+1,page:actual});
-        }
-        try{if(direct)Lampa.Api.list(request,receive,error);else grid.emit('next',receive,error);}catch(e){if(!ticket.settled)error();}
-        return cancel;
-      }
-      function destroy(){
-        if(active)active.cancel();
-        dead=true;batches=Object.create(null);byKey=Object.create(null);byObject=null;
-      }
-      return {startPage:initialPage+1,load:load,locate:locate,batch:batch,total:function(){return total;},destroy:destroy};
-    }
-
     // Native movie grids keep ownership of requests, card actions, empty states and
     // head controls. Only their poster viewport is presented as a single native Line.
     function cinemaGridRoute(page,g,map){
-      if(!page||!g||!map||!map.Items||!g.has||!g.has(map.Items)||
+      if(!page||page.glassMoreGrid&&page.glassMoreGrid.component===page.component||!g||!map||!map.Items||!g.has||!g.has(map.Items)||
          !g.params||!g.params.items||g.params.items.mapping!=='grid'||!g.scroll||!g.body)return false;
       if(g.has(map.Explorer))return page.component==='ai_recommendations'&&!!(g.explorer&&g.explorer.toggle);
       if(['category_full','favorite','watch_history','relise','subscribes','recomend'].indexOf(page.component)<0)return false;
@@ -7683,11 +6502,14 @@
       var g=page.activity.component,maker=Lampa.Maker;
       if(!g||!maker||!maker.map||!maker.make)return;
       var map=maker.map('Category'),old=g.__glassGrid;
-      var wanted=pluginEnabled()&&getHomeMode()==='cinema'&&window.innerWidth>=768&&window.innerWidth>window.innerHeight;
+      var wanted=pluginEnabled()&&!(page.glassMoreGrid&&page.glassMoreGrid.component===page.component)&&window.innerWidth>=768&&window.innerWidth>window.innerHeight;
       if(old){if(!wanted)old.release(true);return;}
-      if(!wanted||!cinemaGridRoute(page,g,map))return;
+      if(!wanted||g.next_wait||!cinemaGridRoute(page,g,map))return;
+      // Do not collapse a retained native grid that is already several pages
+      // deep when the theme is enabled. Its own page history and focus matter.
+      if(g.items&&g.items.length&&(Number(page.page)>1||g.loaded&&g.loaded.length||Object.keys(g.pages||{}).length>1))return;
       var pos=g.components.indexOf(map.Items);if(pos<0)return;
-      var inner,line,feed,seed,dead=false,original=map.Items,local,controls,explorer=page.component==='ai_recommendations'&&g.has(map.Explorer);
+      var inner,line,batch,seed,dead=false,original=map.Items,local,controls,explorer=page.component==='ai_recommendations'&&g.has(map.Explorer);
       var resumeBus=null,pager=null,pagerWasSelector=false;
       function pagerEnter(){
         // Native already handles actual clicks. A click opens Select before
@@ -7724,17 +6546,31 @@
         var host=explorer&&g.html.querySelector('.explorer__files-body');
         if(explorer&&(!host||!host.contains(g.scroll.render(true))))return false;
         seed=Number(data.page||page.page)||1;
-        feed=cinemaGridFeed(g,page,seed,data);g.total_pages=Number(data.total_pages)||1;
+        batch=data.results;g.total_pages=Number(data.total_pages)||1;
+        var hasMore=!!(map.Next&&g.has(map.Next)&&g.total_pages>seed);
         var view=maker.make('Main',{params:{}});inner=view;
         // The real Activity, not this presentation-only Main, decides when to
         // take focus, run a filter, navigate back or declare loading complete.
         view.activity={loader:function(){},toggle:function(){},is_started:page.activity.is_started};
         view.use({onInstance:function(row){
-          line=row;row.use({onInstance:function(it,rec){g.emit('instance',it,rec);}});
+          line=row;row.use({onInstance:function(it,rec){g.emit('instance',it,rec);},onMore:function(){
+            if(!hasMore||dead)return;
+            var target=Lampa.Activity.extractObject?Lampa.Activity.extractObject(page):Object.assign({},page);
+            delete target.activity;delete target.props;delete target.params;
+            target.page=seed;target.glassMoreGrid={component:target.component};
+            Lampa.Activity.push(target);
+          }});
+          if(explorer)row.use({onController:function(ctl){
+            var left=ctl.left;
+            ctl.left=function(){
+              if(!dead&&window.Navigator&&Navigator.canmove&&!Navigator.canmove('left'))return g.explorer.toggle();
+              if(left)return left.apply(this,arguments);
+            };
+          }});
         }});
         view.create();(host||g.html).appendChild(view.html);g.html.classList.add('glass-grid-cinema');
         if(explorer)g.html.classList.add('glass-grid-explorer');
-        var options={feed:!explorer&&feed.total()>seed?feed:null,pageReady:function(){g.total_pages=feed.total();if(map.Pagination&&g.has(map.Pagination))map.Pagination.onScroll.call(g);},endRight:function(){if(g.total_pages>5&&map.Pagination&&g.has(map.Pagination))g.emit('right');}};
+        var options={};
         if(explorer){
           var lastW,lastH,metrics;
           options.metrics=function(){
@@ -7742,26 +6578,24 @@
             if(w!==lastW||h!==lastH){lastW=w;lastH=h;metrics=homeMetrics(host.clientWidth||w*.73,h);}
             return metrics;
           };
-          options.leftEdge=function(){g.explorer.toggle();};
         }
         mountHome(view,false,page,options);
         view.use({onlyBack:function(){Lampa.Activity.backward();}});
-        view.build([{title:page.title||'',source:page.source||'tmdb',results:data.results,total_pages:1,params:{items:{view:7}}}]);
+        view.build([{title:page.title||'',source:page.source||'tmdb',results:batch,total_pages:hasMore?g.total_pages:1,params:{items:{view:Math.max(7,(selected||0)+1)}}}]);
         if(!line||!line.items.length||!view.__glassHome)throw Error('grid line unavailable');
-        if(selected>0)view.__glassHome.seekGrid(line,selected);
+        if(selected>0&&line.items[selected]){line.active=selected;line.last=line.items[selected].render(true);if(line.scroll.immediate)line.scroll.immediate(line.last,true);}
         return true;
       }
       function release(restore){
         if(dead)return;dead=true;stopResume();unbindPager();
         var held=line&&line.items[line.active],selected=held&&held.data,wasOwned=line&&Lampa.Controller.own(line);
-        var pageNo=feed&&selected?feed.locate(selected):seed,batch=feed&&feed.batch(pageNo);
-        if(feed)feed.destroy();
+        if(!selected&&batch&&batch.length)selected=batch[batch.length-1];
         var i=g.components.indexOf(local);if(i>=0)g.components[i]=original;
         g.unuse(controls);delete g.__glassGrid;
         var gi=gridScreens.indexOf(g);if(gi>=0)gridScreens.splice(gi,1);
         if(inner){inner.destroy();g.html.classList.remove('glass-grid-cinema','glass-grid-explorer');}
         if(restore&&batch&&batch.length&&!page.activity.waite_refresh){
-          dropOld();page.page=pageNo;
+          dropOld();
           g.loaded.push(batch);original.onPushLoaded.call(g);
           var idx=g.items.findIndex(function(it){return it.data===selected;});
           g.active=Math.max(0,idx);g.last=g.items[g.active]&&g.items[g.active].render(true);
@@ -7777,7 +6611,7 @@
             }
           });
         }
-        inner=line=feed=null;
+        inner=line=batch=null;
       }
       // Replace one instance's native grid viewport module. Leave all output
       // from creators/history/filter/pagination modules and third-party hooks intact.
@@ -7832,7 +6666,7 @@
       if(page.component!=='main' && page.component!=='category'){syncCinemaGrid(page);return;}
       var main=page.activity.component;
       if(!main) return;
-      if(pluginEnabled() && getHomeMode()==='cinema' && window.innerWidth>=768 && window.innerWidth>window.innerHeight){
+      if(pluginEnabled() && window.innerWidth>=768 && window.innerWidth>window.innerHeight){
         try {mountHome(main,page.component==='main',page);}catch(err){
           if(main.__glassHome) main.__glassHome.onDestroy();
           reportGlassIssue('mountHome',err);
@@ -8175,8 +7009,6 @@
         '}',
 
 
-        'body.' + BODY_CLASS + '[' + RATING_ATTR + '="off"] .settings-param[data-name="' + RATING_STYLE_KEY + '"] { display: none !important; }',
-        'body.' + BODY_CLASS + '[' + CARD_IMAGE_MODE_ATTR + '="poster"] .settings-param[data-name="' + LOGO_SIZE_KEY + '"] { display: none !important; }',
         'body.' + BODY_CLASS + ' .wrap__content.layer--height.layer--width::after,',
         'body.' + BODY_CLASS + ' .wrap__content.layer--height.layer--width > *::before,',
         'body.' + BODY_CLASS + ' .wrap__content.layer--height.layer--width > *::after,',
@@ -8358,115 +7190,57 @@
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="low"] .scroll__body.mapping--line .full-person:not(.full-person--small).focus, body.' + BODY_CLASS + '[' + PERF_ATTR + '="low"] .scroll__body.mapping--line .full-person:not(.full-person--small).hover { transform: scale(1.04) translateY(-2px) !important; }',
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .scroll__body.mapping--line .full-person:not(.full-person--small) { transition:none !important; will-change:auto !important; }',
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .scroll__body.mapping--line .full-person:not(.full-person--small).focus, body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .scroll__body.mapping--line .full-person:not(.full-person--small).hover { transform:none !important; }',
-        'body.' + BODY_CLASS + ' .mapping--grid { display:grid !important; grid-template-columns:repeat(auto-fit, minmax(17.6em, 1fr)) !important; gap: 1em .52em !important; align-items:start !important; }',
-        'body.' + BODY_CLASS + '[' + BACKDROP_ATTR + '="off"] .mapping--grid { grid-template-columns:repeat(auto-fit, minmax(13em, 1fr)) !important; }',
-        'body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="xs"] .mapping--grid { grid-template-columns:repeat(auto-fit, minmax(14em, 1fr)) !important; }',
-        'body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="xs"][' + BACKDROP_ATTR + '="off"] .mapping--grid { grid-template-columns:repeat(auto-fit, minmax(10.4em, 1fr)) !important; }',
-        'body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="sm"] .mapping--grid { grid-template-columns:repeat(auto-fit, minmax(15.8em, 1fr)) !important; }',
-        'body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="sm"][' + BACKDROP_ATTR + '="off"] .mapping--grid { grid-template-columns:repeat(auto-fit, minmax(11.7em, 1fr)) !important; }',
-        'body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="md"] .mapping--grid { grid-template-columns:repeat(auto-fit, minmax(17.6em, 1fr)) !important; }',
-        'body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="md"][' + BACKDROP_ATTR + '="off"] .mapping--grid { grid-template-columns:repeat(auto-fit, minmax(13em, 1fr)) !important; }',
-        'body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="lg"] .mapping--grid { grid-template-columns:repeat(auto-fit, minmax(19.4em, 1fr)) !important; }',
-        'body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="lg"][' + BACKDROP_ATTR + '="off"] .mapping--grid { grid-template-columns:repeat(auto-fit, minmax(14.3em, 1fr)) !important; }',
-        'body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="xl"] .mapping--grid { grid-template-columns:repeat(auto-fit, minmax(21.2em, 1fr)) !important; }',
-        'body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="xl"][' + BACKDROP_ATTR + '="off"] .mapping--grid { grid-template-columns:repeat(auto-fit, minmax(15.6em, 1fr)) !important; }',
-        '@media (max-width: 1279px) { body.' + BODY_CLASS + ' .mapping--grid { grid-template-columns:repeat(auto-fit, minmax(15em, 1fr)) !important; } }',
-        '@media (max-width: 1279px) { body.' + BODY_CLASS + '[' + BACKDROP_ATTR + '="off"] .mapping--grid { grid-template-columns:repeat(auto-fit, minmax(11.1em, 1fr)) !important; } }',
-        '@media (max-width: 1279px) { body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="xs"] .mapping--grid { grid-template-columns:repeat(auto-fit, minmax(11.9em, 1fr)) !important; } }',
-        '@media (max-width: 1279px) { body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="xs"][' + BACKDROP_ATTR + '="off"] .mapping--grid { grid-template-columns:repeat(auto-fit, minmax(8.8em, 1fr)) !important; } }',
-        '@media (max-width: 1279px) { body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="sm"] .mapping--grid { grid-template-columns:repeat(auto-fit, minmax(13.4em, 1fr)) !important; } }',
-        '@media (max-width: 1279px) { body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="sm"][' + BACKDROP_ATTR + '="off"] .mapping--grid { grid-template-columns:repeat(auto-fit, minmax(9.9em, 1fr)) !important; } }',
-        '@media (max-width: 1279px) { body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="md"] .mapping--grid { grid-template-columns:repeat(auto-fit, minmax(15em, 1fr)) !important; } }',
-        '@media (max-width: 1279px) { body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="md"][' + BACKDROP_ATTR + '="off"] .mapping--grid { grid-template-columns:repeat(auto-fit, minmax(11.1em, 1fr)) !important; } }',
-        '@media (max-width: 1279px) { body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="lg"] .mapping--grid { grid-template-columns:repeat(auto-fit, minmax(16.5em, 1fr)) !important; } }',
-        '@media (max-width: 1279px) { body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="lg"][' + BACKDROP_ATTR + '="off"] .mapping--grid { grid-template-columns:repeat(auto-fit, minmax(12.2em, 1fr)) !important; } }',
-        '@media (max-width: 1279px) { body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="xl"] .mapping--grid { grid-template-columns:repeat(auto-fit, minmax(18em, 1fr)) !important; } }',
-        '@media (max-width: 1279px) { body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="xl"][' + BACKDROP_ATTR + '="off"] .mapping--grid { grid-template-columns:repeat(auto-fit, minmax(13.3em, 1fr)) !important; } }',
-        '@media (max-width: 767px) { body.' + BODY_CLASS + ' .mapping--grid { grid-template-columns:repeat(auto-fit, minmax(15em, 1fr)) !important; } }',
-        '@media (max-width: 767px) { body.' + BODY_CLASS + '[' + BACKDROP_ATTR + '="off"] .mapping--grid { grid-template-columns:repeat(auto-fit, minmax(11.1em, 1fr)) !important; } }',
-        '@media (max-width: 767px) { body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="xs"] .mapping--grid { grid-template-columns:repeat(auto-fit, minmax(11.9em, 1fr)) !important; } }',
-        '@media (max-width: 767px) { body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="xs"][' + BACKDROP_ATTR + '="off"] .mapping--grid { grid-template-columns:repeat(auto-fit, minmax(8.8em, 1fr)) !important; } }',
-        '@media (max-width: 767px) { body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="sm"] .mapping--grid { grid-template-columns:repeat(auto-fit, minmax(13.4em, 1fr)) !important; } }',
-        '@media (max-width: 767px) { body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="sm"][' + BACKDROP_ATTR + '="off"] .mapping--grid { grid-template-columns:repeat(auto-fit, minmax(9.9em, 1fr)) !important; } }',
-        '@media (max-width: 767px) { body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="md"] .mapping--grid { grid-template-columns:repeat(auto-fit, minmax(15em, 1fr)) !important; } }',
-        '@media (max-width: 767px) { body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="md"][' + BACKDROP_ATTR + '="off"] .mapping--grid { grid-template-columns:repeat(auto-fit, minmax(11.1em, 1fr)) !important; } }',
-        '@media (max-width: 767px) { body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="lg"] .mapping--grid { grid-template-columns:repeat(auto-fit, minmax(16.5em, 1fr)) !important; } }',
-        '@media (max-width: 767px) { body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="lg"][' + BACKDROP_ATTR + '="off"] .mapping--grid { grid-template-columns:repeat(auto-fit, minmax(12.2em, 1fr)) !important; } }',
-        '@media (max-width: 767px) { body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="xl"] .mapping--grid { grid-template-columns:repeat(auto-fit, minmax(18em, 1fr)) !important; } }',
-        '@media (max-width: 767px) { body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="xl"][' + BACKDROP_ATTR + '="off"] .mapping--grid { grid-template-columns:repeat(auto-fit, minmax(13.3em, 1fr)) !important; } }',
-        '@supports(display:grid){body.' + BODY_CLASS + ' .card {width:auto !important;}}',
-        'body.' + BODY_CLASS + ' .card { margin:0 !important; padding-bottom:0 !important; transform-origin:center center !important; overflow:visible !important; }',
-        'body.' + BODY_CLASS + ' .items-line .card { width:17.6em !important; flex:0 0 auto !important; }',
-        'body.' + BODY_CLASS + '[' + BACKDROP_ATTR + '="off"] .items-line .card { width:13em !important; }',
-        'body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="xs"] .items-line .card { width:14em !important; }',
-        'body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="xs"][' + BACKDROP_ATTR + '="off"] .items-line .card { width:10.4em !important; }',
-        'body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="sm"] .items-line .card { width:15.8em !important; }',
-        'body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="sm"][' + BACKDROP_ATTR + '="off"] .items-line .card { width:11.7em !important; }',
-        'body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="md"] .items-line .card { width:17.6em !important; }',
-        'body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="md"][' + BACKDROP_ATTR + '="off"] .items-line .card { width:13em !important; }',
-        'body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="lg"] .items-line .card { width:19.4em !important; }',
-        'body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="lg"][' + BACKDROP_ATTR + '="off"] .items-line .card { width:14.3em !important; }',
-        'body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="xl"] .items-line .card { width:21.2em !important; }',
-        'body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="xl"][' + BACKDROP_ATTR + '="off"] .items-line .card { width:15.6em !important; }',
+        'body .glass-home .card { margin:0 !important; padding-bottom:0 !important; transform-origin:center center !important; overflow:visible !important; }',
         // Auto: size ordinary artwork against the selected visible row count.
-        'body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="auto"] .items-line--type-default { font-size:var(--glass-row-unit, 1em) !important; }',
-        'body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="auto"] .items-line--type-default .items-cards, body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="auto"] .items-line--type-default .scroll__body.mapping--line { width:100% !important; box-sizing:border-box !important; }',
-        'body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="auto"] .items-line--type-default .card:not(.card--button-compact):not(.streaming-card--button-compact):not(.card--genre-compact) { width:var(--glass-landscape-width, 17.6em) !important; }',
-        'body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="auto"][' + BACKDROP_ATTR + '="off"] .items-line--type-default .card:not(.card--button-compact):not(.streaming-card--button-compact):not(.card--genre-compact) { width:var(--glass-portrait-width, 13em) !important; }',
-        'body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="auto"] .mapping--grid { grid-template-columns:repeat(var(--glass-landscape-cols, 5),minmax(0,1fr)) !important; }',
-        'body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="auto"][' + BACKDROP_ATTR + '="off"] .mapping--grid { grid-template-columns:repeat(var(--glass-portrait-cols, 7),minmax(0,1fr)) !important; }',
-        'body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="auto"][' + FLEX_GAP_ATTR + '="yes"] .items-line--type-default .scroll__body.mapping--line > * + * { margin-left:0 !important; }',
+        'body[' + CARD_SIZE_ATTR + '="auto"] .glass-home .items-line--type-default { font-size:var(--glass-row-unit, 1em) !important; }',
+        'body[' + CARD_SIZE_ATTR + '="auto"] .glass-home .items-line--type-default .items-cards, body[' + CARD_SIZE_ATTR + '="auto"] .glass-home .items-line--type-default .scroll__body.mapping--line { width:100% !important; box-sizing:border-box !important; }',
+        'body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="auto"][' + FLEX_GAP_ATTR + '="yes"] .glass-home .items-line--type-default .scroll__body.mapping--line > * + * { margin-left:0 !important; }',
         // Catalog typography is local: previously saved global font settings still apply outside it.
-        'body.' + BODY_CLASS + ' .items-line--type-default .items-line__head { --agnative-scale:1; --agnative-category-scale:1; font-size:calc(1em * var(--glass-manual-density, 1)) !important; }',
-        'body.' + BODY_CLASS + ' .items-line--type-default .card:not(.card--button-compact):not(.streaming-card--button-compact):not(.card--genre-compact) .card__view, body.' + BODY_CLASS + ' .mapping--grid .card:not(.card--button-compact):not(.streaming-card--button-compact):not(.card--genre-compact) .card__view { --agnative-scale:1; --agnative-category-scale:1; font-size:calc(1em * var(--glass-manual-density, 1)) !important; }',
+        'body .glass-home .items-line--type-default .items-line__head { --agnative-scale:1; --agnative-category-scale:1; font-size:calc(1em * var(--glass-manual-density, 1)) !important; }',
+        'body .glass-home .items-line--type-default .card:not(.card--button-compact):not(.streaming-card--button-compact):not(.card--genre-compact) .card__view { --agnative-scale:1; --agnative-category-scale:1; font-size:calc(1em * var(--glass-manual-density, 1)) !important; }',
         'body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="xs"] { --glass-manual-density:.8; }',
         'body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="sm"] { --glass-manual-density:.9; }',
         'body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="md"] { --glass-manual-density:1; }',
         'body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="lg"] { --glass-manual-density:1.1; }',
         'body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="xl"] { --glass-manual-density:1.2; }',
-        'body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="auto"] .items-line--type-default .card:not(.card--button-compact):not(.streaming-card--button-compact):not(.card--genre-compact) .card__view, body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="auto"] .mapping--grid .card:not(.card--button-compact):not(.streaming-card--button-compact):not(.card--genre-compact) .card__view { font-size:var(--glass-landscape-unit, 1em) !important; }',
-        'body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="auto"][' + BACKDROP_ATTR + '="off"] .items-line--type-default .card:not(.card--button-compact):not(.streaming-card--button-compact):not(.card--genre-compact) .card__view, body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="auto"][' + BACKDROP_ATTR + '="off"] .mapping--grid .card:not(.card--button-compact):not(.streaming-card--button-compact):not(.card--genre-compact) .card__view { font-size:var(--glass-portrait-unit, 1em) !important; }',
+        'body[' + CARD_SIZE_ATTR + '="auto"] .glass-home .items-line--type-default .card:not(.card--button-compact):not(.streaming-card--button-compact):not(.card--genre-compact) .card__view { font-size:var(--glass-landscape-unit, 1em) !important; }',
+        'body[' + CARD_SIZE_ATTR + '="auto"][' + CAPTION_REF_ATTR + '="portrait"] .glass-home .items-line--type-default .card:not(.card--button-compact):not(.streaming-card--button-compact):not(.card--genre-compact) .card__view { font-size:var(--glass-portrait-unit, 1em) !important; }',
         // Compact service/genre cards (e.g. from SURS plugin) — half size of regular cards
-        'body.' + BODY_CLASS + ' .card.card--button-compact .nfx-card-overlay, body.' + BODY_CLASS + ' .card.card--button-compact .nfx-card-logo, body.' + BODY_CLASS + ' .card.card--button-compact .nfx-card-rating, body.' + BODY_CLASS + ' .card.streaming-card--button-compact .nfx-card-overlay, body.' + BODY_CLASS + ' .card.streaming-card--button-compact .nfx-card-logo, body.' + BODY_CLASS + ' .card.streaming-card--button-compact .nfx-card-rating, body.' + BODY_CLASS + ' .card.card--genre-compact .nfx-card-overlay, body.' + BODY_CLASS + ' .card.card--genre-compact .nfx-card-logo, body.' + BODY_CLASS + ' .card.card--genre-compact .nfx-card-rating { display:none !important; }',
-        'body.' + BODY_CLASS + ' .card.card--button-compact .card__view, body.' + BODY_CLASS + ' .card.streaming-card--button-compact .card__view, body.' + BODY_CLASS + ' .card.card--genre-compact .card__view { display:flex !important; align-items:center !important; justify-content:center !important; padding-bottom:56% !important; background-color:rgba(200,200,200,.16) !important; }',
-        'body.' + BODY_CLASS + ' .card.card--button-compact .card__button-label, body.' + BODY_CLASS + ' .card.card--genre-compact .card__genre-label { display:block !important; position:absolute !important; bottom:.42em !important; left:0 !important; right:0 !important; text-align:center !important; color:#fff !important; padding:.34em !important; font-size:calc(.78em * var(--agnative-scale, 1)) !important; font-weight:600 !important; line-height:1.1 !important; z-index:2 !important; text-shadow:0 1px 2px rgba(0,0,0,.7) !important; pointer-events:none !important; }',
-        'body.' + BODY_CLASS + ' .card.card--button-compact .card__svg-icon, body.' + BODY_CLASS + ' .card.card--genre-compact .card__svg-icon { position:absolute !important; top:42% !important; left:50% !important; transform:translate(-50%, -50%) !important; width:42% !important; height:42% !important; display:flex !important; align-items:center !important; justify-content:center !important; z-index:1 !important; }',
-        'body.' + BODY_CLASS + ' .card.streaming-card--button-compact .streaming-card__svg-icon { position:absolute !important; top:50% !important; left:50% !important; transform:translate(-50%, -50%) !important; width:60% !important; height:60% !important; display:flex !important; align-items:center !important; justify-content:center !important; z-index:1 !important; }',
-        'body.' + BODY_CLASS + ' .card.card--button-compact .card__svg-icon svg, body.' + BODY_CLASS + ' .card.card--genre-compact .card__svg-icon svg, body.' + BODY_CLASS + ' .card.streaming-card--button-compact .streaming-card__svg-icon svg, body.' + BODY_CLASS + ' .card.streaming-card--button-compact .streaming-card__svg-icon img { width:100% !important; height:100% !important; object-fit:contain !important; }',
-        'body.' + BODY_CLASS + ' .card.card--button-compact .card__svg-icon, body.' + BODY_CLASS + ' .card.card--genre-compact .card__svg-icon, body.' + BODY_CLASS + ' .card.streaming-card--button-compact .streaming-card__svg-icon { transform: translate(-50%, -50%) !important; transition: transform .14s ease-out !important; }',
-        'body.' + BODY_CLASS + ' .card.card--button-compact .card__button-label, body.' + BODY_CLASS + ' .card.card--genre-compact .card__genre-label { transform: translate(0, 0) !important; transition: transform .14s ease-out !important; }',
+        'body .glass-home .card.card--button-compact .card__view, body .glass-home .card.streaming-card--button-compact .card__view, body .glass-home .card.card--genre-compact .card__view { display:flex !important; align-items:center !important; justify-content:center !important; padding-bottom:56% !important; background-color:rgba(200,200,200,.16) !important; }',
+        'body .glass-home .card.card--button-compact .card__button-label, body .glass-home .card.card--genre-compact .card__genre-label { display:block !important; position:absolute !important; bottom:.42em !important; left:0 !important; right:0 !important; text-align:center !important; color:#fff !important; padding:.34em !important; font-size:calc(.78em * var(--agnative-scale, 1)) !important; font-weight:600 !important; line-height:1.1 !important; z-index:2 !important; text-shadow:0 1px 2px rgba(0,0,0,.7) !important; pointer-events:none !important; }',
+        'body .glass-home .card.card--button-compact .card__svg-icon, body .glass-home .card.card--genre-compact .card__svg-icon { position:absolute !important; top:42% !important; left:50% !important; transform:translate(-50%, -50%) !important; width:42% !important; height:42% !important; display:flex !important; align-items:center !important; justify-content:center !important; z-index:1 !important; }',
+        'body .glass-home .card.streaming-card--button-compact .streaming-card__svg-icon { position:absolute !important; top:50% !important; left:50% !important; transform:translate(-50%, -50%) !important; width:60% !important; height:60% !important; display:flex !important; align-items:center !important; justify-content:center !important; z-index:1 !important; }',
+        'body .glass-home .card.card--button-compact .card__svg-icon svg, body .glass-home .card.card--genre-compact .card__svg-icon svg, body .glass-home .card.streaming-card--button-compact .streaming-card__svg-icon svg, body .glass-home .card.streaming-card--button-compact .streaming-card__svg-icon img { width:100% !important; height:100% !important; object-fit:contain !important; }',
+        'body .glass-home .card.card--button-compact .card__svg-icon, body .glass-home .card.card--genre-compact .card__svg-icon, body .glass-home .card.streaming-card--button-compact .streaming-card__svg-icon { transform: translate(-50%, -50%) !important; transition: transform .14s ease-out !important; }',
+        'body .glass-home .card.card--button-compact .card__button-label, body .glass-home .card.card--genre-compact .card__genre-label { transform: translate(0, 0) !important; transition: transform .14s ease-out !important; }',
 
 
-        'body.' + BODY_CLASS + ' .items-line .card.card--button-compact, body.' + BODY_CLASS + ' .items-line .card.streaming-card--button-compact, body.' + BODY_CLASS + ' .items-line .card.card--genre-compact { width:8.8em !important; flex:0 0 auto !important; }',
-        'body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="xs"] .items-line .card.card--button-compact, body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="xs"] .items-line .card.streaming-card--button-compact, body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="xs"] .items-line .card.card--genre-compact { width:7em !important; }',
-        'body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="sm"] .items-line .card.card--button-compact, body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="sm"] .items-line .card.streaming-card--button-compact, body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="sm"] .items-line .card.card--genre-compact { width:7.9em !important; }',
-        'body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="md"] .items-line .card.card--button-compact, body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="md"] .items-line .card.streaming-card--button-compact, body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="md"] .items-line .card.card--genre-compact { width:8.8em !important; }',
-        'body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="lg"] .items-line .card.card--button-compact, body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="lg"] .items-line .card.streaming-card--button-compact, body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="lg"] .items-line .card.card--genre-compact { width:9.7em !important; }',
-        'body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="xl"] .items-line .card.card--button-compact, body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="xl"] .items-line .card.streaming-card--button-compact, body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="xl"] .items-line .card.card--genre-compact { width:10.6em !important; }',
+        'body .glass-home .items-line .card.card--button-compact, body .glass-home .items-line .card.streaming-card--button-compact, body .glass-home .items-line .card.card--genre-compact { width:8.8em !important; flex:0 0 auto !important; }',
+        'body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="xs"] .glass-home .items-line .card.card--button-compact, body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="xs"] .glass-home .items-line .card.streaming-card--button-compact, body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="xs"] .glass-home .items-line .card.card--genre-compact { width:7em !important; }',
+        'body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="sm"] .glass-home .items-line .card.card--button-compact, body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="sm"] .glass-home .items-line .card.streaming-card--button-compact, body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="sm"] .glass-home .items-line .card.card--genre-compact { width:7.9em !important; }',
+        'body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="md"] .glass-home .items-line .card.card--button-compact, body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="md"] .glass-home .items-line .card.streaming-card--button-compact, body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="md"] .glass-home .items-line .card.card--genre-compact { width:8.8em !important; }',
+        'body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="lg"] .glass-home .items-line .card.card--button-compact, body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="lg"] .glass-home .items-line .card.streaming-card--button-compact, body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="lg"] .glass-home .items-line .card.card--genre-compact { width:9.7em !important; }',
+        'body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="xl"] .glass-home .items-line .card.card--button-compact, body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="xl"] .glass-home .items-line .card.streaming-card--button-compact, body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="xl"] .glass-home .items-line .card.card--genre-compact { width:10.6em !important; }',
         // Scale text inside (logo labels, etc) accordingly
-        'body.' + BODY_CLASS + ' .card.card--button-compact .card__view, body.' + BODY_CLASS + ' .card.streaming-card--button-compact .card__view, body.' + BODY_CLASS + ' .card.card--genre-compact .card__view { font-size:.85em !important; }',
+        'body .glass-home .card.card--button-compact .card__view, body .glass-home .card.streaming-card--button-compact .card__view, body .glass-home .card.card--genre-compact .card__view { font-size:.85em !important; }',
         'body.' + BODY_CLASS + ' .card .card-watched { position:absolute !important; left:.55em !important; right:.55em !important; bottom:.55em !important; top:auto !important; z-index:3 !important; display:block !important; opacity:0 !important; transform:translateY(.45em) scale(.94) !important; transition: opacity .18s ease 0s, transform .18s ease 0s !important; pointer-events:none !important; background:rgba(15,17,22,.72) !important; border:1px solid rgba(255,255,255,.09) !important; border-radius:.85em !important; box-shadow:0 10px 22px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.07) !important; backdrop-filter:blur(16px) saturate(140%) !important; -webkit-backdrop-filter:blur(16px) saturate(140%) !important; overflow:hidden !important; max-height:calc(100% - 1.2em) !important; }',
         'body.' + BODY_CLASS + ' .card.focus .card-watched, body.' + BODY_CLASS + ' .card.hover .card-watched { opacity:1 !important; transform:translateY(0) scale(1) !important; transition: opacity .32s ease 1s, transform .14s ease-out !important; }',
         'body.' + BODY_CLASS + ' .card .card-watched__inner { padding:.5em .75em .6em !important; }',
         'body.' + BODY_CLASS + ' .card .card-watched__body { font-size:.7em !important; line-height:1.25 !important; }',
         'body.' + BODY_CLASS + ' .card .card-watched__item { margin-top:.4em !important; }',
         'body.' + BODY_CLASS + ' .card .card-watched__item:first-child { margin-top:0 !important; }',
-        'body.' + BODY_CLASS + ' .card .card__view { padding-bottom:56.25% !important; margin-bottom:0 !important; border-radius:1.55em !important; overflow:hidden !important; clip-path: inset(0 round 1.55em); -webkit-clip-path: inset(0 round 1.55em); box-shadow: inset 0 1px 0 rgba(255,255,255,.22), inset 0 -1.5px 1px rgba(0,0,0,.18), inset 0 0 0 1px rgba(255,255,255,.06), 0 6px 14px rgba(0,0,0,.14), 0 12px 28px rgba(0,0,0,.16) !important; transition: transform .28s cubic-bezier(.22,.61,.36,1), box-shadow .28s ease, filter .28s ease, opacity .18s ease !important; border: 0.1em solid transparent !important; box-sizing: border-box !important; }',
-        'body.' + BODY_CLASS + ' .card[data-nfx-switched="1"] .card__view { opacity:1 !important; }',
-        'body.' + BODY_CLASS + ' .card__view > *, body.' + BODY_CLASS + ' .card__view img, body.' + BODY_CLASS + ' .card__view .card__img, body.' + BODY_CLASS + ' .card__view .card__image, body.' + BODY_CLASS + ' .card__img, body.' + BODY_CLASS + ' .card__image, body.' + BODY_CLASS + ' .card__filter, body.' + BODY_CLASS + ' .card__filter::before, body.' + BODY_CLASS + ' .card__filter::after { border-radius:1.55em !important; }',
-        'body.' + BODY_CLASS + ' .card__img, body.' + BODY_CLASS + ' .card__image { object-fit:cover !important; object-position:center 20% !important; border:none !important; box-shadow:none !important; background-clip:padding-box !important; }',
-        'body.' + BODY_CLASS + ' .card.focus .card__view { transform: translateY(-.08em) scale(1.06) !important; filter: saturate(1.06) brightness(1.02) !important; box-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 0 0 2px rgba(86,141,255,.92), 0 18px 42px rgba(0,0,0,.26), 0 8px 20px rgba(0,0,0,.14) !important; }',
-        'body.' + BODY_CLASS + ' .card.hover .card__view { transform: translateY(-.04em) scale(1.03) !important; filter: saturate(1.02) brightness(1.01) !important; box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 10px 24px rgba(0,0,0,.16) !important; }',
-        'body.' + BODY_CLASS + ' .card.focus::after, body.' + BODY_CLASS + ' .card.hover::after, body.' + BODY_CLASS + ' .card__view::before, body.' + BODY_CLASS + ' .card__view::after { display:none !important; content:none !important; }',
-        'body.' + BODY_CLASS + ' .card { transition: transform .28s cubic-bezier(.34,1.4,.64,1) !important; will-change: transform !important; transform-style: flat !important; }',
-        // Long grids scroll as one surface. Keep rounding via overflow + border-radius.
-        'body.' + BODY_CLASS + ' .mapping--grid .card { will-change:auto !important; }',
-        'body.' + BODY_CLASS + ' .mapping--grid .card .card__view { clip-path:none !important; -webkit-clip-path:none !important; }',
-        'body.' + BODY_CLASS + ' .card.focus, body.' + BODY_CLASS + ' .card.hover, body.' + BODY_CLASS + ' .card.traverse { transform: scale(1.07) translateY(-6px) !important; z-index: 10 !important; position: relative !important; }',
-        'body.' + BODY_CLASS + ' .items-line .card.focus ~ .card, body.' + BODY_CLASS + ' .items-line .card.hover ~ .card { transform: translateX(4px) !important; transition: transform .22s ease !important; }',
-        'body.' + BODY_CLASS + '[' + PERF_ATTR + '="low"] .card.focus, body.' + BODY_CLASS + '[' + PERF_ATTR + '="low"] .card.hover, body.' + BODY_CLASS + '[' + PERF_ATTR + '="low"] .card.traverse { transform: scale(1.05) translateY(-3px) !important; }',
-        'body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .card { transition: none !important; will-change: auto !important; }',
-        'body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .card.focus, body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .card.hover, body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .card.traverse { transform: none !important; }',
+        'body .glass-home .card .card__view { padding-bottom:56.25% !important; margin-bottom:0 !important; border-radius:1.55em !important; overflow:hidden !important; clip-path: inset(0 round 1.55em); -webkit-clip-path: inset(0 round 1.55em); box-shadow: inset 0 1px 0 rgba(255,255,255,.22), inset 0 -1.5px 1px rgba(0,0,0,.18), inset 0 0 0 1px rgba(255,255,255,.06), 0 6px 14px rgba(0,0,0,.14), 0 12px 28px rgba(0,0,0,.16) !important; transition: transform .28s cubic-bezier(.22,.61,.36,1), box-shadow .28s ease, filter .28s ease, opacity .18s ease !important; border: 0.1em solid transparent !important; box-sizing: border-box !important; }',
+        'body .glass-home .card__view > *, body .glass-home .card__view img, body .glass-home .card__view .card__img, body .glass-home .card__view .card__image, body .glass-home .card__img, body .glass-home .card__image, body .glass-home .card__filter, body .glass-home .card__filter::before, body .glass-home .card__filter::after { border-radius:1.55em !important; }',
+        'body .glass-home .card__img, body .glass-home .card__image { object-fit:cover !important; object-position:center 20% !important; border:none !important; box-shadow:none !important; background-clip:padding-box !important; }',
+        'body .glass-home .card.focus .card__view { transform: translateY(-.08em) scale(1.06) !important; filter: saturate(1.06) brightness(1.02) !important; box-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 0 0 2px rgba(86,141,255,.92), 0 18px 42px rgba(0,0,0,.26), 0 8px 20px rgba(0,0,0,.14) !important; }',
+        'body .glass-home .card.hover .card__view { transform: translateY(-.04em) scale(1.03) !important; filter: saturate(1.02) brightness(1.01) !important; box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 10px 24px rgba(0,0,0,.16) !important; }',
+        'body .glass-home .card.focus::after, body .glass-home .card.hover::after, body .glass-home .card__view::before, body .glass-home .card__view::after { display:none !important; content:none !important; }',
+        'body .glass-home .card { transition: transform .28s cubic-bezier(.34,1.4,.64,1) !important; will-change: transform !important; transform-style: flat !important; }',
+        'body .glass-home .card.focus, body .glass-home .card.hover, body .glass-home .card.traverse { transform: scale(1.07) translateY(-6px) !important; z-index: 10 !important; position: relative !important; }',
+        'body .glass-home .items-line .card.focus ~ .card, body .glass-home .items-line .card.hover ~ .card { transform: translateX(4px) !important; transition: transform .22s ease !important; }',
+        'body.' + BODY_CLASS + '[' + PERF_ATTR + '="low"] .glass-home .card.focus, body.' + BODY_CLASS + '[' + PERF_ATTR + '="low"] .glass-home .card.hover, body.' + BODY_CLASS + '[' + PERF_ATTR + '="low"] .glass-home .card.traverse { transform: scale(1.05) translateY(-3px) !important; }',
+        'body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .glass-home .card { transition: none !important; will-change: auto !important; }',
+        'body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .glass-home .card.focus, body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .glass-home .card.hover, body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .glass-home .card.traverse { transform: none !important; }',
         'body.' + BODY_CLASS + ' .card-episode { width:17.6em !important; flex:0 0 auto !important; margin:0 !important; padding:0 !important; background:transparent !important; border:0 !important; outline:0 !important; box-shadow:none !important; transform:none !important; transform-origin:center center !important; overflow:visible !important; }',
         'body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="xs"] .card-episode { width:14em !important; }',
         'body.' + BODY_CLASS + '[' + CARD_SIZE_ATTR + '="sm"] .card-episode { width:15.8em !important; }',
@@ -8506,31 +7280,9 @@
 
 
 
-        'body.' + BODY_CLASS + ' .card__vote, body.' + BODY_CLASS + ' .card__quality, body.' + BODY_CLASS + ' .card__type, body.' + BODY_CLASS + ' .card__promo-text, body.' + BODY_CLASS + ' .card__promo-title, body.' + BODY_CLASS + ' .nfx-card-overlay__match { display:none !important; }',
-        'body.' + BODY_CLASS + ' .card__title, body.' + BODY_CLASS + ' .card__age { display:none !important; }',
-        'body.' + BODY_CLASS + ' .nfx-card-overlay { position:absolute; left:0; right:0; bottom:0; z-index:2; display:flex !important; flex-direction:column; justify-content:center; align-items:flex-start; opacity:1 !important; visibility:visible !important; border-radius:0 0 1.55em 1.55em !important; background:transparent !important; padding:2.15em 1.02em .92em !important;  transition: transform .28s cubic-bezier(.22,.61,.36,1), opacity .24s ease; pointer-events:none; }',
-        'body.' + BODY_CLASS + ' .card__view::before { content:"" !important; display:block !important; position:absolute; left:0; right:0; bottom:0; height:8.5em; z-index:1 !important; pointer-events:none; border-radius:0 0 1.55em 1.55em; background:linear-gradient(to top, rgba(0,0,0,.92) 0%, rgba(0,0,0,.78) 18%, rgba(0,0,0,.5) 42%, rgba(0,0,0,.22) 64%, rgba(0,0,0,.06) 82%, transparent 100%) !important; }',
-        'body.' + BODY_CLASS + ' .card.card--button-compact .card__view::before, body.' + BODY_CLASS + ' .card.streaming-card--button-compact .card__view::before, body.' + BODY_CLASS + ' .card.card--genre-compact .card__view::before { height:2.4em !important; }',
-        'body.' + BODY_CLASS + ' .card.card--button-compact .card__svg-icon, body.' + BODY_CLASS + ' .card.card--genre-compact .card__svg-icon, body.' + BODY_CLASS + ' .card.streaming-card--button-compact .streaming-card__svg-icon { border-radius:.35em !important; overflow:visible !important; background:transparent !important; clip-path:none !important; -webkit-clip-path:none !important; }',
-        'body.' + BODY_CLASS + ' .card.card--button-compact .card__svg-icon svg, body.' + BODY_CLASS + ' .card.card--genre-compact .card__svg-icon svg, body.' + BODY_CLASS + ' .card.streaming-card--button-compact .streaming-card__svg-icon svg, body.' + BODY_CLASS + ' .card.streaming-card--button-compact .streaming-card__svg-icon img { border-radius:0 !important; clip-path:none !important; -webkit-clip-path:none !important; }',
-        'body.' + BODY_CLASS + '[' + OVERLAY_ALIGN_ATTR + '="start"] .nfx-card-overlay { align-items:flex-start !important; }',
-        'body.' + BODY_CLASS + '[' + OVERLAY_ALIGN_ATTR + '="start"] .nfx-card-overlay__title,',
-        'body.' + BODY_CLASS + '[' + OVERLAY_ALIGN_ATTR + '="start"] .nfx-card-overlay__local-title,',
-        'body.' + BODY_CLASS + '[' + OVERLAY_ALIGN_ATTR + '="start"] .nfx-card-overlay__meta { text-align:left !important; }',
-        'body.' + BODY_CLASS + '[' + OVERLAY_ALIGN_ATTR + '="center"] .nfx-card-overlay { align-items:center !important; }',
-        'body.' + BODY_CLASS + '[' + OVERLAY_ALIGN_ATTR + '="center"] .nfx-card-overlay__title,',
-        'body.' + BODY_CLASS + '[' + OVERLAY_ALIGN_ATTR + '="center"] .nfx-card-overlay__local-title,',
-        'body.' + BODY_CLASS + '[' + OVERLAY_ALIGN_ATTR + '="center"] .nfx-card-overlay__meta { text-align:center !important; }',
-        'body.' + BODY_CLASS + '[' + OVERLAY_ALIGN_ATTR + '="end"] .nfx-card-overlay { align-items:flex-end !important; }',
-        'body.' + BODY_CLASS + '[' + OVERLAY_ALIGN_ATTR + '="end"] .nfx-card-overlay__title,',
-        'body.' + BODY_CLASS + '[' + OVERLAY_ALIGN_ATTR + '="end"] .nfx-card-overlay__local-title,',
-        'body.' + BODY_CLASS + '[' + OVERLAY_ALIGN_ATTR + '="end"] .nfx-card-overlay__meta { text-align:right !important; }',
-        'body.' + BODY_CLASS + ' .card.focus .nfx-card-overlay { transform: translateY(-.02em); }',
-        'body.' + BODY_CLASS + ' .nfx-card-overlay__logo, body.' + BODY_CLASS + ' img.nfx-card-overlay__logo { display:block !important; opacity:1 !important; visibility:visible !important; max-height:2.55em !important; max-width:82% !important; margin-bottom:.28em !important; border-radius:0 !important; clip-path:none !important; -webkit-clip-path:none !important; mask-image:none !important; -webkit-mask-image:none !important; overflow:visible !important; }',
-        'body.' + BODY_CLASS + ' .nfx-card-overlay__title { color:#fff; font-size:1.02em !important; line-height:1.14 !important; font-weight:800 !important; text-shadow:0 1px 2px rgba(0,0,0,.95), 0 2px 8px rgba(0,0,0,.85), 0 4px 16px rgba(0,0,0,.7) !important; white-space:normal !important; display:-webkit-box !important; -webkit-line-clamp:2 !important; -webkit-box-orient:vertical !important; overflow:hidden !important; }',
-        'body.' + BODY_CLASS + ' .nfx-card-overlay__local-title { color:rgba(255,255,255,.92) !important; opacity:.85 !important; font-size:.78em !important; line-height:1.2 !important; font-weight:600 !important; letter-spacing:.01em !important; text-shadow:0 1px 2px rgba(0,0,0,.95), 0 2px 6px rgba(0,0,0,.85), 0 3px 12px rgba(0,0,0,.7) !important; white-space:normal !important; display:-webkit-box !important; -webkit-line-clamp:2 !important; -webkit-box-orient:vertical !important; overflow:hidden !important; margin-bottom:.22em !important; }',
-        'body.' + BODY_CLASS + ' .nfx-card-overlay__meta { color:rgba(255,255,255,.92); font-size:.74em !important; margin-top:.2em !important; line-height:1.28 !important; white-space:normal !important; max-width:100% !important; text-shadow:0 1px 2px rgba(0,0,0,.95), 0 2px 6px rgba(0,0,0,.85), 0 3px 12px rgba(0,0,0,.7) !important; }',
-        'body.' + BODY_CLASS + ' .nfx-card-logo { position:absolute; top:.7em; left:.82em; z-index:4; display:inline-flex !important; opacity:1 !important; visibility:visible !important; align-items:center; justify-content:center; padding:.38em .88em; border-radius:.92em; background:rgba(12,14,20,.62); border:1px solid rgba(255,255,255,.12); color:rgba(255,255,255,.96); font-size:.74em; font-weight:800; letter-spacing:.05em; backdrop-filter: blur(10px) saturate(140%); -webkit-backdrop-filter: blur(10px) saturate(140%); pointer-events:none; }',
+        'body .glass-home .card__promo-text, body .glass-home .card__promo-title { display:none !important; }',
+        'body .glass-home .card.card--button-compact .card__svg-icon, body .glass-home .card.card--genre-compact .card__svg-icon, body .glass-home .card.streaming-card--button-compact .streaming-card__svg-icon { border-radius:.35em !important; overflow:visible !important; background:transparent !important; clip-path:none !important; -webkit-clip-path:none !important; }',
+        'body .glass-home .card.card--button-compact .card__svg-icon svg, body .glass-home .card.card--genre-compact .card__svg-icon svg, body .glass-home .card.streaming-card--button-compact .streaming-card__svg-icon svg, body .glass-home .card.streaming-card--button-compact .streaming-card__svg-icon img { border-radius:0 !important; clip-path:none !important; -webkit-clip-path:none !important; }',
         'body.' + BODY_CLASS + ' { --agnative-scale: 1; --agnative-category-scale: 1; }',
         'body.' + BODY_CLASS + '[' + FONT_SIZE_ATTR + '="xs"] { --agnative-scale: .85; }',
         'body.' + BODY_CLASS + '[' + FONT_SIZE_ATTR + '="sm"] { --agnative-scale: .92; }',
@@ -8546,42 +7298,7 @@
         'body.' + BODY_CLASS + ' .agnative-topnav-clock { font-size: calc(.88em * var(--agnative-scale, 1)) !important; }',
         'body.' + BODY_CLASS + ' .items-line__title { font-size: calc(1em * var(--agnative-scale, 1) * var(--agnative-category-scale, 1)) !important; }',
         'body.' + BODY_CLASS + ' .items-line__more.selector { font-size: calc(.72em * var(--agnative-scale, 1) * var(--agnative-category-scale, 1)) !important; }',
-        'body.' + BODY_CLASS + ' .nfx-card-overlay__title { font-size: calc(1em * var(--agnative-scale, 1)) !important; }',
-        'body.' + BODY_CLASS + ' .nfx-card-overlay__meta { font-size: calc(.72em * var(--agnative-scale, 1)) !important; }',
-        'body.' + BODY_CLASS + ' .nfx-card-logo { font-size: calc(.72em * var(--agnative-scale, 1)) !important; }',
-        'body.' + BODY_CLASS + ' .nfx-card-rating { position:absolute; top:.7em; right:.82em; z-index:4; display:inline-flex; align-items:center; justify-content:center; padding:.32em .66em; border-radius:.85em; background:rgba(12,14,20,.68); border:1px solid rgba(255,255,255,.14); color:rgba(255,255,255,.96); font-size: calc(.72em * var(--agnative-scale, 1)); font-weight:800; letter-spacing:.02em; backdrop-filter: blur(10px) saturate(140%); -webkit-backdrop-filter: blur(10px) saturate(140%); pointer-events:none; box-shadow: 0 4px 10px rgba(0,0,0,.24); }',
-        // Keep both pills compact and in distinct horizontal regions.
-        'body.' + BODY_CLASS + ' .card__view .nfx-card-logo { top:.6em; left:.65em; padding:.28em .55em; max-width:56%; box-sizing:border-box; line-height:1.1; white-space:nowrap; overflow:hidden; }',
-        'body.' + BODY_CLASS + ' .card__view .nfx-card-rating { top:.6em; right:.65em; padding:.28em .5em; max-width:32%; box-sizing:border-box; line-height:1.1; white-space:nowrap; overflow:hidden; }',
-        'body.' + BODY_CLASS + '[' + RATING_STYLE_ATTR + '="color"] .nfx-card-rating[data-score="1"]  { color:#ff4444 !important; border-color:rgba(255,68,68,.35) !important; }',
-        'body.' + BODY_CLASS + '[' + RATING_STYLE_ATTR + '="color"] .nfx-card-rating[data-score="2"]  { color:#ff6633 !important; border-color:rgba(255,102,51,.35) !important; }',
-        'body.' + BODY_CLASS + '[' + RATING_STYLE_ATTR + '="color"] .nfx-card-rating[data-score="3"]  { color:#ff8800 !important; border-color:rgba(255,136,0,.35) !important; }',
-        'body.' + BODY_CLASS + '[' + RATING_STYLE_ATTR + '="color"] .nfx-card-rating[data-score="4"]  { color:#ffaa00 !important; border-color:rgba(255,170,0,.35) !important; }',
-        'body.' + BODY_CLASS + '[' + RATING_STYLE_ATTR + '="color"] .nfx-card-rating[data-score="5"]  { color:#ffcc00 !important; border-color:rgba(255,204,0,.35) !important; }',
-        'body.' + BODY_CLASS + '[' + RATING_STYLE_ATTR + '="color"] .nfx-card-rating[data-score="6"]  { color:#ddee00 !important; border-color:rgba(221,238,0,.35) !important; }',
-        'body.' + BODY_CLASS + '[' + RATING_STYLE_ATTR + '="color"] .nfx-card-rating[data-score="7"]  { color:#aadd00 !important; border-color:rgba(170,221,0,.35) !important; }',
-        'body.' + BODY_CLASS + '[' + RATING_STYLE_ATTR + '="color"] .nfx-card-rating[data-score="8"]  { color:#66cc33 !important; border-color:rgba(102,204,51,.35) !important; }',
-        'body.' + BODY_CLASS + '[' + RATING_STYLE_ATTR + '="color"] .nfx-card-rating[data-score="9"]  { color:#33bb33 !important; border-color:rgba(51,187,51,.35) !important; }',
-        'body.' + BODY_CLASS + '[' + RATING_STYLE_ATTR + '="color"] .nfx-card-rating[data-score="10"] { color:#00bb44 !important; border-color:rgba(0,187,68,.35) !important; }',
-        'body.' + BODY_CLASS + '[' + RATING_STYLE_ATTR + '="mono"] .nfx-card-rating { color:rgba(255,255,255,.96) !important; background:rgba(255,255,255,.12) !important; border-color:rgba(255,255,255,.18) !important; }',
-        'body.' + BODY_CLASS + '[' + BADGE_ATTR + '="off"] .nfx-card-logo { display:none !important; }',
-        'body.' + BODY_CLASS + '[' + RATING_ATTR + '="off"] .nfx-card-rating { display:none !important; }',
-        'body.' + BODY_CLASS + '[' + BACKDROP_ATTR + '="off"] .card .card__view { padding-bottom:140% !important; }',
-        'body.' + BODY_CLASS + '[' + BACKDROP_ATTR + '="off"] .card.card--button-compact .card__view, body.' + BODY_CLASS + '[' + BACKDROP_ATTR + '="off"] .card.streaming-card--button-compact .card__view, body.' + BODY_CLASS + '[' + BACKDROP_ATTR + '="off"] .card.card--genre-compact .card__view { padding-bottom:56% !important; }',
-        'body.' + BODY_CLASS + '[' + BACKDROP_ATTR + '="off"] .card__img, body.' + BODY_CLASS + '[' + BACKDROP_ATTR + '="off"] .card__image { object-position:center center !important; }',
-        'body.' + BODY_CLASS + '[' + BACKDROP_ATTR + '="off"] .nfx-card-overlay { display:flex !important; background:transparent !important; padding:5em 1em 1em !important; border-radius:0 0 1.55em 1.55em !important; }',
-        'body.' + BODY_CLASS + '[' + BACKDROP_ATTR + '="off"] .nfx-card-rating { display:inline-flex !important; }',
-        'body.' + BODY_CLASS + '[' + BACKDROP_ATTR + '="off"] .nfx-card-logo { display:inline-flex !important; }',
-        'body.' + BODY_CLASS + '[' + BADGE_ATTR + '="off"][' + BACKDROP_ATTR + '="off"] .nfx-card-logo { display:none !important; }',
-        'body.' + BODY_CLASS + '[' + RATING_ATTR + '="off"][' + BACKDROP_ATTR + '="off"] .nfx-card-rating { display:none !important; }',
-        'body.' + BODY_CLASS + '[' + BACKDROP_ATTR + '="off"] .nfx-card-overlay__logo { max-height:2.2em !important; max-width:78% !important; margin-bottom:.24em !important; }',
-        'body.' + BODY_CLASS + '[' + LOGO_SIZE_ATTR + '="xs"] .nfx-card-overlay__logo { max-width:50% !important; max-height:1.7em !important; }',
-        'body.' + BODY_CLASS + '[' + LOGO_SIZE_ATTR + '="sm"] .nfx-card-overlay__logo { max-width:64% !important; max-height:1.95em !important; }',
-        'body.' + BODY_CLASS + '[' + LOGO_SIZE_ATTR + '="lg"] .nfx-card-overlay__logo { max-width:90% !important; max-height:2.6em !important; }',
-        'body.' + BODY_CLASS + '[' + LOGO_SIZE_ATTR + '="xl"] .nfx-card-overlay__logo { max-width:100% !important; max-height:3.1em !important; }',
-        'body.' + BODY_CLASS + '[' + BACKDROP_ATTR + '="off"] .nfx-card-overlay__title { font-size: calc(.95em * var(--agnative-scale, 1)) !important; font-weight:800 !important; line-height:1.16 !important; white-space:normal !important; display:-webkit-box !important; -webkit-line-clamp:2 !important; -webkit-box-orient:vertical !important; overflow:hidden !important; }',
-        'body.' + BODY_CLASS + '[' + BACKDROP_ATTR + '="off"] .nfx-card-overlay__meta { font-size: calc(.68em * var(--agnative-scale, 1)) !important; margin-top:.18em !important; opacity:.85 !important; white-space:normal !important; }',
-        'body.' + BODY_CLASS + '[' + BACKDROP_ATTR + '="off"] .card__title { display:none !important; }',
+        'body.' + BODY_CLASS + '[' + CAPTION_REF_ATTR + '="portrait"] .glass-home .card__img, body.' + BODY_CLASS + '[' + CAPTION_REF_ATTR + '="portrait"] .glass-home .card__image { object-position:center center !important; }',
         'body.' + BODY_CLASS + ' .community-watches-line-title,',
         'body.' + BODY_CLASS + ' .community-watches__title,',
         'body.' + BODY_CLASS + ' .community-watches .items-line__title,',
@@ -8609,10 +7326,10 @@
         'body.' + BODY_CLASS + ' .full-start-new__details > .glass-full-quality, body.' + BODY_CLASS + ' .full-start-new__details > .glass-quality-separator { display:inline !important; }',
         'body.' + BODY_CLASS + ' .full-start-new__rate-line { flex-wrap:wrap !important; margin-bottom:1.15em !important; }',
         'body.' + BODY_CLASS + ' .full-start-new__rate-line > * { margin:0 .55em .4em 0 !important; }',
-        'body.' + BODY_CLASS + ' .full-start-new .full-start__rate, body.' + BODY_CLASS + ' .full-start .full-start__rate, body.' + BODY_CLASS + ' .glass-home-ratings .full-start__rate { border-radius:999px !important; background:rgba(12,14,20,.68) !important; border:1px solid rgba(255,255,255,.14) !important; color:rgba(255,255,255,.96) !important; font-size:1.1em !important; font-weight:700 !important; padding:.22em .55em !important; box-sizing:border-box !important; }',
-        'body.' + BODY_CLASS + ' .full-start-new .full-start__rate > div:first-child, body.' + BODY_CLASS + ' .full-start .full-start__rate > div:first-child, body.' + BODY_CLASS + ' .glass-home-ratings .full-start__rate > div:first-child { background:transparent !important; width:auto !important; min-width:1.7em !important; height:auto !important; font-weight:800 !important; font-variant-numeric:tabular-nums; }',
-        'body.' + BODY_CLASS + ' .full-start-new .full-start__rate > div:last-child, body.' + BODY_CLASS + ' .full-start .full-start__rate > div:last-child, body.' + BODY_CLASS + ' .glass-home-ratings .full-start__rate > div:last-child { padding:0 0 0 .4em !important; color:rgba(255,255,255,.65) !important; font-size:.72em !important; font-weight:600 !important; }',
-        'body.' + BODY_CLASS + ' .full-start-new .full-start__pg, body.' + BODY_CLASS + ' .full-start .full-start__pg, body.' + BODY_CLASS + ' .glass-home-ratings .full-start__pg { border-radius:999px !important; border:1px solid rgba(255,255,255,.16) !important; background:rgba(12,14,20,.5) !important; color:rgba(255,255,255,.86) !important; font-size:.9em !important; padding:.35em .6em !important; }',
+        'body.' + BODY_CLASS + ' .full-start-new .full-start__rate, body.' + BODY_CLASS + ' .full-start .full-start__rate, body .glass-home-ratings .full-start__rate { border-radius:999px !important; background:rgba(12,14,20,.68) !important; border:1px solid rgba(255,255,255,.14) !important; color:rgba(255,255,255,.96) !important; font-size:1.1em !important; font-weight:700 !important; padding:.22em .55em !important; box-sizing:border-box !important; }',
+        'body.' + BODY_CLASS + ' .full-start-new .full-start__rate > div:first-child, body.' + BODY_CLASS + ' .full-start .full-start__rate > div:first-child, body .glass-home-ratings .full-start__rate > div:first-child { background:transparent !important; width:auto !important; min-width:1.7em !important; height:auto !important; font-weight:800 !important; font-variant-numeric:tabular-nums; }',
+        'body.' + BODY_CLASS + ' .full-start-new .full-start__rate > div:last-child, body.' + BODY_CLASS + ' .full-start .full-start__rate > div:last-child, body .glass-home-ratings .full-start__rate > div:last-child { padding:0 0 0 .4em !important; color:rgba(255,255,255,.65) !important; font-size:.72em !important; font-weight:600 !important; }',
+        'body.' + BODY_CLASS + ' .full-start-new .full-start__pg, body.' + BODY_CLASS + ' .full-start .full-start__pg, body .glass-home-ratings .full-start__pg { border-radius:999px !important; border:1px solid rgba(255,255,255,.16) !important; background:rgba(12,14,20,.5) !important; color:rgba(255,255,255,.86) !important; font-size:.9em !important; padding:.35em .6em !important; }',
 
         // Style the actual action row only; do not reveal hidden source nodes.
         'body.' + BODY_CLASS + ' .full-start-new__buttons, body.' + BODY_CLASS + ' .full-start__buttons { flex-wrap:wrap !important; overflow:visible !important; align-items:center !important; padding:.12em !important; margin:-.12em !important; }',
@@ -8691,8 +7408,6 @@
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="low"] .navigation-bar__body,',
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="low"] .settings__content.layer--height,',
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="low"] .selectbox__content.layer--height,',
-        'body.' + BODY_CLASS + '[' + PERF_ATTR + '="low"] .nfx-card-logo,',
-        'body.' + BODY_CLASS + '[' + PERF_ATTR + '="low"] .nfx-card-rating,',
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="low"] .card-episode .full-episode__num { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }',
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="low"] .head__navigator,',
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="low"] .head__menu-icon,',
@@ -8702,11 +7417,8 @@
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="low"] .navigation-bar__body { background: rgba(22,24,30,.86) !important; }',
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="low"] .settings__content.layer--height { background: rgba(28,30,34,.96) !important; }',
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="low"] .selectbox__content.layer--height { background: rgba(26,29,34,.97) !important; }',
-        'body.' + BODY_CLASS + '[' + PERF_ATTR + '="low"] .nfx-card-logo,',
-        'body.' + BODY_CLASS + '[' + PERF_ATTR + '="low"] .nfx-card-rating,',
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="low"] .card-episode .full-episode__num { background: rgba(12,14,20,.88) !important; }',
 
-        'body.' + BODY_CLASS + '[' + PERF_ATTR + '="low"] .nfx-card-overlay,',
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="low"] .navigation-bar__item,',
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="low"] .agnative-topnav-shell__item { transition-duration: .12s !important; }',
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="low"] .card.focus .card__view { filter: none !important; box-shadow: 0 0 0 2px rgba(86,141,255,.92), 0 6px 14px rgba(0,0,0,.22) !important; }',
@@ -8717,7 +7429,6 @@
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .card,',
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .card-episode,',
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .full-start-new__poster { will-change: auto !important; transform-style: flat !important; }',
-        'body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .nfx-card-overlay,',
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .navigation-bar__item,',
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .agnative-topnav-shell__item,',
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .card__view,',
@@ -8737,12 +7448,9 @@
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .navigation-bar__body { background: rgba(22,24,30,.96) !important; box-shadow: none !important; }',
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .settings__content.layer--height { background: rgb(22,24,30) !important; box-shadow: 0 4px 12px rgba(0,0,0,.4) !important; }',
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .selectbox__content.layer--height { background: rgb(22,24,30) !important; box-shadow: 0 4px 12px rgba(0,0,0,.4) !important; }',
-        'body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .nfx-card-logo,',
-        'body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .nfx-card-rating,',
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .card-episode .full-episode__num { background: rgba(12,14,20,.94) !important; box-shadow: none !important; }',
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .card .card__view,',
         'body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .card-episode .full-episode__img { box-shadow: 0 2px 6px rgba(0,0,0,.4) !important; }',
-        'body.' + BODY_CLASS + '[' + PERF_ATTR + '="ultra"] .nfx-card-overlay { background: transparent !important; }',
 
         'body.' + BODY_CLASS + ' .wrap__left,',
         'body.' + BODY_CLASS + ' .menu,',
@@ -9394,7 +8102,7 @@
         'body.' + BODY_CLASS + ' .full-start-new.glass-cinematic.glass-cinema-compact .full-start-new__right { flex-basis:62%; width:62%; }',
         '}',
         'body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .head__navigator, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .head__menu-icon, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .agnative-topnav-shell__inner, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .agnative-topnav-rightdock, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .agnative-topnav-clock, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .navigation-bar__body, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .agnative-leftdock, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .settings__content, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .settings-input__content, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .settings-input--free, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="low"][data-glass-opt-panel-blur="low"] .selectbox__content, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="ultra"][data-glass-opt-panel-blur="ultra"] .head__navigator, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="ultra"][data-glass-opt-panel-blur="ultra"] .head__menu-icon, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="ultra"][data-glass-opt-panel-blur="ultra"] .agnative-topnav-shell__inner, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="ultra"][data-glass-opt-panel-blur="ultra"] .agnative-topnav-rightdock, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="ultra"][data-glass-opt-panel-blur="ultra"] .agnative-topnav-clock, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="ultra"][data-glass-opt-panel-blur="ultra"] .navigation-bar__body, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="ultra"][data-glass-opt-panel-blur="ultra"] .agnative-leftdock, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="ultra"][data-glass-opt-panel-blur="ultra"] .settings__content, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="ultra"][data-glass-opt-panel-blur="ultra"] .settings-input__content, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="ultra"][data-glass-opt-panel-blur="ultra"] .settings-input--free, body.' + BODY_CLASS + '[data-glass-opt-panel-blur="ultra"][data-glass-opt-panel-blur="ultra"] .selectbox__content { backdrop-filter:none !important; -webkit-backdrop-filter:none !important; }',
-        'body.' + BODY_CLASS + '[data-glass-opt-badge-blur="low"][data-glass-opt-badge-blur="low"] .nfx-card-logo, body.' + BODY_CLASS + '[data-glass-opt-badge-blur="low"][data-glass-opt-badge-blur="low"] .nfx-card-rating, body.' + BODY_CLASS + '[data-glass-opt-badge-blur="low"][data-glass-opt-badge-blur="low"] .card-episode .full-episode__num, body.' + BODY_CLASS + '[data-glass-opt-badge-blur="ultra"][data-glass-opt-badge-blur="ultra"] .nfx-card-logo, body.' + BODY_CLASS + '[data-glass-opt-badge-blur="ultra"][data-glass-opt-badge-blur="ultra"] .nfx-card-rating, body.' + BODY_CLASS + '[data-glass-opt-badge-blur="ultra"][data-glass-opt-badge-blur="ultra"] .card-episode .full-episode__num { backdrop-filter:none !important; -webkit-backdrop-filter:none !important; }',
+        'body.' + BODY_CLASS + '[data-glass-opt-badge-blur="low"][data-glass-opt-badge-blur="low"] .card-episode .full-episode__num, body.' + BODY_CLASS + '[data-glass-opt-badge-blur="ultra"][data-glass-opt-badge-blur="ultra"] .card-episode .full-episode__num { backdrop-filter:none !important; -webkit-backdrop-filter:none !important; }',
         'body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .card, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .card__view, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .card__view *, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .card-episode, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .card-episode *, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .full-person, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .full-start-new__poster, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .full-start-new__buttons > .full-start__button, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .full-start-new__title, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .agnative-topnav-shell__inner, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .agnative-topnav-clock, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .agnative-topnav-rightdock, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .agnative-leftdock, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .agnative-leftdock__item, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .navigation-bar__body, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .settings__content, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .selectbox__content, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .settings-param, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .selectbox-item, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .torrent-item, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .torrent-serial, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .online-prestige, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .watched-history { box-shadow:none !important; text-shadow:none !important; }',
         'body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .card.focus .card__view, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .card.hover .card__view, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .card-episode.focus .full-episode__img, body.' + BODY_CLASS + '[data-glass-opt-shadows="off"][data-glass-opt-shadows="off"] .card-episode.hover .full-episode__img { outline:2px solid rgba(255,255,255,.92) !important; outline-offset:-2px; }',
         'body.' + BODY_CLASS + '[data-glass-opt-clip="ultra"][data-glass-opt-clip="ultra"] .card__view, body.' + BODY_CLASS + '[data-glass-opt-clip="ultra"][data-glass-opt-clip="ultra"] .card__view *, body.' + BODY_CLASS + '[data-glass-opt-clip="ultra"][data-glass-opt-clip="ultra"] .full-episode__img { clip-path:none !important; -webkit-clip-path:none !important; }',
@@ -9402,9 +8110,8 @@
         'body.' + BODY_CLASS + '[data-glass-opt-focus="ultra"][data-glass-opt-focus="ultra"] .card.focus, body.' + BODY_CLASS + '[data-glass-opt-focus="ultra"][data-glass-opt-focus="ultra"] .card.hover, body.' + BODY_CLASS + '[data-glass-opt-focus="ultra"][data-glass-opt-focus="ultra"] .card.traverse, body.' + BODY_CLASS + '[data-glass-opt-focus="ultra"][data-glass-opt-focus="ultra"] .card.focus ~ .card, body.' + BODY_CLASS + '[data-glass-opt-focus="ultra"][data-glass-opt-focus="ultra"] .card.hover ~ .card, body.' + BODY_CLASS + '[data-glass-opt-focus="ultra"][data-glass-opt-focus="ultra"] .card.focus .card__view, body.' + BODY_CLASS + '[data-glass-opt-focus="ultra"][data-glass-opt-focus="ultra"] .card.hover .card__view, body.' + BODY_CLASS + '[data-glass-opt-focus="ultra"][data-glass-opt-focus="ultra"] .card-episode.focus, body.' + BODY_CLASS + '[data-glass-opt-focus="ultra"][data-glass-opt-focus="ultra"] .card-episode.hover, body.' + BODY_CLASS + '[data-glass-opt-focus="ultra"][data-glass-opt-focus="ultra"] .card-episode.focus .full-episode, body.' + BODY_CLASS + '[data-glass-opt-focus="ultra"][data-glass-opt-focus="ultra"] .card-episode.hover .full-episode, body.' + BODY_CLASS + '[data-glass-opt-focus="ultra"][data-glass-opt-focus="ultra"] .full-person.focus, body.' + BODY_CLASS + '[data-glass-opt-focus="ultra"][data-glass-opt-focus="ultra"] .full-person.hover { transform:none !important; }',
         'body.' + BODY_CLASS + '[data-glass-opt-focus="ultra"][data-glass-opt-focus="ultra"] .card.focus .card__view, body.' + BODY_CLASS + '[data-glass-opt-focus="ultra"][data-glass-opt-focus="ultra"] .card.hover .card__view, body.' + BODY_CLASS + '[data-glass-opt-focus="ultra"][data-glass-opt-focus="ultra"] .card-episode.focus .full-episode__img, body.' + BODY_CLASS + '[data-glass-opt-focus="ultra"][data-glass-opt-focus="ultra"] .card-episode.hover .full-episode__img { outline:2px solid rgba(255,255,255,.9) !important; outline-offset:-2px; }',
         'body.' + BODY_CLASS + '[data-glass-opt-card-motion="low"][data-glass-opt-card-motion="low"] .card, body.' + BODY_CLASS + '[data-glass-opt-card-motion="low"][data-glass-opt-card-motion="low"] .card__view, body.' + BODY_CLASS + '[data-glass-opt-card-motion="low"][data-glass-opt-card-motion="low"] .card-episode, body.' + BODY_CLASS + '[data-glass-opt-card-motion="low"][data-glass-opt-card-motion="low"] .card-episode .full-episode, body.' + BODY_CLASS + '[data-glass-opt-card-motion="low"][data-glass-opt-card-motion="low"] .full-person { transition-duration:.12s !important; }',
-        'body.' + BODY_CLASS + '[data-glass-opt-card-motion="ultra"][data-glass-opt-card-motion="ultra"] .card, body.' + BODY_CLASS + '[data-glass-opt-card-motion="ultra"][data-glass-opt-card-motion="ultra"] .card__view, body.' + BODY_CLASS + '[data-glass-opt-card-motion="ultra"][data-glass-opt-card-motion="ultra"] .card__view::before, body.' + BODY_CLASS + '[data-glass-opt-card-motion="ultra"][data-glass-opt-card-motion="ultra"] .card__view::after, body.' + BODY_CLASS + '[data-glass-opt-card-motion="ultra"][data-glass-opt-card-motion="ultra"] .nfx-card-overlay, body.' + BODY_CLASS + '[data-glass-opt-card-motion="ultra"][data-glass-opt-card-motion="ultra"] .card-episode, body.' + BODY_CLASS + '[data-glass-opt-card-motion="ultra"][data-glass-opt-card-motion="ultra"] .card-episode .full-episode, body.' + BODY_CLASS + '[data-glass-opt-card-motion="ultra"][data-glass-opt-card-motion="ultra"] .card-episode .full-episode__img, body.' + BODY_CLASS + '[data-glass-opt-card-motion="ultra"][data-glass-opt-card-motion="ultra"] .full-person { transition:none !important; animation:none !important; }',
+        'body.' + BODY_CLASS + '[data-glass-opt-card-motion="ultra"][data-glass-opt-card-motion="ultra"] .card, body.' + BODY_CLASS + '[data-glass-opt-card-motion="ultra"][data-glass-opt-card-motion="ultra"] .card__view, body.' + BODY_CLASS + '[data-glass-opt-card-motion="ultra"][data-glass-opt-card-motion="ultra"] .card__view::before, body.' + BODY_CLASS + '[data-glass-opt-card-motion="ultra"][data-glass-opt-card-motion="ultra"] .card__view::after, body.' + BODY_CLASS + '[data-glass-opt-card-motion="ultra"][data-glass-opt-card-motion="ultra"] .card-episode, body.' + BODY_CLASS + '[data-glass-opt-card-motion="ultra"][data-glass-opt-card-motion="ultra"] .card-episode .full-episode, body.' + BODY_CLASS + '[data-glass-opt-card-motion="ultra"][data-glass-opt-card-motion="ultra"] .card-episode .full-episode__img, body.' + BODY_CLASS + '[data-glass-opt-card-motion="ultra"][data-glass-opt-card-motion="ultra"] .full-person { transition:none !important; animation:none !important; }',
         'body.' + BODY_CLASS + '[data-glass-opt-layers="ultra"][data-glass-opt-layers="ultra"] .card, body.' + BODY_CLASS + '[data-glass-opt-layers="ultra"][data-glass-opt-layers="ultra"] .card__view, body.' + BODY_CLASS + '[data-glass-opt-layers="ultra"][data-glass-opt-layers="ultra"] .card-episode, body.' + BODY_CLASS + '[data-glass-opt-layers="ultra"][data-glass-opt-layers="ultra"] .card-episode .full-episode, body.' + BODY_CLASS + '[data-glass-opt-layers="ultra"][data-glass-opt-layers="ultra"] .full-person, body.' + BODY_CLASS + '[data-glass-opt-layers="ultra"][data-glass-opt-layers="ultra"] .full-start-new__poster { will-change:auto !important; transform-style:flat !important; }',
-        'body.' + BODY_CLASS + '[data-glass-opt-overlay="ultra"][data-glass-opt-overlay="ultra"] .nfx-card-overlay { background:transparent !important; }',
         'body.' + BODY_CLASS + ' .glass-graphics-value { display:block !important; margin-top:.22em; color:rgba(255,255,255,.8); font-weight:600; }'
       ].join('\n');
       text = splitPerformanceCSS(text) + '\n' + playerGlassCSS() + '\n' + unifiedControlsCSS() + '\n' + homeCSS();
@@ -9805,6 +8512,12 @@
           if (activityPushPatched === wrapped && pluginEnabled() && params && params.component === 'menu') {
             if(leftdockAllowed())triggerLeftdock();
             return;
+          }
+          if(activityPushPatched===wrapped&&pluginEnabled()&&params&&params.component==='category_full'&&
+              (glassMoreDepth>0||glassMoreEvent&&glassMoreEvent.eventPhase)){
+            // An object marker travels with this native route through refresh,
+            // not into its URL (the stock pushState serializes only primitives).
+            params.glassMoreGrid={component:params.component};glassMoreEvent=null;
           }
           return original.apply(Lampa.Activity, arguments);
         }
@@ -10349,15 +9062,16 @@
       dock.__agnativeAutoScrollObserver = observer;
     }
 
+    function syncNativeMenuClass(btn, source){
+      var active=!!(source&&(source.classList.contains('active')||source.classList.contains('focus')||source.classList.contains('hover')));
+      if(btn.classList.contains('is-active')!==active)btn.classList.toggle('is-active',active);
+    }
+
     function syncLeftdockActive() {
       var dock = qs('.agnative-leftdock');
       if (!dock) return;
       qsa('.agnative-leftdock__item[data-action]', dock).forEach(function (btn) {
-        btn.classList.remove('is-active');
-        var source = getMenuItem(btn.getAttribute('data-action'));
-        if (source && (source.classList.contains('active') || source.classList.contains('focus') || source.classList.contains('hover'))) {
-          btn.classList.add('is-active');
-        }
+        syncNativeMenuClass(btn,getMenuItem(btn.getAttribute('data-action')));
       });
     }
 
@@ -10442,7 +9156,7 @@
       var d = new Date();
       var text = clockDigits(d.getHours()) + ':' + clockDigits(d.getMinutes());
       if (clockSecondsEnabled()) text += ':' + clockDigits(d.getSeconds());
-      clock.textContent = text;
+      if(clock.textContent!==text)clock.textContent = text;
     }
 
     function startClock() {
@@ -10489,48 +9203,14 @@
     }
 
     function getCardRows() {
-      var fallback = backdropEnabled() ? 3 : 2;
+       var fallback = captionReference()==='landscape'?3:2;
       try {
-        var size = Lampa.Storage.get(CARD_SIZE_KEY, 'auto');
-        if (/^auto[234]$/.test(size)) return Number(size.slice(-1));
-        return Math.max(2, Math.min(4, Math.round(Number(Lampa.Storage.get(CARD_SIZE_KEY + '_rows',String(fallback))) || fallback)));
+         var size = Lampa.Storage.get(CARD_SIZE_KEY, 'auto2');
+         if (/^auto[234]$/.test(size)) return Number(size.slice(-1));
+         return fallback;
       } catch (e) { return fallback; }
     }
 
-    // One-way link on explicit orientation selection, not on render/restart.
-    function applyOrientationDensity(value) {
-      var density = value === 'on' ? 'auto3' : 'auto2';
-      if (Lampa.Storage.get(CARD_SIZE_KEY,'') !== density) Lampa.Storage.set(CARD_SIZE_KEY,density);
-      qsa('[data-name="'+CARD_SIZE_KEY+'"] .settings-param__value').forEach(function(node){
-        node.textContent=t(value === 'on' ? 'val_density_3' : 'val_density_2');
-      });
-      syncCardSize();
-      syncTopnavSize();
-    }
-
-    var adaptiveRowHook = false;
-    function installAdaptiveRowHook() {
-      if (adaptiveRowHook || !Lampa.Utils || typeof Lampa.Utils.createInstance !== 'function') return;
-      var original = Lampa.Utils.createInstance;
-      Lampa.Utils.createInstance = function () {
-        var item = original.apply(this, arguments);
-        try {
-          if (item && item.data === arguments[1] &&
-              item.params && item.params.type === 'default' && item.params.items &&
-              item.params.items.mapping === 'line' && item.html && item.html.classList &&
-              item.html.classList.contains('items-line') && Array.isArray(item.data.results) &&
-              typeof item.view === 'number' && item.view > 0 && pluginEnabled() && getCardSize() === 'auto') {
-            var key = backdropEnabled() ? '--glass-landscape-cols' : '--glass-portrait-cols';
-            var count = parseInt(document.body.style.getPropertyValue(key),10) || 7;
-            // Keep native creation, lazy loading and pagination. Expand only
-            // the first batch for visible cards plus a small lookahead.
-            item.view = Math.max(item.view, Math.min(item.data.results.length, count + 2, 26));
-          }
-        } catch (e) {}
-        return item;
-      };
-      adaptiveRowHook = true;
-    }
 
     function topnavUnit(size, width, height, base) {
       var scales = {xs:.78,sm:.88,md:.98,lg:1.06,xl:1.14};
@@ -10573,7 +9253,7 @@
       var size = 'md';
       try { size = Lampa.Storage.get(TOPNAV_SIZE_KEY, 'md'); } catch (e) { }
       if (!/^(xs|sm|md|lg|xl)$/.test(size)) size = 'md';
-      document.body.setAttribute(TOPNAV_SIZE_ATTR, size);
+      if(document.body.getAttribute(TOPNAV_SIZE_ATTR)!==size)document.body.setAttribute(TOPNAV_SIZE_ATTR, size);
       var width = window.innerWidth || 1280, height = window.innerHeight || 720;
       var base = 0;
       try { base = parseFloat(window.getComputedStyle(document.body).fontSize); } catch (e) {}
@@ -10629,10 +9309,6 @@
         if(setMetric(key,value))layoutChanged=true;
       }
       setLayoutValue('--glass-row-unit',layout.unit.toFixed(2)+'px');
-      setLayoutValue('--glass-portrait-cols',String(layout.portrait.cols));
-      setLayoutValue('--glass-landscape-cols',String(layout.landscape.cols));
-      setLayoutValue('--glass-portrait-width',layout.portrait.width+'px');
-      setLayoutValue('--glass-landscape-width',layout.landscape.width+'px');
       setLayoutValue('--glass-portrait-unit',layout.portrait.unit.toFixed(2)+'px');
       setLayoutValue('--glass-landscape-unit',layout.landscape.unit.toFixed(2)+'px');
       var px = Math.ceil(reserve) + 'px';
@@ -10656,11 +9332,28 @@
       return mode === 'touch';
     }
 
+    function topnavSectionMatches(parent,defs,sources){
+      if(parent.children.length!==defs.length)return false;
+      return defs.every(function(def,i){
+        var btn=parent.children[i];
+        return btn.classList.contains('selector')&&btn.getAttribute('data-action')===def.action&&
+          btn.textContent===def.label&&btn.__glassTopnavSource===sources[i];
+      });
+    }
+    function topnavIconsMatch(parent,defs){
+      if(parent.children.length!==defs.length)return false;
+      return defs.every(function(def,i){
+        var btn=parent.children[i],label=def.label||null;
+        return btn.classList.contains('selector')&&btn.getAttribute('data-role')===def.role&&
+          btn.getAttribute('aria-label')===label&&btn.getAttribute('title')===label&&btn.__glassTopnavSvg===def.svg;
+      });
+    }
     function patchTopnav() {
       var head = qs('.head__body') || qs('.head');
       if (!head) return false;
 
-      document.body.setAttribute('data-glass-touch-nav', touchNavigationSelected() ? 'true' : 'false');
+      var touch=touchNavigationSelected() ? 'true' : 'false';
+      if(document.body.getAttribute('data-glass-touch-nav')!==touch) document.body.setAttribute('data-glass-touch-nav',touch);
       attachTopnavWheelForwarding();
       bindHeadMenuIconClick();
       syncCompactHeadMenu();
@@ -10682,20 +9375,27 @@
       if (!itemsWrap || !rightWrap) return false;
 
       var preferred=headSelection();
-      itemsWrap.innerHTML = '';
-      rightWrap.innerHTML = '';
-
-      getSelectedTopnavItems().forEach(function (def) {
-        var sourceNode = getMenuItem(def.action);
-        var btn = document.createElement('div');
-        btn.className = 'agnative-topnav-shell__item selector';
-        btn.setAttribute('data-action', def.action);
-        btn.setAttribute('data-selector', 'true');
-        btn.setAttribute('tabindex', '0');
-        btn.textContent = def.label;
-        bindMenu(btn, def.action, sourceNode);
-        itemsWrap.appendChild(btn);
-      });
+      // The glass capsule remains in the same position while native content,
+      // storage events and catalogue navigation schedule repeated interface patches.
+      // Keep native action fallback references fresh, but don't recreate unchanged
+      // foreground nodes (or invalidate the whole glass surface or its focus).
+      var selectedItems=getSelectedTopnavItems();
+      var sectionSources=selectedItems.map(function(def){return getMenuItem(def.action);});
+      if(!topnavSectionMatches(itemsWrap,selectedItems,sectionSources)){
+        itemsWrap.innerHTML = '';
+        selectedItems.forEach(function (def,i) {
+          var sourceNode = sectionSources[i];
+          var btn = document.createElement('div');
+          btn.className = 'agnative-topnav-shell__item selector';
+          btn.setAttribute('data-action', def.action);
+          btn.setAttribute('data-selector', 'true');
+          btn.setAttribute('tabindex', '0');
+          btn.textContent = def.label;
+          btn.__glassTopnavSource=sourceNode;
+          bindMenu(btn, def.action, sourceNode);
+          itemsWrap.appendChild(btn);
+        });
+      }
 
       function buildIconButton(def) {
         var btn = document.createElement('div');
@@ -10708,6 +9408,7 @@
           btn.setAttribute('aria-label', def.label);
         }
         btn.innerHTML = def.svg;
+        btn.__glassTopnavSvg=def.svg;
         bindAction(btn, def.handler);
         return btn;
       }
@@ -10722,20 +9423,19 @@
       endDefs.push({ role: 'settings', svg: iconSettings(), handler: triggerSettings });
       endDefs.push({ role: 'reload', svg: iconReload(), handler: triggerReload, label: t('nav_reload') });
 
-      endDefs.forEach(function (def) {
-        rightWrap.appendChild(buildIconButton(def));
-      });
+      if(!topnavIconsMatch(rightWrap,endDefs)){
+        rightWrap.innerHTML='';
+        endDefs.forEach(function (def) {
+          rightWrap.appendChild(buildIconButton(def));
+        });
+      }
 
       syncTopnavSize();
       registerTopnavController(shell);
       if(Lampa.Controller.enabled&&Lampa.Controller.enabled().name==='head')refreshHeadSelection(preferred);
 
       qsa('.agnative-topnav-shell__item[data-action]', shell).forEach(function (btn) {
-        btn.classList.remove('is-active');
-        var source = getMenuItem(btn.getAttribute('data-action'));
-        if (source && (source.classList.contains('active') || source.classList.contains('focus') || source.classList.contains('hover'))) {
-          btn.classList.add('is-active');
-        }
+        syncNativeMenuClass(btn,getMenuItem(btn.getAttribute('data-action')));
       });
 
       return true;
@@ -10808,10 +9508,7 @@
       while (keys.length > 500) delete logoCache[keys.shift()];
     }
 
-    function logoLimit() {
-      var level = graphicsRuntimeLevel('logo_queue');
-      return level === 'ultra' ? 1 : level === 'low' ? 2 : 4;
-    }
+    function logoLimit() { return 4; }
 
     var logoOverflow=false;
     function logoUrgent(w){
@@ -11165,600 +9862,6 @@
       return function () { if (cancel) cancel(); };
     }
 
-    // An overflow card owns its continuation. We never keep a second queue
-    // of DOM nodes, and only refill in batches after the first queue drains.
-    function clearPosterWait(card) {
-      card.removeAttribute('data-glass-poster-wait');
-      card.__glassPosterResume = null;
-      if (card.__glassPosterFocus && window.$) {
-        try { $(card).off('.glassPoster'); } catch (e) {}
-        card.__glassPosterFocus = false;
-      }
-    }
-
-    function resumePosters(selector, online, refill) {
-      if (!pluginEnabled() || imageCacheClearing) return;
-      var cards = qsa(selector);
-      for (var i = 0; i < cards.length; i++) {
-        if (refill && posterQueue.length >= 128) {
-          posterOverflow = true;
-          break;
-        }
-        if (cards[i].__glassPosterResume) cards[i].__glassPosterResume(online);
-      }
-    }
-
-    function resumeOnlinePosters() {
-      resumePosters('[data-glass-poster-wait="retry"],[data-glass-poster-wait="manual"]', true);
-    }
-
-    // One shared one-shot wakeup, no polling. A second failure waits for
-    // connectivity, focus or another display of the same card.
-    function wakePostersAt(at) {
-      at = Math.ceil(at / 100) * 100;
-      if (posterRetryTimer && posterWakeAt <= at) return;
-      clearTimeout(posterRetryTimer);
-      posterWakeAt = at;
-      posterRetryTimer = setTimeout(function () {
-        posterRetryTimer = posterWakeAt = 0;
-        resumePosters('[data-glass-poster-wait="retry"]');
-      }, Math.min(2147483647, Math.max(0, at - Date.now())));
-    }
-
-    function resolveCardPoster(card, current, load, id, type, apply) {
-      var failures = 0, due = 0, serverDue = 0;
-      function wait(reason) {
-        card.__glassPosterResume = resume;
-        card.setAttribute('data-glass-poster-wait', reason);
-        if (!card.__glassPosterFocus && window.$) {
-          try {
-            $(card).on('hover:focus.glassPoster hover:hover.glassPoster', function () { resume(); });
-            card.__glassPosterFocus = true;
-          } catch (e) {}
-        }
-      }
-      function resume(online) {
-        if (!current() || !document.body.contains(card) || imageCacheClearing) return;
-        var now = Date.now();
-        if (now < serverDue || (online !== true && now < due)) {
-          if (failures === 1) wakePostersAt(due);
-          return;
-        }
-        if (posterQueue.length >= 128) {
-          posterOverflow = true;
-          wait('queue');
-          return;
-        }
-        clearPosterWait(card);
-        load(id, type, function (path, transient, retryAt) {
-          if (!current()) return;
-          if (transient) {
-            failures++;
-            serverDue = retryAt || 0;
-            due = Math.max(serverDue, Date.now() + (failures === 1 ? 2500 : 15000));
-            wait(failures === 1 ? 'retry' : 'manual');
-            if (failures === 1 && document.body.contains(card)) wakePostersAt(due);
-          }
-          apply(path);
-        });
-      }
-      if (document.body.contains(card)) resume();
-      else wait('queue');
-    }
-
-    function fetchTitledBackdrop(id, type, callback) {
-      requestPoster(id, type, 'ru', callback);
-    }
-
-    function fetchCleanPoster(id, type, callback) {
-      requestPoster(id, type, '', callback);
-    }
-
-    function requestPoster(id, type, lang, callback) {
-      if (!id || imageCacheClearing || !pluginEnabled()) return callback(null);
-      var key = (lang ? 'titled_backdrop_v2/' : 'poster/') + type + '/' + id + (lang ? '/' + lang : '');
-      var cache = lang ? titledBackdropCache : posterCache, hit = cache[key];
-      if (hit && hit.until > Date.now()) return callback(hit.value);
-      if (posterPending[key]) { posterPending[key].waiters.push(callback); return; }
-      var job = posterPending[key] = {key:key, id:id, type:type, lang:lang, cache:cache, waiters:[callback]};
-      posterQueue.push(job);
-      pumpPosters();
-    }
-
-    function pumpPosters() {
-      while (posterActive < 4 && posterQueue.length && pluginEnabled()) {
-        posterActive++;
-        loadPoster(posterQueue.shift());
-      }
-      if (posterOverflow && posterQueue.length <= 64) {
-        posterOverflow = false;
-        resumePosters('[data-glass-poster-wait="queue"]', false, true);
-      }
-    }
-
-    function loadPoster(job) {
-      var key = job.key, lang = job.lang;
-      function finish(path, remember, persistent, transient, retryAt) {
-        if (posterPending[key] !== job) return;
-        delete posterPending[key];
-        posterActive--;
-        if (remember) {
-          var cache = job.cache;
-          cache[key] = {value:path, until:Date.now() + (path ? 7 : 1) * DAY};
-          var keys = Object.keys(cache);
-          if (keys.length > 500) delete cache[keys[0]];
-          if (persistent) metaSet(key, path);
-        }
-        job.waiters.forEach(function (cb) { try { cb(path, !!transient, retryAt); } catch (e) { reportGlassIssue('loadPoster', e, job); } });
-        pumpPosters();
-      }
-      metaGet(key, function (persisted) {
-        if (posterPending[key] !== job) return;
-        if (persisted === null || artworkPath(persisted)) return finish(persisted, true, false);
-        var langs = lang || 'null';
-        var url;
-        try { url = artworkApiUrl(job.type + '/' + job.id + '/images?include_image_language=' + langs); }
-        catch (e) { reportGlassIssue('posterRoute', e, job); return finish(null, false, false, true); }
-        job.cancel = fetchAsset(url, false, function (data, status, retryAt) {
-          if (posterPending[key] !== job) return;
-          var images = data && (lang ? data.backdrops : data.posters);
-          if (!Array.isArray(images) || data.success === false) {
-            var temporary = !status || status === 408 || status === 429 || status >= 500 || (status < 400 && !data);
-            return finish(null, false, false, temporary, retryAt);
-          }
-          var valid = images.filter(function (img) { return img && artworkPath(img.file_path); });
-          if (images.length && !valid.length) return finish(null, false);
-          var preferred = valid.filter(function (img) { return lang ? img.iso_639_1 === lang : !img.iso_639_1; });
-          if (!preferred.length && !lang) preferred = valid;
-          if (lang) preferred.sort(function (a,b) { return (b.vote_average || 0) - (a.vote_average || 0); });
-          // Only a valid API response can mean "no alternative".
-          finish(preferred.length ? preferred[0].file_path : null, true, true);
-        });
-      });
-    }
-
-    // A small session-local index of presentation data, not DOM elements or bitmaps.
-    // The original card_data is never changed. Only resolve conflicting copies.
-    function artworkIdentity(data) {
-      var type = logoTypeOf(data), id = logoIdOf(data);
-      return type && id ? type + '/' + id : null;
-    }
-
-    function artworkPath(path) {
-      return typeof path === 'string' && /^\/[\w.-]+\.(?:png|webp|jpe?g)$/i.test(path) ? path : null;
-    }
-
-    function artworkValues(data) {
-      var vote = Number(data.vote_average);
-      return {backdrop_path:artworkPath(data.backdrop_path), poster_path:artworkPath(data.poster_path),
-        vote_average:isFinite(vote) && vote > 0 && vote <= 10 ? Math.round(vote * 10) / 10 : null};
-    }
-
-    function mergeArtworkValues(values, incoming, authoritative) {
-      var changed = false, conflict = false;
-      ['backdrop_path','poster_path','vote_average'].forEach(function (field) {
-        var next = incoming[field];
-        if (next == null || next === values[field]) return;
-        if (values[field] == null || authoritative) {
-          values[field] = next;
-          changed = true;
-        } else conflict = true;
-      });
-      return {changed:changed, conflict:conflict};
-    }
-
-    function updateArtworkCopies(record) {
-      // Only find copies of this specific film; never rebuild the entire page.
-      if (!pluginEnabled()) return;
-      qsa('.card[data-glass-art-key="' + record.key + '"]').forEach(function (card) {
-        if (card.__glassApplyArtwork) card.__glassApplyArtwork(record);
-      });
-    }
-
-    function queueArtworkCheck(record) {
-      if (record.pending || record.verified || Date.now() < (record.retryAt || 0) || artworkQueue.length >= 100) return;
-      record.pending = true;
-      artworkQueue.push(record);
-      if (artworkTimer == null) artworkTimer = setTimeout(pumpArtworkChecks, 150);
-    }
-
-    function pumpArtworkChecks() {
-      if (artworkTimer != null) clearTimeout(artworkTimer);
-      artworkTimer = null;
-      var limit = graphicsRuntimeLevel('art_queue') === 'high' ? 2 : 1;
-      while (artworkActive < limit && artworkQueue.length) {
-        var record = artworkQueue.shift();
-        if (artworkRecords[record.key] !== record || !pluginEnabled()) {
-          record.pending = false;
-          continue;
-        }
-        artworkActive++;
-        checkArtworkRecord(record);
-      }
-    }
-
-    function checkArtworkRecord(record) {
-      var ended = false, timer, xhr, request;
-      function finish(data) {
-        if (ended) return;
-        ended = true;
-        clearTimeout(timer);
-        record.cancel = null;
-        artworkActive--;
-        record.pending = false;
-        if (artworkRecords[record.key] === record) {
-          if (data && typeof data === 'string') {
-            try { data = JSON.parse(data); } catch (e) { data = null; }
-          }
-          if (data && String(data.id) === record.key.split('/')[1] &&
-              (Object.prototype.hasOwnProperty.call(data,'backdrop_path') ||
-               Object.prototype.hasOwnProperty.call(data,'poster_path') ||
-               Object.prototype.hasOwnProperty.call(data,'vote_average'))) {
-            record.verified = true;
-            if (mergeArtworkValues(record.values, artworkValues(data), true).changed) {
-              record.revision++;
-              updateArtworkCopies(record);
-            }
-          } else record.retryAt = Date.now() + 60000;
-        }
-        if (artworkQueue.length && artworkTimer == null) artworkTimer = setTimeout(pumpArtworkChecks, 0);
-      }
-      record.cancel = function () {
-        finish(null);
-        try { if (request && request.clear) request.clear(); } catch (e) {}
-        try { if (xhr) xhr.abort(); } catch (e) {}
-      };
-      timer = setTimeout(record.cancel, 7000);
-      try {
-        var url = artworkApiUrl(record.key);
-        if (typeof Lampa.Reguest === 'function') {
-          request = new Lampa.Reguest();
-          if (typeof request.native === 'function') {
-            request.native(url, finish, function () { finish(null); }, false, {timeout:5500, dataType:'json'});
-            return;
-          }
-        }
-        xhr = new XMLHttpRequest();
-        xhr.open('GET', url, true);
-        xhr.timeout = 5500;
-        xhr.onload = function () { finish(xhr.status >= 200 && xhr.status < 300 ? xhr.responseText : null); };
-        xhr.onerror = xhr.onabort = xhr.ontimeout = function () { finish(null); };
-        xhr.send();
-      } catch (e) { finish(null); }
-    }
-
-    function getCardArtwork(data) {
-      var key = artworkIdentity(data), incoming = artworkValues(data);
-      if (!key) return {key:null, values:incoming, revision:0};
-      var record = artworkRecords[key];
-      if (!record) {
-        record = artworkRecords[key] = {key:key, values:incoming, revision:0};
-        artworkOrder.push(key);
-        if(artworkOrder.length>800){
-          var index=0,old=artworkRecords[artworkOrder[0]];
-          // Keep work with a live copy. There are far fewer pending checks than records.
-          if(old.pending&&qsa('.card[data-glass-art-key="'+old.key+'"]').length){
-            while(index<artworkOrder.length-1&&artworkRecords[artworkOrder[index]].pending)index++;
-          }
-          old=artworkRecords[artworkOrder.splice(index,1)[0]];
-          delete artworkRecords[old.key];
-          var queued=artworkQueue.indexOf(old);if(queued>=0)artworkQueue.splice(queued,1);
-          if(old.cancel)old.cancel();
-        }
-        return record;
-      }
-      var result = mergeArtworkValues(record.values, incoming, false);
-      if (result.changed) {
-        record.revision++;
-        updateArtworkCopies(record);
-      }
-      if (result.conflict) queueArtworkCheck(record);
-      return record;
-    }
-
-    function cardArtworkChoice(values, mode, horizontal, alternative, alternateDone) {
-      if (alternative) return {path:alternative, backdrop:mode === 'poster'};
-      if (mode === 'backdrop' && (horizontal || alternateDone) && values.backdrop_path) {
-        return {path:values.backdrop_path, backdrop:true};
-      }
-      if (values.poster_path) return {path:values.poster_path, backdrop:false};
-      return values.backdrop_path ? {path:values.backdrop_path, backdrop:true} : null;
-    }
-
-    function cardMetaHtml(data, vote) {
-      var year = (data.release_date || data.first_air_date || '').substring(0,4);
-      var left = [], parts = [], genres = getGenreNames(data);
-      if (vote > 0) left.push('<span class="nfx-card-overlay__match">' + Math.round(vote * 10) + '%</span>');
-      if (year) left.push('<span>' + escapeHtml(year) + '</span>');
-      if (left.length) parts.push(left.join(' '));
-      if (genres.length) parts.push('<span>' + escapeHtml(genres.slice(0,2).join(', ')) + '</span>');
-      return parts.length ? '<div class="nfx-card-overlay__meta">' + parts.join('<span style="opacity:0.4"> · </span>') + '</div>' : '';
-    }
-
-    function updateArtworkRating(view, data, vote) {
-      if (!view) return;
-      var overlay = view.querySelector('.nfx-card-overlay'), meta = overlay && overlay.querySelector('.nfx-card-overlay__meta');
-      // Keep the logo/title and every other DOM node intact.
-      var match = meta && meta.querySelector('.nfx-card-overlay__match');
-      if (match && vote > 0) match.textContent = Math.round(vote * 10) + '%';
-      else if (vote > 0 || match) {
-        if (!overlay) {
-          overlay = document.createElement('div');
-          overlay.className = 'nfx-card-overlay';
-          view.appendChild(overlay);
-        }
-        if (meta) meta.remove();
-        overlay.insertAdjacentHTML('beforeend', cardMetaHtml(data, vote));
-      }
-      var rating = view.querySelector('.nfx-card-rating');
-      if (ratingEnabled() && vote > 0) {
-        if (!rating) {
-          rating = document.createElement('div');
-          rating.className = 'nfx-card-rating';
-          view.appendChild(rating);
-        }
-        rating.setAttribute('data-score', Math.min(10, Math.max(1, Math.round(vote))));
-        rating.textContent = vote.toFixed(1);
-      } else if (rating) rating.remove();
-    }
-
-    function isSursButtonCard(cardEl) {
-      if (!cardEl || !cardEl.classList) return false;
-      return cardEl.classList.contains('card--button-compact') ||
-             cardEl.classList.contains('streaming-card--button-compact') ||
-             cardEl.classList.contains('card--genre-compact');
-    }
-
-    function switchCardToBackdrop(cardEl) {
-      if (!pluginEnabled()) return;
-      if (cardEl.getAttribute('data-nfx-switched')) {
-        var key = cardEl.getAttribute('data-glass-art-key');
-        if (cardEl.getAttribute('data-nfx-switched') === 'surs' && isSursButtonCard(cardEl)) return;
-        if (cardEl.__glassArtToken && cardEl.__glassArtToken.epoch === imageEpoch && key === artworkIdentity(extractCardData(cardEl))) {
-          var latest = artworkRecords[key];
-          if (latest && cardEl.__glassApplyArtwork) cardEl.__glassApplyArtwork(latest);
-          if (cardEl.__glassResumeArt) cardEl.__glassResumeArt();
-          else if (cardEl.__glassCheckGrid) cardEl.__glassCheckGrid();
-          if (cardEl.__glassPosterResume) cardEl.__glassPosterResume();
-          if (cardEl.__glassLogoResume) cardEl.__glassLogoResume();
-          return;
-        }
-        resetOneCard(cardEl);
-      }
-      if (isSursButtonCard(cardEl)) {
-        cardEl.setAttribute('data-nfx-switched', 'surs');
-        return;
-      }
-      var data = extractCardData(cardEl);
-      if (!data || !cardEl.querySelector('.card__view')) return;
-      cardEl.setAttribute('data-nfx-switched', '1');
-
-      var isUltra = graphicsRuntimeLevel('poster_logos') === 'ultra';
-      var cardImageMode = getCardImageMode();
-
-      var imgEl = cardEl.querySelector('.card__img');
-      var useHorizontal = backdropEnabled();
-      var artRecord = getCardArtwork(data), art = artRecord.values, artRevision = artRecord.revision;
-      var alternative = null, alternateDone = false, lastUrl = null;
-      var artToken = {epoch:imageEpoch};
-      cardEl.__glassArtToken = artToken;
-      if (artRecord.key) cardEl.setAttribute('data-glass-art-key', artRecord.key);
-
-      function isCurrentArt() {
-        return artToken.epoch === imageEpoch && cardEl.__glassArtToken === artToken && cardEl.getAttribute('data-nfx-switched') === '1' &&
-          pluginEnabled() && (!artRecord.key || artworkIdentity(extractCardData(cardEl)) === artRecord.key);
-      }
-
-      function releaseArt(src) {
-        if (src && src.indexOf('blob:') === 0) try { URL.revokeObjectURL(src); } catch (e) {}
-      }
-
-      // lastUrl tracks the requested artwork, not the current DOM image.
-      // Recheck on native visibility and reattachment, never on a polling timer.
-      var pendingArt = false, retriedUrl = null;
-      function gridImage() {
-        var live = cardEl.querySelector('.card__img');
-        if (!live || live.tagName !== 'IMG') return null;
-        if (live !== imgEl) {
-          if (imgEl.__glassRelease) imgEl.__glassRelease();
-          imgEl = live;
-          retriedUrl = null;
-        }
-        return live;
-      }
-      if (imgEl && imgEl.tagName === 'IMG' && cardEl.closest && cardEl.closest('.mapping--grid')) {
-        cardEl.__glassCheckGrid = function (event) {
-          if (event && event.type === 'load') {
-            if (event.target === imgEl && imgEl.naturalWidth) retriedUrl = null;
-            return;
-          }
-          if (!lastUrl || pendingArt || !document.body.contains(cardEl) || !isCurrentArt()) return;
-          var live = gridImage();
-          if (!live) return;
-          var src = live.getAttribute('src');
-          if (src && (!live.complete || live.naturalWidth)) {
-            if (live.naturalWidth) retriedUrl = null;
-            return;
-          }
-          if (retriedUrl === lastUrl) return;
-          retriedUrl = lastUrl;
-          lastUrl = null;
-          applyArtImage();
-        };
-        cardEl.addEventListener('visible', cardEl.__glassCheckGrid);
-        cardEl.addEventListener('load', cardEl.__glassCheckGrid, true);
-      }
-
-      function setImgUrl(url, path) {
-        if (!imgEl || lastUrl === url || !isCurrentArt()) return;
-        if (!document.body.contains(cardEl)) { cardEl.__glassResumeArt = applyArtImage; return; }
-        cardEl.__glassResumeArt = null;
-        lastUrl = url;
-        pendingArt = true;
-        function applySource(src, discard) {
-          if (!isCurrentArt() || lastUrl !== url) { releaseArt(src); return; }
-          pendingArt = false;
-          if (!document.body.contains(cardEl) || (cardEl.__glassCheckGrid && !gridImage())) {
-            lastUrl = null;
-            cardEl.__glassResumeArt = applyArtImage;
-            releaseArt(src);
-            return;
-          }
-          cardEl.setAttribute('data-glass-art-path', path);
-          var label = pView && alternative && path === alternative && pView.querySelector('.nfx-card-overlay__local-title');
-          if (label && imgEl.tagName === 'IMG') {
-            function loaded() {
-              cleanup();
-              if (isCurrentArt() && lastUrl === url && imgEl.getAttribute('src') === imgEl.__glassSource) label.style.display='none';
-            }
-            function cleanup() {
-              imgEl.removeEventListener('load',loaded);
-              imgEl.removeEventListener('error',cleanup);
-            }
-            imgEl.addEventListener('load',loaded);
-            imgEl.addEventListener('error',cleanup);
-          } else if (label) label.style.display='none';
-          setCardImage(imgEl, src, url, isCurrentArt, discard);
-        }
-        // Lampa may already be loading this exact poster. Let that request
-        // finish rather than issuing a copy just for the optional cache.
-        if ((imgEl.tagName === 'IMG' && imgEl.getAttribute('src') === url && (!imgEl.complete || imgEl.naturalWidth)) ||
-            (imgEl.tagName !== 'IMG' && (!cardObserver || imgEl.style.backgroundImage === 'url(\"' + url + '\")' || imgEl.style.backgroundImage === 'url(' + url + ')'))) return applySource(url);
-        imgLoad(url, applySource, true);
-      }
-
-      function applyArtImage() {
-        var choice = cardArtworkChoice(art, cardImageMode, useHorizontal, alternative, alternateDone);
-        if (choice) setImgUrl(Lampa.TMDB.image('t/p/' + (choice.backdrop ? getBackdropQuality() : getPosterQuality()) + choice.path), choice.path);
-      }
-
-      cardEl.__glassApplyArtwork = function (record) {
-        if (!isCurrentArt() || (artRecord === record && artRevision === record.revision)) return;
-        artRecord = record;
-        art = record.values;
-        artRevision = record.revision;
-        if (record.key) cardEl.setAttribute('data-glass-art-key', record.key);
-        applyArtImage();
-        if (lastArtVote !== art.vote_average) {
-          lastArtVote = art.vote_average;
-          updateArtworkRating(cardEl.querySelector('.card__view'), data, lastArtVote || 0);
-        }
-      };
-      var lastArtVote = art.vote_average;
-
-      if (imgEl && cardImageMode === 'backdrop') {
-        applyArtImage();
-        if (!useHorizontal) {
-          var bTmdbType = logoTypeOf(data), bTmdbId = logoIdOf(data);
-          if (bTmdbType && bTmdbId) {
-            resolveCardPoster(cardEl, isCurrentArt, fetchCleanPoster, bTmdbId, bTmdbType, function (cleanPath) {
-              if (!isCurrentArt()) return;
-              alternative = artworkPath(cleanPath);
-              alternateDone = true;
-              applyArtImage();
-            });
-          } else {
-            alternateDone = true;
-            applyArtImage();
-          }
-        }
-      }
-
-      if (cardImageMode === 'poster') {
-        var pTmdbType = logoTypeOf(data), pTmdbId = logoIdOf(data);
-        var pView = cardEl.querySelector('.card__view');
-
-        function buildPosterOverlay() {
-          if (!pView || pView.querySelector('.nfx-card-overlay')) return;
-          var pVote = art.vote_average || 0, pMetaHtml = cardMetaHtml(data, pVote);
-          var pTitleText = data.title || data.name || '';
-          var pPosterNonLocal = pTitleText && data.original_language && data.original_language !== 'ru';
-          var pTitleHtml = (useHorizontal && !isUltra && pTmdbId && pTmdbType ? pTitleText : logoTitleEnabled() && pPosterNonLocal) ? '<div class="nfx-card-overlay__local-title">' + escapeHtml(pTitleText) + '</div>' : '';
-          if (pTitleHtml || pMetaHtml) {
-            var pOverlay = document.createElement('div');
-            pOverlay.className = 'nfx-card-overlay';
-            pOverlay.innerHTML = pTitleHtml + pMetaHtml;
-            pView.appendChild(pOverlay);
-          }
-          if (badgeEnabled() && (data.title || data.name)) {
-            var pBadge = document.createElement('div');
-            pBadge.className = 'nfx-card-logo';
-            pBadge.textContent = data.name ? t('badge_tv') : t('badge_movie');
-            pView.appendChild(pBadge);
-          }
-          if (ratingEnabled() && pVote > 0) {
-            var pRating = document.createElement('div');
-            pRating.className = 'nfx-card-rating';
-            pRating.setAttribute('data-score', Math.min(10, Math.max(1, Math.round(pVote))));
-            pRating.textContent = pVote.toFixed(1);
-            pView.appendChild(pRating);
-          }
-        }
-
-        // Render metadata immediately, even while a titled image is being resolved.
-        applyArtImage();
-        buildPosterOverlay();
-        if (useHorizontal && pTmdbType && pTmdbId && !isUltra) {
-          resolveCardPoster(cardEl, isCurrentArt, fetchTitledBackdrop, pTmdbId, pTmdbType, function (titledPath) {
-            if (!isCurrentArt()) return;
-            alternative = artworkPath(titledPath);
-            applyArtImage();
-          });
-        }
-        return;
-      }
-
-      var view = cardEl.querySelector('.card__view');
-      if (!view || view.querySelector('.nfx-card-overlay')) return;
-
-      var title = data.title || data.name || '';
-      if (!title) {
-        var titleEl = cardEl.querySelector('.card__title');
-        if (titleEl) title = titleEl.textContent.trim();
-      }
-
-      var vote = art.vote_average || 0;
-      var overlay = document.createElement('div');
-      overlay.className = 'nfx-card-overlay';
-      var metaHtml = cardMetaHtml(data, vote);
-
-      var titleHtml = title ? '<div class="nfx-card-overlay__title">' + escapeHtml(title) + '</div>' : '';
-      overlay.innerHTML = titleHtml + metaHtml;
-      view.appendChild(overlay);
-
-      var titleDiv = overlay.querySelector('.nfx-card-overlay__title');
-      if (titleDiv) requestVisibleLogo(cardEl, data, function (logos, settled) {
-        function current() {
-          return pluginEnabled() && document.body.contains(titleDiv) && titleDiv.parentNode === overlay &&
-            logoIdOf(extractCardData(cardEl)) === logoIdOf(data) && logoTypeOf(extractCardData(cardEl)) === logoTypeOf(data);
-        }
-        if (!logos.length || !current()) return settled(false);
-        var img = document.createElement('img');
-        img.className = 'nfx-card-overlay__logo';
-        img.alt = title;
-        img.decoding = 'async';
-        return renderLogo(img, logos, current, function () {
-          if (!current()) return;
-          titleDiv.parentNode.replaceChild(img, titleDiv);
-          settled(true);
-        }, function () { settled(false); });
-      }, null, titleDiv);
-
-      if (badgeEnabled() && (data.title || data.name)) {
-        var badge = document.createElement('div');
-        badge.className = 'nfx-card-logo';
-        badge.textContent = data.name ? t('badge_tv') : t('badge_movie');
-        view.appendChild(badge);
-      }
-
-      if (ratingEnabled() && vote > 0) {
-        var rating = document.createElement('div');
-        rating.className = 'nfx-card-rating';
-        rating.setAttribute('data-score', Math.min(10, Math.max(1, Math.round(vote))));
-        rating.textContent = vote.toFixed(1);
-        view.appendChild(rating);
-      }
-    }
 
     function extractEpisodeShowId(cardEl, data) {
       if (data) {
@@ -11789,7 +9892,9 @@
         if (cardEl.getAttribute('data-nfx-ep-switched')) resetEpisode(cardEl);
         return;
       }
-      if (cardEl.getAttribute('data-nfx-ep-switched') && cardEl.__glassEpisodeEpoch !== imageEpoch) resetEpisode(cardEl);
+      var quality=graphicsRuntimeLevel('logo_quality');
+      if (cardEl.getAttribute('data-nfx-ep-switched') &&
+          (cardEl.__glassEpisodeEpoch !== imageEpoch || cardEl.__glassEpisodeLogoQuality!==quality)) resetEpisode(cardEl);
       if (cardEl.getAttribute('data-nfx-ep-switched')) {
         if (cardEl.__glassLogoResume) cardEl.__glassLogoResume();
         return;
@@ -11797,6 +9902,7 @@
       var body = cardEl.querySelector('.full-episode__body');
       if (!body) return;
       cardEl.__glassEpisodeEpoch = imageEpoch;
+      cardEl.__glassEpisodeLogoQuality=quality;
       cardEl.setAttribute('data-nfx-ep-switched', '1');
 
       var fullEp = cardEl.querySelector('.full-episode');
@@ -11866,13 +9972,12 @@
     function retryMissingCards(body, missing) {
       for (var i = 0; i < missing.length; i++) {
         var card = missing[i];
-        if (body.contains(card) && !card.hasAttribute('data-nfx-switched') &&
-            !card.hasAttribute('data-nfx-ep-switched')) processCardNode(card);
+         if (body.contains(card) && !card.hasAttribute('data-nfx-ep-switched')) processCardNode(card);
       }
     }
 
     function processCardNode(card) {
-      if(typeof homeScreens!=='undefined' && homeScreens.length && card.closest && card.closest('.glass-home')) return;
+      if(card.closest && card.closest('.glass-home')) return;
       var episode = false;
       try {
         var missing = activityWork ? activityWork.missing : startupMissing;
@@ -11882,13 +9987,16 @@
           if (!missing || card.hasAttribute('data-nfx-ep-switched') ||
               isMobile() || graphicsRuntimeLevel('episodes') === 'ultra') return;
         } else {
-          switchCardToBackdrop(card);
-          if(typeof paintStandardPoster==='function')paintStandardPoster(card);
-          if (!missing || card.hasAttribute('data-nfx-switched')) return;
+           if(extractCardData(card) && card.querySelector('.card__view')){
+             paintStandardPoster(card);
+             return;
+           }
+           if(!missing)return;
         }
         missing.push(card);
       } catch (err) {
-        reportGlassIssue(episode ? 'switchEpisodeCardToBackdrop' : 'switchCardToBackdrop', err, card);
+        if(episode)reportGlassIssue('switchEpisodeCardToBackdrop', err, card);
+        else reportGlassIssue('paintStandardPoster', err, card);
       }
     }
 
@@ -11953,6 +10061,13 @@
       }
     }
 
+    function ownedPreviewNode(node){
+      for(var n=node;n&&n!==document.body;n=n.parentNode){
+        if(n.__glassPreviewOwned===true)return true;
+      }
+      return false;
+    }
+
     function observeCards() {
       if (!window.MutationObserver) return;
       if (cardObserver || !pluginEnabled()) return;
@@ -11984,9 +10099,10 @@
           }
         }
         // A newly appended row and its children can appear in the same batch.
-        // Walk only the outermost connected roots, regardless of insertion order.
-        nodes.forEach(function (node) {
-          if (!document.body.contains(node)) return;
+         // Skip only our own frequently replaced preview subtree; native,
+         // extension and progress mutations elsewhere still enter the batch.
+         nodes.forEach(function (node) {
+           if (!document.body.contains(node) || ownedPreviewNode(node)) return;
           for (var parent = node.parentNode; parent; parent = parent.parentNode) {
             if (nodes.has(parent)) return;
           }
@@ -12000,29 +10116,28 @@
       queueCardRoot = function (node) {
         if (node) pendingNodes.add(node);
         if (cardPatchTimer) return;
-        var delay = graphicsRuntimeLevel('patch_delay') === 'ultra' ? 160 : 60;
-        cardPatchTimer = setTimeout(flushPending, delay);
+         cardPatchTimer = setTimeout(flushPending, 160);
       };
 
       var observer = cardObserver = new MutationObserver(function (mutations) {
         if (cardObserver !== observer || !pluginEnabled()) return;
         for (var i = 0; i < mutations.length; i++) {
+                   var target=mutations[i].target;
+          if(ownedPreviewNode(target))continue;
           var added = mutations[i].addedNodes, removed = mutations[i].removedNodes;
           for (var j = 0; j < added.length; j++) if (added[j].nodeType === 1) {
-            var child=added[j];pendingNodes.add(child);
+             var child=added[j];if(!ownedPreviewNode(child))pendingNodes.add(child);
             if(mutations[i].target&&mutations[i].target.__glassPosterLabel!=null&&child.classList&&child.classList.contains('card-watched')&&!child.classList.contains('glass-poster-native-fallback'))syncNativePosterWatched(mutations[i].target);
           }
           for (var k = 0; k < removed.length; k++) {
             var node = removed[k];
             if(mutations[i].target&&mutations[i].target.__glassPosterLabel!=null&&node.classList&&node.classList.contains('card-watched')&&!node.classList.contains('glass-poster-native-fallback'))syncNativePosterWatched(mutations[i].target);
-            if (node.nodeType !== 1 || document.body.contains(node)) continue;
-            if(posterFallbackView&&node.contains&&node.contains(posterFallbackView))cancelPosterFallback();
-            if (node.__glassPauseLogo) node.__glassPauseLogo();
-            if (node.__glassRelease) releaseDetachedCardImage(node);
-            if (node.firstElementChild) {
-              if(cardBlobLeases) qsa('[data-glass-blob-image]',node).forEach(releaseDetachedCardImage);
-              if(logoObserver||logoActive||logoQueue.length) qsa('[data-nfx-switched],[data-nfx-ep-switched]',node).forEach(function (el) {
-                if (el.__glassPauseLogo) el.__glassPauseLogo();
+             if (node.nodeType !== 1 || document.body.contains(node) || ownedPreviewNode(node)) continue;
+             if(posterFallbackView&&node.contains&&node.contains(posterFallbackView))cancelPosterFallback();
+             if (node.__glassPauseLogo) node.__glassPauseLogo();
+             if (node.firstElementChild) {
+               if(logoObserver||logoActive||logoQueue.length) qsa('[data-nfx-ep-switched]',node).forEach(function (el) {
+                 if (el.__glassPauseLogo) el.__glassPauseLogo();
               });
             }
           }
@@ -12044,9 +10159,9 @@
         return;
       }
       injectStyle();
-      if (document.body) document.body.classList.add(BODY_CLASS);
+      if (document.body && !document.body.classList.contains(BODY_CLASS)) document.body.classList.add(BODY_CLASS);
       syncFontSize();
-      syncCardFlags();
+
       syncPerfMode();
       syncCinemaLayer(false);
 
@@ -12344,25 +10459,24 @@
       syncCinemaMetadataPolicy(true);
       if (!running) {
         prune(getCacheMaxBytes());
-        window.addEventListener('online', resumeOnlinePosters);
       }
       running = true;
       injectStyle();
       syncContentScales(true);
-      if (document.body) document.body.classList.add(BODY_CLASS);
+      if (document.body && !document.body.classList.contains(BODY_CLASS)) document.body.classList.add(BODY_CLASS);
       syncGlareClass();
       syncFontSize();
       syncCardSize();
-      syncLogoSize();
-      syncCardFlags();
+
+
       syncPerfMode();
       installFocusBackgroundHook();
       installSharedFullBackgroundHook();
       installMainRowsHook();
       syncFlexGapFlag();
-      syncOverlayAlign();
+
       syncTopnavSize();
-      installAdaptiveRowHook();
+
       applyHiddenSettingsSectionsCSS();
       observeCards();
 
@@ -12419,8 +10533,8 @@
         Lampa.Storage.set(PERF_MODE_KEY+'_pending',true);
         tvCatalogSettings();
         chooseProfile('min');
-        posterCache={};logoCache={};titledBackdropCache={};
-        syncCardFlags();syncCardSize();syncOverlayAlign();syncTopnavSize();restartClock();
+         logoCache={};
+         syncCardSize();syncTopnavSize();restartClock();
         resetCardSwitches();
         if(Lampa.Activity && Lampa.Activity.active)syncHome(Lampa.Activity.active());
         offerInitialProfile();

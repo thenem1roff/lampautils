@@ -3,7 +3,7 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const source=fs.readFileSync(require('node:path').join(__dirname,'..','lampa-tv-os-glass.js'),'utf8');
-const code=source.slice(source.indexOf('    function logoImgUrls('),source.indexOf('    function fetchTitledBackdrop('));
+const code=source.slice(source.indexOf('    function logoImgUrls('),source.indexOf('    function extractEpisodeShowId('));
 function fixture(cache){
   const sources=[], events=[], timers=[];
   let img={};

@@ -3,7 +3,7 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const source=fs.readFileSync(require('node:path').join(__dirname,'..','lampa-tv-os-glass.js'),'utf8');
-const code=source.slice(source.indexOf('    function focusBackgroundProfileQuality('),source.indexOf('    function getRatingStyle()'));
+const code=source.slice(source.indexOf('    function focusBackgroundProfileQuality('),source.indexOf('    function storageFlagOn('));
 function fixture(){
   const storage={}, calls=[];
   let mode='auto', level='high', enabled=true;

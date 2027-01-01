@@ -11,7 +11,7 @@ test('reset through the existing settings callback resets the image limit and MK
     "var CACHE_SIZE_KEY='appletv_agnative_cache_size', GRAPHICS=[],logoCache={},titledBackdropCache={},posterCache={};function graphicsKey(k){return k;}function focusBackgroundProfileQuality(){return 'low';}function resolvePerfLevel(){return 'min';}function t(k){return k;}";
   const Lampa={Storage:{get:(k,d)=>Object.hasOwn(db,k)?db[k]:d,set:(k,v)=>db[k]=v}};
   const reset=new Function('window','Lampa','prune','integratedMkvSubtitles','setTimeout',
-    bindings+range('    function getCacheMaxBytes(', '    function getPosterQuality(')+range('    function resetSettings(', '    function setTopnavActionState(')+'return resetSettings;')({Lampa},Lampa,v=>pruned.push(v),{stop:()=>stopped.push(true)},()=>{});
+    bindings+range('    function getCacheMaxBytes(', '    function focusBackgroundProfileQuality(')+range('    function resetSettings(', '    function setTopnavActionState(')+'return resetSettings;')({Lampa},Lampa,v=>pruned.push(v),{stop:()=>stopped.push(true)},()=>{});
   reset();
   assert.equal(db.appletv_agnative_cache_size,'100');
   assert.equal(db.glass_mkv_subtitles,false);

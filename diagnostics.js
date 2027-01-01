@@ -3,7 +3,7 @@
   'use strict';
   if (!L || !L.SettingsApi || win.__lampautilsDiagnostics) return;
   win.__lampautilsDiagnostics = true;
-  var VERSION = '2.2.4';
+  var VERSION = '2.2.5';
   var component = 'lampautils_diagnostics', running = false, report = null;
 
   // ================================================================
@@ -17,16 +17,10 @@
   var TASK = {
     id: 'continue-watch-2',
     title: 'Продолжить просмотр',
-    hint:'Чтобы проверить «Продолжить просмотр», откройте настройки из полной карточки. После ошибки карусели соберите отчёт до перезапуска приложения.',
+    hint:'Чтобы проверить «Продолжить просмотр», откройте настройки из полной карточки.',
     timeoutMs: 5000,
     context:function(){
-      var context={continue_watch:selectedShelfContext()};
-      // Read only on Collect; expected network failures are not Glass exception-journal entries.
-      var marker=shelfTry(function(){return doc.documentElement.getAttribute('data-glass-rail-failure');});
-      var match=typeof marker==='string'&&marker.length<40&&/^(cub|tmdb):([1-9][0-9]{0,6}):(http[45][0-9]{2}|timeout|wait|invalid|unknown):([1-9][0-9]{0,2})$/.exec(marker);
-      if(match)context.last_rail_failure={source:match[1],page:+match[2],kind:match[3].slice(0,4)==='http'?'http':match[3],
-        http:match[3].slice(0,4)==='http'?+match[3].slice(4):null,attempt:+match[4]};
-      return context;
+      return {continue_watch:selectedShelfContext()};
     },
     run: function (ctx) {
       // Common, non-personal device facts; the single selected-card snapshot is in context.continue_watch.
@@ -56,7 +50,7 @@
     'Страница фильма или сериала':['removeCinemaDetailsRow','prepareSharedFullBackground','showSharedFullBackground',
       'installDirectWatchButtons','decorateCinematicFull','syncCinemaLayer','cinemaBackground','fullCards','resumeFullCards','showFullMovieQuality'],
     'Логотип':['cinemaLogo','requestVisibleLogo','loadLogoJob','logoRoute'],
-    'Постер':['posterRoute','loadPoster'],
+    'Постер':['paintStandardPoster','posterRoute','loadPoster'],
     'Кэш изображений':['openDB','metaSet','updateImageStore','cacheRead'],
     'Главная':['homeCancel','homePreview','mountHome'],
     'Профиль':['profileInstall','profileSave','initialProfile','initialProfileDefaults','resumeProfile'],
@@ -82,12 +76,17 @@
     } catch (ignore) {}
     function number(n) { return typeof n === 'number' && n >= 0 && n < 100000 ? Math.round(n) : null; }
     var media = allowed(raw.media_type,['movie','tv']);
-    return {screen:active, viewport:[number(win.innerWidth),number(win.innerHeight)],
+    var context = {screen:active, viewport:[number(win.innerWidth),number(win.innerHeight)],
       section:allowed(raw.section,['main','category','category_full','full','favorite','search','discovery','torrents','person','settings']),
       source:allowed(raw.source,['cub','tmdb']), profile:allowed(raw.profile,['min','common','max','custom']),
-      image_mode:allowed(raw.image_mode,['backdrop','poster']), horizontal:raw.horizontal === true,
       media_type:media, card_id:media && /^[1-9]\d{0,11}$/.test(String(raw.card_id)) ? String(raw.card_id) : null,
-      poster_queue:number(raw.poster_queue), logo_queue:number(raw.logo_queue), player:playing};
+      logo_queue:number(raw.logo_queue), player:playing};
+    // Keep journals from previously installed Glass versions readable. The
+    // cinematic-only theme no longer emits these classic catalogue metrics.
+    if (raw.image_mode === 'backdrop' || raw.image_mode === 'poster') context.image_mode=raw.image_mode;
+    if (typeof raw.horizontal === 'boolean') context.horizontal=raw.horizontal;
+    if (number(raw.poster_queue)!==null) context.poster_queue=number(raw.poster_queue);
+    return context;
   }
 
   function issueReason(error) {
@@ -359,6 +358,14 @@
     } catch (e) { fail(e); }
   }
 
+  function issueArtworkLines(context) {
+    var lines=[];
+    if(context.image_mode)lines.push('Режим изображений — '+context.image_mode+
+      (typeof context.horizontal==='boolean'?' · Горизонтальные — '+(context.horizontal?'да':'нет'):''));
+    lines.push((typeof context.poster_queue==='number'?'В очереди постеров — '+context.poster_queue+' · ':'В очереди ')+'Логотипов — '+(context.logo_queue===null?'нет данных':context.logo_queue));
+    return lines;
+  }
+
   function appleTouchDevice() {
     var nav = win.navigator || {};
     return /iPad|iPhone|iPod/i.test(nav.userAgent || '') ||
@@ -391,8 +398,7 @@
         'Экран — '+(sections[issue.context.section] || 'нет данных')+' · '+issue.context.viewport.join(' × '),
         'Карточка — '+(issue.context.card_id ? issue.context.media_type+' / '+issue.context.card_id : 'нет данных'),
         'Профиль — '+(profiles[issue.context.profile] || 'нет данных')+' · Источник — '+(issue.context.source || 'нет данных'),
-        'Режим изображений — '+(issue.context.image_mode || 'нет данных')+' · Горизонтальные — '+(issue.context.horizontal ? 'да' : 'нет'),
-        'В очереди постеров — '+issue.context.poster_queue+' · Логотипов — '+issue.context.logo_queue,
+        issueArtworkLines(issue.context).join('\n'),
         'Строки и позиции в lampa-tv-os-glass.js', issue.frames.join(' → ') || 'Браузер не передал координаты'
       ].join('\n') : text;
         area.readOnly = true;
@@ -450,8 +456,7 @@
         'Экран — '+(sections[issue.context.section] || 'нет данных')+' · '+issue.context.viewport.join(' × '),
         'Карточка — '+(issue.context.card_id ? issue.context.media_type+' / '+issue.context.card_id : 'нет данных'),
         'Профиль — '+(profiles[issue.context.profile] || 'нет данных')+' · Источник — '+(issue.context.source || 'нет данных'),
-        'Режим изображений — '+(issue.context.image_mode || 'нет данных')+' · Горизонтальные — '+(issue.context.horizontal ? 'да' : 'нет'),
-        'В очереди постеров — '+issue.context.poster_queue+' · Логотипов — '+issue.context.logo_queue,
+        issueArtworkLines(issue.context).join('\n'),
         'Строки и позиции в lampa-tv-os-glass.js', issue.frames.join(' → ') || 'Браузер не передал координаты'
       ].join('\n') : text;
       area.setAttribute('aria-label','Текст диагностического отчёта');

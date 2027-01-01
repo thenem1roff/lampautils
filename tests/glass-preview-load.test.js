@@ -44,20 +44,6 @@ test('the last logo consumer cancels its own request; a late completion cannot e
  assert.equal(f.calls.length,1);a();assert.equal(f.calls[0].cleared,0);b();assert.equal(f.calls[0].cleared,1);
  f.load(8,()=>seen.push('new'));f.calls[0].ok({logos:[]});assert.deepEqual(f.api.depth(),[1,0,1]);f.calls[1].ok({logos:[]});assert.deepEqual(seen,['new']);
 });
-test('evicting stale artwork cancels owned work, but a live card retains its verification',()=>{
- for(const visible of [false,true]){
-  const req=[],api=new Function('Lampa','qsa','pluginEnabled','graphicsRuntimeLevel','artworkApiUrl','setTimeout','clearTimeout',
-   'var artworkRecords=Object.create(null),artworkOrder=[],artworkQueue=[],artworkActive=0,artworkTimer=null;'+range('logoTypeOf','rankLogos')+range('artworkIdentity','cardMetaHtml')+
-   ';return {get:getCardArtwork,pump:pumpArtworkChecks,records:artworkRecords,count:()=>artworkActive};')(
-    {Reguest:function(){const r={aborts:0};this.native=(p,ok)=>{r.ok=ok;req.push(r);};this.clear=()=>r.aborts++;}},
-    ()=>visible?[{}]:[],()=>true,()=>'low',s=>s,()=>1,()=>{});
-  const movie=(id,poster)=>({id,source:'tmdb',media_type:'movie',poster_path:poster});api.get(movie(1,'/a.jpg'));api.get(movie(1,'/b.jpg'));api.pump();
-  for(let i=2;i<=801;i++)api.get(movie(i,'/a.jpg'));
-  assert.equal(Object.keys(api.records).length,800);assert.equal(req[0].aborts,visible?0:1);assert.equal(api.count(),visible?1:0);
-  req[0].ok({id:1,poster_path:'/canonical.jpg'});assert.equal(api.count(),0);
-  if(visible)assert.equal(api.records['movie/1'].values.poster_path,'/canonical.jpg');else assert.equal(api.records['movie/1'],undefined);
- }
-});
 test('one popular logo keeps at most a row of consumers, retaining the current focus',()=>{
  const f=logos();let deferred=0,delivered=0,focused=false;
  for(let i=0;i<1000;i++)f.load(53,(logos,reason)=>{if(reason==='deferred')deferred++;else delivered++});

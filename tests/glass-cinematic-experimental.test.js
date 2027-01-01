@@ -16,7 +16,9 @@ test('TV and common presets match screenshots, max keeps badge blur off',()=>{
  for(const d of api.defs)assert.equal(api.level(d.id),tv[d.id]);
  stored.mode='common';
  const common={panel_blur:'high',badge_blur:'low',shadows:'low',clip:'high',filters:'ultra',focus:'high',card_motion:'high',ui_motion:'high',layers:'ultra',overlay:'ultra',logo_quality:'high',logo_queue:'high',art_queue:'high',poster_logos:'high',episodes:'high',patch_delay:'ultra'};
- assert.equal(api.defs.length,16);
+ assert.equal(api.defs.length,10);
+ assert.ok(!api.defs.some(d=>['layers','overlay','logo_queue','art_queue','poster_logos','patch_delay'].includes(d.id)));
+ assert.equal(attrs['data-glass-opt-layers'],'ultra');
  for(const d of api.defs)assert.equal(api.level(d.id),common[d.id]);
  for(const old of ['auto','high','low','ultra','manual']){stored.mode=old;assert.equal(api.mode(),'common');}
  api.enter();assert.equal(stored.mode,'custom');assert.equal(stored.quality,'medium');
@@ -24,6 +26,7 @@ test('TV and common presets match screenshots, max keeps badge blur off',()=>{
  assert.equal(attrs['data-glass-opt-shadows'],'off');assert.equal(attrs['data-glass-opt-badge-blur'],'low');
  stored.mode='max';api.invalidate();api.sync();assert.equal(api.resolve(),'high');
  for(const d of api.defs)assert.equal(api.level(d.id),d.id==='badge_blur'?'low':'high');
+ assert.equal(attrs['data-glass-opt-layers'],'high');
  assert.ok(writes.every(k=>k==='mode'||k==='quality'||k.indexOf('appletv_agnative_graphics_')===0));
 });
 test('retired banner, clock panel, native settings duplicates and automatic test have no runtime',()=>{
@@ -69,7 +72,7 @@ test('cinema height uses visible scroll bounds',()=>{
 });
 test('cinema art mounts once in viewport background and is removed on activity changes',()=>{
   let scrollBottom=880, active=true, root=null, removed=0, attrs={}, mounted=[];
-  const body={classList:{add:k=>attrs[k]=true,remove:k=>delete attrs[k]}};
+  const body={classList:{add:k=>attrs[k]=true,remove:k=>delete attrs[k],contains:k=>!!attrs[k]}};
   const layer={appendChild(n){mounted.push(n);n.parentNode=this;},removeChild(n){mounted=mounted.filter(x=>x!==n);n.parentNode=null;removed++;}};
   const doc={body}, win={innerWidth:1920,innerHeight:1080};
   const Lampa={Storage:{field:k=>k==='background'}};
@@ -153,4 +156,29 @@ test('new geometry does not depend on backdrop and logo loads concurrently',()=>
  assert.ok(block.includes('if(logoCurrent()&&ruTitle)title.textContent=ruTitle'));
  assert.ok(!source.includes("'.glass-cinema-active .full-start-new.glass-cinematic"));
  assert.ok(source.includes("'.glass-cinema-active .activity--active .glass-cinema-host .full-start__background"));
+});
+
+test('performance menu exposes visual controls only; technical variables remain in the base runtime',()=>{
+ const block=source.slice(source.indexOf('    var EXPERIMENTAL_COMPONENT ='),source.indexOf('    function detectFlexGapSupport()'))+
+   source.slice(source.indexOf('    function focusBackgroundProfileQuality('),source.indexOf('    function syncFocusBackgroundProfile('));
+ const rows=[],db={},attrs={};
+ let active,changes=0;
+ const Lampa={Storage:{get:(k,d)=>Object.hasOwn(db,k)?db[k]:d,set:(k,v)=>db[k]=v},SettingsApi:{addParam:r=>rows.push(r)},Select:{show:o=>active=o},Controller:{enabled:()=>({name:'settings'}),toggle:()=>{}}};
+ const doc={body:{getAttribute:k=>attrs[k],setAttribute:(k,v)=>attrs[k]=v,removeAttribute:k=>delete attrs[k]}};
+ const api=new Function('Lampa','document','pluginEnabled','PERF_MODE_KEY','FOCUS_BG_QUALITY_KEY','FOCUS_BG_PROFILE_KEY','qsa','syncPerfMode','schedulePatch','var perfModeDirty=false;'+block+';return {registerGraphicsSettings,graphicsLevel,defs:GRAPHICS};')(Lampa,doc,()=>true,'mode','quality','qualityProfile',()=>[],()=>{},()=>changes++);
+ api.registerGraphicsSettings();
+ const buttons=rows.filter(r=>r.param.type==='button');
+ assert.equal(buttons.length,12);
+ const absent=['layers','overlay','logo_queue','art_queue','poster_logos','patch_delay'];
+ for(const key of absent) assert.ok(!buttons.some(r=>r.param.name==='appletv_agnative_graphics_'+key));
+ const visual=buttons[0];visual.onChange();active.onSelect(active.items.find(x=>x.value==='max'));
+ assert.equal(db.mode,'max');
+ for(const button of buttons.slice(1)){
+   button.onChange();const choices=active.items.map(x=>x.value);
+   for(const value of choices){button.onChange();active.onSelect(active.items.find(x=>x.value===value));button.onChange();assert.equal(active.items.find(x=>x.selected).value,value);}
+ }
+ assert.equal(db.mode,'custom');
+ assert.equal(db.appletv_agnative_graphics_base,'max');
+ for(const key of absent) assert.equal(db['appletv_agnative_graphics_'+key],undefined);
+ assert.ok(changes>20);
 });

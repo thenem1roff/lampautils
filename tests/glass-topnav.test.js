@@ -60,8 +60,8 @@ test('reload always ends top navigation actions, after settings when present',()
   for(const touch of [false,true]){
     const buttons=[], calls=[];
     const handler=new Function('window',source.slice(source.indexOf('    function triggerReload('),source.indexOf('    function triggerSettings('))+';return triggerReload;')({location:{reload:()=>calls.push('reload')}});
-    new Function('iconSearch','iconMenu','iconFavorite','iconSettings','iconReload','triggerSearch','triggerLeftdock','triggerFavorite','triggerSettings','triggerReload','touchNavigationSelected','t','rightWrap','buildIconButton',code)(
-      ()=>'',()=>'',()=>'',()=>'',()=>'',()=>{},()=>calls.push('menu'),()=>{},()=>{},handler,()=>touch,x=>x,{appendChild:b=>buttons.push(b)},d=>d);
+    new Function('iconSearch','iconMenu','iconFavorite','iconSettings','iconReload','triggerSearch','triggerLeftdock','triggerFavorite','triggerSettings','triggerReload','touchNavigationSelected','t','rightWrap','buildIconButton','topnavIconsMatch',code)(
+      ()=>'',()=>'',()=>'',()=>'',()=>'',()=>{},()=>calls.push('menu'),()=>{},()=>{},handler,()=>touch,x=>x,{appendChild:b=>buttons.push(b)},d=>d,()=>false);
     assert.deepEqual(buttons.map(b=>b.role),['search','menu','favorite','settings','reload']);
     buttons[1].handler();assert.deepEqual(calls,['menu']);calls.length=0;
     buttons[buttons.length-1].handler();assert.deepEqual(calls,['reload']);
@@ -105,7 +105,7 @@ test('native touch setting is still recognized independently of the visible menu
 test('only sections grow left, keeping first configured item first for head focus',()=>{
   assert.match(source,/shell__items \{ display:flex; flex-direction:row-reverse;/);
   assert.match(source,/shell__items > \* \+ \* \{ margin-right: .08em/);
-  assert.match(source,/getSelectedTopnavItems\(\)\.forEach[\s\S]*?itemsWrap\.appendChild\(btn\)/);
+  assert.match(source,/selectedItems\.forEach[\s\S]*?itemsWrap\.appendChild\(btn\)/);
   assert.doesNotMatch(source,/shell__right \{[^}]*row-reverse/);
 });
 
@@ -206,4 +206,34 @@ test('header clock keeps HH:MM and optional seconds without String.padStart on o
       assert.equal(reads-before,seconds?1:0);
     }
   }
+});
+
+test('topbar retains exact button nodes until expected action, translation or native source changes',()=>{
+  const text=source.slice(source.indexOf('    function topnavSectionMatches('),source.indexOf('    function patchTopnav('));
+  const {topnavSectionMatches:sections,topnavIconsMatch:icons}=new Function(text+';return {topnavSectionMatches,topnavIconsMatch};')();
+  const native={};
+  const item=(attrs,textContent,more)=>({classList:{contains:x=>x==='selector'},getAttribute:n=>attrs[n]||null,textContent,...more});
+  const first=item({'data-action':'tv'},'Сериалы',{__glassTopnavSource:native});
+  const parent={children:[first]},defs=[{action:'tv',label:'Сериалы'}];
+  assert.ok(sections(parent,defs,[native]));assert.ok(!sections(parent,defs,[{}]));
+  assert.ok(!sections(parent,[{action:'tv',label:'TV'}],[native]));
+  assert.ok(!sections(parent,[],[]));
+  const icon=item({'data-role':'menu','aria-label':'Меню','title':'Меню'},'',{__glassTopnavSvg:'<svg />'});
+  const iconParent={children:[icon]},iconDef={role:'menu',label:'Меню',svg:'<svg />'};
+  assert.ok(icons(iconParent,[iconDef]));
+  assert.ok(!icons(iconParent,[{...iconDef,label:'Menu'}]));
+  assert.ok(!icons(iconParent,[{...iconDef,svg:'<svg id="changed"/>'}]));
+});
+test('menu activity and minute-only clock avoid unchanged DOM writes',()=>{
+  const t=source.slice(source.indexOf('    function syncNativeMenuClass('),source.indexOf('    function syncLeftdockActive('));
+  const patch=new Function(t+';return syncNativeMenuClass;')();
+  let active=true,writes=0;
+  const btn={classList:{contains:()=>active,toggle:(key,val)=>{active=val;writes++}}};
+  const on={classList:{contains:x=>x==='active'}};
+  patch(btn,on);patch(btn,on);assert.equal(writes,0);patch(btn,null);patch(btn,null);assert.equal(writes,1);
+  const c=source.slice(source.indexOf('    function clockDigits('),source.indexOf('    function startClock('));
+  let text='08:30',clockWrites=0;
+  const clock={get textContent(){return text},set textContent(v){text=v;clockWrites++}};
+  const update=new Function('document','CLOCK_ID','Date','clockSecondsEnabled',c+';return updateClock;')({getElementById:()=>clock},'clock',function(){return {getHours:()=>8,getMinutes:()=>30}},()=>false);
+  update();update();assert.equal(clockWrites,0);
 });

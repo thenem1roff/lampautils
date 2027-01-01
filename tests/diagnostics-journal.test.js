@@ -55,7 +55,7 @@ test('all named reportGlassIssue call sites are accepted; arbitrary names remain
   for(const m of theme.matchAll(/reportGlassIssue\(\s*([^,\n]+)/g)){
     for(const literal of m[1].matchAll(/'([^']+)'/g))sites.add(literal[1]);
   }
-  assert.ok(sites.size>=44);
+  assert.ok(sites.size>=42);assert.ok(sites.has("paintStandardPoster"));assert.ok(!sites.has("switchCardToBackdrop"));
   for(const site of sites){
     const f=fixture();f.install();
     f.win.__lampautilsGlassIssue('PRIVATE',new Error('PRIVATE'),'0.8.48');
@@ -113,9 +113,9 @@ test('theme handles a broken card in isolation with or without diagnostics, in e
     const script=theme.replace('    var startupRequested = false','    window.processCards = processCards; var startupRequested = false');
     new Function('window','document','Lampa',script)(f.win,f.doc,f.win.Lampa);
     let visited=0;
-    const broken={nodeType:1,classList:{contains:()=>false},getAttribute(){throw new TypeError('PRIVATE');},
+    const broken={nodeType:1,classList:{contains:()=>false},querySelector(){throw new TypeError('PRIVATE');},
       card_data:{id:123,media_type:'tv',source:'tmdb',title:'PRIVATE'}};
-    const normal={classList:{contains:()=>false},getAttribute(){visited++;return null;}};
+    const normal={classList:{contains:()=>false},card_data:{id:345,media_type:'movie',source:'tmdb'},querySelector(){visited++;return null;}};
     const run=()=>f.win.processCards({querySelectorAll:()=>[broken,normal]});
     if(!first){run();assert.equal(f.notes.length,0);f.install();}
     run();assert.equal(visited,first?1:2);
@@ -123,4 +123,22 @@ test('theme handles a broken card in isolation with or without diagnostics, in e
     f.action('errors');f.select();assert.match(f.areas[0].value,/tv \/ 123/);
     assert.doesNotMatch(f.areas[0].value,/PRIVATE/);
   }
+});
+
+test('cinematic-only Glass omits retired classic metrics, older snapshots remain readable',()=>{
+  const current=fixture();current.install();
+  current.win.__lampautilsGlassIssue('mountHome',new Error('test'),'0.9.0',()=>({logo_queue:2,source:'cub',profile:'min'}));
+  current.action('errors');current.select();
+  assert.doesNotMatch(current.areas[0].value,/Горизонтальные|Режим изображений|очереди постеров/);
+  assert.match(current.areas[0].value,/Логотипов — 2/);
+  current.modals[0].buttons[0].onSelect();
+  const raw=current.decode().context;
+  for(const field of ['image_mode','horizontal','poster_queue'])assert.ok(!(field in raw));
+  const old=fixture();old.install();
+  old.issue(25,()=>({image_mode:'backdrop',horizontal:true,poster_queue:3,logo_queue:1}));
+  old.action('errors');old.select();
+  assert.match(old.areas[0].value,/backdrop · Горизонтальные — да/);
+  assert.match(old.areas[0].value,/В очереди постеров — 3 · Логотипов — 1/);
+  old.modals[0].buttons[0].onSelect();const saved=old.decode().context;
+  assert.equal(saved.image_mode,'backdrop');assert.equal(saved.horizontal,true);assert.equal(saved.poster_queue,3);
 });

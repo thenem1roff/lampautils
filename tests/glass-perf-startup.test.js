@@ -12,7 +12,6 @@ test('startup migrates legacy profile and starts once without measurement',()=>{
 
 function launch(db,initial='items_line',plugins){
  const code=source.slice(source.indexOf('    var profileDescriptions='),source.indexOf('    function detectFlexGapSupport()'))+
-   source.slice(source.indexOf('    var defaultHomeMode ='),source.indexOf('    function homeCSS('))+
    source.slice(source.indexOf('    var startupRequested = false'),source.lastIndexOf('  })();'));
  const keys='PERF_MODE_KEY CATALOG_SOURCE_INITIALIZED homeModeKey TOPNAV_SIZE_KEY BACKDROP_KEY CARD_IMAGE_MODE_KEY CARD_SIZE_KEY OVERLAY_ALIGN_KEY BADGE_KEY RATING_KEY RATING_STYLE_KEY LOGO_TITLE_KEY POSTER_QUALITY_KEY CLOCK_SECONDS_KEY FOCUS_BG_PROFILE_KEY'.split(' ');
  let name=initial,hook,menu,starts=[],jobs=[],shows=0,loading=false,events,saves=0;
@@ -20,15 +19,15 @@ function launch(db,initial='items_line',plugins){
   Controller:{enabled:()=>({name}),toggle(v){name=v;hook?.()},listener:{follow:(n,fn)=>hook=fn,remove:()=>hook=null}}};
  if(plugins)Lampa.Plugins={get:()=>plugins.slice(),save(){saves++;events.changed()}};
  const helpers=['syncCardFlags','syncCardSize','syncOverlayAlign','syncTopnavSize','restartClock','resetCardSwitches'];
- events=new Function('window','Lampa','registerSettings','startPlugin','pluginEnabled','qs','qsa','setTimeout','reportGlassIssue','applyGraphicsChanges',...helpers,...keys,'var posterCache,logoCache,titledBackdropCache;'+code+';return {changed:onGlassListChanged,homeMode:getHomeMode};')(
+ events=new Function('window','Lampa','registerSettings','startPlugin','pluginEnabled','qs','qsa','setTimeout','reportGlassIssue','applyGraphicsChanges',...helpers,...keys,'var posterCache,logoCache,titledBackdropCache;'+code+';return {changed:onGlassListChanged};')(
   {appready:true},Lampa,()=>starts.push(db.PERF_MODE_KEY),()=>starts.push(db.PERF_MODE_KEY),()=>true,()=>loading,()=>[],fn=>jobs.push(fn),(k,e)=>{throw e},()=>{},...helpers.map(()=>()=>{}),...keys);
- return {starts,changed:events.changed,homeMode:events.homeMode,saves:()=>saves,flush(){while(jobs.length)jobs.shift()()},toggle(v,wait=false){loading=wait;Lampa.Controller.toggle(v)},get menu(){return menu},state:()=>[name,shows,!!hook]};
+ return {starts,changed:events.changed,saves:()=>saves,flush(){while(jobs.length)jobs.shift()()},toggle(v,wait=false){loading=wait;Lampa.Controller.toggle(v)},get menu(){return menu},state:()=>[name,shows,!!hook]};
 }
 test('first install applies TV settings before registration and keeps them on back without another prompt',()=>{
  const db={},f=launch(db,'modal');
  assert.deepEqual(f.starts,['min','min']);
- assert.equal(f.homeMode(),'cinema');assert.equal(db.CARD_SIZE_KEY,'auto2');assert.equal(db.CARD_IMAGE_MODE_KEY,'poster');
- assert.equal(db.CLOCK_SECONDS_KEY,'off');assert.equal(db.POSTER_QUALITY_KEY,'w500');
+ assert.equal(db.CARD_SIZE_KEY,'auto2');assert.equal(db.CARD_IMAGE_MODE_KEY,undefined);
+ assert.equal(db.CLOCK_SECONDS_KEY,'off');assert.equal(db.POSTER_QUALITY_KEY,undefined);
  f.flush();assert.equal(f.menu,undefined);
  f.toggle('content',true);f.flush();assert.equal(f.menu,undefined);
  f.toggle('items_line');f.toggle('items_line');f.flush();
@@ -44,8 +43,7 @@ test('interrupted launch stays minimal, chosen profile survives reload, existing
   const db={};launch(db);assert.equal(db.PERF_MODE_KEY,'min');
   const f=launch(db);f.flush();f.menu.onSelect(f.menu.items.find(i=>i.value===mode));
   assert.equal(db.PERF_MODE_KEY,mode);assert.deepEqual(f.state(),['items_line',1,false]);
-  assert.equal(f.homeMode(),'cinema');
-  const next=launch(db);next.flush();assert.equal(next.menu,undefined);assert.equal(next.homeMode(),'cinema');
+  const next=launch(db);next.flush();assert.equal(next.menu,undefined);
  }
  for(const mode of ['min','common','max','custom']){
   const db={PERF_MODE_KEY:mode,CARD_IMAGE_MODE_KEY:'backdrop'},original={...db};
@@ -90,7 +88,7 @@ test('reinstall with stale saved max resets to TV before start and interruption 
  db.homeModeKey='classic';
  const added=[local()],second=launch(db,'content',added);second.flush();
  assert.deepEqual(second.starts,['min','min']);assert.ok(second.menu.items[0].selected);
- assert.equal(second.homeMode(),'classic');
+ assert.equal(db.homeModeKey,'classic');
  const retry=launch(db,'items_line',added);retry.flush();retry.menu.onSelect(retry.menu.items[1]);
  assert.equal(db.PERF_MODE_KEY,'common');assert.equal(retry.saves(),1);
  const again=launch(db,'items_line',added);again.flush();assert.equal(again.menu,undefined);
@@ -100,7 +98,7 @@ test('remove and re-add in one session reopens once after extension manager clos
  const f=launch(db,'content',list);f.flush();f.menu.onBack();
  f.toggle('extensions_line');list.length=0;f.changed();list.push(local());f.changed();f.changed();f.flush();
  assert.equal(db.PERF_MODE_KEY,'min');assert.deepEqual(f.state(),['extensions_line',1,true]);
- assert.equal(f.homeMode(),'classic');
+ assert.equal(db.homeModeKey,'classic');
  f.toggle('items_line');f.flush();assert.deepEqual(f.state(),['select',2,false]);f.menu.onBack();
  assert.equal(f.saves(),2);
 });

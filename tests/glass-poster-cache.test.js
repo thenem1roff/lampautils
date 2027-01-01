@@ -14,7 +14,7 @@ function fixture(){
   const win={Lampa,MutationObserver:Observer};
   const timer=fn=>{timers.set(++serial,fn);return serial},clear=id=>timers.delete(id);
   const api=new Function('window','document','Lampa','MutationObserver','URL','fetch','setTimeout','clearTimeout','setInterval','clearInterval',source.replace('    var startupRequested = false',`
-    window.testAPI={imgLoad,setCardImage,observeCards,
+    window.testAPI={imgLoad,observeCards,
       config(read,write){getImgEntry=read;updateImageStore=write;},
       replaceReset(fn){resetOneCard=fn;},
       counts(){return [activeWrites,imageWrites.length];}};
@@ -53,16 +53,4 @@ test('only policy-checked records are used; failed fetch falls back to native im
   f.requests[0].respond({ok:false,status:404});await tick();assert.deepEqual(seen,[imageURL(1)]);
   f.api.config((key,cb)=>cb({key,v:{size:4},t:2,cacheable:true},true),()=>{});
   f.api.imgLoad(imageURL(1),s=>seen.push(s),true);assert.equal(f.requests.length,1);assert.match(seen.at(-1),/^blob:/);
-});
-test('background URLs live only while owned by a connected DIV and are reclaimed on replacement/removal',()=>{
-  const f=fixture();f.api.observeCards();
-  const nodes=Array.from({length:240},(_,i)=>({connected:true,nodeType:1,tagName:'DIV',style:{},attrs:{},setAttribute(k,v){this.attrs[k]=v},removeAttribute(k){delete this.attrs[k]}}));
-  nodes.forEach((n,i)=>f.api.setCardImage(n,'blob:'+i,imageURL(i),()=>true));
-  assert.equal(f.revoked.length,0);
-  f.api.setCardImage(nodes[0],'blob:replacement',imageURL(0),()=>true);assert.equal(f.revoked.length,1);
-  for(const n of nodes)n.connected=false;
-  f.events[0].cb([{addedNodes:[],removedNodes:nodes}]);
-  assert.equal(f.revoked.length,241);assert.equal(nodes.some(n=>n.__glassRelease),false);
-  assert.equal(nodes.some(n=>'data-glass-blob-image' in n.attrs),false);
-  f.events[0].cb([{addedNodes:[],removedNodes:nodes}]);assert.equal(f.revoked.length,241);
 });

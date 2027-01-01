@@ -123,32 +123,34 @@ function fixture(){
   ['1','2','3','4'].forEach(add);
   const visible=[];const api={Layer:{visible:root=>visible.push(root)},Storage:{get:(key,fallback)=>mode??fallback},Controller:{toggle:n=>route=n,own:()=>true}};
   const sync=new Function('window','Lampa','qs','homePreview','resetCardSwitches','processCards','pluginEnabled','reportGlassIssue',
-    range('    var homeModeKey =','    function homeCSS(')+layout+'var homeDragKey="drag";function optionalGlassFlag(){return false;}'+range('    function bindHomeMouseDrag(', '    function injectStyle(')+'return syncHome;')(
+    range('    var homeScreens =','    function homeCSS(')+layout+'var homeDragKey="drag";function optionalGlassFlag(){return false;}'+range('    function bindHomeMouseDrag(', '    function injectStyle(')+'return syncHome;')(
     screen,api,()=>null,(_root,isMain)=>{previewScope.push(isMain);return {show:data=>previews.push(data),stop(){},destroy(){}}},()=>{},()=>{},()=>true,(k,e)=>{throw e});
   return {main,screen,previews,previewScope,scroll,visible,route:()=>route,finish:batch=>pending(batch),reject:reason=>reject(reason),attempts:()=>attempts,sync(value,component='main'){
     mode=value;sync({component,activity:{component:main}});
   }};
 }
-test('a catalog without a stored mode opens in cinematic style and honors explicit classic mode',()=>{
+test('cinema is the only wide catalogue presentation and ignores a saved classic value',()=>{
   const f=fixture();
-  f.sync(undefined);
-  assert.ok(f.main.__glassHome);
   f.sync('classic');
-  assert.equal(f.main.hooks.length,0);
-  f.sync(undefined,'category');
+  assert.ok(f.main.__glassHome);
+  f.sync('cinema');
+  assert.equal(f.main.hooks.length,1);
+  f.main.__glassHome.onDestroy();
+  f.sync('classic','category');
   assert.ok(f.main.__glassHome);
   assert.deepEqual(f.previewScope,[true,false]);
 });
-test('classic and other screens remain native, switching back releases all hooks',()=>{
+test('unsupported routes and portrait/narrow viewports remain native; on widening cinema mounts again',()=>{
   const f=fixture(),m=f.main;
-  f.sync('classic');
   for(const name of ['category_full','full','person','company','bookmarks','favorite','myperson','search']){
-    f.sync('cinema',name);assert.equal(m.hooks.length,0);
+    f.sync('classic',name);assert.equal(m.hooks.length,0);
   }
-  f.sync('cinema');f.sync('cinema');assert.equal(m.hooks.length,1);
+  f.sync('classic');f.sync('cinema');assert.equal(m.hooks.length,1);
   f.screen.innerWidth=700;f.sync('cinema');
   assert.equal(m.hooks.length,0);assert.equal(m.scroll.update,f.scroll);
   assert.ok(m.items.every(r=>!r.hooks.length && !r.html.classList.contains('glass-current')));
+  f.screen.innerWidth=1024;f.screen.innerHeight=1366;f.sync('classic');assert.equal(m.hooks.length,0);
+  f.screen.innerWidth=1366;f.screen.innerHeight=1024;f.sync('classic');assert.equal(m.hooks.length,1);
 });
 test('one visible row, adjacent rows prepared, horizontal focus restored on return',()=>{
   const f=fixture(),m=f.main;
@@ -159,6 +161,16 @@ test('one visible row, adjacent rows prepared, horizontal focus restored on retu
   assert.equal(m.items.filter(r=>r.html.classList.contains('glass-near')).length,3);
   h.onPause();h.onlyDown();h.onStart();assert.equal(m.active,1);
   h.onlyBack();assert.equal(f.route(),'head');
+});
+test('cinema row changes warm only the current and newly adjacent rows; resume warms all neighbours',()=>{
+  const f=fixture(),m=f.main;
+  f.sync('cinema');const h=m.__glassHome;let n=f.visible.length;
+  h.onlyDown();assert.deepEqual(f.visible.slice(n),[m.items[1].html,m.items[2].html]);n=f.visible.length;
+  h.onlyDown();assert.deepEqual(f.visible.slice(n),[m.items[2].html,m.items[3].html]);n=f.visible.length;
+  h.onlyUp();assert.deepEqual(f.visible.slice(n),[m.items[0].html,m.items[1].html]);n=f.visible.length;
+  h.onPause();h.onStart();assert.deepEqual(f.visible.slice(n),[m.items[0].html,m.items[1].html,m.items[2].html]);
+  assert.equal(m.items.filter(r=>r.html.classList.contains('glass-current')).length,1);
+  assert.equal(m.items.filter(r=>r.html.classList.contains('glass-near')).length,3);
 });
 test('waiting for the next page advances once and does not steal focus after Back',()=>{
   for(const back of [false,true]){
@@ -183,10 +195,8 @@ test('failed next page retries only on explicit down; a known empty page or repe
     const count=f.attempts();for(let i=0;i<30;i++)h.onlyDown();assert.equal(f.attempts(),count);
   }
 });
-test('mode picker and selected label share the original beta badge',()=>{
-  assert.match(source,/homeLabel='Кинематографический <b class="agnative-beta-badge">BETA<\/b>'/);
-  assert.match(source,/title:homeLabel,value:'cinema'/);
-  assert.match(source,/getHomeMode\(\)==='cinema'\?homeLabel/);
+test('retired catalogue picker is absent',()=>{
+  assert.doesNotMatch(source,/homeModeKey|getHomeMode|defaultHomeMode|Режим каталога/);
 });
 test('preview ignores stale replies, cancels work and reuses metadata for the same type and ID',()=>{
   let timer,requests=[],logos=[],renders=0,cleared=0;
@@ -209,7 +219,7 @@ test('preview ignores stale replies, cancels work and reuses metadata for the sa
 });
 test('home title waits for a logo and commits a single fallback on timeout or absence',()=>{
   let timers=[],recv,finish,info;
-  function element(){return {textContent:'',style:{},children:[],appendChild(v){this.children.push(v)},remove(){},set innerHTML(v){this.children=Array.from({length:5},element)}}}
+  function element(){let text='';return {get textContent(){return text},set textContent(v){this.children=[];text=String(v)},style:{},children:[],appendChild(v){this.children.push(v)},remove(){},set innerHTML(v){this.children=Array.from({length:5},element)}}}
   const doc={createElement:element,body:{contains:()=>true}};
   const run=new Function('document','Lampa','getGenreNames','getUiLang','logoIdOf','logoTypeOf','pluginEnabled','setTimeout','clearTimeout','fetchLogo','renderLogo','Image','reportGlassIssue',
     layout+range('    function homePreview(', '    function mountHome(')+'return homePreview;')(
@@ -219,8 +229,8 @@ test('home title waits for a logo and commits a single fallback on timeout or ab
     timers=[];p.show({id,title:'Movie '+id});timers[0]();
     assert.equal(info.children[0].textContent,'');return info.children[0];
   }
-  let title=select(1);recv([{}]);finish();timers[1]();assert.equal(title.children.length,1);assert.equal(title.textContent,'');
-  title=select(2);recv([]);assert.equal(title.textContent,'Movie 2');
+  let title=select(1),titleNode=title;recv([{}]);finish();timers[1]();assert.equal(title.children.length,1);assert.equal(title.textContent,'');
+  title=select(2);assert.equal(title,titleNode);assert.equal(title.style.maxHeight,'');assert.equal(title.children.length,0);recv([]);assert.equal(title.textContent,'Movie 2');
   title=select(4);recv([], 'no_logo','Система');assert.equal(title.textContent,'Система');
   title=select(3);recv([{}]);timers[1]();finish();assert.equal(title.children.length,0);assert.equal(title.textContent,'Movie 3');
   p.destroy();
@@ -243,7 +253,7 @@ test('category rows use the same fixed header budget on entry and resume',()=>{
   assert.equal(m.active,1);
   assert.equal(f.previews.at(-1),'2a');
   assert.equal(m.items.filter(i=>i.html.classList.contains('glass-current')).length,1);
-  f.sync('classic','category');assert.equal(m.hooks.length,0);
+  f.screen.innerWidth=700;f.sync('classic','category');assert.equal(m.hooks.length,0);
 });
 
 test('outgoing preview fades independently of the full artwork loading flag',()=>{
@@ -267,7 +277,7 @@ test('cinema restores only its own row preparation limits, including inherited v
   const late={...m.items[0],view:4,hooks:[]};
   m.__glassHome.onInstance(late);m.items.push(late);
   assert.equal(late.view,8);
-  f.sync('classic');
+  f.screen.innerWidth=700;f.sync('classic');
   assert.equal(m.items[0].view,3);
   assert.equal(m.items[1].view,24);
   assert.equal(m.items[2].view,2);

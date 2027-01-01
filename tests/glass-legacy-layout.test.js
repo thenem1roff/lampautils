@@ -36,7 +36,7 @@ test('connected focus fallback respects explicit detached nodes and works agains
   assert.equal(api.glassConnected(null),false);assert.equal(api.glassConnected(a),true);assert.equal(api.glassConnected(b),false);
   a.isConnected=false;assert.equal(api.glassConnected(a),false);assert.equal(api.glassConnected({isConnected:true}),true);
 });
-test('only a CSS Grid capable engine gets the auto-width reset; old native flex grid keeps its responsive percentage widths',()=>{
+test('unsupported grid paths retain native widths on every engine',()=>{
   const resets=src.split(/\r?\n/).filter(x=>x.includes("' .card {")&&/width:\s*auto\s*!important/.test(x));
-  assert.equal(resets.length,1);assert.match(resets[0],/@supports\(display:grid\)/);
+  assert.equal(resets.length,0);
 });
