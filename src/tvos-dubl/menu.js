@@ -56,13 +56,71 @@ function createTVOSMenus(ctx){
       b.classList.add('tvd-select-on-settings');
     }else b.classList.remove('tvd-select-on-settings');
   }
+  // Settings.main() is a persistent native tree which may already have been
+  // built when the extension loads. Restore only these two navigation rows.
+  // Never turn on the parser, change a server URL or flip the global provider
+  // switch (it also changes the torrent button on every film).
+  var checkedTree=null, changedRows=[], settingsListening=false;
+  function checkFolders(e){
+    if(e && e.name!=='main')return;
+    var cfg=win.lampa_settings, S=L.Settings, main=S && S.main && S.main();
+    if(!cfg || cfg.iptv || cfg.demo || cfg.white_use || cfg.read_only || cfg.plugins_use===false ||
+       !main || !main.render || !main.update || !L.Template || !L.Template.get || !ctx.$)return;
+    // Do not expose native routes explicitly gated by the host/store, parental
+    // policy or a restricted distribution. Only fix hiding in the presentation.
+    if(cfg.torrents_use===false || (L.Account && L.Account.Permit && L.Account.Permit.child) ||
+       (L.Storage && L.Storage.field && L.Storage.field('parental_control')))return;
+    var tree=e && e.body || main.render(), root=tree && tree[0];
+    if(!root || root===checkedTree)return;
+    var slots=tree.find('.settings-folder[data-component]'), parent=slots.length && slots.first().parent();
+    if(!parent || !parent.length)return; // tree not populated yet
+    checkedTree=root;
+    var template=null, inserted=false;
+    ['parser','server'].forEach(function(id){
+      var sel='.settings-folder[data-component="'+id+'"]', row=parent.children(sel).first();
+      if(row.length){
+        // Inline display:none / common hide classes are presentation-only. Do
+        // not touch inert/ARIA-disabled folders, or restrictions on ancestors.
+        var el=row[0];
+        if(el.hasAttribute('disabled') || el.getAttribute('aria-disabled')==='true' ||
+           row.hasClass('disabled') || el.hasAttribute('inert'))return;
+        if(!row.hasClass('hide') && !row.hasClass('hidden') && !el.hidden && el.style.display!=='none')return;
+        changedRows.push({el:el,hide:row.hasClass('hide'),hiddenClass:row.hasClass('hidden'),hidden:el.hidden,display:el.style.display});
+        row.removeClass('hide hidden');el.hidden=false;if(el.style.display==='none')el.style.display='';
+      }else{
+        if(!template)template=L.Template.get('settings_main');
+        row=template && template.find(sel).first();if(!row || !row.length)return;
+        // Put it back in the same native order, using the existing handlers.
+        var after=parent.children('.settings-folder[data-component="'+(id==='parser'?'player':'parser')+'"]').first();
+        if(after.length)after.after(row);else parent.append(row);
+        changedRows.push({el:row[0],inserted:true});inserted=true;
+      }
+    });
+    if(inserted)main.update();
+  }
+  function releaseFolders(){
+    while(changedRows.length){
+      var item=changedRows.pop(), el=item.el;
+      if(item.inserted){ctx.$(el).remove();continue;}
+      if(item.hide)el.classList.add('hide');if(item.hiddenClass)el.classList.add('hidden');
+      if(item.hidden)el.hidden=true;if(!el.style.display && item.display)el.style.display=item.display;
+    }
+    checkedTree=null;
+  }
   function start(){
+    var settings=L.Settings && L.Settings.listener;
+    if(!settingsListening && settings && settings.follow && settings.remove){
+      settings.follow('open',checkFolders);settingsListening=true;checkFolders();
+    }
     var c=L.Controller&&L.Controller.listener;
     if(!subscribed&&c&&c.follow&&c.remove){c.follow('toggle',toggle);subscribed=true;toggle();}
     var sl=L.Select && L.Select.listener;
     if(!selecting && sl && sl.follow && sl.remove){sl.follow('preshow',preshow);selecting=true;}
   }
   function destroy(){
+    var settings=L.Settings && L.Settings.listener;
+    if(settingsListening && settings && settings.remove)settings.remove('open',checkFolders);
+    settingsListening=false;releaseFolders();
     var c=L.Controller&&L.Controller.listener;
     if(subscribed&&c&&c.remove)c.remove('toggle',toggle);
     subscribed=false;restore();

@@ -1,7 +1,7 @@
 /* TV OS duplicate, first clean-room preview. Factories and styles are inserted by build.py. */
 (function (win, doc) {
   'use strict';
-  var VERSION = '0.10.2 (бета)';
+  var VERSION = '0.10.3 (бета)';
   var OWNER = '__LAMPAGLASS_TEST_TOPNAV__';
   var L = win.Lampa, enabledKey = 'tvos_clean_enabled', materialKey = 'tvos_clean_material';
   var legacy = 'appletv_agnative_duplicate_', scope = 'appletv-agnative-topnav';
@@ -50,7 +50,7 @@
 
   /*@MODULES@*/
   var css = /*@STYLE@*/'';
-  var body, style, menus, shorts, ready = false, on = false, modes = {}, current = null, currentMode = '';
+  var body, style, menus, shorts, navigation, player, ready = false, on = false, modes = {}, current = null, currentMode = '';
   var pendingInit = null, lastFull = null, lastFailure = null, subscriptions = [];
   function pref(k, d) { try { return L.Storage.get(k,d); } catch (ignored) { return d; } }
   function active() { return L.Activity && L.Activity.active ? L.Activity.active() : null; }
@@ -127,8 +127,9 @@
       // actually mounted. Restricted or unknown layouts keep the native head.
       if (modes.home.mountHeader && root) {
         var mounted = root.querySelector(mode === 'detail' ? '.tvd-feature' : '.tvd-home-stage');
-        toggle(body,'tvd-header',!!mounted);
-        if (mounted) modes.home.mountHeader(page);
+        var boot=mode==='home'&&reason!=='home:ready'&&root.classList&&root.classList.contains('activity--load');
+        toggle(body,'tvd-header',!!mounted||boot);
+        if (mounted||boot) modes.home.mountHeader(page);
         else if (modes.home.clearHeader) modes.home.clearHeader();
       }
     } catch (err) {
@@ -144,8 +145,20 @@
   }
   function activity(e) {
     if (!e || !on) return;
+    if(navigation) navigation.activity(e);
     if (e.type === 'init') {
       pendingInit = e.component === 'full' ? e.object : null; lastFull = null;
+      var page=e.object,slide=page&&page.activity;
+      if(e.component==='main'&&slide&&typeof slide.loader==='function'){
+        var original=slide.loader;
+        slide.loader=function readyMain(status){
+          if(status===false){
+            if(slide.loader===readyMain)slide.loader=original;
+            if(page===active()&&which(page)==='home')update(page,'home:ready');
+          }
+          return original.apply(this,arguments);
+        };
+      }
     } else if (e.type === 'start' || e.type === 'archive') {
       var page = active() || e.object;
       if (lastFailure !== page) lastFailure = null;
@@ -223,8 +236,10 @@
     if (!/^(100|110|120|130|140)$/.test(sat)) sat = '140';
     if (live) body.setAttribute('data-tvd-saturation',sat);
     else body.removeAttribute('data-tvd-saturation');
+    if (player) { if (on) player.start(); else player.destroy(); }
     if (menus) { if (on) menus.start(); else menus.destroy(); }
     if (shorts) { if (on) shorts.start(); else shorts.destroy(); }
+    if (navigation) { if (on) navigation.start(); else navigation.destroy(); }
     if (modes.home&&modes.home.posterStyle) modes.home.posterStyle(on);
     if (!on) { cleanPage(); forgetParked(); if(modes.home.clearHeader)modes.home.clearHeader(); pendingInit = null; lastFull = null; lastFailure = null; }
     else update(active(),'route');
@@ -241,15 +256,18 @@
     row('agnative_about_info','static','ТВ ОС дубль','Версия '+VERSION);
     row(enabledKey,'select','Оформление','Главная, карточка и панели меню.',{on:'Включено',off:'Выключено'},legacyOn,applyPrefs);
     if (capable()) row(materialKey,'select','Панели','Размытие применяется только внутри видимой панели.',{flat:'Матовое',glass:'Размытие'},initialMaterial,applyPrefs);
+    if(player)player.settings(row);
     // Reserved row identifier is how Diagnostics detects a compatible settings folder.
-    row('agnative_open_service','static','О сборке',(capable() ? 'Каталоги вне главной и плеер используют оформление Lampa.' : 'На этом устройстве панели без живого размытия, с контрастной подложкой.')+' This product uses the TMDB API but is not endorsed or certified by TMDB.');
+    row('agnative_open_service','static','О сборке',(capable() ? 'Каталоги вне главной используют оформление Lampa.' : 'На этом устройстве панели без живого размытия, с контрастной подложкой.')+' This product uses the TMDB API but is not endorsed or certified by TMDB.');
     if (typeof win.__lampautilsLinkGlassDiagnostics === 'function') win.__lampautilsLinkGlassDiagnostics();
   }
   function start() {
     if (ready || !doc.body) return;
     body = doc.body;
     modes.home = createTVOSHome(ctx); modes.detail = createTVOSDetail(ctx);
+    if (typeof createTVOSPlayer === 'function') player = createTVOSPlayer(ctx,issue);
     if (typeof createTVOSMenus === 'function') menus = createTVOSMenus(ctx);
+    if (typeof createTVOSNavigation === 'function') navigation = createTVOSNavigation(ctx);
     style = doc.createElement('style'); style.id='tvd-stage-one'; style.textContent=css; (doc.head || body).appendChild(style);
     ready = true; arrangeSettings();
     add('activity',activity); add('full',full); add('line',line);
@@ -260,8 +278,10 @@
   if (win.appready) start(); else add('app',app);
   // One owner for the window lifetime. Native Back changes activities, not the plugin.
   win.addEventListener('unload',function(){
+    if (player) player.destroy();
     if (menus) menus.destroy();
     if (shorts) shorts.destroy();
+    if (navigation) navigation.destroy();
     if (modes.home&&modes.home.posterStyle) modes.home.posterStyle(false);
     cleanPage(); forgetParked(); lastFailure = null; lastFull = null;
     while (subscriptions.length) {

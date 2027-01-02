@@ -3,8 +3,8 @@
 function createTVOSHome(ctx) {
   var L = ctx.Lampa, doc = ctx.doc, win = ctx.win;
   var host, rail, nav, selected, painted, scene, backdrop, logo, words, date, scores, overview, facts;
-  var settle, pending, guard, count = 0, memo = Object.create(null);
-  var headerHost, dockHost, clockHost, clockParent, clockNext, homeTab, preparedRow, preparing, historyEpoch=0;
+  var settle, pending, guard, logoTimer, logoOwner, count = 0, memo = Object.create(null);
+  var headerHost, dockHost, clockHost, clockParent, clockNext, dockProfile, profileNext, homeTab, preparedRow, preparing, historyEpoch=0;
   var finger, touchFrame, settlingTouch = false;
   var parked=false, subscriptionsActive=false, lastPick=0, shownSensitive=false;
   var observed = ['hover:focus', 'hover:hover', 'hover:touch', 'focusin'];
@@ -91,10 +91,47 @@ function createTVOSHome(ctx) {
     var n = Number(String(v).replace(',', '.'));
     return n > 0 && n <= 10 ? n.toFixed(1) : '';
   }
-  function setLogo(url){
-    if(logo.getAttribute('data-tvd-url')===url)return;
-    logo.hidden=true;words.hidden=false;logo.setAttribute('data-tvd-url',url);
-    if(url)logo.src=url;else logo.removeAttribute('src');
+  function clearLogoWait(){
+    win.clearTimeout(logoTimer);logoTimer=null;
+  }
+  function showLogo(job,img,ok){
+    if(parked||!host||selected!==job||logoOwner!==job||logo!==img||job.logoFailed)return;
+    clearLogoWait();
+    if(!ok)job.logoFailed=true;
+    logo.hidden=!ok;words.hidden=ok;
+  }
+  function setLogo(url,waiting){
+    var job=selected, title=logo.parentNode;
+    if(!job)return;
+    if(job.logoFailed){logo.hidden=true;words.hidden=false;return;}
+    // Abort the display of an earlier image without allowing its queued
+    // load/error event to affect the new title. A completed identical URL
+    // can be retained; ordinary rapid navigation still defers network art.
+    var old=logo.getAttribute('data-tvd-url');
+    if(logoOwner!==job||old!==url){
+      clearLogoWait();
+      if(old!==url||(logoOwner!==job&&!logo.complete)){
+        var next=node('img','tvd-home-logo');
+        next.alt='';next.hidden=true;next.setAttribute('data-tvd-url',url);
+        logo.onload=logo.onerror=null;title.replaceChild(next,logo);logo=next;
+      }
+      logoOwner=job;
+      if(url){
+        var img=logo;
+        img.onload=function(){showLogo(job,img,!!img.naturalWidth);};
+        img.onerror=function(){showLogo(job,img,false);};
+        if(img.getAttribute('src')!==url)img.src=url;
+      }
+    }
+    if(!url&&!waiting){showLogo(job,logo,false);return;}
+    if(url&&logo.complete&&logo.getAttribute('src')===url){showLogo(job,logo,!!logo.naturalWidth);return;}
+    // A known/possibly available logo is the only title we paint until
+    // it succeeds or fails. This deadline is per focus, not per request;
+    // a late response is cached for the next visit, never replaces text.
+    logo.hidden=true;words.hidden=true;
+    if(logoTimer!==null&&logoTimer!==undefined)return;
+    var currentImage=logo;
+    logoTimer=win.setTimeout(function(){showLogo(job,currentImage,false);},Math.max(1,job.logoDeadline-Date.now()));
   }
   function setBackdrop(url,sensitive){
     shownSensitive=!!(url && sensitive);
@@ -113,10 +150,10 @@ function createTVOSHome(ctx) {
     if(defer){
       // Never display a preceding title's logo. Only retain a completely
       // loaded, allowed backdrop, and only while moving across valid artwork.
-      setLogo('');
+      setLogo('',!!(url||selected.logoPending));
       if(!bg || shownSensitive || backdrop.hidden || !backdrop.complete || !backdrop.naturalWidth)setBackdrop('',false);
     }else{
-      setLogo(url);setBackdrop(bg,flagged);
+      setLogo(url,!restrictedArt&&!!(selected&&selected.logoPending));setBackdrop(bg,flagged);
     }
     var cal = /^([1-9]\d{3})(?:-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))?$/.exec(y);
     text(date,concat([cal ? cal[1] : '', countriesOf(get('countries'))], ' · '));
@@ -150,7 +187,7 @@ function createTVOSHome(ctx) {
       if (count >= 40) {memo=Object.create(null);count=0;}
       if (!memo[job.key]) count++;
       memo[job.key] = {data:data,until:Date.now()+(ok ? 600000 : 30000)};
-      if (host && selected && selected.key === job.key) paint(selected.base,data,selected.type);
+      if (host && selected && selected.key === job.key) {selected.logoPending=false;paint(selected.base,data,selected.type);}
       if (host && selected && selected.key !== job.key && selected.ready && !cached(selected.key)) request(selected);
     }
     guard=win.setTimeout(function(){done(null);},12000);
@@ -171,21 +208,22 @@ function createTVOSHome(ctx) {
     painted = el;var activeLine=lineOf(el,active);fitExistingLine(activeLine);prepareVisible(el,active);nearbyProgress(el); win.clearTimeout(settle);
     var now=Date.now(), gap=lastPick ? now-lastPick : -1;
     lastPick=now;
-    var job = selected = {source:src,type:type,id:id,lang:lang,key:key,base:slim(c),ready:false,deferArt:false};
+    var job = selected = {source:src,type:type,id:id,lang:lang,key:key,base:slim(c),ready:false,deferArt:false,logoDeadline:now+1100,logoPending:false,logoFailed:false};
     var child=childProfile(), found = child ? null : cached(key);
     job.deferArt=gap>=0 && gap<=245 && !child && !job.base.sensitive && !(found && found.data && found.data.sensitive);
-    paint(job.base,found && found.data,type);
     var canRequest=!(found || child || job.base.sensitive || !type || !/^[1-9]\d*$/.test(String(id)) || (src!=='cub' && src!=='tmdb'));
     // Keep the existing single lightweight detail request, but issue it for
     // the final title only when native input repeats.
     if(job.base.logo && job.base.countries.length && job.base.genres.length && (type==='tv' ? job.base.seasons && job.base.episodes : job.base.runtime))canRequest=false;
+    job.logoPending=canRequest;
+    paint(job.base,found && found.data,type);
     if(job.deferArt || canRequest)settle=win.setTimeout(function(){
       if(selected!==job || !host || parked)return;
       if(job.deferArt){
         job.deferArt=false;var current=cached(key);
         paint(job.base,current && current.data,job.type);
       }
-      if(canRequest && !cached(key)){job.ready=true;request(job);}
+      if(canRequest){var hit=cached(key);if(!hit){job.ready=true;request(job);}else if(job.logoPending){job.logoPending=false;paint(job.base,hit.data,job.type);}}
     },job.deferArt?280:180);
   }
   var timelineIndex=null,indexTimer=null;
@@ -441,7 +479,8 @@ function createTVOSHome(ctx) {
     var action=el.getAttribute('data-tvd-action');
     if(action==='search'||action==='settings')nativeButton=doc.querySelector('.head__actions .open--'+action);
     if(action==='menu'){if(L.Controller)L.Controller.toggle('menu');return;}
-    if(action==='reload'){if(L.Activity && L.Activity.replace){var a=ctx.active();if(a && a.activity && typeof a.activity.refresh==='function')a.activity.refresh();else if(a){var next={};for(var k in a)if(Object.prototype.hasOwnProperty.call(a,k)&&k!=='activity')next[k]=a[k];L.Activity.replace(next);}}return;}
+    // The top button is app reload, not Activity.replace/refresh; no storage or cache reset.
+    if(action==='reload'){win.location.reload();return;}
     if(nativeButton && L.Utils && L.Utils.trigger) L.Utils.trigger(nativeButton,'hover:enter');
     else if(nativeButton && ctx.$) ctx.$(nativeButton).trigger('hover:enter');
   }
@@ -459,6 +498,10 @@ function createTVOSHome(ctx) {
       dockHost.classList.add('tvd-head-dock');dockHost.classList.add(ctx.material || 'tvd-material');
       if(clockHost && clockHost.parentNode!==dockHost){
         clockParent=clockHost.parentNode;clockNext=clockHost.nextSibling;dockHost.appendChild(clockHost);
+        dockProfile=dockHost.querySelector('.open--profile');
+        if(dockProfile && dockProfile.parentNode===dockHost){
+          profileNext=dockProfile.nextSibling;if(profileNext===clockHost)profileNext=null;dockHost.insertBefore(dockProfile,clockHost);
+        }
       }
     }
   }
@@ -503,7 +546,7 @@ function createTVOSHome(ctx) {
     backdrop=node('img','tvd-home-backdrop',scene);backdrop.alt='';backdrop.hidden=true;
 
     var body=node('section','tvd-home-info',scene),title=node('div','tvd-home-title',body);
-    logo=node('img','tvd-home-logo',title);logo.alt='';logo.hidden=true;words=node('span','tvd-home-title-text',title);
+    logo=node('img','tvd-home-logo',title);logo.alt='';logo.hidden=true;words=node('span','tvd-home-title-text',title);words.hidden=true;
 
     date=node('div','tvd-home-date',body);scores=node('div','tvd-home-ratings',body);
     var ratingNames=['TMDB','IMDb','КП'];
@@ -522,13 +565,11 @@ function createTVOSHome(ctx) {
     if(!logo || !backdrop)return;
     backdrop.onload=function(){if(!parked && this.getAttribute('src')===this.getAttribute('data-tvd-url'))this.hidden=false;};
     backdrop.onerror=function(){if(!parked)this.hidden=true;};
-    logo.onload=function(){if(!parked && this.getAttribute('src')===this.getAttribute('data-tvd-url')){this.hidden=false;words.hidden=true;}};
-    logo.onerror=function(){if(!parked){this.hidden=true;words.hidden=false;}};
     if(backdrop.getAttribute('src') && backdrop.complete)backdrop.hidden=!backdrop.naturalWidth;
-    if(logo.getAttribute('src') && logo.complete){logo.hidden=!logo.naturalWidth;words.hidden=!!logo.naturalWidth;}
+
   }
   function detachImages(){
-    if(logo)logo.onload=logo.onerror=null;
+    clearLogoWait();logoOwner=null;if(logo)logo.onload=logo.onerror=null;
     if(backdrop)backdrop.onload=backdrop.onerror=null;
   }
   function bindHome(){
@@ -588,6 +629,9 @@ function createTVOSHome(ctx) {
   }
   function clearDock(){
     if(dockHost){
+      if(dockProfile && dockProfile.parentNode===dockHost)
+        dockHost.insertBefore(dockProfile,profileNext && profileNext.parentNode===dockHost ? profileNext : null);
+      dockProfile=profileNext=null;
       dockHost.classList.remove('tvd-head-dock');dockHost.classList.remove(ctx.material || 'tvd-material');
       if(clockHost && clockParent && clockHost.parentNode===dockHost)
         clockParent.insertBefore(clockHost,clockNext && clockNext.parentNode===clockParent ? clockNext : null);
@@ -602,7 +646,7 @@ function createTVOSHome(ctx) {
   }
   function cancelWork(){
     cancelFocusCall();guardedSurface=false;
-    win.clearTimeout(settle);win.clearTimeout(guard);
+    win.clearTimeout(settle);win.clearTimeout(guard);clearLogoWait();
     pending=null;selected=null;lastPick=0;touchCancel();resetIndex();
   }
   function park(){

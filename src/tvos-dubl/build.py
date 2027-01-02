@@ -4,7 +4,7 @@ from pathlib import Path
 import json
 base=Path(__file__).resolve().parent
 def read(n): return (base/n).read_text(encoding="utf-8").replace("\r\n","\n")
-sources="\n".join(read(n) for n in ("ratings.js","home.js","detail.js","menu.js","shorts.js"))
+sources="\n".join(read(n) for n in ("ratings.js","home.js","detail.js","menu.js","shorts.js","nav-source.js","player.js","player-session.js"))
 css="\n".join(read(n) for n in ("ratings.css","home.css","detail.css","material.css","menu.css","shorts.css"))
 for n in [100,110,120,130]:
     f="blur(18px)" + ((" saturate(%d%%)" % n) if n != 100 else "")

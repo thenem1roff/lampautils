@@ -9,11 +9,11 @@ def mouse(p):
  init(p)
  def scale(el):return el.evaluate("(e)=>getComputedStyle(e.querySelector('.card__view')).transform")
  active=p.locator('.activity--active .tvd-home-shelf .card')
- active.nth(1).hover();p.wait_for_timeout(350); print('mouse',active.nth(1).get_attribute('class'),scale(active.nth(1)),scale(active.nth(0)),flush=True);assert '1.07' in scale(active.nth(1)) and '1.07' not in scale(active.nth(0))
- active.nth(2).hover();p.wait_for_timeout(350);assert '1.07' in scale(active.nth(2)) and '1.07' not in scale(active.nth(1))
+ active.nth(1).hover();p.wait_for_timeout(350); print('mouse',active.nth(1).get_attribute('class'),scale(active.nth(1)),scale(active.nth(0)),flush=True);assert '1.1' in scale(active.nth(1)) and '1.1' not in scale(active.nth(0))
+ active.nth(2).hover();p.wait_for_timeout(350);assert '1.1' in scale(active.nth(2)) and '1.1' not in scale(active.nth(1))
  p.evaluate("""Lampa.Search.open({input:'test',sources:[{title:'QA',params:{},search:(o,cb)=>cb([{title:'Found',results:[__qaCard(0),__qaCard(1),__qaCard(2)]}])}]})""");p.wait_for_selector('.search .card',timeout=8000);p.wait_for_timeout(250)
  c=p.locator('.search .card').first;c.hover();p.wait_for_timeout(350)
- assert '1.07' in scale(c) and c.evaluate("(e)=>getComputedStyle(e.querySelector('.card__view'),'::after').content")=='none'
+ assert '1.1' in scale(c) and c.evaluate("(e)=>getComputedStyle(e.querySelector('.card__view'),'::after').content")=='none'
 
 def touch(p):
  init(p)

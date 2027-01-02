@@ -167,3 +167,67 @@ body.tvd-theme.selectbox--open .settings .settings__layer{background:transparent
     background:rgba(22,24,30,.42)!important;-webkit-backdrop-filter:blur(22px) saturate(140%)!important;backdrop-filter:blur(22px) saturate(140%)!important;
   }
 }
+
+/* The host reserves 1.65em, but stock external icons request 2em. Size both
+   images and inline SVG to their actual slot, including on old TV engines. */
+body.tvd-theme .settings__body .settings-folder__icon{align-items:center;justify-content:center;flex:0 0 1.65em;}
+body.tvd-theme .settings__body .settings-folder__icon>img,
+body.tvd-theme .settings__body .settings-folder__icon>svg{
+  display:block;width:100%;height:100%;min-width:0;max-width:100%;max-height:100%;object-fit:contain;flex:0 0 auto;
+}
+
+/* Native dialogs (= notification inbox, CUB, confirmations), toast, bell
+   and input share the drawer material. Scrims, individual rows and the
+   full-screen keyboard/modal NEVER allocate a full-screen blur surface. */
+body.tvd-theme .modal,body.tvd-theme .settings-input,body.tvd-theme .noty,
+body.tvd-theme .modal.modal--full>.modal__content{
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+}
+body.tvd-theme .modal{background-color:rgba(0,0,0,.32);}
+body.tvd-theme .settings-input--free{background:rgba(0,0,0,.32)!important;}
+body.tvd-theme .modal:not(.modal--full)>.modal__content,
+body.tvd-theme .settings-input>.settings-input__content,
+body.tvd-theme .bell .bell__item,
+body.tvd-theme .noty,
+body.tvd-theme .loading-layer__box,body.tvd-theme .media-loading__status{
+  color:#fff;background:rgba(25,28,34,.93)!important;border:1px solid rgba(255,255,255,.12);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.09),0 8px 24px rgba(0,0,0,.22);
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+}
+body.tvd-theme .modal:not(.modal--full)>.modal__content,body.tvd-theme .bell .bell__item,
+body.tvd-theme .loading-layer__box,body.tvd-theme .media-loading__status{border-radius:1em;}
+body.tvd-theme .noty{left:.75em;right:.75em;bottom:.6em;margin:auto;max-width:42em;border-radius:1em;}
+body.tvd-theme .noty:not(.noty--visible){visibility:hidden;}
+body.tvd-theme .noty__body{padding:.85em 1.2em;}
+body.tvd-theme .noty--style--error{border-color:rgba(255,121,121,.7);}
+body.tvd-theme .noty--style--success{border-color:rgba(101,234,167,.62);}
+body.tvd-theme .modal .modal__button,body.tvd-theme .modal .simple-button,
+body.tvd-theme .modal .navigation-tabs__button,body.tvd-theme .modal .notice.selector{
+  border-radius:.8em;color:#fff;background:rgba(255,255,255,.05);
+}
+body.tvd-theme .modal .navigation-tabs__button.active{background:rgba(255,255,255,.11);}
+body.tvd-theme .modal .selector.focus,body.tvd-theme .modal .selector.hover{
+  color:#fff!important;background:rgba(255,255,255,.16)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.16);outline:none;
+}
+body.tvd-theme .modal.modal--full>.modal__content{background:#262829!important;}
+@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  body.tvd-glass[data-tvd-saturation="100"]{--tvd-popup-filter:blur(22px);}
+  body.tvd-glass[data-tvd-saturation="110"]{--tvd-popup-filter:blur(22px) saturate(110%);}
+  body.tvd-glass[data-tvd-saturation="120"]{--tvd-popup-filter:blur(22px) saturate(120%);}
+  body.tvd-glass[data-tvd-saturation="130"]{--tvd-popup-filter:blur(22px) saturate(130%);}
+  body.tvd-glass .modal:not(.modal--full):not(.hide)>.modal__content,
+  body.tvd-glass .bell.show .bell__item.show,body.tvd-glass .noty.noty--visible,
+  body.tvd-glass .loading-layer__box,body.tvd-glass .media-loading__status{
+    background:rgba(22,24,30,.50)!important;
+    -webkit-backdrop-filter:blur(22px) saturate(140%)!important;backdrop-filter:blur(22px) saturate(140%)!important;
+    -webkit-backdrop-filter:var(--tvd-popup-filter,blur(22px) saturate(140%))!important;backdrop-filter:var(--tvd-popup-filter,blur(22px) saturate(140%))!important;
+  }
+  @media(min-width:768px){
+    body.tvd-glass .settings-input>.settings-input__content{
+      background:rgba(22,24,30,.50)!important;
+      -webkit-backdrop-filter:blur(22px) saturate(140%)!important;backdrop-filter:blur(22px) saturate(140%)!important;
+      -webkit-backdrop-filter:var(--tvd-popup-filter,blur(22px) saturate(140%))!important;backdrop-filter:var(--tvd-popup-filter,blur(22px) saturate(140%))!important;
+    }
+  }
+}
