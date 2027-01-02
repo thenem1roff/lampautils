@@ -98,6 +98,20 @@ body.tvd-theme .menu__split{width:auto;margin:.27em .55em;border-width:1px;}
     opacity:0;visibility:hidden;transform:translateX(112%);transition:transform .25s ease,opacity .2s ease,visibility 0s linear .25s;will-change:auto;
     display:flex;flex-direction:column;
   }
+  /* Native scroll clamps against its own offsetHeight. Do not resolve a
+     100%-high viewport against an indefinite flex item on older TV Blink.
+     Let both viewports stretch to the actual space under the drawer title,
+     not Lampa's inline window-minus-header measurements. */
+  body.tvd-theme .settings__body,body.tvd-theme .selectbox__body{
+    -webkit-flex:1 1 0px;flex:1 1 0px;height:auto!important;
+  }
+  body.tvd-theme .settings__body>.scroll,body.tvd-theme .selectbox__body>.scroll{
+    -webkit-align-self:stretch;align-self:stretch;height:auto!important;max-height:none!important;
+  }
+  body.tvd-theme .settings__body>.scroll>.scroll__content,
+  body.tvd-theme .selectbox__body>.scroll>.scroll__content{
+    -webkit-align-self:stretch;align-self:stretch;min-height:0;height:auto!important;
+  }
   body.tvd-theme.settings--open .settings .settings__content,
   body.tvd-theme.selectbox--open .selectbox .selectbox__content{
     opacity:1;visibility:visible;transform:translateX(0);transition-delay:0s;

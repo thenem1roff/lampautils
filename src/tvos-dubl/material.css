@@ -11,3 +11,27 @@ body.tvd-glass:not(.settings--open):not(.selectbox--open) div.activity.activity-
   -webkit-backdrop-filter:blur(18px) saturate(140%); backdrop-filter:blur(18px) saturate(140%);
 }
 }
+
+/* Lampa has an independent glass_style preference (and an always-blurred
+   browser HUD). Matte must win on these specific native glass surfaces,
+   not via a document-wide filter reset. Keep stock player / IPTV, video,
+   artwork and arbitrary add-on content untouched. */
+body.tvd-theme:not(.tvd-glass) .head .head__action,
+body.tvd-theme:not(.tvd-glass) .card .card__icons-inner,
+body.tvd-theme:not(.tvd-glass) .card .card__marker,
+body.tvd-theme:not(.tvd-glass) .card .card__vote,
+body.tvd-theme:not(.tvd-glass) .card .card-watched,
+body.tvd-theme:not(.tvd-glass) .navigation-bar>.navigation-bar__body,
+body.tvd-theme:not(.tvd-glass)>.discuss-rules,
+body.tvd-theme:not(.tvd-glass) .player.tvd-native-player:not(.iptv) .player-video__paused,
+body.tvd-theme:not(.tvd-glass) .player.tvd-native-player:not(.iptv) .player-video__loader,
+body.tvd-theme:not(.tvd-glass) .player.tvd-native-player:not(.iptv) .player-video__noise-text,
+body.tvd-theme:not(.tvd-glass) .player.tvd-native-player:not(.iptv) .player-panel__time,
+body.tvd-theme:not(.tvd-glass) .player.tvd-native-player:not(.iptv) .player-skip,
+body.tvd-theme:not(.tvd-glass) .player.tvd-native-player:not(.iptv) .player-chat__body,
+body.tvd-theme:not(.tvd-glass) .player.tvd-native-player:not(.iptv) .player-panel__box-buttons,
+body.tvd-theme:not(.tvd-glass) .player.tvd-native-player:not(.iptv) .player-panel__playpause,
+body.tvd-theme:not(.tvd-glass) .player.tvd-native-player:not(.iptv) .player-info__values .value--size span,
+body.tvd-theme:not(.tvd-glass) .player.tvd-native-player:not(.iptv)~.normalization{
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+}

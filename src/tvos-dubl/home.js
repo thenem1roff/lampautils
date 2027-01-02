@@ -99,14 +99,104 @@ function createTVOSHome(ctx) {
     return {tmdb:score(extra&&extra.tmdb)||score(base.tmdb),
       imdb:valid(base.imdb)||valid(extra&&extra.imdb),kp:valid(base.kp)||valid(extra&&extra.kp)};
   }
-  function showScores(v,overlay){
-    if(!scores)return;
+  function showScores(v,overlay,target){
+    target=target||scores;if(!target)return;
     var rates=[v.tmdb,v.imdb||overlay&&overlay.imdb||'',v.kp||overlay&&overlay.kp||''];
     for(var i=0;i<rates.length;i++){
-      var r=rates[i],chip=scores.children[i];if(chip.hidden===!!r)chip.hidden=!r;text(chip.firstChild,r);
+      var r=rates[i],chip=target.children[i];if(chip.hidden===!!r)chip.hidden=!r;text(chip.firstChild,r);
     }
-    scores.hidden=!rates[0]&&!rates[1]&&!rates[2];
+    target.hidden=!rates[0]&&!rates[1]&&!rates[2];
   }
+  // Home and Full share precisely the same non-interactive info structure.
+  // Native Full controls, source selectors and data never become our DOM.
+  function makeInfo(parent){
+    var body=node('section','tvd-home-info',parent),title=node('div','tvd-home-title',body);
+    var mark=node('img','tvd-home-logo',title);mark.alt='';mark.hidden=true;
+    var words=node('span','tvd-home-title-text',title);words.hidden=true;
+    var date=node('div','tvd-home-date',body),rates=node('div','tvd-home-ratings',body);
+    var ratingNames=['TMDB','IMDb','КП'];
+    for(var i=0;i<ratingNames.length;i++){
+      var chip=node('span','tvd-home-rate',rates);node('b','tvd-home-number',chip);
+      var small=node('small','tvd-home-source',chip);
+      if(typeof createTVOSRatingMark==='function')small.appendChild(createTVOSRatingMark(doc,ratingNames[i]));
+      else{small.classList.add('tvd-home-source-plain');text(small,ratingNames[i]);}
+    }
+    return {root:body,title:title,logo:mark,words:words,date:date,scores:rates,overview:node('div','tvd-home-overview',body),facts:node('div','tvd-home-facts',body)};
+  }
+  function infoDock(){
+    var n=Number(L.Storage&&L.Storage.get?L.Storage.get('appletv_agnative_duplicate_scale_home_cards','100'):'100');
+    if([80,90,100,110,120,130,140].indexOf(n)<0)n=100;
+    return 7.3+37.8*n/100; // same native poster shelf + .3vh as home-scales.js
+  }
+  function scaleInfo(info){
+    if(!info)return;
+    var n=Number(L.Storage&&L.Storage.get?L.Storage.get('appletv_agnative_duplicate_scale_info','100'):'100');
+    if([80,90,100,110,120,130,140].indexOf(n)<0)n=100;
+    var font=(2.08*n/100).toFixed(3)+'vh';if(info.style.fontSize!==font)info.style.fontSize=font;
+    var head=doc.querySelector('.head'),bottom=info.getBoundingClientRect().bottom,top=head?Math.max(head.getBoundingClientRect().bottom,head.offsetHeight||0):0;
+    // Native opening transitions can temporarily move the head or hero. The
+    // available viewport must also honour their final layout offsets.
+    var dock=info.classList.contains('tvd-detail-info')?win.innerHeight*infoDock()/100:parseFloat(win.getComputedStyle(info).bottom);
+    if(isFinite(dock))bottom=Math.min(bottom,win.innerHeight-dock);
+    var available=Math.floor(bottom-top-6);
+    if(!(available>0&&bottom<=win.innerHeight+2))return;
+    var title=info.querySelector('.tvd-home-title'),logo=info.querySelector('.tvd-home-logo'),overview=info.querySelector('.tvd-home-overview');
+    if(!title||!logo||!overview)return;
+    // At very large independent scales reduce the image and number of
+    // summary lines before allowing the required metadata to overlap.
+    // Font sizes, layout width and the seven user choices remain unchanged.
+    info.style.maxHeight='';logo.style.maxHeight='';overview.style.webkitLineClamp='';
+    title.style.maxHeight='';overview.style.maxHeight='';
+    var excess=info.offsetHeight-available;
+    if(excess>0){
+      if(!logo.hidden&&logo.offsetHeight){
+        var min=Math.min(logo.offsetHeight,Math.round(win.innerHeight*.045));
+        var h=Math.max(min,logo.offsetHeight-excess);if(h<logo.offsetHeight)logo.style.maxHeight=h+'px';
+      }
+      excess=info.offsetHeight-available;
+      if(excess>0&&overview.offsetHeight){
+        var line=parseFloat(win.getComputedStyle(overview).lineHeight)||win.innerHeight*.027;
+        var count=Math.max(1,Math.min(3,Math.floor((overview.offsetHeight-excess)/line)));
+        overview.style.webkitLineClamp=String(count);overview.style.maxHeight=(count*line)+'px';
+      }
+      excess=info.offsetHeight-available;
+      if(excess>0)title.style.maxHeight=Math.max(parseFloat(win.getComputedStyle(title).lineHeight)||12,title.offsetHeight-excess)+'px';
+    }
+    info.style.maxHeight=available+'px';
+  }
+  function setInfo(info,snap,overlay){
+    text(info.words,snap.title);info.words.hidden=!info.logo.hidden;
+    text(info.date,snap.date);showScores(snap.ratings,overlay,info.scores);text(info.overview,snap.overview);text(info.facts,snap.facts);
+  }
+  function fullSnapshot(movie,page,prepare){
+    var native=slim(movie),base=prepare?prepare.base:native;
+    return snapshot({base:base,data:native,type:kind(movie)||page.method,source:movie.source||page.source,blocked:!!movie.blocked});
+  }
+  function preview(page,movie){
+    // For a direct entry, pending focus, previously parked unrelated view,
+    // a switched provider/profile/language, or a restricted title, borrow nothing.
+    var j=displayed,m=movie||page&&page.card;
+    if(!j||!page||page.component!=='full'||!m||!j.committed||j.timedOut||!currentScope(j)||childProfile()||
+       j.base.sensitive||j.snapshot.sensitive||j.blocked||restricted(m)||m.blocked||m.lgbt||!host||!scene||
+       String(m.tmdb_id||m.id||page.id)!==String(j.id)||(kind(m)||page.method)!==j.type||
+       (m.source||page.source)!==j.source||page.source&&page.source!==j.source||
+       ((str(m.title)||str(m.name)||str(m.original_title)||str(m.original_name))!==j.snapshot.title&&(str(m.title)||str(m.name)||str(m.original_title)||str(m.original_name))!==j.base.title)||
+       !painted||painted!==j.el||scene.getAttribute('data-tvd-state')!=='ready')return null;
+    return {job:j,back:readyImage(j.backArt,j.snapshot.bg)===backdrop&&!backdrop.hidden?backdrop:null,
+      logo:readyImage(j.logoArt,j.snapshot.logo)===logo&&!logo.hidden?logo:null,scope:previewScope()};
+  }
+  function restoreBorrowed(){
+    if(!scene)return;
+    if(backdrop&&backdrop.parentNode!==scene){
+      backdrop.className='tvd-home-backdrop';backdrop.hidden=false;scene.insertBefore(backdrop,scene.firstChild);
+    }
+    var title=scene.querySelector('.tvd-home-title');
+    if(logo&&title&&logo.parentNode!==title){
+      logo.className='tvd-home-logo';logo.hidden=false;title.insertBefore(logo,title.firstChild);
+    }
+  }
+  ctx.sharedHero={make:makeInfo,scale:scaleInfo,set:setInfo,fromFull:fullSnapshot,preview:preview,dock:infoDock};
+  ctx.refreshInfoLayout=function(){var info=doc.querySelector('.activity--active .tvd-home-info');if(info)scaleInfo(info);if(ctx.refreshDetailInfo)ctx.refreshDetailInfo();};
   function snapshot(job) {
     var base=job.base,extra=job.data,type=job.type,blockedExtra=extra&&extra.blocked;
     if(blockedExtra)extra=null;
@@ -205,7 +295,7 @@ function createTVOSHome(ctx) {
     shownSensitive=!!(snap.sensitive&&!backdrop.hidden);
     text(words,snap.title);words.hidden=!logo.hidden;
     text(date,snap.date);showScores(snap.ratings,job.overlay);text(overview,snap.overview);text(facts,snap.facts);
-    scene.setAttribute('data-tvd-state','ready');job.committed=true;
+    scene.setAttribute('data-tvd-state','ready');job.committed=true;scaleInfo(scene.querySelector('.tvd-home-info'));
     // Keep only the previous completed neighbor, which already owns its
     // decoded imagery. Turning back does not pay another cold-load delay.
     var old=displayed;displayed=job;
@@ -469,12 +559,13 @@ function createTVOSHome(ctx) {
     if(result.label){view.classList.add('tvd-home-has-caption');if(!label)label=node('span','tvd-home-progress-label',view);text(label,result.label);}
     else if(label){view.classList.remove('tvd-home-has-caption');label.parentNode.removeChild(label);}
   }
+  function posterScale(){return ctx.homeScales?ctx.homeScales.posterScale():1;}
   function nearbyProgress(el) {
     var pref=L.Storage&&L.Storage.get&&L.Storage.get('appletv_agnative_duplicate_home_poster_progress',true);
     if(ctx.progressEnabled?!ctx.progressEnabled():pref===false||pref==='off'||pref==='false')return;
     var parent=el.parentNode,items=parent&&parent.children;if(!items)return;
     var index=progressContext();if(!index)return;
-    var at=Array.prototype.indexOf.call(items,el),span=Math.ceil(win.innerWidth/(win.innerHeight*.245))+1;
+    var at=Array.prototype.indexOf.call(items,el),span=Math.ceil(win.innerWidth/(win.innerHeight*.245*posterScale()))+1;
     for(var i=Math.max(0,at-span);i<Math.min(items.length,at+span+1);i++){
       var item=items[i],info=cardInfo(item);
       if(!info||item.__tvdProgressEpoch===historyEpoch)continue;
@@ -567,7 +658,7 @@ function createTVOSHome(ctx) {
     while(row && row!==host && !row.classList.contains('items-line'))row=row.parentNode;
     if(!row || row===host || row===preparedRow || preparing || !Array.isArray(items))return;
     preparedRow=row;
-    var need=Math.ceil(win.innerWidth*.98/(win.innerHeight*(el.classList.contains('card-episode') ? .543 : .245)));
+    var need=Math.ceil(win.innerWidth*.98/(win.innerHeight*(el.classList.contains('card-episode') ? .543 : .245)*posterScale()));
     for(var i=0;i<items.length;i++){
       var line=items[i];
       if(!line || line.html!==row || !line.tv || !line.items || !line.data || !line.data.results || !line.emit || !whole(line.view))continue;
@@ -682,6 +773,7 @@ function createTVOSHome(ctx) {
     // Only decorate the stock group on other catalog pages. Never replace
     // their back/search/settings controls, title, controller or menu.
     mountDock(doc.querySelector('.head__body'));
+    if(ctx.homeScales)ctx.homeScales.fitHeader();
   }
   function currentTab(activity){
     if(activity.component==='main')return 'main';
@@ -716,26 +808,17 @@ function createTVOSHome(ctx) {
     head.insertBefore(nav,head.querySelector('.head__actions'));
     // Lampa owns pointer -> hover:enter translation for .selector peers in head.
     mountDock(head);
+    if(ctx.homeScales)ctx.homeScales.fitHeader();
+    if(ctx.refreshInfoLayout)ctx.refreshInfoLayout();
   }
   function install(root, scroll) {
     host=root;rail=scroll;historyEpoch++;host.classList.add('tvd-home-stage');rail.classList.add('tvd-home-shelf');
     scene=node('div','tvd-home-scene');scene.setAttribute('aria-hidden','true');
     backdrop=node('img','tvd-home-backdrop',scene);backdrop.alt='';backdrop.hidden=true;
 
-    var body=node('section','tvd-home-info',scene),title=node('div','tvd-home-title',body);
-    var waiting=node('span','tvd-home-wait',scene);
-    text(waiting,'Загрузка…');
-    logo=node('img','tvd-home-logo',title);logo.alt='';logo.hidden=true;words=node('span','tvd-home-title-text',title);words.hidden=true;
-
-    date=node('div','tvd-home-date',body);scores=node('div','tvd-home-ratings',body);
-    var ratingNames=['TMDB','IMDb','КП'];
-    for(var i=0;i<ratingNames.length;i++){
-      var chip=node('span','tvd-home-rate',scores);node('b','tvd-home-number',chip);
-      var small=node('small','tvd-home-source',chip);
-      if(typeof createTVOSRatingMark==='function')small.appendChild(createTVOSRatingMark(doc,ratingNames[i]));
-      else{small.classList.add('tvd-home-source-plain');text(small,ratingNames[i]);}
-    }
-    overview=node('div','tvd-home-overview',body);facts=node('div','tvd-home-facts',body);
+    var fields=makeInfo(scene);
+    var waiting=node('span','tvd-home-wait',scene);text(waiting,'Загрузка…');
+    logo=fields.logo;words=fields.words;date=fields.date;scores=fields.scores;overview=fields.overview;facts=fields.facts;
     host.insertBefore(scene,rail);
     sizeScene();
     bindHome();
@@ -954,7 +1037,7 @@ function createTVOSHome(ctx) {
       // Select the first actually visible native poster, once after settling.
       return visibleDragCard({inner:rail,row:grid.body});
     }
-    var r=rail.getBoundingClientRect(),x=r.left+win.innerWidth*.02+win.innerHeight*.116,y=r.top+r.height*.54;
+    var r=rail.getBoundingClientRect(),x=r.left+win.innerWidth*.02+win.innerHeight*.116*posterScale(),y=r.top+r.height*.54;
     var el=doc.elementFromPoint&&doc.elementFromPoint(x,y);
     while(el&&el!==rail&&!el.card_data&&!(el.classList&&el.classList.contains('card-episode')))el=el.parentNode;
     if(el&&rail.contains(el)&&cardInfo(el))return el;
@@ -1022,7 +1105,7 @@ function createTVOSHome(ctx) {
   function touchCancel(){finger=null;settlingTouch=false;touchInterrupted=false;touchSample=null;touchStable=0;touchAnchor=null;touchAnchorChecks=0;touchFocus=null;win.clearTimeout(touchFrame);touchFrame=null;}
   function sizeScene() {
     var top=Math.round(host.getBoundingClientRect().top);
-    scene.style.top = -top + 'px';
+    scene.style.top = -top + 'px';scaleInfo(scene.querySelector('.tvd-home-info'));
   }
   function clearDock(){
     if(dockHost){
@@ -1058,8 +1141,8 @@ function createTVOSHome(ctx) {
     if(!parked)return;
     /* The native slide has preserved its own position. Refresh local timecodes
        and preferences (a movie may have played meanwhile), not the document. */
-    releaseProgress();historyEpoch++;painted=null;preparedRow=null;
-    parked=false;scene.classList.remove('tvd-home-parked');
+    restoreBorrowed();releaseProgress();historyEpoch++;painted=null;preparedRow=null;
+    parked=false;scene.classList.remove('tvd-home-parked');sizeScene();
     bindHome();
   }
   function destroy(preserveHeader) {
@@ -1099,7 +1182,7 @@ function createTVOSHome(ctx) {
     var returnCard=null,restoreRow=false;
     if(host!==outer.parentNode || rail!==outer){destroy();install(outer.parentNode,outer);restoreRow=true;}
     else if(parked){returnCard=painted && outer.contains(painted) ? painted : null;resume();restoreRow=true;}
-    if(reason==='resize'){cancelMouse();sizeScene();}
+    if(reason==='resize'){cancelMouse();sizeScene();if(ctx.homeScales)ctx.homeScales.fitHeader();}
     if(mouseDrag&&mouseDrag.active||finger||settlingTouch)return;
     header(activity);
     if(grid){
@@ -1124,5 +1207,25 @@ function createTVOSHome(ctx) {
     if(candidate&&cardInfo(candidate)){if(candidate!==painted)pick(candidate);else nearbyProgress(candidate);}
     else if(!painted||!host.contains(painted))pick(outer.querySelector('.card.focus,.card-episode.focus')||returnCard||match);
   }
+  // A setting is changed while native Settings has the cursor. Realign the
+  // same remembered row and card without transferring focus out of Settings.
+  ctx.refreshPosterScale=function(){
+    if(!rail||!host||parked)return;
+    var page=ctx.active(),grid=ctx.gridSurface&&ctx.gridSurface(page),main=page&&page.activity&&page.activity.component;
+    if(grid){
+      var item=grid.component.last||grid.body.querySelector('.card.focus');
+      if(item&&ctx.grid)ctx.grid.align(item);
+    }else if(main&&main.items){
+      var line=main.items[main.active];
+      if(line&&line.html&&rail.contains(line.html)){
+        alignNativeRow(line);
+        var item=line.last||line.html.querySelector('.card.focus,.card-episode.focus,.card-more.focus');
+        if(item&&line.html.contains(item)&&line.scroll&&typeof line.scroll.immediate==='function')line.scroll.immediate(item,true);
+        preparedRow=null;
+        if(item&&cardInfo(item)){prepareVisible(item,page);nearbyProgress(item);}
+      }
+    }
+    if(L.Layer&&typeof L.Layer.visible==='function')L.Layer.visible(rail);
+  };
   return {update:update,destroy:destroy,park:park,posterStyle:posterStyle,mountHeader:header,catalogDock:catalogDock,clearHeader:clearHeader,refreshProgress:function(){historyChanged({target:'timeline'});},refreshMouseDrag:refreshMouseDrag};
 }

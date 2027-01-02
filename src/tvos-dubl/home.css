@@ -4,14 +4,15 @@
 .activity .tvd-home-stage>.tvd-home-scene{position:absolute;left:0;right:0;top:-15vh;bottom:0;overflow:hidden;pointer-events:none;color:#fff;background:#10131a;z-index:0;}
 .tvd-home-stage .tvd-home-backdrop{width:100%;height:100%;display:block;object-fit:cover;object-position:center 25%;}
 .tvd-home-stage .tvd-home-scene:after{content:"";position:absolute;left:0;right:0;top:0;bottom:0;background:linear-gradient(90deg,rgba(0,0,0,.91),rgba(0,0,0,.54) 36%,transparent 73%),linear-gradient(to top,#08090c 3%,rgba(8,9,12,.82) 37%,transparent 65%);}
-.tvd-home-stage .tvd-home-info{position:absolute;z-index:1;left:2vw;bottom:45.1vh;width:45vw;color:#fff;font-size:2.08vh;line-height:1.3;text-shadow:0 1px 5px #111;}
-.tvd-home-stage .tvd-home-title{font-size:4.7vh;line-height:1.08;font-weight:700;max-height:15vh;overflow:hidden;}
-.tvd-home-stage .tvd-home-logo{display:block;max-height:15vh;max-width:85%;object-fit:contain;object-position:left bottom;}
-.tvd-home-stage .tvd-home-scene [hidden],.tvd-home-stage .tvd-home-info div:empty,.tvd-home-stage .tvd-home-rate:empty{display:none!important;}
-.tvd-home-stage .tvd-home-date,.tvd-home-stage .tvd-home-ratings,.tvd-home-stage .tvd-home-overview,.tvd-home-stage .tvd-home-facts{margin-top:.62em;}
-.tvd-home-stage .tvd-home-overview{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;max-height:3.9em;overflow:hidden;}
-.tvd-home-stage .tvd-home-facts,.tvd-home-stage .tvd-home-date{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.tvd-home-stage .tvd-home-rate{display:inline-block;margin-right:.55em;padding:.35em .72em;line-height:1.22;background:rgba(22,24,30,.6);border:1px solid rgba(255,255,255,.18);border-radius:1.5em;font-weight:600;}
+.tvd-home-info{width:45vw;color:#fff;font-size:2.08vh;line-height:1.3;text-shadow:0 1px 5px #111;display:flex;flex-direction:column;overflow:hidden;}
+.tvd-home-stage .tvd-home-info{position:absolute;z-index:1;left:2vw;bottom:45.1vh;}
+.tvd-home-info .tvd-home-title{font-size:2.25961538em;line-height:1.08;font-weight:700;max-height:3.19148936em;overflow:hidden;flex:0 1 auto;min-height:0;}
+.tvd-home-info .tvd-home-logo{display:block;max-height:3.19148936em;max-width:85%;object-fit:contain;object-position:left bottom;}
+.tvd-home-stage .tvd-home-scene [hidden],.tvd-home-info [hidden],.tvd-home-info div:empty,.tvd-home-info .tvd-home-rate:empty{display:none!important;}
+.tvd-home-info .tvd-home-date,.tvd-home-info .tvd-home-ratings,.tvd-home-info .tvd-home-overview,.tvd-home-info .tvd-home-facts{margin-top:.62em;flex-shrink:0;}
+.tvd-home-info .tvd-home-overview{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;max-height:3.9em;overflow:hidden;flex-shrink:1;min-height:0;}
+.tvd-home-info .tvd-home-facts,.tvd-home-info .tvd-home-date{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.tvd-home-info .tvd-home-rate{display:inline-block;margin-right:.55em;padding:.35em .72em;line-height:1.22;background:rgba(22,24,30,.6);border:1px solid rgba(255,255,255,.18);border-radius:1.5em;font-weight:600;}
 .tvd-home-stage .tvd-home-shelf{position:absolute!important;z-index:1;bottom:0;left:0;width:100%;height:44.8vh!important;padding:0!important;scroll-snap-type:y mandatory;}
 .tvd-home-stage .tvd-home-shelf>.scroll__content,.tvd-home-stage .tvd-home-shelf>.scroll__content>.scroll__body{padding:0!important;margin:0!important;}
 .tvd-home-stage .tvd-home-shelf,.tvd-home-stage .tvd-home-shelf .scroll{mask-image:none!important;-webkit-mask-image:none!important;}
@@ -44,10 +45,10 @@
 .head__body .tvd-head-dock>.head__time .head__time-now{margin:0;font-size:1.04em;font-weight:700;}
 .head__body .tvd-head-dock>.head__time>div:not(:first-child){display:none;}
 .head__body.tvd-home-head .head__backward,.head__body.tvd-home-head .head__menu-icon{display:none;}
-@media (max-aspect-ratio:3/2){.tvd-home-stage .tvd-home-info{width:60vw;}.tvd-home-head .tvd-home-tab{padding:0 .55em;}}
+@media (max-aspect-ratio:3/2){.tvd-home-info{width:60vw;}.tvd-home-head .tvd-home-tab{padding:0 .55em;}}
 .activity .tvd-home-stage>.tvd-home-shelf .card{height:34.8vh!important;}
-.tvd-home-stage .tvd-home-rate .tvd-home-source{margin-left:.5em;font-weight:600;font-size:.78em;}
-.tvd-home-stage .tvd-home-source-plain{opacity:.76;}
+.tvd-home-info .tvd-home-rate .tvd-home-source{margin-left:.5em;font-weight:600;font-size:.78em;}
+.tvd-home-info .tvd-home-source-plain{opacity:.76;}
 /* Keep the stock actions in place. The main four shortcuts have native
    equivalents outside the themed views; unrelated third-party icons survive. */
 .head__body.tvd-home-head .head__actions>.open--search,

@@ -20,6 +20,15 @@ function make(opt={}) {
     SettingsApi:{addComponent:()=>{},addParam:o=>rows[o.param.name]=o},Storage:{get:(k,d)=>Object.hasOwn(local,k)?local[k]:d,set:(k,v)=>writes.push([k,v]),listener:{follow:(n,fn)=>{subs['pref:'+n]=fn},remove:(n,fn)=>{if(subs['pref:'+n]===fn)delete subs['pref:'+n]}}},
     Activity:{active:()=>current},Plugins:{get:()=>opt.plugins||[{url:dupe,status:1}],loaded:()=>opt.loaded||[],awaits:()=>opt.queued||[]},Account:{Permit:{access:opt.auth}}};
   if(opt.header){d.querySelector=()=>node;node.querySelector=()=>node;w.Lampa.Storage.field=k=>k==='start_page'?(local.start_page||'main'):local[k];}
+  if(opt.groups){
+    const params={},templates={};
+    w.Lampa.Template={add:(k,v)=>templates[k]=v};
+    w.Lampa.Settings={create:(k,o)=>calls.push(['create',k,o]),listener:{follow:(n,fn)=>subs['settings:'+n]=fn,remove:(n,fn)=>{if(subs['settings:'+n]===fn)delete subs['settings:'+n]}}};
+    w.Lampa.SettingsApi.addComponent=o=>calls.push(['component',o.component]);
+    w.Lampa.SettingsApi.getParam=k=>params[k]||[];
+    w.Lampa.SettingsApi.addParam=o=>{rows[o.param.name]=o;(params[o.component]||(params[o.component]=[])).push(o);};
+    w.testTemplates=templates;
+  }
   if(opt.w)Object.assign(w,opt.w);
   const run=s=>vm.runInNewContext(s||src,{window:w,document:d});
   const send=(n,e)=>{for(const fn of (listeners[n]||[]).slice())fn(e||{});};
@@ -30,7 +39,7 @@ function make(opt={}) {
 }
 test('fresh install only owns duplicate; native storage remains entirely untouched',()=>{
  let h=make(); assert.equal(h.w.__LAMPAGLASS_ACTIVE_CHANNEL__,'duplicate'); assert.deepEqual(h.writes,[]);
- assert.equal(h.classes.has('tvd-home'),true); assert.equal(h.styles.length,1); assert.equal(h.w.__LAMPAGLASS_ACTIVE_VERSION__,'0.10.6 (бета)');
+ assert.equal(h.classes.has('tvd-home'),true); assert.equal(h.styles.length,1); assert.equal(h.w.__LAMPAGLASS_ACTIVE_VERSION__,'0.10.7 (бета)');
  h.run();assert.equal(h.styles.length,1);assert.equal(h.listeners.activity.length,1);
 });
 test('stable channel wins regardless of native plugin queue/order',()=>{
@@ -48,8 +57,8 @@ test('profile/off migrated only in memory; no purge or writing old profile',()=>
  h.setPref('tvos_clean_enabled','on');assert.ok(h.classes.has('tvd-home'));assert.deepEqual(h.writes,[]);
  assert.equal(h.local.appletv_agnative_duplicate_topnav_enabled,'off');assert.deepEqual(h.local.history,[{id:1}]);
 });
-test('material fallback: legacy presets per device, no live blur on unsupported renderer',()=>{
- for (const [mode,live] of [['min',false],['common',true],['max',true]]) {
+test('material fallback: matte independent of older profile preset, no live blur on unsupported renderer',()=>{
+ for (const [mode,live] of [['min',false],['common',false],['max',false]]) {
   const h=make({storage:{appletv_agnative_duplicate_perf_mode:mode}}); assert.equal(h.classes.has('tvd-glass'),live);
  }
  const h=make({blur:false,storage:{tvos_clean_material:'glass',appletv_agnative_duplicate_perf_mode:'max'}});assert.ok(!h.classes.has('tvd-glass'));
@@ -147,4 +156,22 @@ test('mouse scrolling switch has native stable label, defaults to existing enabl
  assert.equal(h.rows[key].param.type,'trigger');assert.equal(h.rows[key].param.default,'true');assert.equal(h.rows[key].field.name,'Перелистывание мышью');
  h.setPref(key,false);h.setPref(key,'true');assert.equal(h.calls.filter(x=>x[0]==='home'&&x[1]==='drag').length,2);
  assert.ok(!h.classes.has('tvd-no-poster-progress'));assert.deepEqual(h.writes,[]);
+});
+
+test('native settings register one public component, four root rows, and actual nested templates',()=>{
+  let h=make({groups:true});
+  assert.deepEqual(h.calls.filter(a=>a[0]==='component'),[['component','agnative']]);
+  assert.deepEqual(Object.keys(h.w.testTemplates),['settings_agnative_appearance','settings_agnative_performance']);
+  const root=Object.values(h.rows).filter(x=>x.component==='agnative');
+  assert.deepEqual(root.map(x=>x.param.name),['agnative_open_service','tvos_clean_enabled','agnative_open_appearance','agnative_open_performance']);
+  assert.equal(h.rows.appletv_agnative_duplicate_home_poster_progress.component,'agnative_appearance');
+  assert.equal(h.rows.appletv_agnative_duplicate_home_mouse_drag.component,'agnative_appearance');
+  assert.equal(h.rows.tvos_clean_material.component,'agnative_performance');
+  for(const k of ['scale_header','scale_home_cards','scale_info']){const x=h.rows['appletv_agnative_duplicate_'+k];assert.equal(x.component,'agnative_appearance');assert.equal(x.param.default,'100');assert.deepEqual(Object.keys(x.param.values),['80','90','100','110','120','130','140']);}
+  h.rows.agnative_open_performance.onChange();
+  let child=h.calls.find(a=>a[0]==='create');assert.equal(child[1],'agnative_performance');
+  child[2].onBack();let parent=h.calls[h.calls.length-1];assert.equal(parent[1],'agnative');assert.equal(parent[2].last_index,3);
+  assert.ok(h.subs['settings:open']);
+  h.setPref('tvos_clean_enabled','off');assert.ok(h.subs['settings:open']);
+  h.subs.unload();assert.equal(h.subs['settings:open'],undefined);
 });

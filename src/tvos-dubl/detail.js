@@ -13,20 +13,6 @@ function createTVOSDetail(ctx) {
   }
   function field(key) { try { return L.Storage.field(key); } catch (ignore) { return null; } }
   function locale() { return L.Storage && L.Storage.get ? L.Storage.get('language','ru') : 'ru'; }
-  function artwork(movie) {
-    var imgs = movie.images || {}, list = imgs.logos || [], picked, i;
-    var lang = locale();
-    for (i = 0; i < list.length; i++) {
-      if (!list[i] || !list[i].file_path) continue;
-      if (!picked || list[i].iso_639_1 === lang) picked = list[i];
-      if (list[i].iso_639_1 === lang) break;
-    }
-    var path = picked ? picked.file_path : movie.logo_path || movie.title_logo || '';
-    if (typeof path !== 'string' || !path) return '';
-    if (/^https?:\/\//i.test(path)) return path;
-    if (/^\/(?!\/)/.test(path) && L.Api && L.Api.img) return L.Api.img(path, 'w500');
-    return '';
-  }
   function permitted(movie) {
     return movie && !movie.adult && !movie.blocked && !movie.lgbt && win.innerWidth > 790 &&
       win.innerWidth > win.innerHeight && field('background') !== false && !field('light_version');
@@ -72,83 +58,140 @@ function createTVOSDetail(ctx) {
   }
   function tinyState(s, resized) {
     if (s !== current) return;
-    // All layout requests in this frame use the same mounted hero.
-    // A logo load changes text space, not the native scroll viewport.
     if (resized) s.h = 0;
     if (scheduled) return;
     scheduled = raf.call(win,function () {
       scheduled = 0;
       if (s !== current || !s.hero.parentElement) return;
-      var h = s.h || (s.h = geometry(s));
-      if (!h) return;
-      // Font sizing is applied before first insertion. Native touch scrolling can
-      // change the available width after setting the minimum height; retain its
-      // original measurement order. TV/desktop use hidden-overflow Scroll.
-      var min = h + 'px', font = unitFor(s) + 'px';
-      var touch = doc.body.classList.contains('touch-device');
-      if (touch) setStyle(s.hero,'minHeight',min);
-      setStyle(s.right,'fontSize',font);
-      if (s.summary) {
-        var line = parseFloat(win.getComputedStyle(s.summary).lineHeight) || unitFor(s) * 1.5;
-        var visible = s.summary.clientHeight, total = s.summary.scrollHeight;
-        var used = s.right.offsetHeight - s.summary.offsetHeight - (s.more && s.more.offsetHeight || 0);
-        var can = Math.max(1,Math.min(10,Math.floor((h - h*.1 - used) / line)));
-        var previous = Number(s.summary.style.webkitLineClamp) || 5;
-        // Most engines expose full text scrollHeight behind a clamp. A WebView
-        // that reports only the old visible height needs an exact second read.
-        var fallback = previous !== can && total <= visible + 1 && visible >= Math.round(previous*line) - 1;
-        var over;
-        if (fallback) {
-          setStyle(s.summary,'webkitLineClamp',String(can));
-          over = s.summary.scrollHeight > s.summary.clientHeight + 1;
-        } else {
-          over = total > Math.round(can*line) + 1;
-        }
-        setStyle(s.summary,'webkitLineClamp',String(over && can > 1 ? can - 1 : can));
-        toggle(s.more,'hide',!over);
+      var h=s.h||(s.h=geometry(s));
+      if(!h)return;
+      setStyle(s.hero,'minHeight',h+'px');setStyle(s.right,'fontSize',unitFor(s)+'px');
+      if(s.info){
+        setStyle(s.right,'top','calc(100% - '+(ctx.sharedHero.dock()-1.3).toFixed(3)+'vh)');
+        ctx.sharedHero.scale(s.info.root);
+        // Keep access to the already-existing native full description without
+        // allocating an extra summary row in the common info block.
+        toggle(s.more,'hide',!(s.summary&&s.summary.scrollHeight>s.summary.clientHeight+1));
       }
-      if (!touch) setStyle(s.hero,'minHeight',min);
     });
   }
-  function decorateRatingMarks(s) {
-    if (typeof createTVOSRatingMark !== 'function') return;
-    var types=[['tmdb','TMDB'],['imdb','IMDb'],['kp','КП']];
-    s.ratingMarks=[];
-    for (var i=0;i<types.length;i++) {
-      var type=types[i],label=s.hero.querySelector('.rate--'+type[0]+' > div + div');
-      if (!label || !label.parentNode) continue;
-      var mark=createTVOSRatingMark(doc,type[1],label.textContent);
-      if (!mark) continue;
-      label.parentNode.insertBefore(mark,label.nextSibling);
-      toggle(label,'tvd-rating-label-hidden',true);
-      s.ratingMarks.push({label:label,mark:mark});
+  var carry=null, restoreImageLoader=null;
+  function clearLoaderHook(){if(restoreImageLoader)restoreImageLoader();}
+  function discardCarry(keepNative){
+    clearLoaderHook();var c=carry;if(!c)return;carry=null;
+    if(c.observer)c.observer.disconnect();win.clearTimeout(c.timer);if(c.releaseBackground)c.releaseBackground();
+    if(c.img&&c.placeholder&&c.placeholder.parentNode&&keepNative){
+      c.img.className='full-start__background loaded';c.placeholder.parentNode.replaceChild(c.img,c.placeholder);
+    }else if(c.img&&c.oldParent&&c.oldParent.parentNode){
+      c.img.className='tvd-home-backdrop';c.oldParent.insertBefore(c.img,c.oldParent.firstChild);
+    }
+    drop(c.layer);toggle(c.root,'tvd-shared-hero-transfer',false);
+  }
+  function carryHome(activity,root,data){
+    if(carry&&carry.activity===activity)return carry;
+    if(carry)discardCarry(true);
+    var preview=ctx.sharedHero&&ctx.sharedHero.preview(activity,data);
+    if(!preview||!preview.back||!root||!root.insertBefore)return null;
+    // The very IMG already decoded and displayed for the same title is
+    // retained outside Native's loading body. No secondary URL or canvas.
+    var layer=element('div','tvd-handoff-layer'),im=preview.back,old=im.parentNode;
+    layer.style.top=-(root.getBoundingClientRect().top||0)+'px';layer.appendChild(im);
+    root.insertBefore(layer,root.firstChild);root.classList.add('tvd-shared-hero-transfer');
+    var c=carry={activity:activity,root:root,layer:layer,img:im,oldParent:old,preview:preview,confirmed:false};
+    if(win.MutationObserver){
+      c.observer=new win.MutationObserver(function(){
+        if(carry===c&&!c.confirmed&&!root.classList.contains('activity--load')&&ctx.active()===activity)discardCarry(false);
+      });
+      c.observer.observe(root,{attributes:true,attributeFilter:['class']});
+    }
+    c.timer=win.setTimeout(function(){if(carry===c&&!c.confirmed)discardCarry(false);},10000);
+    return c;
+  }
+  function guardCoveredBackground(c,full){
+    // Native Full also asks for a small global blurry copy in onStart.
+    // Only the exact stock background-only callback is redundant here.
+    var modules=full&&full.components;if(!Array.isArray(modules))return;
+    var signature=/^function(?:\s+onStart)?\s*\(\s*\)\s*\{\s*this\.props\.get\(['"]movie['"]\)\s*&&\s*[A-Za-z_$][\w$]*\.immediately\(\s*[A-Za-z_$][\w$]*\.cardImgBackgroundBlur\(\s*this\.props\.get\(['"]movie['"]\)\s*\)\s*\)\s*;?\s*\}$/;
+    for(var i=0;i<modules.length;i++){
+      var module=modules[i],old=module&&module.onStart;
+      if(typeof old!=='function'||!signature.test(Function.prototype.toString.call(old)))continue;
+      var replace=function(){if(carry===c&&c.confirmed&&this===full)return;return old.apply(this,arguments);};
+      c.releaseBackground=function(){if(module.onStart===replace)module.onStart=old;};
+      module.onStart=replace;break;
     }
   }
-  function clearExtraRatings(s){
-    if(!s||!s.extraRatings)return;
-    drop(s.extraRatings.imdb);drop(s.extraRatings.kp);
-    s.extraRatings=null;
+  // Native Full 3.5.3/3.5.8 has no cancellation check after Api.full.
+  // A transport/extension may finish after Back popped the owner, and the
+  // stale native completion calls activity.toggle(), stealing Home's focus.
+  // At Activity.init wrap only this instance's exact stock onLoadFull call.
+  // The externally visible API is restored in the same synchronous call;
+  // only its two callbacks retain a reference to their original owner.
+  function guardPending(page){
+    var slide=page&&page.activity,full=slide&&slide.component,mods=full&&full.components;
+    if(!L.Api||typeof L.Api.full!=='function'||!L.Activity||typeof L.Activity.all!=='function'||!Array.isArray(mods))return;
+    for(var i=0;i<mods.length;i++){
+      var mod=mods[i],nativeLoad=mod&&mod.onLoadFull;
+      if(typeof nativeLoad!=='function')continue;
+      var source=Function.prototype.toString.call(nativeLoad);
+      if(!/^function(?:\s+onLoadFull)?\s*\(\s*\)/.test(source)||!/[\w$]+\.full\(\s*object\s*,\s*function/.test(source)||source.indexOf('.activity.loader(false)')<0||source.indexOf('.activity.toggle()')<0)continue;
+      var once=function(){
+        // Let subsequent independent extensions take control normally.
+        if(mod.onLoadFull===once)mod.onLoadFull=nativeLoad;
+        if(this!==full||!doc.body.classList.contains('tvd-theme'))return nativeLoad.apply(this,arguments);
+        var original=L.Api.full,invoking=true;
+        function alive(){
+          if(page.activity!==slide||full.destroyed)return false;
+          var all=L.Activity.all();
+          // Native synchronous completion is allowed before create() puts
+          // this initial owner on the activity stack. Back has started it.
+          return !Array.isArray(all)||all.indexOf(page)>=0||invoking&&!slide.is_started;
+        }
+        function guard(fn){
+          if(typeof fn!=='function')return fn;
+          return function(){if(alive())return fn.apply(this,arguments);};
+        }
+        var wrapped=function(owner){
+          if(owner!==page)return original.apply(this,arguments);
+          var a=Array.prototype.slice.call(arguments);
+          if(a.length>1)a[1]=guard(a[1]);if(a.length>2)a[2]=guard(a[2]);
+          return original.apply(this,a);
+        };
+        L.Api.full=wrapped;
+        try{return nativeLoad.apply(this,arguments);}finally{invoking=false;if(L.Api.full===wrapped)L.Api.full=original;}
+      };
+      mod.onLoadFull=once;break;
+    }
+  }
+  function prepareFull(e,activity,root){
+    if(!ctx.sharedHero||!e||e.type!=='start'||!e.data||!e.data.movie||!activity)return;
+    var movie=e.data.movie,preview=ctx.sharedHero.preview(activity,movie);
+    if(!preview||!preview.back||!permitted(movie)){if(carry&&carry.activity===activity)discardCarry(false);return;}
+    var c=carryHome(activity,root,movie),host=e.body&&(e.body.nodeType?e.body:e.body[0]);
+    if(!c||!host||c.img!==preview.back||!L.Utils||typeof L.Utils.imgLoad!=='function')return;
+    if(!movie.backdrop_path&&!movie.background_image){
+      // The authorized Full response can omit optional artwork while the same
+      // source/ID preview already owns a working landscape. Retain that image.
+      c.confirmed=true;if(c.observer)c.observer.disconnect();win.clearTimeout(c.timer);guardCoveredBackground(c,e.link);return;
+    }
+    clearLoaderHook();var original=L.Utils.imgLoad;
+    // Native 3.5.3/3.5.8 sends full:start after permission checks and then
+    // synchronously creates its own background placeholder. Intercept only
+    // that exact node/owner, once, and restore the original function at once.
+    var wrapper=function(image,url,loaded){
+      var n=image&&(image.nodeType?image:image[0]);
+      if(carry!==c||!n||!n.classList||!n.classList.contains('full-start__background')||!host.contains(n))
+        return original.apply(this,arguments);
+      restore();c.placeholder=n;c.confirmed=true;
+      if(c.observer)c.observer.disconnect();win.clearTimeout(c.timer);
+      n.classList.add('loaded');guardCoveredBackground(c,e.link);return undefined;
+    };
+    function restore(){if(L.Utils.imgLoad===wrapper)L.Utils.imgLoad=original;if(restoreImageLoader===restore)restoreImageLoader=null;}
+    restoreImageLoader=restore;L.Utils.imgLoad=wrapper;
+    win.setTimeout(function(){restore();if(carry===c&&!c.confirmed)discardCarry(false);},0);
   }
   function extraRatings(s,overlay){
-    if(current!==s||!s.hero||!ctx.ratings||!ctx.active()||ctx.active()!==s.activity)return;
-    s.extraRatings=s.extraRatings||{};
-    var list=[['imdb','IMDb','imdb_rating'],['kp','КП','kp_rating']];
-    for(var i=0;i<list.length;i++){
-      var d=list[i], key=d[0], saved=s.extraRatings[key], host=s.hero.querySelector('.rate--'+key);
-      var val=!ctx.ratings.value(s.movie[d[2]])&&overlay&&overlay[key];
-      // The native chips and their data remain untouched, including hidden
-      // placeholders. Insert/remove only our locally labelled missing rating.
-      if(!val||!host||!host.parentNode||!host.classList.contains('hide')){
-        if(saved)drop(saved);delete s.extraRatings[key];continue;
-      }
-      if(!saved){
-        saved=element('div','full-start__rate tvd-enriched-rate');
-        var n=element('div','tvd-enriched-number',val);saved.appendChild(n);
-        saved.appendChild(createTVOSRatingMark(doc,d[1]));
-        host.parentNode.insertBefore(saved,host.nextSibling);s.extraRatings[key]=saved;
-      }else if(saved.firstChild.textContent!==val)saved.firstChild.textContent=val;
-    }
-    tinyState(s);
+    if(current!==s||!s.info||!ctx.ratings||ctx.active()!==s.activity)return;
+    s.overlay=overlay;ctx.sharedHero.set(s.info,s.snapshot,overlay);tinyState(s);
   }
   // The native Full has finished, so we never delay permission checks,
   // native loading/error screens or actions. Only commit the decorative
@@ -162,7 +205,7 @@ function createTVOSDetail(ctx) {
     s.committed=true;win.clearTimeout(s.readyTimer);s.readyTimer=null;
     if (!s.logoReady && s.logo) {
       s.logo.onload=s.logo.onerror=null; // native title is final fallback for this visit
-      toggle(s.hero,'tvd-has-logo',false);
+      toggle(s.hero,'tvd-has-logo',false);if(s.info){s.info.logo.hidden=true;s.info.words.hidden=false;}
     }
     if (!s.artReady) {
       s.artFailed=true;toggle(s.hero,'tvd-no-landscape',true);
@@ -179,7 +222,7 @@ function createTVOSDetail(ctx) {
     readyToPaint(s);
     if (s.committed) return;
     toggle(s.hero,'tvd-detail-pending',true);
-    toggle(s.backdropHost,'tvd-stage-pending',true);
+    if(!s.carry)toggle(s.backdropHost,'tvd-stage-pending',true);
     s.notice=element('div','tvd-detail-loading',(L.Lang && L.Lang.translate ? L.Lang.translate('loading') : '…')+'…');
     s.notice.setAttribute('role','status');s.right.appendChild(s.notice);
     s.readyTimer=win.setTimeout(function(){commit(s);},5000);
@@ -208,15 +251,6 @@ function createTVOSDetail(ctx) {
       readyToPaint(s);
     },false);
     extraRatings(s,overlay);
-  }
-  function restoreRatingMarks(s) {
-    if (!s.ratingMarks) return;
-    for (var i=0;i<s.ratingMarks.length;i++) {
-      var pair=s.ratingMarks[i];
-      var img=pair.mark.querySelector('img');if(img) img.onerror=null;
-      drop(pair.mark);toggle(pair.label,'tvd-rating-label-hidden',false);
-    }
-    s.ratingMarks=null;
   }
   function olderOrGone(s) { return s !== current || !doc.documentElement.contains(s.hero); }
   function openDescription(s) {
@@ -408,6 +442,7 @@ function createTVOSDetail(ctx) {
     for (var k = 0; k < modules.length; k++) if (modules[k].onlyDown || modules[k].onlyUp) return;
     s.full=full;s.hiddenRows=[];
     s.rowsModule={onlyDown:function(){moveRows(s,1);},onlyUp:function(){moveRows(s,-1);}};
+    if(s.carry)s.rowsModule.onScroll=function(){if(current===s)toggle(s.carry.layer,'dim',Number(full.active)>0);};
     full.use(s.rowsModule);
     for (var i = 0; i < full.items.length; i++) markSection(s,full.items[i],rowName(full.rows[i]));
   }
@@ -445,10 +480,10 @@ function createTVOSDetail(ctx) {
     }
     return null;
   }
-  function destroy() {
+  function destroy(keepCarry) {
+    if(!keepCarry&&carry)discardCarry(true);
     if(ctx.ratings)ctx.ratings.cancel('detail');
     var s = current; if (!s) return;
-    clearExtraRatings(s);
     win.clearTimeout(s.readyTimer);drop(s.notice);
     if(s.poster){s.poster.removeEventListener('load',s.posterSettled,false);s.poster.removeEventListener('error',s.posterSettled,false);}
     toggle(s.poster,'tvd-art-timeout',false);toggle(s.bg,'tvd-art-timeout',false);
@@ -459,7 +494,7 @@ function createTVOSDetail(ctx) {
     if (s.logo) { s.logo.onload = s.logo.onerror = null; drop(s.logo); }
     if (s.bg) { s.bg.removeEventListener('error',s.fail,false);s.bg.removeEventListener('load',s.loaded,false); }
     if (s.more) { $(s.more).off('.tvd');drop(s.more); }
-    drop(s.summary);drop(s.optionsCaption);
+    if(s.info)drop(s.info.root);else drop(s.summary);drop(s.optionsCaption);
     restoreExternalWatch(s);toggle(s.bar,'tvd-empty-capsule',false);toggle(s.bar,'tvd-pointer-actions',false);
     var play = s.bar.querySelector('.button--play');
     if (s.optionsListener && L.Listener && L.Listener.remove) L.Listener.remove('full',s.optionsListener);
@@ -467,9 +502,8 @@ function createTVOSDetail(ctx) {
     if (s.slide && s.slide.classList.contains('activity--active')) toggle(s.slide,'tvd-detail-slide',false);
     toggle(s.hero,'tvd-feature',false);toggle(s.hero,'tvd-has-logo',false);toggle(s.hero,'tvd-no-landscape',false);
     toggle(s.hero,'tvd-real-reactions',false);toggle(s.backdropHost,'tvd-feature-backdrop',false);toggle(s.bg,'tvd-feature-art',false);toggle(s.bar,ctx.material,false);
-    s.right.style.fontSize = s.initialFont;s.hero.style.minHeight = s.initialMin;
+    s.right.style.fontSize = s.initialFont;s.right.style.top=s.initialTop;s.hero.style.minHeight = s.initialMin;
     if (s.item && s.item.last === s.more) s.item.last = play;
-    restoreRatingMarks(s);
     if (s.kp) s.kp.textContent = s.oldKP;
     win.removeEventListener('resize',s.resize,false);
   }
@@ -479,6 +513,7 @@ function createTVOSDetail(ctx) {
     // Without native full events, e.g. a restricted/Kinopoisk card, do not decorate it on initial load.
     var data = (e && e.data && e.data.movie) || (current && current.activity===activity && current.movie) || (item && item.card) || activity.card;
     if (!permitted(data)) { destroy();return; }
+    if(!current&&reason!=='full:complite'&&ctx.sharedHero&&root&&root.classList.contains('activity--load'))carryHome(activity,root,data);
     var host = (e && e.body && e.body[0]) || root;
     var hero = (item && item.html && item.html[0]) || (host && host.querySelector('.full-start-new'));
     if (!hero || !hero.classList || !hero.classList.contains('full-start-new')) return;
@@ -496,17 +531,21 @@ function createTVOSDetail(ctx) {
     // Completion, not successful image transport, authorizes this layout.
     var right = hero.querySelector('.full-start-new__right'), bar = hero.querySelector('.full-start-new__buttons');
     if (!right || !bar) return;
-    destroy();
+    var borrowed=carry&&carry.activity===activity&&carry.confirmed?carry:null;
+    if(carry&&!borrowed)discardCarry(false);
+    destroy(!!borrowed);
+    var prepared=ctx.sharedHero&&ctx.sharedHero.preview(activity,data);
     var s = current = {activity:activity,movie:data,owner:hero,hero:hero,bg:bg,backdropHost:bg ? bg.parentElement : null,right:right,bar:bar,shortcuts:{},h:0,
       initializing:true,committed:false,logoReady:true,ratingReady:true,artReady:false,posterReady:true,artFailed:false,
-      initialFont:right.style.fontSize,initialMin:hero.style.minHeight,text:typeof data.overview === 'string' ? data.overview : '',
+      carry:borrowed,initialFont:right.style.fontSize,initialTop:right.style.top,initialMin:hero.style.minHeight,text:typeof data.overview === 'string' ? data.overview : '',
       tv:!!(L.Platform && L.Platform.is && (L.Platform.is('tizen') || L.Platform.is('webos') || L.Platform.is('orsay') || L.Platform.is('android') && L.Platform.screen && L.Platform.screen('tv')))};
     // Native completion is not emitted for restricted cards. Only a previously eligible
     // retained native root may be decorated again on Back or orientation change.
     hero.tvdApprovedFull = true;
     s.slide=slideOf(hero);toggle(s.slide,'tvd-detail-slide',true);
     setStyle(s.right,'fontSize',unitFor(s)+'px');
-    toggle(s.backdropHost,'tvd-feature-backdrop',true);toggle(hero,'tvd-feature',true);toggle(bg,'tvd-feature-art',true);toggle(bar,ctx.material,true);
+    toggle(s.backdropHost,'tvd-feature-backdrop',!borrowed);toggle(hero,'tvd-feature',true);toggle(bg,'tvd-feature-art',true);toggle(bar,ctx.material,true);
+    if(ctx.sharedHero){s.info=ctx.sharedHero.make(right);s.info.root.classList.add('tvd-detail-info');s.snapshot=ctx.sharedHero.fromFull(data,activity,prepared&&prepared.job);s.summary=s.info.overview;ctx.sharedHero.set(s.info,s.snapshot,null);}
     // Only the native mouse mode transfers focus on enter/leave. A single
     // inline caption may expand here without skipping an adjacent action.
     toggle(bar,'tvd-pointer-actions',!!(L.Storage && L.Storage.field && L.Storage.field('navigation_type') === 'mouse' &&
@@ -519,7 +558,6 @@ function createTVOSDetail(ctx) {
     toggle(hero,'tvd-real-reactions',false);
     s.kp = hero.querySelector('.rate--kp > div:last-child');
     if (s.kp && s.kp.textContent === 'KP' && locale() === 'ru') {s.oldKP='KP';s.kp.textContent='КП';} else s.kp=null;
-    decorateRatingMarks(s);
     hydrateRatings(s,e);
     // Failed or missing artwork must not tear down actions or restore the
     // classic card on top of a movie that is already safe to show. Use only
@@ -549,28 +587,28 @@ function createTVOSDetail(ctx) {
       if(isPlaceholder() || !bg.naturalWidth){s.fail();return;}
       s.artReady=true;readyToPaint(s);
     };
-    if (bg) {
+    if(s.carry){s.artReady=true;}else if (bg) {
       bg.addEventListener('error',s.fail,false);bg.addEventListener('load',s.loaded,false);
       if (isPlaceholder() || bg.complete && bg.getAttribute('src') && !bg.naturalWidth) s.fail();
       else if(bg.complete && bg.naturalWidth)s.loaded();
     } else s.fail();
-    var title = right.querySelector('.full-start-new__title'), url = artwork(data);
-    if (title && url) {
-      s.logoReady=false;
-      s.logo = element('img','tvd-feature-logo');s.logo.alt = data.title || data.name || '';
-      s.logo.onload = function () {
-        if (current !== s || s.committed) return;
-        s.logoReady=true;toggle(hero,'tvd-has-logo',!!s.logo.naturalWidth);readyToPaint(s);
-      };
-      s.logo.onerror = function () {
-        if (current !== s || s.committed) return;
-        s.logoReady=true;toggle(hero,'tvd-has-logo',false);readyToPaint(s);
-      };
-      right.insertBefore(s.logo,title);s.logo.src=url;
-      if(s.logo.complete){if(s.logo.naturalWidth)s.logo.onload();else s.logo.onerror();}
+    if(s.info){
+      var url=s.snapshot.logo, readyLogo=prepared&&prepared.logo;
+      s.logo=s.info.logo;
+      if(url&&readyLogo&&readyLogo.getAttribute('data-tvd-url')===url&&readyLogo.complete&&readyLogo.naturalWidth){
+        s.info.title.replaceChild(readyLogo,s.logo);s.logo=s.info.logo=readyLogo;readyLogo.hidden=false;s.info.words.hidden=true;
+        toggle(hero,'tvd-has-logo',true);
+      }else if(url){
+        s.logoReady=false;
+        function logoDone(ok){
+          if(current!==s||s.committed)return;
+          s.logoReady=true;s.logo.hidden=!ok;s.info.words.hidden=ok;toggle(hero,'tvd-has-logo',ok);readyToPaint(s);
+        }
+        s.logo.onload=function(){logoDone(!!s.logo.naturalWidth);};s.logo.onerror=function(){logoDone(false);};s.logo.src=url;
+        if(s.logo.complete)logoDone(!!s.logo.naturalWidth);
+      }
     }
-    if (s.text) {
-      s.summary=element('div','tvd-overview',s.text);right.appendChild(s.summary);
+    if(s.text){
       s.more=element('div','selector tvd-more hide','Полное описание ›');
       right.appendChild(s.more);$(s.more).on('hover:enter.tvd',function(){openDescription(s);}).on('hover:focus.tvd',function(){if(s.item)s.item.last=s.more;});
     }
@@ -595,5 +633,6 @@ function createTVOSDetail(ctx) {
     }
     win.addEventListener('resize',s.resize,false);tinyState(s);startCommit(s);
   }
-  return {update:update,destroy:destroy};
+  ctx.refreshDetailInfo=function(){if(current)tinyState(current,true);};
+  return {update:update,destroy:destroy,prepareFull:prepareFull,guardPending:guardPending,cancelTransfer:function(){discardCarry(false);}};
 }

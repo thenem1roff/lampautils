@@ -134,3 +134,11 @@ body.tvd-theme .modal .torrent-files .torrent-serial.selector.focus:after,
 body.tvd-theme .modal .torrent-files .torrent-serial.selector.focus:before,
 body.tvd-theme .modal .torrent-files .torrent-file.selector.focus:after,
 body.tvd-theme .modal .torrent-files .torrent-file.selector.focus:before{display:none!important;}
+
+/* The native Files window owns input. Keep the underlying list in layout
+   so Back returns to the same selection and scroll offset, but do not paint
+   its torrent names/sizes/filters or the overlapping previous-screen header
+   beneath transparent glass. The existing popup rule supplies one blur and
+   the profile's matte fallback; neither the scrim nor file rows need a filter. */
+body.tvd-theme.tvd-torrents.tvd-torrent-files-open .activity--active .explorer__files,
+body.tvd-theme.tvd-torrents.tvd-torrent-files-open .head{visibility:hidden!important;}

@@ -4,9 +4,9 @@ import json,re,os,mimetypes,urllib.parse,time
 R=Path(__file__).resolve().parents[1]
 APP=Path(os.environ['LAMPA_ROOT']).resolve()
 fx=(R/'fixture.js').read_text()
-def run(fn,viewport=(1280,720),settings={},touch=False):
+def run(fn,viewport=(1280,720),settings={},touch=False,engine="chromium"):
  with sync_playwright() as pw:
-  b=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM'), args=['--no-sandbox','--disable-dev-shm-usage'])
+  b=pw.webkit.launch(executable_path=os.getenv('WEBKIT_HEADLESS')) if engine=='webkit' else pw.chromium.launch(executable_path=os.environ.get('CHROMIUM'), args=['--no-sandbox','--disable-dev-shm-usage'])
   ctx=b.new_context(viewport=dict(zip(('width','height'),viewport)),has_touch=touch)
   def route(ro):
    u=urllib.parse.urlsplit(ro.request.url)

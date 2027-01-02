@@ -3,6 +3,8 @@ TorrServer, torrent URLs or playback. Satisfies normal movie->Torrent entry."""
 from native import *
 import os,copy
 mode=os.getenv('TORRENT_CASE','tv')
+REFERENCE=os.getenv('SCALE_REFERENCE_PLUGIN')
+OUTPUT=os.getenv('SCALE_EVIDENCE','/tmp')
 sizes=(3440,1440) if mode=='ultrawide' else (2048,814) if mode=='large' else (1180,820) if mode=='touch' else (780,1050) if mode=='portrait' else (1280,720)
 def packet():
  out=[]
@@ -42,7 +44,7 @@ def go(p):
   window.nativeMenu=document.querySelector('.head .head__menu-icon');
   window.nativeBack=document.querySelector('.head .head__body>.head__backward');
  }""",[packet(),mode])
- p.add_script_tag(path=str(R/'lampa-tv-os-glass-duplicate.js'));p.wait_for_timeout(250)
+ p.add_script_tag(path=REFERENCE or str(R/'lampa-tv-os-glass-duplicate.js'));p.wait_for_timeout(250)
  # Native movie card and its Torrent action (not Activity.push('torrents')).
  p.evaluate("""mode=>{let m=__qaCard(mode==='serial'?1:0);Lampa.Activity.push({component:'full',method:mode==='serial'?'tv':'movie',source:'cub',id:m.id,card:m,title:m.title||m.name});}""",mode)
  p.wait_for_selector('.activity--active:not(.activity--load) .full-start-new',state='attached',timeout=8000)
@@ -68,7 +70,7 @@ def go(p):
    let stats=rows.slice(0,3).map(e=>{let details=e.querySelector('.torrent-item__details'),s=e.querySelector('.torrent-item__size'), ps=getComputedStyle(details,'::after'),r=e.getBoundingClientRect(),range=document.createRange();range.selectNodeContents(s);let txt=range.getBoundingClientRect();
       let line=r.right-parseFloat(ps.right)-parseFloat(ps.width)-1;return {text:s.textContent,gap:txt.left-line,right:r.right-txt.right,separator:ps.display!=='none'};});
    let points=[[b.left+2,b.top+b.height/2],[b.right-2,b.top+b.height/2],[b.left+b.width/2,b.top+2],[b.left+b.width/2,b.bottom-2]];
-   return {stats:stats,center:Math.abs((fr.left+fr.right)/2-innerWidth/2),filterCenter:Math.abs((filter.left+filter.right)/2-(fr.left+fr.right)/2),headBottom:head.bottom,filterTop:filter.top,eye:[b.x,b.y,b.width,b.height],anchor:[b.x+b.width/2-row.x,b.y+b.height/2-row.y],visible:points.map(q=>eye.contains(document.elementFromPoint(q[0],q[1])))};}""")
+   return {stats:stats,center:Math.abs((fr.left+fr.right)/2-innerWidth/2),filterCenter:Math.abs((filter.left+filter.right)/2-(fr.left+fr.right)/2),headBottom:head.bottom,filterTop:filter.top,eye:[b.x,b.y,b.width,b.height],anchor:[b.x+b.width/2-row.x,b.y+b.height/2-row.y],visible:points.map(q=>eye.contains(document.elementFromPoint(q[0],q[1]))),hits:points.map(q=>{let e=document.elementFromPoint(q[0],q[1]);return e&&e.className}),controller:Lampa.Controller.enabled().name,body:document.body.className};}""")
  g=geometry();print('layout',g,flush=True)
  assert g['center']<4 and g['filterCenter']<4 and g['filterTop']>=g['headBottom']-2,g
  assert max(map(abs,g['anchor']))<2 and all(g['visible']),g
@@ -79,6 +81,31 @@ def go(p):
   assert a['outline']=='none' and a['bg']=='rgba(255, 255, 255, 0.16)',a
   assert 'blur' in a['nav'] if mode!='legacy' else a['nav']=='none'
   assert a['name'][1]<=a['size'][0] and a['name'][1]<=a['seeds'][0],a
+ # The new UI still exposes 80–140 in 10% steps; actual list size is
+ # 64..112% of the former reference. Use the same native parameter callback.
+ def change_scale(n,id='torrents'):
+  p.evaluate("""([n,id])=>{let key='appletv_agnative_duplicate_scale_'+id;Lampa.Storage.set(key,String(n));const param=(Lampa.SettingsApi.getParam('agnative_appearance')||[]).concat(Lampa.SettingsApi.getParam('agnative')||[]).find(x=>x.param.name===key);if(!param||!param.onChange)throw Error('missing scale parameter '+id);param.onChange(String(n));}""",[n,id])
+  p.wait_for_timeout(120)
+ w,h=sizes; native_size=max(14,min(1.55*h/100,1.35*w/100,22))
+ expected_baseline=native_size*(1 if REFERENCE else .8)
+ def text_size(sel):
+  return p.locator(sel).first.evaluate("e=>parseFloat(getComputedStyle(e).fontSize)")
+ toolbar=text_size('.activity--active .torrent-filter')
+ global_head=text_size('.head')
+ def verify_metrics(data):
+  assert abs(data['font']-expected_baseline*data['pct']/100)<.04,data
+  assert abs(text_size('.activity--active .torrent-filter')-toolbar)<.01
+  assert abs(text_size('.head')-global_head)<.01
+ scale=[]
+ for pct in [100,80,90,110,120,130,140,100]:
+  change_scale(pct);q=snapshot();d={k:q[k] for k in ('font','row','size','seeds','name')};d['pct']=pct
+  verify_metrics(d);scale.append(d)
+  assert d['row'][0]<=d['name'][0]<=d['name'][1]<=d['row'][1] and d['row'][0]<=d['size'][0]<=d['size'][1]<=d['row'][1],d
+  geom=geometry()
+  assert all(not x['separator'] or (x['gap']>=2 and x['right']>=2) for x in geom['stats']),geom
+  eye=geom['eye'];
+  if eye[1]>=geom['headBottom']+20 and eye[1]+eye[3]<=h-4:assert all(geom['visible']),geom
+ print('TORRENTS SCALE',json.dumps({'baseline':native_size,'reference':bool(REFERENCE),'options':scale,'toolbar':toolbar,'global_header':global_head}),flush=True)
  # Native keyboard down and actual pointer activation (tap on touch).
  p.keyboard.press('ArrowDown');p.wait_for_timeout(350);d=snapshot()
  if mode!='touch':assert d['title']!=a['title'],(a,d)
@@ -101,15 +128,6 @@ def go(p):
   assert p.evaluate("Lampa.Controller.enabled().name==='menu'"),p.evaluate("Lampa.Controller.enabled().name")
   p.keyboard.press('Escape');p.wait_for_timeout(250)
   assert p.evaluate("Lampa.Activity.active().component==='torrents' && Lampa.Controller.enabled().name==='content'")
- # Scale options still controlled by the original Player settings parameter.
- def change_scale(n):
-  p.evaluate("""n=>{Lampa.Storage.set('appletv_agnative_duplicate_scale_torrents',String(n));const param=Lampa.SettingsApi.getParam('agnative').find(x=>x.param.name==='appletv_agnative_duplicate_scale_torrents');if(param&&param.onChange)param.onChange(String(n));}""",n)
-  p.wait_for_timeout(200)
- base=snapshot()['font'];change_scale(140);big=snapshot();print('scale 140',base,big,flush=True)
- assert abs(big['font']/base-1.4)<.05,(base,big)
- assert all(not x['separator'] or x['gap']>=2 for x in geometry()['stats'])
- change_scale(80);small=snapshot();assert abs(small['font']/base-.8)<.05,(base,small)
- change_scale(100)
  if mode=='tv':
   p.evaluate("""()=>{let all=document.querySelectorAll('.activity--active .torrent-item');Lampa.Controller.collectionFocus(all[all.length-1],document.querySelector('.activity--active .torrent-list'));}""")
   p.wait_for_timeout(300);p.keyboard.press('ArrowDown');p.wait_for_timeout(400)
@@ -123,7 +141,8 @@ def go(p):
   box=p.locator('.activity--active .torrent-item').first.bounding_box()
   p.touchscreen.tap(box['x']+box['width']/2,box['y']+box['height']/2)
   p.wait_for_timeout(100)
-  if p.evaluate('__testOpens')==0:p.touchscreen.tap(box['x']+box['width']/2,box['y']+box['height']/2)
+  if not p.locator('.modal').count():
+   p.touchscreen.tap(box['x']+box['width']/2,box['y']+box['height']/2)
  elif mode=='large':
   box=p.locator('.activity--active .torrent-item').first.bounding_box()
   p.mouse.click(box['x']+box['width']/2,box['y']+box['height']/2)
@@ -141,10 +160,23 @@ def go(p):
   p.evaluate("()=>{let e=document.querySelector('.torrent-files .glass-season-toggle');Lampa.Utils.trigger(e,'hover:enter')}");p.wait_for_timeout(200)
   assert p.evaluate("document.querySelectorAll('.torrent-files .glass-season-hidden').length")>0
   p.evaluate("()=>Lampa.Utils.trigger(document.querySelector('.torrent-files .glass-season-toggle'),'hover:enter')");p.wait_for_timeout(150)
- p.screenshot(path='/tmp/tvd-torrent-files-'+mode+'.png')
+ # Change only the file-list scale while it owns input; verify row geometry
+ # and that neither the modal header nor the underlying lists are resized.
+ modal_title=text_size('.modal .modal__title'); fr=text_size('.activity--active .torrent-list'); file_sizes=[];
+ assert p.evaluate("!!document.querySelector('.modal .torrent-files') && getComputedStyle(document.querySelector('.activity--active .explorer__files')).visibility==='hidden'")
+ for pct in [100,80,90,110,120,130,140,100]:
+  change_scale(pct,'episodes')
+  measured=text_size('.modal .torrent-files');assert abs(measured-expected_baseline*pct/100)<.04,(pct,measured,expected_baseline)
+  assert abs(text_size('.modal .modal__title')-modal_title)<.01
+  assert abs(text_size('.activity--active .torrent-list')-fr)<.01
+  bounds=p.evaluate("""()=>{let row=document.querySelector('.modal .torrent-files .torrent-file,.modal .torrent-files .torrent-serial');let mr=row.getBoundingClientRect();return [...row.querySelectorAll('.torrent-file__size,.torrent-file__exe,.torrent-serial__size,.torrent-serial__exe')].map(e=>{let b=e.getBoundingClientRect();return [Math.round(b.x-mr.x),Math.round(mr.right-b.right)];});}""")
+  assert all(min(b)>=0 for b in bounds),bounds
+  file_sizes.append([pct,measured,bounds])
+ print('FILES SCALE',json.dumps({'reference':bool(REFERENCE),'options':file_sizes,'title':modal_title}),flush=True)
+ p.screenshot(path=OUTPUT+'/tvd-torrent-files-'+mode+'.png')
  p.keyboard.press('Escape');p.wait_for_timeout(450)
  assert p.evaluate("Lampa.Activity.active().component==='torrents'&&Lampa.Controller.enabled().name==='content'")
- p.screenshot(path='/tmp/tvd-torrents-'+mode+'.png')
+ p.screenshot(path=OUTPUT+'/tvd-torrents-'+mode+'.png')
  p.keyboard.press('Escape');p.wait_for_timeout(450)
  assert p.evaluate("Lampa.Activity.active().component==='full' && !document.body.classList.contains('tvd-torrents') && !document.body.classList.contains('tvd-torrent-ready') && nativeTitle.parentNode.classList.contains('head__body') && nativeMenu.parentNode.classList.contains('head__body')")
  p.keyboard.press('Escape');p.wait_for_timeout(450)

@@ -5,6 +5,9 @@ import native
 import os,json
 TITLE='Призрачный кокаин: Рождественское ограбление'
 native.fx=native.fx.replace("['Новинки','Сейчас смотрят'","['Последнее добавление','Сейчас смотрят'").replace("r===0?'now_playing':'row'+r","r===0?'cub_latest':'row'+r").replace("url:'?sort=now_playing'","url:'?sort=latest'").replace("n===0?'Линия прибоя'","n===0?'"+TITLE+"'")
+# This legacy fixture tests absence/failure of all artwork, not the new path
+# where Home already has a verified decoded image for the very same movie.
+native.fx=native.fx.replace("backdrop_path:'/back-'+r+'-'+n+'.png'","backdrop_path:n===0?'':'/back-'+r+'-'+n+'.png'").replace("logo_path:'/logo-'+r+'-'+n+'.png'","logo_path:n===0?'':'/logo-'+r+'-'+n+'.png'").replace("logos:[{iso_639_1:'ru',file_path:'/logo-'+r+'-'+n+'.png',width:600,height:140,vote_count:20,vote_average:8}]","logos:n===0?[]:[{iso_639_1:'ru',file_path:'/logo-'+r+'-'+n+'.png',width:600,height:140,vote_count:20,vote_average:8}]")
 BASE=os.getenv('TEST_BASELINE')
 def test(p):
  errors=[];p.on('pageerror',lambda e: errors.append(str(e)))
@@ -39,11 +42,11 @@ def test(p):
   assert current.evaluate("el=>el.card_data.title")==TITLE
   p.keyboard.press('Enter');p.wait_for_selector('.activity--active:not(.activity--load) .full-start-new',state='visible');p.wait_for_timeout(450)
   r=p.evaluate("""()=>{let a=document.querySelector('.activity--active'),h=a.querySelector('.full-start-new'),left=h.querySelector('.full-start-new__left'),
-    title=h.querySelector('.full-start-new__title'),buttons=h.querySelector('.full-start-new__buttons'),rect=h.getBoundingClientRect();
+    title=h.querySelector('.tvd-detail-info .tvd-home-title-text')||h.querySelector('.full-start-new__title'),buttons=h.querySelector('.full-start-new__buttons'),rect=h.getBoundingClientRect();
    return {route:Lampa.Activity.active().component,feature:h.matches('.tvd-feature'),fallback:h.matches('.tvd-no-landscape'),
-    nativeBg:!!a.querySelector('.full-start__background'),title:title.textContent,logo:!!h.querySelector('.tvd-feature-logo'),top:document.body.classList.contains('tvd-header'),
-    height:rect.height,posterOn:getComputedStyle(left).display!=='none',reactionVisible:!!buttons.querySelector('.button--reaction').offsetWidth,
-    nativeActions:[...buttons.children].filter(b=>b.matches('.selector')&&b.offsetWidth).map(b=>b.textContent.trim()),summary:h.querySelector('.tvd-overview')?.textContent,
+    nativeBg:!!a.querySelector('.full-start__background'),title:title.textContent,logo:!!h.querySelector('.tvd-detail-info .tvd-home-logo:not([hidden])'),top:document.body.classList.contains('tvd-header'),
+    height:rect.height,posterOn:getComputedStyle(left).display!=='none',reactionVisible:!!buttons.querySelector('.button--reaction')?.offsetWidth,
+    nativeActions:[...buttons.children].filter(b=>b.matches('.selector')&&b.offsetWidth).map(b=>b.textContent.trim()),summary:h.querySelector('.tvd-detail-info .tvd-home-overview')?.textContent,
     posterVisible:(()=>{let p=left.querySelector('img');return p?.naturalWidth&&getComputedStyle(p).visibility!=='hidden'&&getComputedStyle(left).display!=='none'})()};
   }""")
   print(cond,json.dumps(r,ensure_ascii=False),flush=True)

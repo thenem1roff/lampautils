@@ -1,7 +1,7 @@
 /* TV OS duplicate, first clean-room preview. Factories and styles are inserted by build.py. */
 (function (win, doc) {
   'use strict';
-  var VERSION = '0.10.6 (бета)';
+  var VERSION = '0.10.7 (бета)';
   var OWNER = '__LAMPAGLASS_TEST_TOPNAV__';
   var L = win.Lampa, enabledKey = 'tvos_clean_enabled', materialKey = 'tvos_clean_material';
   var legacy = 'appletv_agnative_duplicate_', scope = 'appletv-agnative-topnav';
@@ -211,6 +211,7 @@
     if(navigation) navigation.activity(e);
     if (e.type === 'init') {
       pendingInit = e.component === 'full' ? e.object : null; lastFull = null;
+      if(pendingInit&&modes.detail.guardPending){try{modes.detail.guardPending(pendingInit);}catch(err){issue('full-pending',err);}}
       var page=e.object,slide=page&&page.activity;
       if((isFeed(page)||(typeof tvosGridCandidate==='function'&&tvosGridCandidate(page)))&&slide&&typeof slide.loader==='function'){
         var original=slide.loader;
@@ -239,7 +240,9 @@
   function full(e) {
     // During a full build Lampa reports each intermediate section. The
     // visual native full is intentionally allowed only by its completion.
-    if (!on || !e || e.type !== 'complite') return;
+    if(!on||!e)return;
+    if(e.type==='start'){var p=e.object||active();try{if(p&&p.component==='full'&&modes.detail.prepareFull)modes.detail.prepareFull(e,p,rootOf(p));}catch(err){if(modes.detail.cancelTransfer)modes.detail.cancelTransfer();issue('full-prepare',err);}return;}
+    if(e.type!=='complite')return;
     var page = active();
     if (matchFull(page,e)) update(page,'full:'+e.type,e);
     // A cached native response can finish synchronously, before Activity.start.
@@ -268,18 +271,9 @@
     }
   }
   function add(name, fn) { L.Listener.follow(name,fn); subscriptions.push([name,fn]); }
-  function materialDefault() {
-    var mode = pref(legacy+'perf_mode','min');
-    if (mode === 'custom') {
-      var level = pref(legacy+'graphics_panel_blur','');
-      if (level === 'low' || level === 'ultra') return 'flat';
-      if (level === 'high') return 'glass';
-      mode = pref(legacy+'graphics_base','common');
-    }
-    return mode === 'common' || mode === 'max' ? 'glass' : 'flat';
-  }
   var legacyOn = pref(legacy+'topnav_enabled','on') !== 'off' ? 'on' : 'off';
-  var initialMaterial = materialDefault();
+  var startupLoad = !win.appready;
+  var initialMaterial = 'flat';
   // The documented CUB Shots add-on checks its own guard before startup.
   // Normal early loading needs no native callback hooks at all.
   if(typeof createTVOSShorts==='function'){
@@ -310,8 +304,10 @@
   function applyPrefs() {
     if (!ready) return;
     on = pref(enabledKey,legacyOn) === 'on';
+    if(!on&&ctx.effects&&ctx.effects.stopNotice)ctx.effects.stopNotice();
     if(on&&ctx.performance&&ctx.performance.ensureDefault)ctx.performance.ensureDefault();
     toggle(body,scope,on);toggle(body,'tvd-theme',on);applyVisualPrefs();syncPosterProgress();
+    if(ctx.homeScales)ctx.homeScales.apply(on);
     if (ctx.ratings) ctx.ratings.enable(on);
     if (ctx.captions) { if(on)ctx.captions.start();else ctx.captions.destroy(); }
     if(ctx.homePaging&&!on)ctx.homePaging.enable(false);
@@ -323,39 +319,132 @@
     if (!on) { clearProvisionalHeader(); cleanPage(); forgetParked(); if(modes.home.clearHeader)modes.home.clearHeader(); pendingInit = null; lastFull = null; lastFailure = null; }
     else {var page=active();if(!page)prepareInitialHeader();update(page,'route');if(ctx.homePaging)ctx.homePaging.enable(true);}
   }
+  var settingsCleanup=null;
   function arrangeSettings() {
-    var api = L.SettingsApi;
-    if (!api || !api.addComponent || !api.addParam) return;
-    api.addComponent({component:'agnative',after:'interface',name:'ТВ ОС дубль',
+    var api=L.SettingsApi, S=L.Settings;
+    if(!api||!api.addComponent||!api.addParam)return;
+    var main='agnative', appearance='agnative_appearance', performance='agnative_performance';
+    // Native custom components can use their own Template and params without
+    // registering separate folders in the global Settings.main() list.
+    var submenus=!!(S&&typeof S.create==='function'&&L.Template&&typeof L.Template.add==='function');
+    if(submenus){
+      L.Template.add('settings_'+appearance,'<div></div>');
+      L.Template.add('settings_'+performance,'<div></div>');
+    }
+    api.addComponent({component:main,after:'interface',name:'ТВ ОС дубль',
       icon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="4" width="20" height="14" rx="3"/><path d="M8 21h8"/></svg>'});
+    var group=main;
     function row(name,type,label,description,options,def,change) {
       var param={name:name,type:type};if(options)param.values=options;if(typeof def!=='undefined')param.default=def;
-      api.addParam({component:'agnative',param:param,field:{name:label,description:description},onChange:change});
+      api.addParam({component:group,param:param,field:{name:label,description:description},onChange:change});
     }
-    row('agnative_about_info','static','ТВ ОС дубль','Версия '+VERSION);
-    row(enabledKey,'select','Оформление','Главная, карточка и панели меню.',{on:'Включено',off:'Выключено'},legacyOn,applyPrefs);
-    if(!ctx.effects&&capable())row(materialKey,'select','Панели','Размытие применяется только внутри видимой панели.',{flat:'Матовое',glass:'Размытие'},initialMaterial,applyVisualPrefs);
+    function root(index){S.create(main,{last_index:index});}
+    function enterChild(name,index,focus) {
+      S.create(name,{last_index:focus||0,onBack:function(){root(index);}});
+    }
+    // Leave the native component using its own Back, with synchronous
+    // re-entry into the selected child. This releases its native Scroll
+    // and callbacks rather than stacking detached settings components.
+    function leaveCurrent(){
+      var current=L.Controller&&L.Controller.enabled&&L.Controller.enabled();
+      if(current&&current.name==='settings_component'&&current.controller&&typeof current.controller.back==='function')current.controller.back();
+    }
+    function openChild(name,index){leaveCurrent();enterChild(name,index);}
+    function scopedApi(component){return {addParam:function(p){p.component=component;api.addParam(p);}};}
+    // Existing diagnostics uses this stable marker to find our settings.
+    // The marker is present on the real version/About row in the root.
+    if(submenus)row('agnative_open_service','static','ТВ ОС дубль','Версия '+VERSION);
+    else row('agnative_about_info','static','ТВ ОС дубль','Версия '+VERSION);
+    row(enabledKey,'select','Включение плагина','',{on:'Включено',off:'Выключено'},legacyOn,applyPrefs);
+    if(submenus){
+      row('agnative_open_appearance','button','Оформление','',null,undefined,function(){openChild(appearance,2);});
+      row('agnative_open_performance','button','Производительность','',null,undefined,function(){openChild(performance,3);});
+      group=appearance;
+      row('agnative_cards_title','title','Карточки и навигация');
+    }
+    var displayScales={};for(var scale=80;scale<=140;scale+=10)displayScales[scale]=scale+'%';
+    function refreshDisplayScales(){
+      if(ctx.homeScales)ctx.homeScales.apply();
+      else if(on&&typeof ctx.refreshInfoLayout==='function')ctx.refreshInfoLayout();
+    }
+    row(legacy+'scale_header','select','Масштаб верхней панели','',displayScales,'100',refreshDisplayScales);
+    row(legacy+'scale_home_cards','select','Масштаб карточек на главной','',displayScales,'100',refreshDisplayScales);
+    row(legacy+'scale_info','select','Масштаб блока информации','Одинаковый на главной и в полной карточке.',displayScales,'100',function(){if(on&&typeof ctx.refreshInfoLayout==='function')ctx.refreshInfoLayout();});
     row(progressKey,'trigger','Прогресс на постерах','Показывать подтверждённый прогресс просмотра на карточках фильмов и сериалов.',null,'true',syncPosterProgress);
     row(dragKey,'trigger','Перелистывание мышью','Зажмите левую кнопку мыши и тяните ряд постеров.',null,'true',function(){if(modes.home&&modes.home.refreshMouseDrag)modes.home.refreshMouseDrag();});
-    if(player){row('agnative_player_title','title','Плеер и списки');player.settings(row);}
-    if(ctx.performance||ctx.effects){
-      row('agnative_performance_title','title','Производительность');
-      if(ctx.performance)ctx.performance.settings(api,applyVisualPrefs);
-      if(ctx.effects)ctx.effects.settings(api,applyVisualPrefs,initialMaterial);
+    if(player){
+      row('agnative_player_title','title',submenus?'Плеер':'Плеер и списки');
+      var lists=false;
+      player.settings(function(name){
+        if(submenus&&!lists&&(name===legacy+'scale_torrents'||name===legacy+'scale_episodes'||name===legacy+'season_collapse')){
+          lists=true;row('agnative_lists_title','title','Списки торрентов и файлов');
+        }
+        row.apply(null,arguments);
+      });
     }
-    // Reserved row identifier is how Diagnostics detects a compatible settings folder.
-    row('agnative_open_service','static','О сборке',(capable() ? 'Каталоги фильмов и сериалов оформляются единой темой. Специализированные списки остаются штатными.' : 'На этом устройстве панели без живого размытия, с контрастной подложкой.')+' This product uses the TMDB API but is not endorsed or certified by TMDB.');
-    if (typeof win.__lampautilsLinkGlassDiagnostics === 'function') win.__lampautilsLinkGlassDiagnostics();
+    var description=(capable()?'Каталоги фильмов и сериалов оформляются единой темой. Специализированные списки остаются штатными.':'На этом устройстве панели без живого размытия, с контрастной подложкой.')+' This product uses the TMDB API but is not endorsed or certified by TMDB.';
+    if(submenus){
+      row('agnative_other_title','title','Дополнительно');
+      row('agnative_about_info','static','О сборке',description);
+      group=performance;
+    }else row('agnative_performance_title','title','Производительность');
+    if(!ctx.effects&&capable())row(materialKey,'select','Панели','Размытие применяется только внутри видимой панели.',{flat:'Матовое',glass:'Размытие'},initialMaterial,applyVisualPrefs);
+    if(ctx.performance)ctx.performance.settings(scopedApi(group),applyVisualPrefs);
+    if(ctx.effects)ctx.effects.settings(scopedApi(group),applyVisualPrefs,initialMaterial);
+    if(!submenus)row('agnative_open_service','static','О сборке',description);
+    // Diagnostics is an optional separate plugin. Keep its discovery marker
+    // and place the supplied button at the end of Additional, without making
+    // a fifth row in the root or changing its own native component.
+    function adoptDiagnostics(e){
+      if(!submenus||!api.getParam)return;
+      var params=api.getParam(main)||[], dest=api.getParam(appearance)||[];
+      for(var i=0;i<params.length;i++){
+        var entry=params[i];
+        if(!entry||!entry.param||entry.param.name!=='agnative_open_diagnostics')continue;
+        params.splice(i,1);
+        if(!dest.some(function(p){return p.param&&p.param.name==='agnative_open_diagnostics';})){
+          api.addParam({component:appearance,param:entry.param,field:entry.field,onChange:function(){
+            var rows=doc.querySelectorAll('.settings__body .selector'),last=0;
+            for(var k=0;k<rows.length;k++)if(rows[k].getAttribute('data-name')==='agnative_open_diagnostics'){last=k;break;}
+            // Back from the diagnostics returns to our appearance page,
+            // not the app's general settings. Release both temporary pages.
+            leaveCurrent();leaveCurrent();
+            S.create('lampautils_diagnostics',{onBack:function(){enterChild(appearance,2,last);}});
+          }});
+        }
+        if(e&&e.name===main&&e.body&&e.body.find)e.body.find('[data-name="agnative_open_diagnostics"]').remove();
+        break;
+      }
+    }
+    function settingsOpen(e){
+      if(!e)return;
+      // Some native Lampa refreshes create a component without its params.
+      // The public event exposes that same params object before activation.
+      if(e.name===appearance||e.name===performance){
+        if(e.params&&!e.params.onBack)e.params.onBack=function(){root(e.name===appearance?2:3);};
+      }
+      adoptDiagnostics(e);
+    }
+    if(typeof win.__lampautilsLinkGlassDiagnostics==='function')win.__lampautilsLinkGlassDiagnostics();
+    if(submenus&&S.listener&&S.listener.follow&&S.listener.remove){
+      S.listener.follow('open',settingsOpen);
+      settingsCleanup=function(){S.listener.remove('open',settingsOpen);};
+      adoptDiagnostics();
+    }
   }
   function start() {
     if (ready || !doc.body) return;
     body = doc.body;
     if(typeof createTVOSPerformance==='function'){ctx.performance=createTVOSPerformance(ctx);ctx.weakProfile=ctx.performance.weak;}
-    if(typeof createTVOSVisualEffects==='function')ctx.effects=createTVOSVisualEffects(ctx);
+    if(typeof createTVOSVisualEffects==='function'){
+      ctx.effects=createTVOSVisualEffects(ctx);
+      if(ctx.effects.prepareNotice)ctx.effects.prepareNotice(startupLoad,pref(enabledKey,legacyOn)==='on');
+    }
     if(typeof createTVOSRatingEnrichment==='function')ctx.ratings=createTVOSRatingEnrichment(ctx);
     if(typeof createTVOSHomeHistory==='function')ctx.homeHistory=createTVOSHomeHistory(ctx);
     if(typeof createTVOSHomePaging==='function')ctx.homePaging=createTVOSHomePaging(ctx);
     if(typeof createTVOSCardCaptions==='function')ctx.captions=createTVOSCardCaptions(ctx);
+    if(typeof createTVOSHomeScales==='function')ctx.homeScales=createTVOSHomeScales(ctx);
     modes.home = createTVOSHome(ctx); modes.detail = createTVOSDetail(ctx);
     if (typeof createTVOSTorrents==='function') modes.torrents=createTVOSTorrents(ctx);
     if (typeof createTVOSCatalogShell==='function') modes.catalog=createTVOSCatalogShell(ctx);
@@ -376,11 +465,14 @@
     });
     add('resize_end',function(){ forgetParked(); if (on) update(active(),'resize'); });
     applyPrefs();
+    if(ctx.effects&&ctx.effects.scheduleNotice)ctx.effects.scheduleNotice(applyVisualPrefs);
   }
   function app(e) { if (e && e.type === 'ready') start(); }
   if (win.appready) start(); else add('app',app);
   // One owner for the window lifetime. Native Back changes activities, not the plugin.
   win.addEventListener('unload',function(){
+    if(settingsCleanup)settingsCleanup();
+    if(ctx.homeScales)ctx.homeScales.destroy();
     if(ctx.ratings)ctx.ratings.enable(false);
     if(ctx.captions)ctx.captions.destroy();
     if(ctx.effects)ctx.effects.destroy();

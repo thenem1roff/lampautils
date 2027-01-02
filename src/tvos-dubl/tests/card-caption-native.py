@@ -64,10 +64,10 @@ def checks(p):
  select(0);p.wait_for_function("document.querySelector('.activity--active .tvd-card-caption .tvd-home-progress-label')?.textContent==='Осталось 1 ч'",timeout=7000);s=verify(['Осталось 1 ч'],'only-progress');assert s['cards'][0]['bar'] and s['cards'][1]['bar']
  select(1);p.wait_for_function("document.querySelector('.activity--active .tvd-card-caption .tvd-caption-upcoming')?.textContent==='Серия 3 · Остался 1 день'",timeout=7000);s=verify(['Серия 3 · Остался 1 день','Сезон 1 · Серия 2'],'native-both');assert s['cards'][0]['bar'] and s['cards'][1]['bar'] and s['storage']
  # The integrated preference is owned by runtime, not the caption module.
- has_switch=p.evaluate("Lampa.SettingsApi.getParam('agnative').some(a=>a.param.name==='appletv_agnative_duplicate_home_poster_progress')")
+ has_switch=p.evaluate("Lampa.SettingsApi.getParam('agnative_appearance').some(a=>a.param.name==='appletv_agnative_duplicate_home_poster_progress')")
  if has_switch:
   def pref(show):
-   p.evaluate("v=>{let k='appletv_agnative_duplicate_home_poster_progress';Lampa.Storage.set(k,v?'true':'false');Lampa.SettingsApi.getParam('agnative').find(a=>a.param.name===k).onChange(v?'true':'false')}",show);wait()
+   p.evaluate("v=>{let k='appletv_agnative_duplicate_home_poster_progress';Lampa.Storage.set(k,v?'true':'false');Lampa.SettingsApi.getParam('agnative_appearance').find(a=>a.param.name===k).onChange(v?'true':'false')}",show);wait()
   pref(False);s=verify(['Серия 3 · Остался 1 день'],'progress-off');assert not any(c['bar'] for c in s['cards']),s
   pref(True);p.wait_for_function("document.querySelector('.activity--active .tvd-card-caption .tvd-home-progress-label')?.textContent==='Сезон 1 · Серия 2'");verify(['Серия 3 · Остался 1 день','Сезон 1 · Серия 2'],'progress-on')
  # The old selected label returns to its original poster and the persistent bar stays.

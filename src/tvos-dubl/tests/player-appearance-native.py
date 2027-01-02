@@ -21,17 +21,18 @@ def test(p):
  # Listen to actual actions without replacing native behavior.
  js("""()=>{window.__called=0;let fn=Lampa.PlayerVideo.playpause;Lampa.PlayerVideo.playpause=function(){__called++;return fn.apply(this,arguments)}}""")
  p.add_script_tag(path=str(R/'lampa-tv-os-glass-duplicate.js'));p.wait_for_timeout(250)
- js("""()=>{window.__pk='appletv_agnative_duplicate_player_appearance';window.__row=()=>Lampa.SettingsApi.getParam('agnative').filter(x=>x.param.name===__pk)[0];
+ js("""()=>{window.__pk='appletv_agnative_duplicate_player_appearance';window.__row=()=>Lampa.SettingsApi.getParam('agnative_appearance').filter(x=>x.param.name===__pk)[0];
  window.__live=(v)=>{Lampa.Storage.set(__pk,v);__row().onChange(v)};
  window.__movie=(id)=>({title:'Контрольный фильм '+id,url:'http://lab.test/player-style-check'+id+'.webm',launch_player:'inner',card:{id:id,title:'Контрольный фильм'},subtitles:[{label:'Русский',url:'http://lab.test/player-style-check.vtt'}]});
  window.__open=(n)=>{let a=__movie(n),b=__movie(n+1);Lampa.Player.play(a);Lampa.Player.playlist([a,b]);Lampa.Player.callback(()=>Lampa.Controller.toggle('content'))};}""")
  assert js("()=>__row().param.default")== 'on'
  js("()=>Lampa.Controller.toggle('settings')");p.wait_for_timeout(180)
  trigger('.settings-folder[data-component="agnative"]')
+ trigger('.settings__body [data-name=agnative_open_appearance]')
  p.wait_for_selector('[data-name="'+key+'"]',state='attached')
  trigger('[data-name="'+key+'"]');pick=p.locator('.selectbox--open .selectbox-item').filter(has_text='Штатный');pick.first.evaluate("e=>$(e).trigger('hover:enter')")
  p.wait_for_function("Lampa.Storage.get(__pk)==='off'")
- p.keyboard.press('Escape');p.wait_for_timeout(180);p.keyboard.press('Escape');p.wait_for_timeout(180)
+ p.keyboard.press('Escape');p.wait_for_timeout(180);p.keyboard.press('Escape');p.wait_for_timeout(180);p.keyboard.press('Escape');p.wait_for_timeout(180)
  js("()=>__open(401)");p.wait_for_function("Lampa.Player.opened()&&document.querySelector('.player video')&&document.querySelector('.player video').readyState>=2",timeout=12000)
  assert js("()=>!document.querySelector('.player.tvd-native-player')")
  js("""()=>{window.__vid=document.querySelector('.player video');__vid.pause();window.__work=Lampa.Player.playdata();

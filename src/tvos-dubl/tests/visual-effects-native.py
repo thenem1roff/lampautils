@@ -10,9 +10,9 @@ def test(p):
  if no_filter:p.evaluate("()=>{const fn=CSS.supports;CSS.supports=function(k,v){if(String(k).indexOf('backdrop-filter')>=0)return false;return fn.apply(CSS,arguments)}}")
  p.add_script_tag(path=str(R/'lampa-tv-os-glass-duplicate.js'));p.wait_for_selector('.activity--active .tvd-home-shelf');p.wait_for_timeout(500)
  def open_settings():
-  p.evaluate("Lampa.Controller.toggle('settings')");p.wait_for_selector('.settings--open .settings-folder[data-component="agnative"]',state='attached');p.locator('.settings-folder[data-component="agnative"]').first.evaluate("e=>$(e).trigger('hover:enter')");p.wait_for_selector('.settings--open [data-name="'+profile+'"]')
+  p.evaluate("Lampa.Controller.toggle('settings')");p.wait_for_selector('.settings--open .settings-folder[data-component="agnative"]',state='attached');p.locator('.settings-folder[data-component="agnative"]').first.evaluate("e=>$(e).trigger('hover:enter')");p.locator('.settings__body [data-name=agnative_open_performance]').first.evaluate("e=>$(e).trigger('hover:enter')");p.wait_for_selector('.settings--open [data-name="'+profile+'"]')
  def leave_settings():
-  p.keyboard.press('Escape');p.wait_for_timeout(150);p.keyboard.press('Escape');p.wait_for_timeout(280);p.wait_for_function("!document.body.classList.contains('settings--open')");p.evaluate("Lampa.Controller.toggle('content')");p.wait_for_timeout(160)
+  p.keyboard.press('Escape');p.wait_for_timeout(150);p.keyboard.press('Escape');p.wait_for_timeout(150);p.keyboard.press('Escape');p.wait_for_timeout(280);p.wait_for_function("!document.body.classList.contains('settings--open')");p.evaluate("Lampa.Controller.toggle('content')");p.wait_for_timeout(160)
  def rows(prof):
   seen=p.evaluate("""()=>Array.from(document.querySelectorAll('.settings__body [data-name^="appletv_agnative_duplicate_visual_"]')).filter(e=>e.getClientRects().length&&!e.classList.contains('hide')).map(e=>e.dataset.name)""")
   expected=[prefix+prof+'_'+s for s in (('card_motion','ui_motion','focus_zoom') if no_filter else ('material','card_motion','ui_motion','focus_zoom'))];assert seen==expected,(prof,seen,expected)

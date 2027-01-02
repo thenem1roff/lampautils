@@ -13,11 +13,11 @@ def go(pg):
  for n in (0,1):
   pg.evaluate("""n=>{let d=__qaCard(n);Lampa.Activity.push({component:'full',id:d.id,method:n?'tv':'movie',source:'cub',card:d,title:d.title||d.name})}""",n)
   pg.wait_for_selector('.activity--active:not(.activity--load) .tvd-feature .full-start-new__buttons',state='visible');pg.wait_for_timeout(350)
-  base=pg.evaluate("""()=>{let a=document.querySelector('.activity--active'),h=a.querySelector('.tvd-feature'),play=h.querySelector('.button--play'),r=h.querySelector('.rate--tmdb > div:first-child'),rs=getComputedStyle(r),item=__testFull.link.items[0];return {playHidden:getComputedStyle(play).display==='none',playSelector:play.classList.contains('selector'),sources:[...h.querySelectorAll('.tvd-source')].map(e=>e.textContent),focus:item.last&&item.last.className,focused:[...h.querySelectorAll('.focus')].map(e=>e.className),rating:[rs.fontWeight,rs.fontFamily,rs.fontSize]}}""")
-  assert base['playHidden'] and not base['playSelector'] and base['rating'][:2]==home[:2],base
+  base=pg.evaluate("""()=>{let a=document.querySelector('.activity--active'),h=a.querySelector('.tvd-feature'),play=h.querySelector('.button--play'),r=h.querySelector('.tvd-detail-info .tvd-home-number'),rs=getComputedStyle(r),item=__testFull.link.items[0];return {playHidden:getComputedStyle(play).display==='none',playSelector:play.classList.contains('selector'),sources:[...h.querySelectorAll('.tvd-source')].map(e=>e.textContent),focus:item.last&&item.last.className,focused:[...h.querySelectorAll('.focus')].map(e=>e.className),rating:[rs.fontWeight,rs.fontFamily,rs.fontSize]}}""")
+  assert base['playHidden'] and not base['playSelector'] and base['rating']==home,base
   assert 'YouTube' in base['sources'] and 'Торрент' in base['sources'],base
   assert 'tvd-source' in base['focus'],base
-  markstate=pg.evaluate("()=>{let h=document.querySelector('.activity--active .tvd-feature');return {marks:h.querySelectorAll('.tvd-rating-mark').length,labels:[...h.querySelectorAll('.tvd-rating-label-hidden')].map(e=>[e.textContent,getComputedStyle(e).display])}}")
+  markstate=pg.evaluate("()=>{let h=document.querySelector('.activity--active .tvd-feature');return {marks:h.querySelectorAll('.tvd-rating-mark').length,labels:[...h.querySelectorAll('.full-start-new__rate-line')].map(e=>[e.textContent,getComputedStyle(e).display])}}")
   if os.environ.get('TVOS_RATING_HELPER') or markstate['marks']:
    assert markstate['marks']==3 and all(x[1]=='none' for x in markstate['labels']),markstate
   assert pg.evaluate("()=>{let options=[];Lampa.Listener.send('full',{link:__testFull.link.items[0],type:'options',options});return options.filter(x=>x.tvdSources).length}")==0
@@ -68,7 +68,7 @@ def go(pg):
   # Destroy the decorated full route and verify normal Back to native home.
   pg.evaluate("window.__lastDestroyedItem=__testFull.link.items[0];window.__oldLabels=[...__lastDestroyedItem.html[0].querySelectorAll('.tvd-rating-label-hidden')];window.__oldMarks=[...__lastDestroyedItem.html[0].querySelectorAll('.tvd-rating-mark')];Lampa.Controller.back()");pg.wait_for_timeout(450)
   assert pg.evaluate("Lampa.Activity.active().component==='main'")
-  assert pg.evaluate("()=>__oldLabels.every(e=>!e.classList.contains('tvd-rating-label-hidden')) && __oldMarks.every(e=>!e.parentNode)")
+  assert pg.evaluate("()=>__oldLabels.every(e=>!e.classList.contains('tvd-rating-label-hidden')) && __oldMarks.every(e=>!document.documentElement.contains(e))")
   assert pg.evaluate("()=>{let options=[];Lampa.Listener.send('full',{link:__lastDestroyedItem,type:'options',options});return options.filter(x=>x.tvdSources).length}")==0
   print('PASS',n,base,before,focus,fallback,none,markstate,flush=True)
  assert not errors,errors

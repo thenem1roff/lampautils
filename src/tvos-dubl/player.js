@@ -8,8 +8,9 @@ function createTVOSPlayerCore(ctx, Lampa, pluginEnabled, reportGlassIssue) {
   function getUiLang(){return Lampa.Storage && Lampa.Storage.get('language','ru') || 'ru';}
     // BEGIN PLAYER GLASS
     // Reuse native player nodes, controller, visibility and events.
-    // Match the native-relative Glass sizes below. Only non-default controls get
-    // an override: no root zoom, no extra style at 100%, no per-card listeners or background work.
+    // Match the native-relative Glass sizes below. For lists the new 100% is the
+    // previous 80%; preserve stored percentages, not the previous physical size.
+    // Only the two list containers and independent player controls scale.
     function contentScaleOptions(){
       var opts={};
       for(var n=80;n<=140;n+=10)opts[n]=n+'%';
@@ -21,7 +22,8 @@ function createTVOSPlayerCore(ctx, Lampa, pluginEnabled, reportGlassIssue) {
     }
     function contentScaleRules(id,value){
       var n=contentScaleValue(value);
-      if(n===100 || contentScaleIds.indexOf(id)===-1)return '';
+      if(contentScaleIds.indexOf(id)===-1 || (id==='player' && n===100))return '';
+      if(id!=='player')n=n*8/10;
       // The base stylesheet may be inserted into body after this head stylesheet.
       var player=id==='player', root='html body.'+BODY_CLASS+' ';
       var nodes=player?'.player-panel,.player-info,.player-footer,.player-skip,.player-video__paused,.player-video__loader,.playback-info':(id==='episodes'?'.torrent-files':'.torrent-list');

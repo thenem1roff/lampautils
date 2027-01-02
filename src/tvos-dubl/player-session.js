@@ -2,7 +2,7 @@
 function createTVOSPlayer(ctx, issue) {
   'use strict';
   var owner=null, style=null;
-  var prefix='appletv_agnative_duplicate_', names={player:'Масштаб плеера',torrents:'Масштаб списка торрентов',episodes:'Масштаб списка серий'};
+  var prefix='appletv_agnative_duplicate_', names={player:'Масштаб плеера',torrents:'Масштаб списка торрентов',episodes:'Масштаб списка файлов'};
   var skinKey=prefix+'player_appearance';
   function skinEnabled(){return ctx.Lampa.Storage.get(skinKey,'on')!=='off';}
   function release(session){

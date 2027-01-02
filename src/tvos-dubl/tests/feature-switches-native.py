@@ -14,11 +14,12 @@ def test(p):
  def change(k,value):
   p.evaluate("Lampa.Controller.toggle('settings')");p.wait_for_selector('.settings--open .settings-folder[data-component="agnative"]',state='attached');
   p.locator('.settings-folder[data-component="agnative"]').first.evaluate("e=>$(e).trigger('hover:enter')");
+  p.locator('.settings__body [data-name=agnative_open_appearance]').first.evaluate("e=>$(e).trigger('hover:enter')");
   row=p.locator('.settings--open [data-name="'+k+'"]');row.first.wait_for(state='attached')
   assert row.first.evaluate("e=>e.getAttribute('data-type')")=='toggle'
   row.first.evaluate("e=>$(e).trigger('hover:enter')")
   p.wait_for_function("([k,v])=>String(Lampa.Storage.get(k,'true'))===v",arg=[k,value],timeout=4000)
-  p.keyboard.press('Escape');p.wait_for_timeout(200);p.keyboard.press('Escape');p.wait_for_timeout(400)
+  p.keyboard.press('Escape');p.wait_for_timeout(200);p.keyboard.press('Escape');p.wait_for_timeout(200);p.keyboard.press('Escape');p.wait_for_timeout(400)
   p.wait_for_function("!document.body.classList.contains('settings--open')")
  a=visible_bar();assert a==[['tvd-home-progress','75%']],a
  change(prog,'false');assert not visible_bar(),visible_bar()

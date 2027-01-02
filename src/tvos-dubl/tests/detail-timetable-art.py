@@ -16,7 +16,7 @@ def test(p):
  entry=p.locator('.modal .selector').filter(has_text='Северный экспресс').first
  entry.wait_for(state='visible',timeout=5500);entry.evaluate("el=>Lampa.Utils.trigger(el,'hover:enter')")
  p.wait_for_selector('.activity--active .tvd-feature.tvd-no-landscape',timeout=6500)
- t=p.locator('.activity--active .tvd-feature .full-start-new__title').inner_text();assert 'Северный экспресс' in t,t
+ t=p.locator('.activity--active .tvd-feature .tvd-detail-info .tvd-home-title-text').inner_text();assert 'Северный экспресс' in t,t
  assert not p.locator('.activity--active .tvd-feature .button--reaction').is_visible()
  p.keyboard.press('Escape');p.wait_for_function("()=>Lampa.Activity.active().component==='timetable'")
  assert not errors,errors;print('PASS: native Schedule -> day modal -> series without landscape -> Back to schedule',flush=True)
