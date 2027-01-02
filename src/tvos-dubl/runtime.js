@@ -1,7 +1,7 @@
 /* TV OS duplicate, first clean-room preview. Factories and styles are inserted by build.py. */
 (function (win, doc) {
   'use strict';
-  var VERSION = '0.10.1 (бета)';
+  var VERSION = '0.10.2 (бета)';
   var OWNER = '__LAMPAGLASS_TEST_TOPNAV__';
   var L = win.Lampa, enabledKey = 'tvos_clean_enabled', materialKey = 'tvos_clean_material';
   var legacy = 'appletv_agnative_duplicate_', scope = 'appletv-agnative-topnav';
@@ -114,7 +114,7 @@
     if (current !== page || mode !== currentMode) {
       if (parkedHome && ((mode === 'detail' && currentMode === 'detail' && current !== page) || (mode !== 'detail' && (mode !== 'home' || parkedHome !== page)))) forgetParked();
       cleanPage(mode==='detail');
-      if (!mode) return;
+      if (!mode) { if(on && modes.home.catalogDock) modes.home.catalogDock(page); return; }
       if (mode === 'home' && parkedHome === page) { parkedHome=null; watchParked(false); }
       if (lastFailure === page) return;
       current = page; currentMode = mode; toggle(body,'tvd-'+mode,true);
@@ -226,7 +226,7 @@
     if (menus) { if (on) menus.start(); else menus.destroy(); }
     if (shorts) { if (on) shorts.start(); else shorts.destroy(); }
     if (modes.home&&modes.home.posterStyle) modes.home.posterStyle(on);
-    if (!on) { cleanPage(); forgetParked(); pendingInit = null; lastFull = null; lastFailure = null; }
+    if (!on) { cleanPage(); forgetParked(); if(modes.home.clearHeader)modes.home.clearHeader(); pendingInit = null; lastFull = null; lastFailure = null; }
     else update(active(),'route');
   }
   function arrangeSettings() {

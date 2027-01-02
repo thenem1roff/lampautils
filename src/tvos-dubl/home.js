@@ -4,7 +4,7 @@ function createTVOSHome(ctx) {
   var L = ctx.Lampa, doc = ctx.doc, win = ctx.win;
   var host, rail, nav, selected, painted, scene, backdrop, logo, words, date, scores, overview, facts;
   var settle, pending, guard, count = 0, memo = Object.create(null);
-  var headerHost, clockHost, homeTab, preparedRow, preparing, historyEpoch=0;
+  var headerHost, dockHost, clockHost, clockParent, clockNext, homeTab, preparedRow, preparing, historyEpoch=0;
   var finger, touchFrame, settlingTouch = false;
   var parked=false, subscriptionsActive=false, lastPick=0, shownSensitive=false;
   var observed = ['hover:focus', 'hover:hover', 'hover:touch', 'focusin'];
@@ -445,6 +445,30 @@ function createTVOSHome(ctx) {
     if(nativeButton && L.Utils && L.Utils.trigger) L.Utils.trigger(nativeButton,'hover:enter');
     else if(nativeButton && ctx.$) ctx.$(nativeButton).trigger('hover:enter');
   }
+  function mountDock(head){
+    if(!head)return;
+    var group=head.querySelector('.head__actions');
+    if(!group || group===dockHost)return;
+    clearDock();
+    // Use the native action group itself as the common surface. Its buttons
+    // retain their actual handlers, unread badges, guest/child checks and
+    // identities, including any late native desktop exit. No polling.
+    dockHost=group;
+    clockHost=head.querySelector('.head__time');
+    if(dockHost){
+      dockHost.classList.add('tvd-head-dock');dockHost.classList.add(ctx.material || 'tvd-material');
+      if(clockHost && clockHost.parentNode!==dockHost){
+        clockParent=clockHost.parentNode;clockNext=clockHost.nextSibling;dockHost.appendChild(clockHost);
+      }
+    }
+  }
+  function catalogDock(activity){
+    if(!activity || win.innerWidth<768 || win.innerWidth<=win.innerHeight ||
+       !/^(?:category|category_full|favorite|collection|collections|releases|timetable)$/.test(activity.component)){clearDock();return;}
+    // Only decorate the stock group on other catalog pages. Never replace
+    // their back/search/settings controls, title, controller or menu.
+    mountDock(doc.querySelector('.head__body'));
+  }
   function header(activity) {
     if (!activity || (activity.component!=='main' && activity.component!=='full') || win.innerWidth<768 || win.innerWidth<=win.innerHeight){clearHeader();return;}
     var head=doc.querySelector('.head__body');
@@ -471,7 +495,7 @@ function createTVOSHome(ctx) {
     nav.addEventListener('hover:enter',navAction,true);
     head.insertBefore(nav,head.querySelector('.head__actions'));
     // Lampa owns pointer -> hover:enter translation for .selector peers in head.
-    clockHost=head.querySelector('.head__time');if(clockHost)clockHost.classList.add(ctx.material || 'tvd-material');
+    mountDock(head);
   }
   function install(root, scroll) {
     host=root;rail=scroll;historyEpoch++;host.classList.add('tvd-home-stage');rail.classList.add('tvd-home-shelf');
@@ -562,8 +586,16 @@ function createTVOSHome(ctx) {
     var top=Math.round(host.getBoundingClientRect().top);
     scene.style.top = -top + 'px';
   }
+  function clearDock(){
+    if(dockHost){
+      dockHost.classList.remove('tvd-head-dock');dockHost.classList.remove(ctx.material || 'tvd-material');
+      if(clockHost && clockParent && clockHost.parentNode===dockHost)
+        clockParent.insertBefore(clockHost,clockNext && clockNext.parentNode===clockParent ? clockNext : null);
+    }
+    dockHost=clockHost=clockParent=clockNext=null;
+  }
   function clearHeader() {
-    if(clockHost)clockHost.classList.remove(ctx.material || 'tvd-material');clockHost=null;
+    clearDock();
     if(headerHost)headerHost.classList.remove('tvd-home-head');headerHost=null;
     if(nav){nav.removeEventListener('hover:enter',navAction,true);if(nav.parentNode)nav.parentNode.removeChild(nav);}
     nav=homeTab=null;
@@ -618,5 +650,5 @@ function createTVOSHome(ctx) {
     if(candidate&&cardInfo(candidate)){if(candidate!==painted)pick(candidate);else nearbyProgress(candidate);}
     else if(!painted||!host.contains(painted))pick(outer.querySelector('.card.focus,.card-episode.focus')||returnCard||match);
   }
-  return {update:update,destroy:destroy,park:park,posterStyle:posterStyle,mountHeader:header,clearHeader:clearHeader};
+  return {update:update,destroy:destroy,park:park,posterStyle:posterStyle,mountHeader:header,catalogDock:catalogDock,clearHeader:clearHeader};
 }

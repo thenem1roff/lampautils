@@ -281,7 +281,7 @@ function createTVOSDetail(ctx) {
   }
   // Hide only the explicitly named native Full sections. Their descriptors,
   // loaded item instances, callbacks and movie metadata stay in native Lampa.
-  function hiddenSection(name) { return name === 'description' || name === 'discuss'; }
+  function hiddenSection(name) { return name === 'description' || name === 'discuss' || name === 'metadata_chart' || name === 'metadata_tags'; }
   function rowName(row) { return Array.isArray(row) ? row[0] : row; }
   function rowNode(item) { return item && item.render && item.render(true); }
   function markSection(s,item,name) {
@@ -349,6 +349,17 @@ function createTVOSDetail(ctx) {
       onDestroy:function () { if (current === s) destroy(); }};
     item.use(s.module);refreshSources(s);
   }
+  // Lampa keeps the old activity in the DOM while it fades out. This marker
+  // belongs to the existing native slide, not a second render. CSS masks
+  // the outgoing slide only once it is inactive; the active loader and
+  // permission/error screens are never hidden.
+  function slideOf(n) {
+    while (n && n !== doc.body) {
+      if (n.classList && n.classList.contains('activity')) return n;
+      n=n.parentElement;
+    }
+    return null;
+  }
   function destroy() {
     var s = current; if (!s) return;
     current = null;
@@ -362,6 +373,7 @@ function createTVOSDetail(ctx) {
     var play = s.bar.querySelector('.button--play');
     if (s.optionsListener && L.Listener && L.Listener.remove) L.Listener.remove('full',s.optionsListener);
     restoreSections(s);releaseReaction(s);releaseWatch(s);removeShortcut(s,'torrent',play);removeShortcut(s,'trailer',play);
+    if (s.slide && s.slide.classList.contains('activity--active')) toggle(s.slide,'tvd-detail-slide',false);
     toggle(s.hero,'tvd-feature',false);toggle(s.hero,'tvd-has-logo',false);
     toggle(s.hero,'tvd-real-reactions',false);toggle(s.backdropHost,'tvd-feature-backdrop',false);toggle(s.bg,'tvd-feature-art',false);toggle(s.bar,ctx.material,false);
     s.right.style.fontSize = s.initialFont;s.hero.style.minHeight = s.initialMin;
@@ -399,6 +411,7 @@ function createTVOSDetail(ctx) {
     // Native completion is not emitted for restricted cards. Only a previously eligible
     // retained native root may be decorated again on Back or orientation change.
     hero.tvdApprovedFull = true;
+    s.slide=slideOf(hero);toggle(s.slide,'tvd-detail-slide',true);
     setStyle(s.right,'fontSize',unitFor(s)+'px');
     toggle(bg.parentElement,'tvd-feature-backdrop',true);toggle(hero,'tvd-feature',true);toggle(bg,'tvd-feature-art',true);toggle(bar,ctx.material,true);
     toggle(hero,'tvd-real-reactions',false);
@@ -431,6 +444,13 @@ function createTVOSDetail(ctx) {
     attachSections(s,e && e.type === 'complite' && e.link || activity.activity && activity.activity.component);
     useItem(s,authorizedItem);
     s.resize=function(){ if (!permitted(s.movie)) { destroy();return; } tinyState(s,true); };
+    // Full completion precedes native loader(false). Size an attached hero
+    // within this same turn: an rAF-only height can expose the short native
+    // layout for one frame when the activity/loading animation starts.
+    if (s.slide && s.slide.clientHeight) {
+      s.h=geometry(s);
+      if (s.h) setStyle(s.hero,'minHeight',s.h+'px');
+    }
     win.addEventListener('resize',s.resize,false);tinyState(s);
   }
   return {update:update,destroy:destroy};

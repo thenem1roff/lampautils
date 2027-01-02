@@ -22,9 +22,8 @@
 .tvd-home-stage .tvd-home-shelf .items-line__body .scroll__content{padding:0 2vw!important;overflow:visible;}
 .tvd-home-stage .tvd-home-shelf .items-line__body .scroll__body{padding:0!important;display:flex;flex-wrap:nowrap;}
 .tvd-home-stage .tvd-home-shelf .items-line .card,.tvd-home-stage .tvd-home-shelf .items-line .card-more{box-sizing:border-box;width:23.2vh!important;flex:0 0 23.2vh!important;padding:0!important;margin:0 1.3vh 0 0!important;transform:none!important;}
-.tvd-home-stage .tvd-home-shelf .card .card__view,.tvd-home-stage .tvd-home-shelf .card-more .card-more__box{height:34.8vh!important;padding:0!important;border-radius:1.1vh;overflow:hidden;transform:none!important;}
+.tvd-home-stage .tvd-home-shelf .card .card__view,.tvd-home-stage .tvd-home-shelf .card-more .card-more__box{height:34.8vh!important;padding:0!important;border-radius:1.1vh;overflow:hidden;}
 .tvd-home-stage .tvd-home-shelf .card .card__img{border-radius:0;}
-.tvd-home-stage .tvd-home-shelf .card.focus .card__view,.tvd-home-stage .tvd-home-shelf .card.hover .card__view{box-shadow:0 0 0 .30vh #fff,0 0 1.1vh rgba(255,255,255,.35);}
 .tvd-home-stage .tvd-home-shelf .card .card__view:before,.tvd-home-stage .tvd-home-shelf .card .card__view:after,.tvd-home-stage .tvd-home-shelf .card__title,.tvd-home-stage .tvd-home-shelf .card__age,.tvd-home-stage .tvd-home-shelf .card__type,.tvd-home-stage .tvd-home-shelf .card__vote,.tvd-home-stage .tvd-home-shelf .card__quality,.tvd-home-stage .tvd-home-shelf .card__textbox{display:none!important;}
 .head .head__body.tvd-home-head{position:relative;height:7.6vh;min-height:3.3em;padding:.4em 1.3vw;}
 .head__body.tvd-home-head .head__title,.head__body.tvd-home-head .head__markers,.head__body.tvd-home-head .head__logo-icon{display:none;}
@@ -33,29 +32,27 @@
 .tvd-home-head .tvd-home-tab{padding:0 .98em;}
 .tvd-home-head .tvd-home-command{width:2.25em;}
 .tvd-home-head .tvd-home-command svg{width:1.12em;height:1.12em;display:block;}
-.tvd-home-head .tvd-home-tab.focus,.tvd-home-head .tvd-home-tab.hover,.tvd-home-head .tvd-home-command.focus,.tvd-home-head .tvd-home-command.hover{color:#141820;background:#fff;}
-.head__body.tvd-home-head .head__actions{margin-left:auto;order:4;align-items:center;}
-.head__body.tvd-home-head .head__actions>.open--search,.head__body.tvd-home-head .head__actions>.open--settings{display:none;}
-.head__body.tvd-home-head .head__actions>.head__action{width:2.15em;height:2.15em;margin-left:.35em;}
-.head__body.tvd-home-head .head__actions>.open--profile{order:10;margin:0 0 0 .4em;}
-.head__body.tvd-home-head .head__time{order:3;display:flex;align-items:center;margin:0 0 0 auto;padding:.5em .9em;min-height:5.7vh;background:rgba(22,24,30,.48);border:1px solid rgba(255,255,255,.17);border-radius:2em;}
-.head__body.tvd-home-head .head__time+.head__actions,.head__body.tvd-home-head .head__actions{margin-left:0;}
-.head__body.tvd-home-head .head__time-now{margin:0;font-size:1em;font-weight:700;}
-.head__body.tvd-home-head .head__time>div:not(:first-child){display:none;}
+/* Only one right-hand material. Native controls are never cloned or rebound. */
+.head__body .head__actions.tvd-head-dock{display:flex;align-items:center;order:4;margin:0 0 0 auto;padding:.14em .45em;box-sizing:border-box;min-height:5.7vh;border-radius:2.2em;font-size:1.8vh;}
+.head__body .tvd-head-dock>.head__action{width:3.9vh;height:3.9vh;min-width:0;margin:0 .06em;box-sizing:border-box;padding:.39em;color:#fff;border-radius:2em;}
+.head__body .tvd-head-dock>.head__action:not(.focus):not(.hover){background:transparent!important;}
+.head__body .tvd-head-dock>.head__action{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;}
+.head__body .tvd-head-dock>.head__action svg{width:1.12em!important;height:1.12em!important;}
+.head__body .tvd-head-dock>.open--profile{order:10;margin:0 .1em;overflow:hidden;}
+.head__body .tvd-head-dock>.open--profile>img,.head__body .tvd-head-dock>.open--profile>svg{width:1.42em!important;height:1.42em!important;object-fit:cover;border-radius:100%;}
+.head__body .tvd-head-dock>.head__time{order:9;display:flex;align-items:center;margin:0;padding:0 .3em;min-height:0;border:0;border-radius:0;background:transparent!important;box-shadow:none;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;}
+.head__body .tvd-head-dock>.head__time .head__time-now{margin:0;font-size:1.04em;font-weight:700;}
+.head__body .tvd-head-dock>.head__time>div:not(:first-child){display:none;}
+.head__body.tvd-home-head .head__backward,.head__body.tvd-home-head .head__menu-icon{display:none;}
 @media (max-aspect-ratio:3/2){.tvd-home-stage .tvd-home-info{width:60vw;}.tvd-home-head .tvd-home-tab{padding:0 .55em;}}
-
+.activity .tvd-home-stage>.tvd-home-shelf .card{height:34.8vh!important;}
 .tvd-home-stage .tvd-home-rate .tvd-home-source{margin-left:.5em;font-weight:600;font-size:.78em;}
 .tvd-home-stage .tvd-home-source-plain{opacity:.76;}
-.activity .tvd-home-stage>.tvd-home-shelf .card{height:34.8vh!important;}
-.head__body.tvd-home-head .head__backward,.head__body.tvd-home-head .head__menu-icon{display:none;}
-.head__body.tvd-home-head .head__actions{margin-left:auto;}
-.head__body.tvd-home-head .head__actions>.open--profile{margin-left:6em;width:2.75em;height:2.75em;}
-.head__body.tvd-home-head .head__time{position:absolute;right:4.15em;top:50%;transform:translateY(-50%);z-index:1;}
-/* No second filter, even when a native Glass style is enabled. */
-.head__body.tvd-home-head .open--profile{backdrop-filter:none;-webkit-backdrop-filter:none;}
 /* Keep the stock actions in place. The main four shortcuts have native
    equivalents outside the themed views; unrelated third-party icons survive. */
-.head__body.tvd-home-head .head__actions>.notice--icon,
+.head__body.tvd-home-head .head__actions>.open--search,
+.head__body.tvd-home-head .head__actions>.open--settings,
+body.tvd-theme .head .head__actions>.new-year__button,
 .head__body.tvd-home-head .head__actions>.full--screen{display:none;}
 .tvd-home-head .tvd-home-nav{padding-left:.75em;padding-right:.75em;}
 
@@ -87,14 +84,66 @@ body .tvd-home-scene.tvd-home-parked{display:none!important;}
 .tvd-home-stage .tvd-home-shelf .card .card__subscribe-voice{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 /* Native timetable episode thumbnails retain their landscape shape, their
    episode details and click action. The redundant mini poster footer is hidden. */
-.tvd-home-stage .tvd-home-shelf .card-episode{width:53vh!important;max-width:45vw;flex:0 0 53vh;margin:0 1.3vh 0 0!important;position:relative;overflow:hidden;transform:none!important;}
+.tvd-home-stage .tvd-home-shelf .card-episode{width:53vh!important;max-width:45vw;flex:0 0 53vh;margin:0 2.2vh 0 0!important;position:relative;transform:none!important;}
 .tvd-home-stage .tvd-home-shelf .card-episode__footer{display:none!important;}
 .tvd-home-stage .tvd-home-shelf .card-episode__body{margin:0!important;position:relative;}
 .tvd-home-stage .tvd-home-shelf .card-episode .full-episode{position:relative;display:block;margin:0;overflow:hidden;border-radius:1.1vh;height:29.8vh;}
 .tvd-home-stage .tvd-home-shelf .card-episode .full-episode__img{position:absolute!important;left:0;right:0;top:0;bottom:0;width:100%!important;height:100%!important;padding:0!important;overflow:hidden;border-radius:1.1vh;}
 .tvd-home-stage .tvd-home-shelf .card-episode .full-episode__img img{width:100%;height:100%;object-fit:cover;}
 .tvd-home-stage .tvd-home-shelf .card-episode .full-episode__body{position:absolute!important;left:1em;right:1em;bottom:1em;z-index:3;max-height:55%;overflow:hidden;margin:0!important;text-shadow:0 1px 3px #000;pointer-events:none;}
-.tvd-home-stage .tvd-home-shelf .card-episode.focus .full-episode{box-shadow:inset 0 0 0 .30vh #fff,0 0 0 .20vh #fff;}
-.tvd-home-stage .tvd-home-shelf .card-episode.focus .full-episode:after{top:0;right:0;bottom:0;left:0;border-radius:1.1vh;border-width:.30vh;}
 .tvd-home-stage .tvd-home-has-caption .card-watched .time-line{display:none!important;}
 .tvd-home-stage .card-episode.focus .tvd-home-progress-label,.tvd-home-stage .card-episode.hover .tvd-home-progress-label{display:block;}
+
+/* One short lift into a persistent zoom. Only artwork is transformed; native
+   hitboxes, rows, scroll coordinates and progress data do not move. These
+   are the film/episode templates in activities and search, not player UI. */
+@keyframes tvd-poster-lift {
+  from { transform:translateY(0) scale(1); }
+  40% { transform:translateY(-.46em) scale(1.035); }
+  to { transform:translateY(-.18em) scale(1.07); }
+}
+body.tvd-theme .activity--active .card > .card__view,
+body.tvd-theme .activity--active .card-more > .card-more__box,
+body.tvd-theme .activity--active .card-episode .full-episode,
+body.tvd-theme .search .card > .card__view,
+body.tvd-theme .search .card-more > .card-more__box {
+  transition:transform .16s ease-out;
+}
+body.tvd-theme .activity--active .card.focus > .card__view,
+body.tvd-theme .activity--active .card.hover > .card__view,
+body.tvd-theme .activity--active .card-more.focus > .card-more__box,
+body.tvd-theme .activity--active .card-more.hover > .card-more__box,
+body.tvd-theme .activity--active .card-episode.focus .full-episode,
+body.tvd-theme .activity--active .card-episode.hover .full-episode,
+body.tvd-theme .search .card.focus > .card__view,
+body.tvd-theme .search .card.hover > .card__view,
+body.tvd-theme .search .card-more.focus > .card-more__box,
+body.tvd-theme .search .card-more.hover > .card-more__box {
+  transform:translateY(-.18em) scale(1.07);
+  animation:tvd-poster-lift .20s ease-out !important;
+}
+body.tvd-theme .activity--active .card.focus > .card__view:after,
+body.tvd-theme .activity--active .card.hover > .card__view:after,
+body.tvd-theme .activity--active .card-more.focus > .card-more__box:after,
+body.tvd-theme .activity--active .card-more.hover > .card-more__box:after,
+body.tvd-theme .activity--active .card-episode.focus .full-episode:after,
+body.tvd-theme .activity--active .card-episode.hover .full-episode:after,
+body.tvd-theme .search .card.focus > .card__view:after,
+body.tvd-theme .search .card.hover > .card__view:after,
+body.tvd-theme .search .card-more.focus > .card-more__box:after,
+body.tvd-theme .search .card-more.hover > .card-more__box:after { content:none; }
+body.tvd-theme.no--animation .activity--active .selector > .card__view,
+body.tvd-theme.no--animation .activity--active .selector > .card-more__box,
+body.tvd-theme.no--animation .activity--active .card-episode .full-episode,
+body.tvd-theme.no--animation .search .selector > .card__view,
+body.tvd-theme.no--animation .search .selector > .card-more__box { animation:none!important;transition:none; }
+@media(prefers-reduced-motion:reduce) {
+  body.tvd-theme .activity--active .selector.selector > .card__view,
+  body.tvd-theme .activity--active .selector.selector > .card-more__box,
+  body.tvd-theme .activity--active .card-episode.selector .full-episode,
+  body.tvd-theme .search .selector.selector > .card__view,
+  body.tvd-theme .search .selector.selector > .card-more__box { animation:none!important;transition:none; }
+}
+/* The row remains clipped. Reserve a small gutter *inside* the horizontal
+   viewport so keyboard and touch both show the top edge of the focused art. */
+.tvd-home-stage .items-line__body .scroll--horizontal { margin-top:-2vh;padding-top:2vh;padding-bottom:1.4vh; }

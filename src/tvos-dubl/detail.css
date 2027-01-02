@@ -60,7 +60,7 @@ div.activity--active .tvd-feature .tvd-more {
   order:4; margin:0 0 .5em; padding:.25em .6em; color:white; font-size:.86em; border-radius:1em; cursor:pointer;
 }
 div.activity--active .tvd-feature .tvd-more.focus,
-div.activity--active .tvd-feature .tvd-more.hover { background:rgba(255,255,255,.22); }
+div.activity--active .tvd-feature .tvd-more.hover { background:rgba(255,255,255,.16); box-shadow:inset 0 1px 0 rgba(255,255,255,.12); }
 div.activity--active .tvd-feature .full-start-new__details { order:5; font-size:1.05em; line-height:1.3; margin:0 0 .65em; color:rgba(255,255,255,.9); }
 div.activity--active .tvd-feature .full-start-new__reactions { display:none; }
 div.activity--active .tvd-suppressed-row { display:none !important; }
@@ -79,7 +79,7 @@ div.activity--active .tvd-feature .full-start-new__buttons > .full-start__button
 div.activity--active .tvd-feature .full-start-new__buttons > .full-start__button > svg { width:1.35em; height:1.35em; }
 div.activity--active .tvd-feature .full-start-new__buttons > .full-start__button.focus,
 div.activity--active .tvd-feature .full-start-new__buttons > .full-start__button.hover {
-  background:rgba(255,255,255,.14); box-shadow:inset 0 1px 0 rgba(255,255,255,.15); color:white;
+  background:rgba(255,255,255,.16); border-color:rgba(255,255,255,.19); box-shadow:inset 0 1px 0 rgba(255,255,255,.12); color:white;
 }
 div.activity--active .tvd-feature .full-start-new__buttons > .full-start__button:not(.focus):not(.hover) > svg + span,
 div.activity--active .tvd-feature .full-start-new__buttons > .tvd-source-replaced,
@@ -87,3 +87,28 @@ div.activity--active .tvd-feature .full-start-new__buttons > .tvd-suppressed-act
 body.tvd-glass .activity.activity--active:not(.activity--load) .tvd-feature .full-start-new__buttons.tvd-material { background-color:rgba(22,24,30,.28); }
 @media (min-aspect-ratio:205/100) { div.activity--active .tvd-feature .full-start-new__right { flex-basis:42%; } }
 @media (max-aspect-ratio:16/10) { div.activity--active .tvd-feature .full-start-new__right { flex-basis:62%; } }
+
+/* No flashes of the restored native layout during the old slide's exit.
+ * Only actual, previously themed Full slides are marked. The active native
+ * loader/fallback continue to render; no global delayed visibility gate. */
+body.tvd-theme .activity.tvd-detail-slide:not(.activity--active) {visibility:hidden;}
+body.tvd-theme .activity.tvd-detail-slide.activity--active .full-person.focus,
+body.tvd-theme .activity.tvd-detail-slide.activity--active .full-person.hover,
+body.tvd-theme .activity.tvd-detail-slide.activity--active .tvd-source-fallback.focus,
+body.tvd-theme .activity.tvd-detail-slide.activity--active .tvd-source-fallback.hover {
+  background:rgba(255,255,255,.16); color:#fff; box-shadow:inset 0 1px 0 rgba(255,255,255,.12);
+}
+body.tvd-theme .activity.tvd-detail-slide.activity--active .full-episode.focus::after,
+body.tvd-theme .activity.tvd-detail-slide.activity--active .full-episode.hover::after {display:none;}
+body.tvd-theme .activity.tvd-detail-slide.activity--active .full-episode {
+  -webkit-transition:-webkit-transform .18s ease-out; transition:transform .18s ease-out;
+}
+body.tvd-theme .activity.tvd-detail-slide.activity--active .full-episode.focus,
+body.tvd-theme .activity.tvd-detail-slide.activity--active .full-episode.hover {
+  z-index:1; -webkit-transform:translateY(-.18em) scale(1.07); transform:translateY(-.18em) scale(1.07);
+}
+body.tvd-theme.no--animation .activity.tvd-detail-slide.activity--active .full-episode {transition:none;-webkit-transition:none;}
+@media (prefers-reduced-motion:reduce) {
+  body.tvd-theme .activity.tvd-detail-slide.activity--active .full-episode {transition:none;-webkit-transition:none;}
+  body.tvd-theme .activity.tvd-detail-slide.activity--active .full-person .full-person__photo {animation:none!important;-webkit-animation:none!important;}
+}

@@ -25,6 +25,8 @@ def test(p):
  p.evaluate("()=>Lampa.Controller.toggle('settings')");p.wait_for_timeout(350)
  settings=read(p,'.settings__content');print('settings',settings,read(p,'.settings__body'));assert expected in settings['bf'] and settings['size'][1]>0 and settings['size'][2]>200,settings
  assert read(p,'.settings__layer')['bf']=='none'
+ expected_top='none' if os.getenv('SIM_NOFILTER') else 'blur(18px)'
+ assert expected_top in read(p,'.tvd-home-nav')['bf'] and expected_top in read(p,'.tvd-head-dock')['bf']
  p.screenshot(path='/tmp/tvd-settings-native.png')
  for i in range(12):
   p.keyboard.press('ArrowDown');p.wait_for_timeout(55)
@@ -32,8 +34,9 @@ def test(p):
  sf=p.evaluate("()=>{let f=document.querySelector('.settings__body .selector.focus');if(!f)return null;let r=f.getBoundingClientRect(),a=document.querySelector('.settings__body').getBoundingClientRect();return [r.top,r.bottom,a.top,a.bottom]}")
  print('settings focus',sf);assert sf and sf[0]<sf[3] and sf[1]>sf[2],sf
  p.evaluate("""()=>Lampa.Select.show({title:'Контрольный выбор',items:[{title:'Один',selected:true},{title:'Два'}],onBack:()=>Lampa.Controller.toggle('settings'),onSelect:()=>Lampa.Controller.toggle('settings')})""");p.wait_for_timeout(350)
- sel=read(p,'.selectbox__content');print('select',sel);assert expected in sel['bf']
- assert read(p,'.settings__content')['bf']=='none'
+ sel=read(p,'.selectbox__content');print('select',sel);assert sel['bf']=='none' and sel['bg']=='rgba(0, 0, 0, 0)'
+ assert expected in read(p,'.settings__content')['bf'] and read(p,'.settings__body')['vis']=='hidden'
+ assert expected_top in read(p,'.tvd-home-nav')['bf'] and expected_top in read(p,'.tvd-head-dock')['bf']
  assert read(p,'.selectbox__layer')['bf']=='none'
  p.screenshot(path='/tmp/tvd-select-native.png')
  p.keyboard.press('ArrowDown');p.keyboard.press('Enter');p.wait_for_timeout(350)

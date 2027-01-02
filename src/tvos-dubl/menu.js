@@ -3,7 +3,7 @@
    first. Keep the change local to the one controller while the drawer owns
    input, and release it on disable/leave. */
 function createTVOSMenus(ctx){
-  var L=ctx.Lampa, doc=ctx.doc, win=ctx.win, patched=null, before=null, wrapper=null, subscribed=false;
+  var L=ctx.Lampa, doc=ctx.doc, win=ctx.win, patched=null, before=null, wrapper=null, subscribed=false, selecting=false;
   function restore(){
     if(patched && patched.back===wrapper) patched.back=before;
     patched=null;before=null;wrapper=null;
@@ -44,14 +44,31 @@ function createTVOSMenus(ctx){
       }
     }
   }
+  function preshow(e){
+    var b=doc.body,c=L.Controller && L.Controller.enabled && L.Controller.enabled();
+    if(!b || !b.classList || !c)return;
+    var chain=c.name==='select' && b.classList.contains('tvd-select-on-settings') && b.classList.contains('selectbox--open');
+    var parent=c.name==='settings' || c.name==='settings_component';
+    // Native Select reuses one DOM node for its stack. Recompute the flag
+    // on every *new* show. It has no styling effect without selectbox--open.
+    if((chain || parent) && !(e && e.active && e.active.fullsize) &&
+       !doc.querySelector('.modal,.player,.settings-input:not(.hide):not(.hidden)')){
+      b.classList.add('tvd-select-on-settings');
+    }else b.classList.remove('tvd-select-on-settings');
+  }
   function start(){
     var c=L.Controller&&L.Controller.listener;
     if(!subscribed&&c&&c.follow&&c.remove){c.follow('toggle',toggle);subscribed=true;toggle();}
+    var sl=L.Select && L.Select.listener;
+    if(!selecting && sl && sl.follow && sl.remove){sl.follow('preshow',preshow);selecting=true;}
   }
   function destroy(){
     var c=L.Controller&&L.Controller.listener;
     if(subscribed&&c&&c.remove)c.remove('toggle',toggle);
     subscribed=false;restore();
+    var sl=L.Select && L.Select.listener;
+    if(selecting && sl && sl.remove)sl.remove('preshow',preshow);
+    selecting=false;if(doc.body && doc.body.classList.remove)doc.body.classList.remove('tvd-select-on-settings');
   }
   return {start:start,destroy:destroy};
 }

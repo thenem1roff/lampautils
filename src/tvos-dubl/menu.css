@@ -27,19 +27,7 @@ body.tvd-theme .selectbox__body .selectbox-item{
   background:rgba(255,255,255,.05)!important;border:1px solid rgba(255,255,255,.065);
   box-sizing:border-box;box-shadow:none;will-change:auto;
 }
-body.tvd-theme .settings__body .settings-folder.focus,
-body.tvd-theme .settings__body .settings-folder.hover,
-body.tvd-theme .settings__body .settings-param.focus,
-body.tvd-theme .settings__body .settings-param.hover,
-body.tvd-theme .selectbox__body .selectbox-item.focus,
-body.tvd-theme .selectbox__body .selectbox-item.hover{
-  background:rgba(255,255,255,.12)!important;color:#fff;
-  border-color:rgba(255,255,255,.19);box-shadow:inset 0 1px 0 rgba(255,255,255,.12);
-}
-body.tvd-theme .selectbox__body .selectbox-item.focus,body.tvd-theme .selectbox__body .selectbox-item.hover{background:rgba(255,255,255,.14)!important;}
 body.tvd-theme .selectbox__body .selectbox-item.selected{border-color:rgba(255,255,255,.29);background:rgba(255,255,255,.10)!important;}
-body.tvd-theme .selectbox__body .selectbox-item.selected.focus,
-body.tvd-theme .selectbox__body .selectbox-item.selected.hover{background:rgba(255,255,255,.22)!important;}
 body.tvd-theme .selectbox__body .selectbox-item.selected:after{border-color:#fff;}
 body.tvd-theme .settings__body .settings-folder__name,
 body.tvd-theme .settings__body .settings-param__name,
@@ -54,9 +42,6 @@ body.tvd-theme .menu__item{padding:.45em .88em;border-radius:20em;min-height:2.3
 body.tvd-theme .menu__item .menu__ico{margin-right:.55em;width:1.22em;height:1.22em;}
 body.tvd-theme .menu__item .menu__ico>svg{width:1.22em;height:1.22em;}
 body.tvd-theme .menu__item .menu__text{font-size:1.2em;font-weight:300;line-height:1.15;}
-body.tvd-theme .menu__item.focus,body.tvd-theme .menu__item.hover,
-body.tvd-theme .menu__item.traverse{background:rgba(255,255,255,.17);color:#fff;
-  box-shadow:inset 0 0 0 2px #4f87ed;}
 body.tvd-theme .menu__item.focus .menu__ico>img,
 body.tvd-theme .menu__item.hover .menu__ico>img,
 body.tvd-theme .menu__item.traverse .menu__ico>img{filter:none;-webkit-filter:none;}
@@ -119,9 +104,8 @@ body.tvd-theme .menu__split{width:auto;margin:.27em .55em;border-width:1px;}
       backdrop-filter:blur(22px) saturate(140%)!important;
     }
   }
-  /* Existing top/action capsules are beneath the right drawer. Avoid sampling
-     a previously filtered sibling through that drawer. */
-  body.tvd-glass.settings--open .tvd-material,body.tvd-glass.selectbox--open .tvd-material{
+  /* The top bar stays glass; stop filtering the covered film action strip. */
+  body.tvd-glass.settings--open .tvd-feature .tvd-material,body.tvd-glass.selectbox--open .tvd-feature .tvd-material{
     -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
   }
 }
@@ -139,4 +123,47 @@ body.tvd-theme .menu__item.traverse .menu__ico path[fill]:not([fill="none"]){fil
   body.tvd-theme .settings__title{font-size:1.75em;}
   body.tvd-theme .settings__body .scroll__content,
   body.tvd-theme .selectbox__body .scroll__content{padding:.4em 0;}
+}
+
+/* One focus colour for buttons, never a filter on the individual control. */
+body.tvd-theme .head .head__action.focus,body.tvd-theme .head .head__action.hover,
+body.tvd-theme .head .tvd-home-nav .selector.focus,body.tvd-theme .head .tvd-home-nav .selector.hover,
+body.tvd-theme .menu__item.focus,body.tvd-theme .menu__item.hover,body.tvd-theme .menu__item.traverse,
+body.tvd-theme .settings__body .selector.focus,body.tvd-theme .settings__body .selector.hover,
+body.tvd-theme .selectbox__body .selectbox-item.focus,body.tvd-theme .selectbox__body .selectbox-item.hover,
+body.tvd-theme .player-panel .button.selector.focus,body.tvd-theme .player-panel .button.selector.hover,
+body.tvd-theme .simple-keyboard .hg-button.focus,body.tvd-theme .simple-keyboard .hg-button.hover,
+body.tvd-theme .simple-keyboard .hg-button.hg-activeButton,
+body.tvd-theme .modal .simple-button.focus,body.tvd-theme .modal .simple-button.hover,
+body.tvd-theme .search .search-history-key.focus,body.tvd-theme .search .search-history-key.hover,
+body.tvd-theme .search .search-source.focus,body.tvd-theme .search .search-source.hover,
+body.tvd-theme .modal .modal__button.focus,body.tvd-theme .modal .modal__button.hover,
+body.tvd-theme .navigation-tabs__button.focus,body.tvd-theme .navigation-tabs__button.hover{
+  background:rgba(255,255,255,.16)!important;color:#fff!important;border-color:rgba(255,255,255,.19);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.16);outline:none;
+}
+body.tvd-theme .settings__body .settings-folder.focus .settings-folder__icon,
+body.tvd-theme .selectbox__body .selectbox-item.focus .selectbox-item__checkbox{filter:none;-webkit-filter:none;}
+/* If Settings remains mounted underneath a Select, its lettering and old
+   scrim must not be sampled into the new surface (including flat mode).
+   Small/portrait sheets can have different heights: do not leave a second
+   panel below them. Native hit testing / Back stay with the foreground. */
+body.tvd-theme.selectbox--open .settings .settings__content{visibility:hidden!important;opacity:0!important;transition:none!important;}
+body.tvd-theme.selectbox--open .settings .settings__layer{background:transparent;}
+@media (min-width:768px) and (orientation:landscape){
+  /* For a direct same-size Settings -> Select, the stationary lower sheet
+     owns the original material; only the new sheet's content slides. */
+  body.tvd-theme.tvd-select-on-settings.selectbox--open .settings .settings__content{
+    visibility:visible!important;opacity:1!important;transition:none!important;transform:none!important;pointer-events:none;
+  }
+  body.tvd-theme.tvd-select-on-settings.selectbox--open .settings__content>*{visibility:hidden!important;}
+  body.tvd-theme.tvd-select-on-settings.selectbox--open .settings__layer{display:block;background:rgba(0,0,0,.24);}
+  body.tvd-theme.tvd-select-on-settings.selectbox--open .selectbox__layer{background:transparent;}
+  body.tvd-theme.tvd-select-on-settings.selectbox--open .selectbox .selectbox__content{
+    background:transparent!important;box-shadow:none!important;border-color:transparent;
+    -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+  }
+  body.tvd-glass.tvd-select-on-settings.selectbox--open .settings .settings__content{
+    background:rgba(22,24,30,.42)!important;-webkit-backdrop-filter:blur(22px) saturate(140%)!important;backdrop-filter:blur(22px) saturate(140%)!important;
+  }
 }
