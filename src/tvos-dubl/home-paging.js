@@ -42,7 +42,7 @@ function tvosHomePagePlan(row,activity){
 }
 function createTVOSHomePaging(ctx){
   var L=ctx.Lampa,win=ctx.win,doc=ctx.doc,enabled=false,epoch=0,serial=0,flights=[];
-  var current=null, wake=null, work=null;
+  var current=null, wake=null, work=null,hiddenMore=[];
   var DEBOUNCE=90,RETRY=2500,WATCHDOG=126000;
   var LINE='__tvdHomePage106', BUDGET='__tvdHomePageBudget106', BUILT='__tvdHomeLimitBuilt106', ORIGINAL='__tvdHomeUntrimmed106';
   var observedCap=0, reloadTimer=null, reloadPage=null, routeWatching=false, toggleWatching=false;
@@ -181,7 +181,7 @@ function createTVOSHomePaging(ctx){
       if(c[BUILT]===undefined&&rows.some(function(line){return !!(line&&line[LINE]);}))c[BUILT]=0;
       for(var j=0;j<rows.length;j++)if(rows[j][LINE])clearBuffer(rows[j][LINE]);
     }
-    epoch++;stopTracking();refreshWatch();maybeRebuild();
+    clearMore();epoch++;stopTracking();refreshWatch();maybeRebuild();
   }
   function owner(){
     var c=L.Controller&&L.Controller.enabled&&L.Controller.enabled();
@@ -233,7 +233,7 @@ function createTVOSHomePaging(ctx){
     // line.tv chooses the native transform Scroll even on Electron/PC.
     // Keyboard and LMB use update()/shift(), which honor real content size;
     // only its actual touchscreen path has a 30000px travel ceiling.
-    // Keep a separate retained-card safeguard based on device capabilities.
+    // Keep explicit Weak limits and safeguards for constrained clients.
     var tv=physicalTV(),limited=weak(tv),choice=selectedCap(),per=choice|| (limited?(tv?64:100):(tv?240:320)),all=choice?Math.max(choice*2,64):(limited?120:640);
     if(transformTouch(line)&&line.items&&line.items[0]&&line.items[0].html){
       var e=line.items[0].html,r=e.getBoundingClientRect(),next=line.items[1]&&line.items[1].html;
@@ -241,6 +241,28 @@ function createTVOSHomePaging(ctx){
       if(stride>=60)per=Math.min(per,Math.max(30,Math.floor(28000/stride)));
     }
     return {row:per,all:all};
+  }
+  function syncMore(a,line,s){
+    var el=line.more&&line.more.html;
+    if(!el||a.component!=='main')return;
+    var canLoad=s.plan.local?L.Recomends&&typeof L.Recomends.get==='function':L.Api&&typeof L.Api.list==='function';
+    var hide=!!canLoad&&!s.stop&&capacity(line,s)>0;
+    // Let a native More that already owns focus hand off to the first
+    // appended card before removing it from the visible row.
+    if(hide&&line.last===el&&el.classList.contains('focus'))return;
+    el.classList.toggle('tvd-home-more-paging',hide);
+    var i=hiddenMore.indexOf(el);
+    if(hide&&i<0)hiddenMore.push(el);
+    else if(!hide&&i>=0)hiddenMore.splice(i,1);
+  }
+  function clearMore(line){
+    var el=line&&line.more&&line.more.html;
+    if(line&&!el)return;
+    for(var i=hiddenMore.length-1;i>=0;i--){
+      if(el&&hiddenMore[i]!==el)continue;
+      hiddenMore[i].classList.remove('tvd-home-more-paging');
+      hiddenMore.splice(i,1);
+    }
   }
   function state(a,line){
     if(lineDebt(a,line)||needsRebuild(a)){maybeRebuild();return null;}
@@ -251,7 +273,12 @@ function createTVOSHomePaging(ctx){
     if(a.activity.component[BUILT]===undefined)a.activity.component[BUILT]=selectedCap();
     var b=a.activity.component[BUDGET]||{used:0,waiting:0,epoch:epoch};
     a.activity.component[BUDGET]=b;
-    var limitsFor=limits(line),s={epoch:epoch,serial:++serial,plan:plan,page:plan.first,last:plan.last,seen:Object.create(null),queue:[],extra:0,budget:b,max:limitsFor.row,all:limitsFor.all,retryAt:0,stop:false,copy:false};
+    var limitsFor=limits(line);
+    if(a.component==='main'&&!selectedCap()&&!weak(physicalTV())){
+      if(!transformTouch(line))limitsFor.row=Infinity;
+      limitsFor.all=Infinity;
+    }
+    var s={epoch:epoch,serial:++serial,plan:plan,page:plan.first,last:plan.last,seen:Object.create(null),queue:[],extra:0,budget:b,max:limitsFor.row,all:limitsFor.all,retryAt:0,stop:false,copy:false};
     for(var i=0;i<line.data.results.length;i++)s.seen[tvosHomePageMedia(line.data.results[i])]=true;
     line[LINE]=s;return s;
   }
@@ -280,6 +307,8 @@ function createTVOSHomePaging(ctx){
   function frame(fn){return (win.requestAnimationFrame||function(f){return win.setTimeout(f,16);}).call(win,fn);}
   function schedule(line,a){
     if(!line||!a||!isVisible(a,line))return;
+    var paging=state(a,line);
+    if(paging)syncMore(a,line,paging);
     if(!current||current.line!==line||current.a!==a){
       stopTracking();
       var old=line.scroll&&line.scroll.onScroll;
@@ -341,7 +370,7 @@ function createTVOSHomePaging(ctx){
         done++;
       }
       if(done&&L.Layer&&typeof L.Layer.visible==='function')L.Layer.visible(line.scroll.render(true));
-      // If the user already reached the native More sentinel, its old
+      // If the user already reached the native More card, its old
       // physical slot is now the next film. Move focus only in this case.
       if(more&&line.last===moreEl)line.active=line.items.indexOf(more);
       if(focusedMore&&newFirst&&line.last===moreEl&&isVisible(a,line)&&L.Controller.own(line)){
@@ -349,6 +378,7 @@ function createTVOSHomePaging(ctx){
       }
     }finally{entry.busy=false;}
     if(!done&&s.queue.length&&line.data.results.length!==oldLen){s.stop=true;clearBuffer(s);}
+    syncMore(a,line,s);
     return done;
   }
   function materialize(entry,s){
@@ -431,7 +461,9 @@ function createTVOSHomePaging(ctx){
   }
   function advance(entry){
     var a=entry.a,line=entry.line,s=state(a,line);
-    if(!s||!near(line,4))return;
+    if(!s)return;
+    syncMore(a,line,s);
+    if(!near(line,a.component==='main'?12:4))return;
     var n=rendered(line);
     if(n>=0&&n<line.data.results.length){materialize(entry,s);return;}
     if(s.queue.length){materialize(entry,s);return;}
@@ -470,6 +502,7 @@ function createTVOSHomePaging(ctx){
   function event(e){
     if(!e)return;
     if(e.type==='destroy'){
+      clearMore(e.line);
       var s=e.line&&e.line[LINE];if(s){s.destroyed=true;clearBuffer(s);s.budget.used=Math.max(0,s.budget.used-s.extra);s.extra=0;}
       if(current&&current.line===e.line)stopTracking();
       return;
@@ -491,13 +524,13 @@ function createTVOSHomePaging(ctx){
     if(!e||!e.name||/^(account(?:$|_(?:user|profile|token|permit|subscription)$)|source$|language$|tmdb_lang$|adult_content_view$|parental_control|lgbt_content_block$)/.test(e.name)){
       var a=activity(),rows=a&&a.activity.component.items;
       if(Array.isArray(rows))for(var i=0;i<rows.length;i++)if(rows[i][LINE])clearBuffer(rows[i][LINE]);
-      epoch++;stopTracking();
+      clearMore();epoch++;stopTracking();
     }
   }
   var events=['hover:focus','hover:touch','scroll','touchend','mouseup','wheel','mousewheel'];
   function enable(on){
     if(enabled===!!on)return;
-    enabled=!!on;observedCap=selectedCap();if(!enabled){epoch++;stopTracking();}
+    enabled=!!on;observedCap=selectedCap();if(!enabled){clearMore();epoch++;stopTracking();}
     var listener=L.Listener,storage=L.Storage&&L.Storage.listener,keypad=L.Keypad&&L.Keypad.listener;
     // Use the host's throttled right notification (also Samsung remote
     // keycode 5); only fall back to raw DOM keyboard event on older hosts.

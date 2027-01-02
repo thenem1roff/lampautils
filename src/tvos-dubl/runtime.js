@@ -1,7 +1,7 @@
 /* TV OS duplicate, first clean-room preview. Factories and styles are inserted by build.py. */
 (function (win, doc) {
   'use strict';
-  var VERSION = '0.10.8 (бета)';
+  var VERSION = '0.10.9 (бета)';
   var OWNER = '__LAMPAGLASS_TEST_TOPNAV__';
   var L = win.Lampa, enabledKey = 'tvos_clean_enabled', materialKey = 'tvos_clean_material';
   var legacy = 'appletv_agnative_duplicate_', scope = 'appletv-agnative-topnav';

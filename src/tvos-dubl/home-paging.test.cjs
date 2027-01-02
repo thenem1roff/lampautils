@@ -23,7 +23,11 @@ test('native page plan preserves precise API provider, filters and page type',()
 function stand(opt={}){
  let now=1000000,timers=[],tid=0,enabled,scope={},ls={},events={},requests=[],getRecs=[],profile={},activeLine=null,chosenCap=opt.cap||0,ctrl='items_line',toggles={},reloads=[];
  function elem(cls,parent){
-  let x={parentNode:parent,children:[],classes:cls.split(' '),classList:{contains:c=>x.classes.includes(c)},scrollWidth:0,getBoundingClientRect:()=>({width:200,height:400,left:0,right:200,top:720,bottom:1120}),
+  let x={parentNode:parent,children:[],classes:cls.split(' '),classList:{
+    contains:c=>x.classes.includes(c),
+    toggle(c,on){this.remove(c);if(on)x.classes.push(c);},
+    remove:c=>{x.classes=x.classes.filter(name=>name!==c);}
+  },scrollWidth:0,getBoundingClientRect:()=>({width:200,height:400,left:0,right:200,top:720,bottom:1120}),
     append(n){n.parentNode=this;this.children.push(n);},insertBefore(n,m){this.children=this.children.filter(x=>x!==n);this.children.splice(this.children.indexOf(m),0,n);n.parentNode=this;}};
   if(parent)parent.children.push(x);return x;
  }
@@ -104,6 +108,26 @@ test('finite unsupported row and legacy memory cap preserve native More',()=>{
  line.tv=true;s.profile.physicalTV=true;s.mgr.enable(true);s.focus(unsupported);s.step(300);assert.equal(s.requests.length,0);
  for(let p=2;p<=4;p++){s.focus(line);s.step(100);s.requests[s.requests.length-1].ok(response(p,20*(p-1)+1));s.step(400);}
  assert.equal(line.data.results.length,64);s.focus(line);s.step(400);assert.equal(s.requests.length,3);assert.equal(line.items[line.items.length-1],line.more);
+ assert.equal(line.more.html.classList.contains('tvd-home-more-paging'),false);
+});
+
+test('standard home keeps paging beyond the old cap and hides More during fast scrolling',()=>{
+ const s=stand(),line=s.line({...row(),total_pages:19}),more=line.more;
+ const hidden=()=>more.html.classList.contains('tvd-home-more-paging');
+ line.items.pop();line.scroll.body(true).children.pop();line.more=null;
+ line.scroll.onScroll=()=>{if(!line.more){line.more=more;line.items.push(more);line.scroll.body(true).append(more.html);}};
+ s.mgr.enable(true);s.focus(line);line.scroll.onScroll();
+ assert.equal(hidden(),true,'a More created synchronously by native scroll is hidden before the next frame');
+ for(let page=2;page<=19;page++){
+  s.focus(line);s.step(100);
+  const request=s.requests.at(-1);
+  assert.equal(request.p.page,page);assert.equal(hidden(),true);
+  request.ok({...response(page,20*(page-1)+1),total_pages:19});s.step(500);
+ }
+ assert.equal(line.data.results.length,380);
+ s.focus(line);s.step(600);
+ assert.equal(s.requests.length,18);assert.equal(hidden(),true);
+ s.mgr.enable(false);assert.equal(hidden(),false);
 });
 
 test('child, restricted clients and unsupported source never auto-fetch a native page',()=>{
@@ -139,7 +163,7 @@ test('desktop remote-style native scroll is not subject to touchscreen geometry 
  const wide=(left)=>({width:400,left,right:left+400,top:720,bottom:1120,height:400});
  line.items[0].html.getBoundingClientRect=()=>wide(0);line.items[1].html.getBoundingClientRect=()=>wide(400);
  s.mgr.enable(true);s.focus(line);s.step(100);
- assert.equal(line.__tvdHomePage106.max,320);
+ assert.equal(line.__tvdHomePage106.max,Infinity);
  const t=stand();t.win.navigator.maxTouchPoints=5;const touch=t.line();touch.tv=true;
  touch.items[0].html.getBoundingClientRect=()=>wide(0);touch.items[1].html.getBoundingClientRect=()=>wide(400);
  t.mgr.enable(true);t.focus(touch);t.step(100);assert.equal(touch.__tvdHomePage106.max,70);

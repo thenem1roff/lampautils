@@ -151,7 +151,8 @@ function createTVOSHome(ctx) {
       excess=info.offsetHeight-available;
       if(excess>0&&overview.offsetHeight){
         var line=parseFloat(win.getComputedStyle(overview).lineHeight)||win.innerHeight*.027;
-        var count=Math.max(1,Math.min(3,Math.floor((overview.offsetHeight-excess)/line)));
+        var maxLines=info.classList.contains('tvd-detail-info')?10:3;
+        var count=Math.max(1,Math.min(maxLines,Math.floor((overview.offsetHeight-excess)/line)));
         overview.style.webkitLineClamp=String(count);overview.style.maxHeight=(count*line)+'px';
       }
       excess=info.offsetHeight-available;

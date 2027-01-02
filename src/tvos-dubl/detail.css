@@ -189,6 +189,7 @@ div.activity--active .tvd-detail-loading {
 div.activity--active .tvd-feature .full-start-new__right{flex:1 1 auto;max-width:none;}
 div.activity--active .tvd-feature .tvd-detail-info{order:-1;max-width:100%;margin-bottom:1.3vh;white-space:normal;}
 div.activity--active .tvd-feature .tvd-detail-info .tvd-home-logo{display:block;}
+div.activity--active .tvd-feature .tvd-detail-info .tvd-home-overview{-webkit-line-clamp:10;max-height:13em;}
 div.activity--active .tvd-feature.tvd-detail-pending .tvd-detail-info{visibility:hidden!important;}
 div.activity--active .tvd-feature .full-start-new__right>.full-start-new__title,
 div.activity--active .tvd-feature .full-start-new__right>.full-start-new__head,
