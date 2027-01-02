@@ -1,7 +1,7 @@
 /* TV OS duplicate, first clean-room preview. Factories and styles are inserted by build.py. */
 (function (win, doc) {
   'use strict';
-  var VERSION = '0.10.4 (бета)';
+  var VERSION = '0.10.5 (бета)';
   var OWNER = '__LAMPAGLASS_TEST_TOPNAV__';
   var L = win.Lampa, enabledKey = 'tvos_clean_enabled', materialKey = 'tvos_clean_material';
   var legacy = 'appletv_agnative_duplicate_', scope = 'appletv-agnative-topnav';
@@ -172,8 +172,9 @@
       modes[mode].update(page,root,reason,e || {});
       // Only replace the visible native header when an eligible screen has
       // actually mounted. Restricted or unknown layouts keep the native head.
-      if (mode!=='torrents' && modes.home.mountHeader && root) {
-        var mounted = mode==='catalog' ? root : root.querySelector(mode === 'detail' ? '.tvd-feature' : '.tvd-home-stage');
+      if (modes.home.mountHeader && root) {
+        var mounted = mode==='torrents' ? homeGeometry() && body.classList.contains('tvd-torrent-ready') :
+          mode==='catalog' ? root : root.querySelector(mode === 'detail' ? '.tvd-feature' : '.tvd-home-stage');
         var boot=mode==='home'&&reason!=='home:ready'&&root.classList&&root.classList.contains('activity--load');
         toggle(body,'tvd-header',!!mounted||boot);
         if (mounted||boot) modes.home.mountHeader(page);

@@ -1,7 +1,10 @@
-"""Real Lampa 3.5.8 provider/route experiment; all provider HTTP is intercepted and synthetic.
-Native CUB/TMDB functions are not replaced. No user account/tokens; no live data retrieval or external traffic.
-Existing provider calls' query parameters intentionally omitted in output."""
-import os,sys,json,hashlib,time,re,mimetypes,urllib.parse,io
+"""Native Lampa integration. Replay an anonymous public CUB search response with
+CUB_PUBLIC_FIXTURE pointing to unmodified JSON for movie «Вне/себя» (238615);
+other catalogue routes and images are local fixtures. Set CUB_PUBLIC_LIVE=1 to
+fetch the fixed public search using its actual native query and no credentials.
+No user/account access.
+If CUB_PUBLIC_FIXTURE is unset, routing tests use synthetic search results."""
+import os,sys,json,hashlib,time,re,mimetypes,urllib.parse,io,subprocess
 from pathlib import Path
 from PIL import Image,ImageDraw
 from playwright.sync_api import sync_playwright
@@ -9,6 +12,8 @@ TESTS=Path(__file__).parent.resolve();REPO=TESTS.parents[2]
 Q=Path(os.environ.get('QA_OUT','/tmp/tvos-ratings-native')).resolve();APP=Path(os.environ['LAMPA_ROOT']).resolve();CH=Path(os.environ['CHROMIUM']).resolve()
 search_target=[0];source=os.environ.get('SOURCE','cub');channel=os.environ.get('CHANNEL','duplicate')
 MODE=os.environ.get('MODE','base')
+public_file=os.environ.get('CUB_PUBLIC_FIXTURE');public=json.loads(Path(public_file).read_bytes()) if public_file else None
+public_movie=next(x for x in public['results'] if x.get('id')==238615) if public else None
 file=REPO/('lampa-tv-os-glass-duplicate.js' if channel=='duplicate' else 'lampa-tv-os-glass.js')
 file=Path(os.environ.get('PLUGIN_FILE',str(file)));payload=file.read_bytes();url='https://thenem1roff.github.io/lampautils/'+('lampa-tv-os-glass-duplicate.js' if channel=='duplicate' else 'lampa-tv-os-glass.js')
 out=Q/(os.environ.get('LABEL',channel+'-'+source+'-'+MODE));out.mkdir(exist_ok=True,parents=True)
@@ -21,10 +26,14 @@ def card(n=0,provider=None,detail=False,kind='movie',complete=True):
  else:s.update(name='QA сериал '+str(n),original_name='QA series '+str(n),first_air_date='2015-03-01',number_of_seasons=2,number_of_episodes=12,seasons=[{'season_number':1,'episode_count':6},{'season_number':2,'episode_count':6}])
  if complete:
   s.update(logo_path='/qa-logo-'+str(n)+'.png',genres=[{'id':18,'name':'драма'},{'id':35,'name':'комедия'}],production_countries=[{'iso_3166_1':'US','name':'США'}],runtime=112 if kind=='movie' else None,images={'logos':[{'iso_639_1':'ru','file_path':'/qa-logo-'+str(n)+'.png','width':600,'height':140,'vote_count':12,'vote_average':8}],'backdrops':[],'posters':[]})
- if detail and provider=='cub':s.update(imdb_rating=6.5 if kind=='movie' else 8.1,kp_rating=6.9 if kind=='movie' else 8.2,imdb_id='tt0000001' if kind=='movie' else 'tt0000002')
+ if public and n==0 and kind=='movie':
+  for k in ('id','title','original_title','release_date','vote_average'):s[k]=public_movie[k]
+ # Native /3/ detail may serve plain TMDB even when accessed via CUB.
+ # Never inject IMDb/KP into this detail fixture.
  return s
 def batch(provider,kind='movie',recommend=False,search=False):
- # No rating enrichment in list responses by design. CUB full endpoint returns optional extras.
+ # Recommendations come from TMDB. A single genuine selected ID makes the replay deterministic.
+ if public and recommend:return {'page':1,'total_pages':1,'results':[card(0,provider,False,'movie',complete=MODE!='thin')]}
  return {'page':1,'total_pages':3,'total_results':60,'results':[card(i,provider,False,kind,complete=MODE!='thin') for i in range(12)]}
 def image(p):
  w,h=(500,160) if 'logo' in p else (1280,720) if 'back' in p else (300,450)
@@ -51,11 +60,11 @@ with sync_playwright() as pw:
    method=p.strip('/');method=method[2:] if method.startswith('3/') else method
    r['providerCalls'].append({'provider':provider,'method':method,'append':query.get('append_to_response',[]),'sort':query.get('sort',[])})
    if method in ('blocked','lgbt.json'):return serve([])
-   if re.fullmatch(r'(movie|tv)/770\d\d\d/recommendations',method):
+   if re.fullmatch(r'(movie|tv)/(?:770\d\d\d|238615)/recommendations',method):
     k,_,_=method.split('/');return serve(batch(provider,k,recommend=True))
-   m=re.fullmatch(r'(movie|tv)/(770\d\d\d)',method)
+   m=re.fullmatch(r'(movie|tv)/(770\d\d\d|238615)',method)
    if m:
-    k,i=m.groups();return serve(card(int(i)-770000,provider,True,k))
+    k,i=m.groups();return serve(card(0 if i=='238615' else int(i)-770000,provider,True,k))
    if re.fullmatch(r'(movie|tv)/(770\d\d\d)/(credits|similar|videos|reviews|recommendations)',method):
     if method.endswith('credits'):return serve({'cast':[],'crew':[]})
     return serve({'results':[]})
@@ -64,7 +73,20 @@ with sync_playwright() as pw:
    if method.startswith('genre/'):return serve({'genres':[{'id':18,'name':'драма'},{'id':35,'name':'комедия'}]})
    if method.startswith('search/'):
     if 'anime' in method:return serve({'results':[],'page':1,'total_pages':1})
-    return serve({'page':1,'total_pages':1,'total_results':1,'results':[card(search_target[0],provider,False,'tv' if '/tv' in method else 'movie',complete=True)]})
+    query_text=query.get('query',[''])[0];kind='tv' if '/tv' in method else 'movie'
+    if public and query_text==public_movie['title'] and kind=='movie' and provider=='cub':
+     if os.environ.get('CUB_PUBLIC_LIVE')=='1':
+      # Whitelist the one public title; do not forward the browser's account, URL, headers or keys.
+      raw=subprocess.check_output(['curl','-fsSG','--max-time','15','https://tmdb.cub.best/search/movie',
+        '--data-urlencode','query='+query_text,'--data-urlencode','email='])
+      real=json.loads(raw);assert any(x.get('id')==238615 for x in real['results'])
+      r['anonymousLiveSearches']=r.get('anonymousLiveSearches',0)+1
+      return serve(real)
+     return serve(public)
+    target=re.search(r'(\d+)$',query_text);num=int(target.group(1)) if target else search_target[0]
+    row=card(num,provider,False,kind,complete=True)
+    if provider=='cub' and not public:row.update(imdb_rating=6.5 if kind=='movie' else 8.1,kp_rating=6.9 if kind=='movie' else 8.2)
+    return serve({'page':1,'total_pages':1,'total_results':1,'results':[row]})
    if method.startswith('configuration'):return serve({'images':{'secure_base_url':'http://lampa.test/'}})
    if method.startswith('person/'):return serve({'results':[]})
    return serve(batch(provider,'tv' if 'tv' in method else 'movie'))
@@ -103,7 +125,7 @@ with sync_playwright() as pw:
   r['recoFound']=ev("""()=>{let row=[...document.querySelectorAll('.activity--active .items-line')].find(x=>x.querySelector('.items-line__title')?.innerText==='Рекомендуем посмотреть');let c=row?.querySelector('.card');if(!c)return false;Lampa.Utils.trigger(c,'hover:focus');return true}""")
   w(1100)
  s=snap('recommend-home');
- search_target[0]=s['card']['id']-770000
+ search_target[0]=0 if s['card']['id']==238615 else s['card']['id']-770000
  ev("()=>Lampa.Utils.trigger(document.querySelector('.activity--active .card.focus'),'hover:enter')");w(1000);snap('recommend-enter',False)
  try:pg.wait_for_function("Lampa.Activity.active()?.component==='full' && !!document.querySelector('.activity--active .full-start-new')",timeout=12000)
  except Exception:
@@ -111,12 +133,11 @@ with sync_playwright() as pw:
  w(750);snap('recommend-full')
  key('Escape');w(650);snap('back')
  # Actual original Search.open and current source discovery; user input is synthetic.
- ev("()=>Lampa.Search.open({input:'QA фильм'})");pg.wait_for_selector('.search .card',timeout=12000);w(500)
+ pg.evaluate("q=>Lampa.Search.open({input:q})",public_movie['title'] if public else 'QA фильм');pg.wait_for_selector('.search .card',timeout=12000);w(500)
  r['searchSources']=ev("""()=>[...document.querySelectorAll('.search .search-source')].map(e=>[e.className,e.innerText])""")
  searchCard=ev("""()=>{let e=document.querySelector('.search .card');let c=e?.card_data;return c&&[c.id,c.source,c.vote_average,c.imdb_rating,c.kp_rating]}""");r['searchCard']=searchCard
  ev("()=>{let e=document.querySelector('.search .card');if(e)Lampa.Utils.trigger(e,'hover:enter')}");pg.wait_for_function("Lampa.Activity.active()?.component==='full' && !!document.querySelector('.activity--active .full-start-new')",timeout=15000);w(750);snap('search-full')
- r['directNativeDetails']=ev("""()=>new Promise((resolve,reject)=>Lampa.Api.sources.cub.list({url:'3/movie/770000?append_to_response=images&include_image_language=ru,null&language=ru&api_key='+encodeURIComponent(Lampa.TMDB.key())},movie=>Lampa.Api.sources.cub.list({url:'3/tv/770000?append_to_response=images&include_image_language=ru,null&language=ru&api_key='+encodeURIComponent(Lampa.TMDB.key())},tv=>resolve({movie:[movie.id,movie.media_type,movie.vote_average,movie.imdb_rating,movie.kp_rating],tv:[tv.id,tv.media_type,tv.vote_average,tv.imdb_rating,tv.kp_rating]}),reject),reject))""")
- (out/'results.json').write_text(json.dumps(r,ensure_ascii=False));print('DONE',r['directNativeDetails'],r['errors'],flush=True);br.close()
+ (out/'results.json').write_text(json.dumps(r,ensure_ascii=False));print('DONE',r['errors'],flush=True);br.close()
  if os.environ.get('EXPECT_ENRICH')=='1':
   assert not r['errors'],r['errors']
   for n in ('normal-row','recommend-home','recommend-full','back','search-full'):
@@ -124,5 +145,12 @@ with sync_playwright() as pw:
   assert r['states']['recommend-full']['activitySource']=='tmdb'
   for n in ('normal-row','recommend-home','back'):
    assert r['states'][n]['card']['imdb'] is None and r['states'][n]['card']['kp'] is None, (n,r['states'][n]['card'])
+  if public:
+   for n in ('normal-row','recommend-home','recommend-full','back','search-full'):
+    texts=[x[1] for x in r['states'][n]['rates']]
+    assert any(public_movie['imdb_rating'] in x and 'IMDb' in x for x in texts),(n,texts)
+    assert any(public_movie['kp_rating'] in x and 'КП' in x for x in texts),(n,texts)
+   assert r['states']['recommend-home']['card']['id']==238615
+   if os.environ.get('CUB_PUBLIC_LIVE')=='1':assert r.get('anonymousLiveSearches',0)>=1
   queries=[c['method'] for c in r['providerCalls'] if c['provider']=='cub' and c['append']==['images']]
   assert len(queries)==len(set(queries)),queries

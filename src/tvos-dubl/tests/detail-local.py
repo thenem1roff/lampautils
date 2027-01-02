@@ -35,7 +35,7 @@ def run(mode='inspect',size=(1280,720)):
    except: print('BLOCK',kind,errs,pg.evaluate('()=>[document.body.innerText.slice(0,2000),__full,__nav]'),flush=True);raise
    pg.wait_for_timeout(650)
    if mode=='smoke':
-    if kind in ('restricted','brokeart'):
+    if kind=='restricted':
      assert pg.locator('.activity--active .tvd-feature').count()==0,(kind,'should retain native layout')
     else:
      assert pg.locator('.activity--active .tvd-feature').count()==1

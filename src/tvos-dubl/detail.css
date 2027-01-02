@@ -5,6 +5,7 @@ div.activity.activity--active .tvd-feature-art {
   -webkit-mask-image:none; mask-image:none;
 }
 div.activity.activity--active .tvd-feature-art.loaded { opacity:1; }
+div.activity.activity--active .tvd-feature-art[src$="img_broken.svg"] { visibility:hidden; }
 div.activity.activity--active .tvd-feature-art.dim { opacity:.22; }
 div.activity--active .tvd-feature {
   box-sizing:border-box; position:relative; padding:0 2.8vw 4.5vh;
@@ -17,6 +18,18 @@ div.activity.activity--active .tvd-feature-backdrop:before {
 div.activity.activity--active .tvd-feature-art { z-index:-2; }
 div.activity--active .tvd-feature .full-start-new__body { width:100%; position:relative; }
 div.activity--active .tvd-feature .full-start-new__left { display:none; }
+/* An already authorized native Full with no working landscape keeps the
+ * same hierarchy. The actual native poster is decoration on the right, not
+ * a second fetch or stretched portrait. With no poster only the gradient remains. */
+div.activity--active .tvd-feature.tvd-no-landscape {
+  background:linear-gradient(180deg,transparent 0%,rgba(16,19,25,.75) 25%,rgba(16,19,25,.93) 85%,transparent 100%);
+}
+body:not(.card--no-cover):not(.no--poster) div.activity--active .tvd-feature.tvd-no-landscape .full-start-new__left {
+  display:block;position:absolute;right:5.8vw;bottom:1.6vh;pointer-events:none;
+  width:21vw;max-width:37vh;margin:0;
+}
+div.activity--active .tvd-feature.tvd-no-landscape .full-start-new__poster {background:transparent;}
+div.activity--active .tvd-feature.tvd-no-landscape img.full--poster[src$="img_broken.svg"] {visibility:hidden;}
 div.activity--active .tvd-feature .full-start-new__right {
   flex:0 1 48.4%; max-width:48em; min-width:0; margin:0; padding:0; background:none;
   display:flex; flex-direction:column; align-items:flex-start; text-align:left; overflow:visible;
@@ -81,13 +94,33 @@ div.activity--active .tvd-feature .full-start-new__buttons > .full-start__button
 div.activity--active .tvd-feature .full-start-new__buttons > .full-start__button.hover {
   background:rgba(255,255,255,.16); border-color:rgba(255,255,255,.19); box-shadow:inset 0 1px 0 rgba(255,255,255,.12); color:white;
 }
-/* Mouse: keep label widths through focus changes. Original expansion stays
- * intact for remote and touch; no extra pointer handlers or layout reads. */
-div.activity--active .tvd-feature .full-start-new__buttons.tvd-pointer-actions > .full-start__button > svg + span {
-  display:block; min-width:0; max-width:12em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+/* Only the selected action expands. Each selected width is identical,
+ * independent of language: moving towards the right uses the space just
+ * released by the previous selection, so the newly entered icon never
+ * jumps from underneath the pointer. No reserved slots or pointer trapping. */
+div.activity--active .tvd-feature .full-start-new__buttons.tvd-pointer-actions > .full-start__button {
+  position:relative;z-index:0;width:3.05em;min-width:3.05em;max-width:100%;
+  margin-left:0;margin-right:0;padding-left:.54em;padding-right:.54em;border-radius:0;
 }
-/* Keep native feedback on the glyph, not on the pointer's hit target.
- * The native click animation and non-mouse focus remain unchanged. */
+div.activity--active .tvd-feature .full-start-new__buttons.tvd-pointer-actions > .full-start__button > svg + span {
+  display:none;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;pointer-events:none;
+}
+div.activity--active .tvd-feature .full-start-new__buttons.tvd-pointer-actions > .full-start__button.focus,
+div.activity--active .tvd-feature .full-start-new__buttons.tvd-pointer-actions > .full-start__button.hover {
+  width:8.7em;background:transparent;border-color:transparent;box-shadow:none;
+}
+/* The pill is rounded; the button underneath deliberately is not. Thus there
+ * are no dead pixels between the controls, including at the curved ends. */
+div.activity--active .tvd-feature .tvd-pointer-actions > .full-start__button.focus:before,
+div.activity--active .tvd-feature .tvd-pointer-actions > .full-start__button.hover:before {
+  content:"";position:absolute;top:-1px;bottom:-1px;left:-1px;right:-1px;z-index:-1;pointer-events:none;
+  box-sizing:border-box;border:1px solid rgba(255,255,255,.19);border-radius:1.5em;
+  background:rgba(255,255,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.12);
+}
+div.activity--active .tvd-feature .full-start-new__buttons.tvd-pointer-actions > .full-start__button.focus > svg + span,
+div.activity--active .tvd-feature .full-start-new__buttons.tvd-pointer-actions > .full-start__button.hover > svg + span {display:block;}
+/* Keep the native feedback on the glyph, not the hit target or its caption. */
+body.advanced--animation div.activity--active .tvd-feature .tvd-pointer-actions > .full-start__button.animate-trigger-enter,
 div.activity--active .tvd-feature .tvd-pointer-actions > .full-start__button.focus:not(.animate-trigger-enter),
 div.activity--active .tvd-feature .tvd-pointer-actions > .full-start__button.hover:not(.animate-trigger-enter) {
   -webkit-animation-name:none; animation-name:none;
@@ -96,6 +129,9 @@ div.activity--active .tvd-feature .tvd-pointer-actions > .full-start__button.hov
   body.advanced--animation:not(.no--animation) .tvd-feature .tvd-pointer-actions > .full-start__button.focus > svg,
   body.advanced--animation:not(.no--animation) .tvd-feature .tvd-pointer-actions > .full-start__button.hover > svg {
     -webkit-animation:animation-button-focus .2s; animation:animation-button-focus .2s;
+  }
+  body.advanced--animation:not(.no--animation) .tvd-feature .tvd-pointer-actions > .full-start__button.animate-trigger-enter > svg {
+    -webkit-animation:animation-trigger-enter .2s forwards; animation:animation-trigger-enter .2s forwards;
   }
 }
 div.activity--active .tvd-feature .full-start-new__buttons:not(.tvd-pointer-actions) > .full-start__button:not(.focus):not(.hover) > svg + span,

@@ -211,7 +211,6 @@ function createTVOSHome(ctx) {
         if(data&&!verified){data.imdb=undefined;data.kp=undefined;}
         if(job.source==='cub'){
           if(verified)ctx.ratings.observe(job.rating,reply,'cub');
-          else ctx.ratings.failure(job.rating);
         }
       }
       if (count >= 40) {memo=Object.create(null);count=0;}
@@ -248,8 +247,8 @@ function createTVOSHome(ctx) {
     if(job.base.logo && job.base.countries.length && job.base.genres.length && (type==='tv' ? job.base.seasons && job.base.episodes : job.base.runtime))canRequest=false;
     job.logoPending=canRequest;
     job.rating=ctx.ratings&&ctx.ratings.describe(c,src,type);
-    // Reuse the native CUB visual-detail response (including a negative
-    // answer) rather than issue two requests to the same endpoint.
+    // Give existing CUB visual detail a chance to provide scores first.
+    // If incomplete, the active card uses one exact-ID catalogue search.
     job.waitRatingVisual=!!(job.rating&&src==='cub'&&canRequest);
     paint(job.base,found && found.data,type);
     if(job.deferArt || canRequest)settle=win.setTimeout(function(){
@@ -556,7 +555,7 @@ function createTVOSHome(ctx) {
   }
   function markTab(activity){var tabs=nav.querySelectorAll('.tvd-home-tab'),key=currentTab(activity);for(var i=0;i<tabs.length;i++){if(tabs[i].getAttribute('data-tvd-action')===key)tabs[i].setAttribute('aria-current','page');else tabs[i].removeAttribute('aria-current');}}
   function header(activity) {
-    if (!activity || (!feedRoute(activity) && !catalogRoute(activity) && activity.component!=='full') || win.innerWidth<768 || win.innerWidth<=win.innerHeight){clearHeader();return;}
+    if (!activity || (!feedRoute(activity) && !catalogRoute(activity) && activity.component!=='full' && activity.component!=='torrents') || win.innerWidth<768 || win.innerWidth<=win.innerHeight){clearHeader();return;}
     var head=doc.querySelector('.head__body');
     if(!head) return;
     if(nav && head.contains(nav)){markTab(activity);return;}

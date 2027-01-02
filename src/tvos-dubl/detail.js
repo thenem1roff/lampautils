@@ -406,15 +406,15 @@ function createTVOSDetail(ctx) {
     if (scheduled) { caf.call(win,scheduled); scheduled = 0; }
     if (s.item && s.module) s.item.unuse(s.module);
     if (s.logo) { s.logo.onload = s.logo.onerror = null; drop(s.logo); }
-    if (s.bg) s.bg.removeEventListener('error',s.fail,false);
+    if (s.bg) { s.bg.removeEventListener('error',s.fail,false);s.bg.removeEventListener('load',s.loaded,false); }
     if (s.more) { $(s.more).off('.tvd');drop(s.more); }
-    drop(s.summary);
+    drop(s.summary);drop(s.optionsCaption);
     restoreExternalWatch(s);toggle(s.bar,'tvd-empty-capsule',false);toggle(s.bar,'tvd-pointer-actions',false);
     var play = s.bar.querySelector('.button--play');
     if (s.optionsListener && L.Listener && L.Listener.remove) L.Listener.remove('full',s.optionsListener);
     restoreSections(s);releaseReaction(s);releaseWatch(s);removeShortcut(s,'torrent',play);removeShortcut(s,'trailer',play);
     if (s.slide && s.slide.classList.contains('activity--active')) toggle(s.slide,'tvd-detail-slide',false);
-    toggle(s.hero,'tvd-feature',false);toggle(s.hero,'tvd-has-logo',false);
+    toggle(s.hero,'tvd-feature',false);toggle(s.hero,'tvd-has-logo',false);toggle(s.hero,'tvd-no-landscape',false);
     toggle(s.hero,'tvd-real-reactions',false);toggle(s.backdropHost,'tvd-feature-backdrop',false);toggle(s.bg,'tvd-feature-art',false);toggle(s.bar,ctx.material,false);
     s.right.style.fontSize = s.initialFont;s.hero.style.minHeight = s.initialMin;
     if (s.item && s.item.last === s.more) s.item.last = play;
@@ -441,11 +441,12 @@ function createTVOSDetail(ctx) {
     if (!authorizedItem) return;
     var bg = host && host.querySelector('.full-start__background');
     if (!bg && root) bg=root.querySelector('.full-start__background');
-    if (!bg || bg.complete && bg.getAttribute('src') && !bg.naturalWidth) return;
+    // Native Full removes its background IMG when the source has no landscape.
+    // Completion, not successful image transport, authorizes this layout.
     var right = hero.querySelector('.full-start-new__right'), bar = hero.querySelector('.full-start-new__buttons');
     if (!right || !bar) return;
     destroy();
-    var s = current = {activity:activity,movie:data,owner:hero,hero:hero,bg:bg,backdropHost:bg.parentElement,right:right,bar:bar,shortcuts:{},h:0,
+    var s = current = {activity:activity,movie:data,owner:hero,hero:hero,bg:bg,backdropHost:bg ? bg.parentElement : null,right:right,bar:bar,shortcuts:{},h:0,
       initialFont:right.style.fontSize,initialMin:hero.style.minHeight,text:typeof data.overview === 'string' ? data.overview : '',
       tv:!!(L.Platform && L.Platform.is && (L.Platform.is('tizen') || L.Platform.is('webos') || L.Platform.is('orsay') || L.Platform.is('android') && L.Platform.screen && L.Platform.screen('tv')))};
     // Native completion is not emitted for restricted cards. Only a previously eligible
@@ -453,18 +454,33 @@ function createTVOSDetail(ctx) {
     hero.tvdApprovedFull = true;
     s.slide=slideOf(hero);toggle(s.slide,'tvd-detail-slide',true);
     setStyle(s.right,'fontSize',unitFor(s)+'px');
-    toggle(bg.parentElement,'tvd-feature-backdrop',true);toggle(hero,'tvd-feature',true);toggle(bg,'tvd-feature-art',true);toggle(bar,ctx.material,true);
-    // Match the native mode in which mouseenter transfers focus. Its labels
-    // must not resize adjacent hit targets beneath a moving pointer.
+    toggle(s.backdropHost,'tvd-feature-backdrop',true);toggle(hero,'tvd-feature',true);toggle(bg,'tvd-feature-art',true);toggle(bar,ctx.material,true);
+    // Only the native mouse mode transfers focus on enter/leave. A single
+    // inline caption may expand here without skipping an adjacent action.
     toggle(bar,'tvd-pointer-actions',!!(L.Storage && L.Storage.field && L.Storage.field('navigation_type') === 'mouse' &&
       !(L.Utils && L.Utils.isTouchDevice && L.Utils.isTouchDevice())));
+    var options = bar.querySelector('.button--options');
+    if (bar.classList.contains('tvd-pointer-actions') && options && !options.querySelector('span')) {
+      s.optionsCaption=element('span','tvd-options-caption',L.Lang && L.Lang.translate ? L.Lang.translate('more') : locale() === 'ru' ? 'Ещё' : 'More');
+      options.appendChild(s.optionsCaption);
+    }
     toggle(hero,'tvd-real-reactions',false);
     s.kp = hero.querySelector('.rate--kp > div:last-child');
     if (s.kp && s.kp.textContent === 'KP' && locale() === 'ru') {s.oldKP='KP';s.kp.textContent='КП';} else s.kp=null;
     decorateRatingMarks(s);
     hydrateRatings(s,e);
-    s.fail = function () { if (current === s) {hero.tvdApprovedFull=false;destroy();} };
-    bg.addEventListener('error',s.fail,false);
+    // Failed or missing artwork must not tear down actions or restore the
+    // classic card on top of a movie that is already safe to show. Use only
+    // the existing native poster, and a quiet gradient if it too is absent.
+    s.fail = function () { if (current === s) toggle(hero,'tvd-no-landscape',true); };
+    // Lampa's own imgLoad swaps a failed URL to img_broken.svg. Its
+    // successful load must not promote the placeholder to a real backdrop.
+    function isPlaceholder(){return /(?:^|\/)img_broken\.svg(?:[?#]|$)/i.test(bg.getAttribute('src') || '');}
+    s.loaded = function () { if (current === s) toggle(hero,'tvd-no-landscape',isPlaceholder()); };
+    if (bg) {
+      bg.addEventListener('error',s.fail,false);bg.addEventListener('load',s.loaded,false);
+      if (isPlaceholder() || bg.complete && bg.getAttribute('src') && !bg.naturalWidth) s.fail();
+    } else s.fail();
     var title = right.querySelector('.full-start-new__title'), url = artwork(data);
     if (title && url) {
       s.logo = element('img','tvd-feature-logo');s.logo.alt = data.title || data.name || '';

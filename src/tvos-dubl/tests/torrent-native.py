@@ -3,7 +3,7 @@ TorrServer, torrent URLs or playback. Satisfies normal movie->Torrent entry."""
 from native import *
 import os,copy
 mode=os.getenv('TORRENT_CASE','tv')
-sizes=(1920,1080) if mode=='large' else (1180,820) if mode=='touch' else (780,1050) if mode=='portrait' else (1280,720)
+sizes=(3440,1440) if mode=='ultrawide' else (2048,814) if mode=='large' else (1180,820) if mode=='touch' else (780,1050) if mode=='portrait' else (1280,720)
 def packet():
  out=[]
  for i in range(25):
@@ -13,6 +13,8 @@ def packet():
   if i==1:title+=' | Длинная дополнительная строка информации о дорожках / ' + 'TESTFIELD'*6
   w,h=[(3840,2160),(1920,1080),(1280,720)][i%3]
   d=dict(Title=title,Size=(24-i)*1024**3 if i<24 else 0,Seeders=400-i*8,Peers=i+5,Tracker='Demo '+str(i%3),PublishDate='2026-12-24T12:00:00Z',hash='%040x'%(i+1),info={'voices':['Дубляж']},ffprobe=[dict(codec_type='video',width=w,height=h),dict(codec_type='audio',channels=6,tags={'language':'rus','title':'Дубляж'}),dict(codec_type='audio',channels=2,tags={'language':'eng'}),dict(codec_type='subtitle',tags={'language':'rus'})])
+  if i<3:
+   d.update(Size=int([567.6*1024**2,4.13*1024**3,1023.99*1024**3][i]),viewed=True)
   if i==3:d.pop('ffprobe')
   out.append(d)
  return out
@@ -49,18 +51,28 @@ def go(p):
  p.wait_for_selector('.activity--active:not(.activity--load) .torrent-item',state='visible',timeout=10000)
  p.wait_for_timeout(400)
  p.evaluate("""()=>{window.rows=Array.from(document.querySelectorAll('.activity--active .torrent-item'));window.nativeFields=rows.map(e=>Array.from(e.querySelectorAll('.torrent-item__title,.torrent-item__ffprobe,.torrent-item__details>div')));window.firstRows=document.querySelector('.activity--active .torrent-list');window.firstParser=__testProviderCalls;}""")
- normal=p.evaluate("""()=>({route:Lampa.Activity.active().component,rows:rows.length,using:bodyClass(),header:headChecks(),movie:document.querySelector('.activity--active .explorer__left').getBoundingClientRect().width,fields:rows[0].innerText,theme:window.__LAMPAGLASS_ACTIVE_VERSION__})""".replace("bodyClass()","document.body.classList.contains('tvd-torrents')").replace("headChecks()","(()=>{let n=document.querySelector('.tvd-torrent-nav');return n&&[n.contains(nativeTitle),n.contains(nativeMenu),!nativeBack||n.contains(nativeBack),document.querySelector('.tvd-head-dock .head__time')===nativeClock,n.querySelectorAll('.head__title').length]})()"))
+ normal=p.evaluate("""()=>({route:Lampa.Activity.active().component,rows:rows.length,using:bodyClass(),header:headChecks(),movie:document.querySelector('.activity--active .explorer__left').getBoundingClientRect().width,fields:rows[0].innerText,theme:window.__LAMPAGLASS_ACTIVE_VERSION__})""".replace("bodyClass()","document.body.classList.contains('tvd-torrents')").replace("headChecks()","(()=>{let n=document.querySelector('.head .tvd-home-nav');return n&&[n.querySelectorAll('.tvd-home-tab').length,n.querySelectorAll('.tvd-home-command').length,document.querySelector('.head .tvd-head-dock .head__time')===nativeClock]})()"))
  print('native route',mode,normal,flush=True)
  assert normal['using'] and normal['route']=='torrents' and normal['rows']==20 and 'Вымышленный фильм' in normal['fields'],normal
  if mode!='portrait':
-  assert normal['header']==[True,True,True,True,1],normal
-  assert normal['movie']>0
+  assert normal['header']==[4,5,True],normal
  else: assert normal['header'] is None,normal
+ assert normal['movie']==0,normal
  # Focus on same native row; no per-row filter; all visible fields untouched.
  p.evaluate("""()=>{let rs=document.querySelectorAll('.activity--active .torrent-item');Lampa.Controller.collectionFocus(rs[0],document.querySelector('.activity--active .torrent-list'));}""")
  p.wait_for_timeout(200)
  def snapshot():
-  return p.evaluate("""()=>{let row=document.querySelector('.activity--active .torrent-item.focus')||document.querySelector('.activity--active .torrent-item');let s=getComputedStyle(row),b=row.getBoundingClientRect(),det=row.querySelector('.torrent-item__details'),f=k=>row.querySelector(k),box=e=>{let b=e.getBoundingClientRect();return [Math.round(b.x),Math.round(b.right),Math.round(b.top),Math.round(b.bottom)]};return {title:row.querySelector('.torrent-item__title').textContent,focus:row.classList.contains('focus'),bg:s.backgroundColor,blur:s.backdropFilter||'none',outline:getComputedStyle(row,'::after').display,row:box(row),name:box(f('.torrent-item__title')),seeds:box(f('.torrent-item__seeds')),size:box(f('.torrent-item__size')),font:parseFloat(getComputedStyle(document.querySelector('.torrent-list')).fontSize),sameFields:nativeFields.every((a,i)=>a.every(e=>rows[i].contains(e))),metrics:row.innerText,nav:document.querySelector('.tvd-torrent-nav')&&getComputedStyle(document.querySelector('.tvd-torrent-nav')).backdropFilter}}""")
+  return p.evaluate("""()=>{let row=document.querySelector('.activity--active .torrent-item.focus')||document.querySelector('.activity--active .torrent-item');let s=getComputedStyle(row),b=row.getBoundingClientRect(),det=row.querySelector('.torrent-item__details'),f=k=>row.querySelector(k),box=e=>{let b=e.getBoundingClientRect();return [Math.round(b.x),Math.round(b.right),Math.round(b.top),Math.round(b.bottom)]};return {title:row.querySelector('.torrent-item__title').textContent,focus:row.classList.contains('focus'),bg:s.backgroundColor,blur:s.backdropFilter||'none',outline:getComputedStyle(row,'::after').display,row:box(row),name:box(f('.torrent-item__title')),seeds:box(f('.torrent-item__seeds')),size:box(f('.torrent-item__size')),font:parseFloat(getComputedStyle(document.querySelector('.torrent-list')).fontSize),sameFields:nativeFields.every((a,i)=>a.every(e=>rows[i].contains(e))),metrics:row.innerText,nav:document.querySelector('.tvd-home-nav')&&getComputedStyle(document.querySelector('.tvd-home-nav')).backdropFilter}}""")
+ def geometry():
+  return p.evaluate("""()=>{let file=document.querySelector('.activity--active .explorer__files'), fr=file.getBoundingClientRect(), filter=file.querySelector('.torrent-filter').getBoundingClientRect(), head=document.querySelector('.head').getBoundingClientRect(),first=rows[0], row=first.getBoundingClientRect(), eye=first.querySelector('.torrent-item__viewed'), b=eye.getBoundingClientRect();
+   let stats=rows.slice(0,3).map(e=>{let details=e.querySelector('.torrent-item__details'),s=e.querySelector('.torrent-item__size'), ps=getComputedStyle(details,'::after'),r=e.getBoundingClientRect(),range=document.createRange();range.selectNodeContents(s);let txt=range.getBoundingClientRect();
+      let line=r.right-parseFloat(ps.right)-parseFloat(ps.width)-1;return {text:s.textContent,gap:txt.left-line,right:r.right-txt.right,separator:ps.display!=='none'};});
+   let points=[[b.left+2,b.top+b.height/2],[b.right-2,b.top+b.height/2],[b.left+b.width/2,b.top+2],[b.left+b.width/2,b.bottom-2]];
+   return {stats:stats,center:Math.abs((fr.left+fr.right)/2-innerWidth/2),filterCenter:Math.abs((filter.left+filter.right)/2-(fr.left+fr.right)/2),headBottom:head.bottom,filterTop:filter.top,eye:[b.x,b.y,b.width,b.height],anchor:[b.x+b.width/2-row.x,b.y+b.height/2-row.y],visible:points.map(q=>eye.contains(document.elementFromPoint(q[0],q[1])))};}""")
+ g=geometry();print('layout',g,flush=True)
+ assert g['center']<4 and g['filterCenter']<4 and g['filterTop']>=g['headBottom']-2,g
+ assert max(map(abs,g['anchor']))<2 and all(g['visible']),g
+ assert all(not x['separator'] or (x['gap']>=2 and x['right']>=2) for x in g['stats']),g
  a=snapshot();print('styled',a,flush=True)
  assert a['blur']=='none' and a['sameFields'] and a['name'][1]<=a['row'][1] and a['size'][1]<=a['row'][1] and a['seeds'][1]<=a['row'][1],a
  if mode not in ('portrait','touch'):
@@ -77,12 +89,25 @@ def go(p):
  p.wait_for_selector('.selectbox--open .selectbox-item')
  p.keyboard.press('Escape');p.wait_for_timeout(250)
  assert p.evaluate("Lampa.Activity.active().component==='torrents'")
+ # The filter and title-search controls still open their native select. From
+ # a result row at its left edge the hidden poster must never swallow focus.
+ if mode=='tv':
+  for sel in ('.filter--filter','.filter--search'):
+   p.evaluate("sel=>Lampa.Utils.trigger(document.querySelector('.activity--active '+sel),'hover:enter')",sel)
+   p.wait_for_selector('.selectbox--open .selectbox-item')
+   p.keyboard.press('Escape');p.wait_for_timeout(170)
+  p.evaluate("()=>Lampa.Controller.collectionFocus(rows[0],firstRows)")
+  p.keyboard.press('ArrowLeft');p.wait_for_timeout(250)
+  assert p.evaluate("Lampa.Controller.enabled().name==='menu'"),p.evaluate("Lampa.Controller.enabled().name")
+  p.keyboard.press('Escape');p.wait_for_timeout(250)
+  assert p.evaluate("Lampa.Activity.active().component==='torrents' && Lampa.Controller.enabled().name==='content'")
  # Scale options still controlled by the original Player settings parameter.
  def change_scale(n):
   p.evaluate("""n=>{Lampa.Storage.set('appletv_agnative_duplicate_scale_torrents',String(n));const param=Lampa.SettingsApi.getParam('agnative').find(x=>x.param.name==='appletv_agnative_duplicate_scale_torrents');if(param&&param.onChange)param.onChange(String(n));}""",n)
   p.wait_for_timeout(200)
  base=snapshot()['font'];change_scale(140);big=snapshot();print('scale 140',base,big,flush=True)
  assert abs(big['font']/base-1.4)<.05,(base,big)
+ assert all(not x['separator'] or x['gap']>=2 for x in geometry()['stats'])
  change_scale(80);small=snapshot();assert abs(small['font']/base-.8)<.05,(base,small)
  change_scale(100)
  if mode=='tv':
@@ -121,7 +146,7 @@ def go(p):
  assert p.evaluate("Lampa.Activity.active().component==='torrents'&&Lampa.Controller.enabled().name==='content'")
  p.screenshot(path='/tmp/tvd-torrents-'+mode+'.png')
  p.keyboard.press('Escape');p.wait_for_timeout(450)
- assert p.evaluate("Lampa.Activity.active().component==='full' && !document.body.classList.contains('tvd-torrents') && !document.querySelector('.tvd-torrent-nav') && nativeTitle.parentNode.classList.contains('head__body') && nativeMenu.parentNode.classList.contains('head__body')")
+ assert p.evaluate("Lampa.Activity.active().component==='full' && !document.body.classList.contains('tvd-torrents') && !document.body.classList.contains('tvd-torrent-ready') && nativeTitle.parentNode.classList.contains('head__body') && nativeMenu.parentNode.classList.contains('head__body')")
  p.keyboard.press('Escape');p.wait_for_timeout(450)
  assert p.evaluate("Lampa.Activity.active().component==='main'")
  assert not errors,errors

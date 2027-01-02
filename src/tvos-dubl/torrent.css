@@ -1,88 +1,21 @@
-/* Native result screen; same visual language as the approved concept.
-   Existing list geometry, scroll state, pagination and native background
-   stay authoritative. Not a second renderer and no per-row filter. */
-body.tvd-theme.tvd-torrents.tvd-torrent-ready .head__body.tvd-torrent-head{padding:.4em 1.3vw;}
-body.tvd-theme.tvd-torrents.tvd-torrent-ready .tvd-torrent-nav{
-  display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;
-  white-space:nowrap;min-height:5.7vh;max-width:38vw;min-width:0;
-  padding:.14em .45em;margin-right:.65em;border-radius:2.2em;
-  font-size:1.8vh;line-height:1.2;color:#fff;
+/* Match the basis: one centred native list under the shared navigation.
+   The native Back, search, sort, filter, pager, scroll and file modal keep
+   their existing nodes/handlers. No tinted full-screen layer under the bar. */
+/* Keep the genuine desktop Back as fallback when a provider has not
+   supplied a visible native back-to-card control in the filter toolbar. */
+@media(min-width:768px) and (orientation:landscape){
+  body.tvd-torrents.mouse--controll:not(.true--mobile) .head .tvd-home-head .head__backward{
+    display:flex!important;position:absolute;left:.8vw;top:50%;transform:translateY(-50%);z-index:2;
+  }
+  body.tvd-torrents.tvd-torrent-filter-back.mouse--controll:not(.true--mobile) .head .tvd-home-head .head__backward{display:none!important;}
 }
-body.tvd-theme.tvd-torrents.tvd-torrent-ready .tvd-torrent-head .head__logo-icon{display:none;}
-body.tvd-theme.tvd-torrents.tvd-torrent-ready .tvd-torrent-head .tvd-torrent-nav .head__title{
-  margin:0;padding:0 .6em 0 .28em;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
-  font-size:1em;font-weight:700;line-height:1.2;color:#fff;
-}
-body.tvd-theme.tvd-torrents.tvd-torrent-ready .tvd-torrent-head .tvd-torrent-nav .head__backward,
-body.tvd-theme.tvd-torrents.tvd-torrent-ready .tvd-torrent-head .tvd-torrent-nav .head__menu-icon{
-  -webkit-align-items:center;align-items:center;-webkit-justify-content:center;justify-content:center;
-  display:-webkit-inline-flex;display:inline-flex;
-  width:3.9vh;height:3.9vh;padding:.55em;margin:0 .06em;border-radius:2em;box-sizing:border-box;
-}
-body.tvd-theme.tvd-torrents.tvd-torrent-ready .tvd-torrent-nav .head__backward>svg,
-body.tvd-theme.tvd-torrents.tvd-torrent-ready .tvd-torrent-nav .head__menu-icon>svg{
-  display:block;width:100%;height:100%;margin:0;
-}
-@media (hover:hover){
-  body.tvd-theme.tvd-torrents.tvd-torrent-ready .tvd-torrent-nav .head__backward:hover,
-  body.tvd-theme.tvd-torrents.tvd-torrent-ready .tvd-torrent-nav .head__menu-icon:hover{background:rgba(255,255,255,.16);}
-}
-body.tvd-theme.tvd-torrents.tvd-torrent-ready .tvd-torrent-head .head__markers{margin-left:auto;margin-right:.45em;}
-body.tvd-theme.tvd-torrents.tvd-torrent-ready .tvd-torrent-head .head__actions.tvd-head-dock{margin-left:0;}
-body.tvd-theme.tvd-torrents.tvd-torrent-ready .tvd-torrent-head .head__actions .open--profile,
-body.tvd-theme.tvd-torrents.tvd-torrent-ready .tvd-torrent-head .head__actions .head__time{flex-shrink:0;-webkit-flex-shrink:0;}
-/* No synthetic image or expensive backdrop pass: reuse the native movie
-   backdrop, darken it slightly behind information, and no separate filters. */
-body.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active.tvd-torrent-slide,
-body.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .tvd-torrent-slide{
-  background-color:rgba(8,12,20,.30);
-  background-image:linear-gradient(90deg,rgba(8,12,20,.20),rgba(8,12,20,.44) 50%,rgba(8,12,20,.56));
-}
-
-body.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .tvd-torrent-slide .explorer,
-body.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active.tvd-torrent-slide .explorer,
-body.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .explorer.tvd-torrent-slide{
-  padding:0 2.4vw;box-sizing:border-box;
-}
-body.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .explorer__left{
-  width:27%;padding-top:.6em;box-sizing:border-box;
-}
+body.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .explorer__left{display:none!important;}
 body.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .explorer__files{
-  width:73%;max-width:none!important;padding:0 0 0 1.75em!important;box-sizing:border-box;
+  width:100%;max-width:86vw!important;margin:0 auto;padding:0 1.2em!important;box-sizing:border-box;
 }
-body.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .explorer--fullsize .explorer__files{
-  width:100%;padding-left:0!important;
-}
-body.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .explorer__card{padding-left:0;padding-right:.8em;}
-body.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .explorer__left .scroll__content{padding:0 .3em!important;}
-body.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .explorer-card__head{
-  margin-bottom:1em;-webkit-align-items:center;align-items:center;-webkit-flex-wrap:wrap;flex-wrap:wrap;
-}
-body.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .explorer-card__head-left{
-  width:10em;max-width:65%;margin-right:.85em;
-}
-body.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .explorer-card__head-img,
-body.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .explorer-card__head-img>img{
-  border-radius:.7em;
-}
-body.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .explorer-card__head-img>img{object-fit:cover;}
-body.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .explorer-card__head-body{
-  -webkit-flex:1 1 4em;flex:1 1 4em;min-width:0;font-size:.92em;opacity:.92;
-}
-body.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .explorer-card__head-rate{margin-top:.7em;}
-body.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .explorer-card__title{
-  font-weight:700;font-size:1.85em;line-height:1.12;margin-bottom:.3em;overflow-wrap:break-word;word-wrap:break-word;
-}
-body.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .explorer-card__title.small{font-size:1.55em;}
-body.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .explorer-card__genres{
-  font-size:.98em;font-weight:600;color:rgba(255,255,255,.82);margin-bottom:1.1em;
-}
-body.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .explorer-card__descr{
-  font-size:1em;line-height:1.58;color:rgba(255,255,255,.82);font-weight:400;
-}
-body.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .explorer__files-head{padding:.75em 0 .65em!important;margin-bottom:.25em;}
+body.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .explorer__files-head{padding:2.5em 0 .65em!important;padding:clamp(1.8em,5vh,3em) 0 .65em!important;margin-bottom:.25em;}
 body.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .explorer__files .torrent-filter{
-  margin:0 auto 0 0!important;max-width:100%;
+  margin:0 auto!important;max-width:100%;
   border-color:rgba(255,255,255,.12)!important;box-shadow:none!important;
   background:rgba(22,24,30,.28)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;
 }
@@ -90,16 +23,21 @@ body.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .explorer__files
   background:rgba(255,255,255,.05)!important;border-color:rgba(255,255,255,.065)!important;color:#fff!important;
   border-radius:2em!important;margin:.08em .14em;
 }
+body.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .torrent-filter .filter--back{display:inline-flex!important;align-items:center;justify-content:center;min-width:2.55em;}
+body.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .torrent-filter .filter--back>svg{display:none;}
+body.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .torrent-filter .filter--back:before{
+  content:'';display:block;width:.58em;height:.58em;border-left:.15em solid;border-bottom:.15em solid;transform:rotate(45deg);
+}
 body.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .explorer__files .torrent-filter .simple-button.focus,
 body.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .explorer__files .torrent-filter .simple-button.hover{
   background:rgba(255,255,255,.16)!important;border-color:rgba(255,255,255,.19)!important;
   box-shadow:inset 0 1px 0 rgba(255,255,255,.16)!important;
 }
-body.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .torrent-list{padding:0 .12em!important;}
+body.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .torrent-list{padding:.85em 1.5em .3em!important;}
 /* Right-aligned stats are existing descendants positioned out of the
    details line. No row DOM mutation, even when native inserts new results. */
 body.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .torrent-item.selector{
-  position:relative;min-height:6.25em;padding:.68em 8.35em .65em .88em;
+  position:relative;min-height:6.25em;padding:.68em 12.35em .65em .88em;overflow:visible;
   border-radius:.8em!important;background:rgba(22,24,30,.38)!important;
   border:1px solid rgba(255,255,255,.09)!important;
   box-shadow:none!important;transform:none!important;
@@ -136,7 +74,7 @@ body.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .torrent-item__d
   -webkit-flex-wrap:wrap;flex-wrap:wrap;
 }
 body.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .torrent-item__details:after{
-  content:'';position:absolute;top:.8em;bottom:.8em;right:7.65em;width:1px;background:rgba(255,255,255,.07);pointer-events:none;
+  content:'';position:absolute;top:.8em;bottom:.8em;right:12.35em;width:1px;background:rgba(255,255,255,.07);pointer-events:none;
 }
 body.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .torrent-item__details>*{margin:.16em .5em .05em 0!important;}
 body.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .torrent-item__tracker{
@@ -148,7 +86,7 @@ body.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .torrent-item__s
   background:transparent!important;color:rgba(255,255,255,.93);padding:0;min-width:0;
 }
 body.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .torrent-item__size{
-  position:absolute;right:.62em;top:.82em;max-width:5.2em;text-align:right;
+  position:absolute;right:.62em;top:.82em;text-align:right;
   padding:0;background:transparent!important;color:#fff;font-size:1.56em;font-weight:700;white-space:nowrap;margin:0!important;
 }
 body.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .torrent-item__seeds{
@@ -166,8 +104,7 @@ body.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .torrent-item__v
 /* At narrow widths (including portrait/touch) maintain all fields. The
    native parser may add unknown/localized badges, so put stats back inline. */
 @media(max-width:900px),(orientation:portrait){
-  body.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .explorer__left{display:none;}
-  body.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .explorer__files{width:100%;padding-left:0!important;}
+  body.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .explorer__files{width:100%;max-width:100%!important;padding:0 .35em!important;}
   body.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .torrent-item.selector{padding-right:.88em;min-height:0;}
   body.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .torrent-item__size,
   body.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .torrent-item__seeds{

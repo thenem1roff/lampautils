@@ -30,7 +30,7 @@ function make(opt={}) {
 }
 test('fresh install only owns duplicate; native storage remains entirely untouched',()=>{
  let h=make(); assert.equal(h.w.__LAMPAGLASS_ACTIVE_CHANNEL__,'duplicate'); assert.deepEqual(h.writes,[]);
- assert.equal(h.classes.has('tvd-home'),true); assert.equal(h.styles.length,1); assert.equal(h.w.__LAMPAGLASS_ACTIVE_VERSION__,'0.10.4 (бета)');
+ assert.equal(h.classes.has('tvd-home'),true); assert.equal(h.styles.length,1); assert.equal(h.w.__LAMPAGLASS_ACTIVE_VERSION__,'0.10.5 (бета)');
  h.run();assert.equal(h.styles.length,1);assert.equal(h.listeners.activity.length,1);
 });
 test('stable channel wins regardless of native plugin queue/order',()=>{

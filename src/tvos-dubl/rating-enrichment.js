@@ -1,5 +1,5 @@
 /* Only enrich missing IMDb/KP values for the active selection through the
-   already installed native CUB detail endpoint. No catalogue mutation. */
+   already installed native CUB catalogue search. No catalogue mutation. */
 function createTVOSRatingEnrichment(ctx) {
   var L=ctx.Lampa, win=ctx.win, enabled=false, listening=false, generation=0;
   var pending=null, interest=null, timer=null, memo=Object.create(null), order=[];
@@ -26,7 +26,7 @@ function createTVOSRatingEnrichment(ctx) {
       if(cfg.demo||cfg.white_use||cfg.read_only||cfg.iptv||cfg.disable_features&&cfg.disable_features.cub || permit&&permit.child)return false;
       if(i.restricted)return false;
       if(L.Utils&&typeof L.Utils.dcma==='function'&&L.Utils.dcma(i.type,i.id))return false;
-      return !!(L.Api&&L.Api.sources&&L.Api.sources.cub&&typeof L.Api.sources.cub.list==='function'&&L.TMDB&&typeof L.TMDB.key==='function');
+      return !!(L.Api&&L.Api.sources&&L.Api.sources.cub&&typeof L.Api.sources.cub.list==='function');
     }catch(ignore){return false;}
   }
   function describe(c,source,kind){
@@ -38,7 +38,11 @@ function createTVOSRatingEnrichment(ctx) {
     if(c.tmdb_id&&source==='tmdb'&&String(c.id)!==id)return null;
     var restricted=!!(c.adult||c.softcore||c.blocked||c.lgbt);
     try{var t=L.Api&&L.Api.sources&&L.Api.sources.tmdb;if(t&&typeof t.isAdult==='function'&&t.isAdult(c))restricted=true;}catch(ignore){restricted=true;}
-    return {type:type,id:id,key:type+'/'+id,source:source,restricted:restricted};
+    var candidates=type==='tv'?[c.name,c.original_name,c.title]:[c.title,c.original_title,c.name], q='';
+    for(var n=0;n<candidates.length&&!q;n++)if(typeof candidates[n]==='string'){
+      var text=candidates[n].trim();if(text&&text.length<=256)q=text;
+    }
+    return {type:type,id:id,key:type+'/'+id,source:source,restricted:restricted,query:q};
   }
   function validReply(i,reply,provider){
     if(!i||!reply||typeof reply!=='object'||reply.status_code||reply.blocked||reply.adult||reply.softcore||reply.lgbt)return false;
@@ -51,17 +55,19 @@ function createTVOSRatingEnrichment(ctx) {
     var r=allowed(i)&&memo[i.key], now=Date.now();
     return r&&r.until>now?{imdb:r.imdb,kp:r.kp,negativeUntil:r.negativeUntil}:null;
   }
-  function save(i,reply,provider){
+  function save(i,reply,provider,searched){
     if(!allowed(i)||!validReply(i,reply,provider))return false;
     var previous=cache(i), now=Date.now(), imdb=value(reply.imdb_rating), kp=value(reply.kp_rating);
+    if(!imdb&&!kp&&!searched)return false;
     if(!memo[i.key]){
       if(order.length>=LIMIT)delete memo[order.shift()];
       order.push(i.key);
     }
     // Preserve known confirmed values if a later partial answer doesn't
     // include them. A present validated CUB value may refresh the cache.
-    memo[i.key]={imdb:imdb||previous&&previous.imdb||'',kp:kp||previous&&previous.kp||'',
-      until:now+TTL,negativeUntil:now+NEGATIVE};
+    var mergedImdb=imdb||previous&&previous.imdb||'', mergedKp=kp||previous&&previous.kp||'';
+    memo[i.key]={imdb:mergedImdb,kp:mergedKp,until:now+(mergedImdb||mergedKp?TTL:NEGATIVE),
+      negativeUntil:searched?now+NEGATIVE:previous&&previous.negativeUntil||0};
     return true;
   }
   function absent(i){
@@ -74,7 +80,7 @@ function createTVOSRatingEnrichment(ctx) {
     memo[i.key]={imdb:old&&old.imdb||'',kp:old&&old.kp||'',until:old?now+TTL:now+NEGATIVE,negativeUntil:now+NEGATIVE};
   }
   function needs(w){
-    if(!w||w.defer||!allowed(w.info))return false;
+    if(!w||w.defer||!allowed(w.info)||!w.info.query)return false;
     var active=ctx.active&&ctx.active();
     if(active && (w.owner==='home'&&!(active.component==='main'||typeof tvosFeedPage==='function'&&tvosFeedPage(active))||w.owner==='detail'&&active.component!=='full'))return false;
     var r=cache(w.info), missing=!(value(w.native.imdb)||r&&r.imdb)||!(value(w.native.kp)||r&&r.kp);
@@ -98,21 +104,24 @@ function createTVOSRatingEnrichment(ctx) {
       if(pending!==job)return;
       pending=null;win.clearTimeout(job.watch);
       if(stamp===generation&&allowed(i)){
-        if(!save(i,reply,'cub'))absent(i);
+        var matched=null, rows=reply&&Array.isArray(reply.results)&&!reply.status_code?reply.results:[];
+        for(var n=0;n<rows.length;n++){
+          if(!validReply(i,rows[n],'cub'))continue;
+          if(matched){matched=null;break;} // Ambiguous identity: no overlay.
+          matched=rows[n];
+        }
+        if(!save(i,matched,'cub',true))absent(i);
         if(interest&&interest.info.key===i.key)dispatch(interest);
       }
       enqueue();
     }
     job.watch=win.setTimeout(function(){done(null);},WATCHDOG);
     try{
-      // Native CUB.list attaches its own service routing/account context and
-      // uses the application's native cache. Never touch its shared clear().
-      var lang=L.Storage&&L.Storage.field&&String(L.Storage.field('tmdb_lang')||'ru');
-      if(!/^[a-z]{2}(?:[-_][a-z]{2})?$/i.test(lang))lang='ru';
-      var key=L.TMDB.key();
-      if(typeof key!=='string'||!key){done(null);return;}
-      var path='3/'+i.type+'/'+i.id+'?append_to_response=images&include_image_language='+encodeURIComponent(lang.slice(0,2))+',null&language='+encodeURIComponent(lang)+'&api_key='+encodeURIComponent(key);
-      L.Api.sources.cub.list({url:path},done,function(){done(null);});
+      // /3/... may redirect to standard TMDB and return no IMDb/KP.
+      // Lampa's own catalogue search provides these fields on matching rows.
+      // Request only the known media type, never three-tab discovery, and never
+      // switch the active source or cancel Lampa's shared native request queue.
+      L.Api.sources.cub.list({url:'search/'+i.type,query:encodeURIComponent(i.query)},done,function(){done(null);});
     }catch(ignore){done(null);}
   }
   function want(owner,i,native,callback,defer){
@@ -148,11 +157,10 @@ function createTVOSRatingEnrichment(ctx) {
   }
   function observe(i,reply,provider){
     if(provider!=='cub'||!i||!allowed(i))return false;
-    // The full/detail/preview data is already a native response; a second
-    // lookup immediately after it returned no ratings has no value.
+    // Reuse scores when present; a thin visual detail is not a negative search.
     if(!save(i,reply,provider))return false;
     if(interest&&interest.info.key===i.key){dispatch(interest);enqueue();}
     return true;
   }
-  return {enable:enable,describe:describe,validReply:validReply,value:value,want:want,cancel:cancel,observe:observe,failure:function(i){if(i&&i.source==='cub')absent(i);}};
+  return {enable:enable,describe:describe,validReply:validReply,value:value,want:want,cancel:cancel,observe:observe};
 }

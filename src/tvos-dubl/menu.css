@@ -27,6 +27,26 @@ body.tvd-theme .selectbox__body .selectbox-item{
   background:rgba(255,255,255,.05)!important;border:1px solid rgba(255,255,255,.065);
   box-sizing:border-box;box-shadow:none;will-change:auto;
 }
+/* Stock Select positions its marker for a much taller row. Anchor to the
+   actual row center, including wrapped titles and locked CUB status rows.
+   Keep the native check state, touch target and premium click handler. */
+body.tvd-theme .selectbox__body .selectbox-item--checkbox,
+body.tvd-theme .selectbox__body .selectbox-item.selected:not(.nomark),
+body.tvd-theme .selectbox__body .selectbox-item.picked{padding-right:3.75em;}
+body.tvd-theme .selectbox__body .selectbox-item>.selectbox-item__checkbox,
+body.tvd-theme .selectbox__body .selectbox-item>.selectbox-item__lock{
+  top:50%;right:1.15em;bottom:auto;margin-top:0;
+  -webkit-transform:translateY(-50%);transform:translateY(-50%);
+}
+body.tvd-theme .selectbox__body .selectbox-item>.selectbox-item__lock{
+  width:1.4em;height:1.4em;line-height:0;
+}
+body.tvd-theme .selectbox__body .selectbox-item>.selectbox-item__lock>svg{
+  display:block;width:100%!important;height:100%!important;
+}
+@supports selector(:has(> i)){
+  body.tvd-theme .selectbox__body .selectbox-item:has(>.selectbox-item__lock){padding-right:3.75em;}
+}
 body.tvd-theme .selectbox__body .selectbox-item.selected{border-color:rgba(255,255,255,.29);background:rgba(255,255,255,.10)!important;}
 body.tvd-theme .selectbox__body .selectbox-item.selected:after{border-color:#fff;}
 body.tvd-theme .settings__body .settings-folder__name,
