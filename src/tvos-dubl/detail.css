@@ -185,20 +185,16 @@ div.activity--active .tvd-detail-loading {
   pointer-events:none;z-index:1;
 }
 
-/* Shared hero uses Home's typography and info geometry; action controls and
-   the complete native Full content below remain independently sized. */
-div.activity--active .tvd-feature{padding:0 2vw;}
-div.activity--active .tvd-feature .full-start-new__body{position:absolute;top:0;bottom:0;left:2vw;right:2vw;width:auto;}
-div.activity--active .tvd-feature .full-start-new__right{position:absolute!important;left:0;right:0;top:calc(100% - 43.8vh);max-width:none;min-width:0;width:auto;}
-div.activity--active .tvd-feature .tvd-detail-info{position:absolute;left:0;bottom:calc(100% + 1.3vh);white-space:normal;}
+/* Keep the shared information in Full's bottom-aligned flow above the actions. */
+div.activity--active .tvd-feature .full-start-new__right{flex:1 1 auto;max-width:none;}
+div.activity--active .tvd-feature .tvd-detail-info{order:-1;max-width:100%;margin-bottom:1.3vh;white-space:normal;}
 div.activity--active .tvd-feature .tvd-detail-info .tvd-home-logo{display:block;}
 div.activity--active .tvd-feature.tvd-detail-pending .tvd-detail-info{visibility:hidden!important;}
 div.activity--active .tvd-feature .full-start-new__right>.full-start-new__title,
 div.activity--active .tvd-feature .full-start-new__right>.full-start-new__head,
 div.activity--active .tvd-feature .full-start-new__right>.full-start-new__rate-line,
 div.activity--active .tvd-feature .full-start-new__right>.full-start-new__details{display:none!important;}
-div.activity--active .tvd-feature .tvd-more{order:9;margin:.3em 0;align-self:flex-start;}
-div.activity--active .tvd-feature .tvd-detail-loading{top:auto;bottom:calc(100% + 1.3vh);}
+div.activity--active .tvd-feature .tvd-more{align-self:flex-start;}
 div.activity.activity--active .tvd-feature-art{object-position:center 25%;}
 div.activity.activity--active .tvd-feature-backdrop:before,.tvd-handoff-layer:after{
   background:linear-gradient(90deg,rgba(0,0,0,.91),rgba(0,0,0,.54) 36%,transparent 73%),linear-gradient(to top,#08090c 3%,rgba(8,9,12,.82) 37%,transparent 65%);

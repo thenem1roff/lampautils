@@ -123,11 +123,6 @@ function createTVOSHome(ctx) {
     }
     return {root:body,title:title,logo:mark,words:words,date:date,scores:rates,overview:node('div','tvd-home-overview',body),facts:node('div','tvd-home-facts',body)};
   }
-  function infoDock(){
-    var n=Number(L.Storage&&L.Storage.get?L.Storage.get('appletv_agnative_duplicate_scale_home_cards','100'):'100');
-    if([80,90,100,110,120,130,140].indexOf(n)<0)n=100;
-    return 7.3+37.8*n/100; // same native poster shelf + .3vh as home-scales.js
-  }
   function scaleInfo(info){
     if(!info)return;
     var n=Number(L.Storage&&L.Storage.get?L.Storage.get('appletv_agnative_duplicate_scale_info','100'):'100');
@@ -136,7 +131,7 @@ function createTVOSHome(ctx) {
     var head=doc.querySelector('.head'),bottom=info.getBoundingClientRect().bottom,top=head?Math.max(head.getBoundingClientRect().bottom,head.offsetHeight||0):0;
     // Native opening transitions can temporarily move the head or hero. The
     // available viewport must also honour their final layout offsets.
-    var dock=info.classList.contains('tvd-detail-info')?win.innerHeight*infoDock()/100:parseFloat(win.getComputedStyle(info).bottom);
+    var dock=parseFloat(win.getComputedStyle(info).bottom);
     if(isFinite(dock))bottom=Math.min(bottom,win.innerHeight-dock);
     var available=Math.floor(bottom-top-6);
     if(!(available>0&&bottom<=win.innerHeight+2))return;
@@ -195,7 +190,7 @@ function createTVOSHome(ctx) {
       logo.className='tvd-home-logo';logo.hidden=false;title.insertBefore(logo,title.firstChild);
     }
   }
-  ctx.sharedHero={make:makeInfo,scale:scaleInfo,set:setInfo,fromFull:fullSnapshot,preview:preview,dock:infoDock};
+  ctx.sharedHero={make:makeInfo,scale:scaleInfo,set:setInfo,fromFull:fullSnapshot,preview:preview};
   ctx.refreshInfoLayout=function(){var info=doc.querySelector('.activity--active .tvd-home-info');if(info)scaleInfo(info);if(ctx.refreshDetailInfo)ctx.refreshDetailInfo();};
   function snapshot(job) {
     var base=job.base,extra=job.data,type=job.type,blockedExtra=extra&&extra.blocked;

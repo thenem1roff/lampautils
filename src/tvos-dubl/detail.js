@@ -67,7 +67,6 @@ function createTVOSDetail(ctx) {
       if(!h)return;
       setStyle(s.hero,'minHeight',h+'px');setStyle(s.right,'fontSize',unitFor(s)+'px');
       if(s.info){
-        setStyle(s.right,'top','calc(100% - '+(ctx.sharedHero.dock()-1.3).toFixed(3)+'vh)');
         ctx.sharedHero.scale(s.info.root);
         // Keep access to the already-existing native full description without
         // allocating an extra summary row in the common info block.
@@ -502,7 +501,7 @@ function createTVOSDetail(ctx) {
     if (s.slide && s.slide.classList.contains('activity--active')) toggle(s.slide,'tvd-detail-slide',false);
     toggle(s.hero,'tvd-feature',false);toggle(s.hero,'tvd-has-logo',false);toggle(s.hero,'tvd-no-landscape',false);
     toggle(s.hero,'tvd-real-reactions',false);toggle(s.backdropHost,'tvd-feature-backdrop',false);toggle(s.bg,'tvd-feature-art',false);toggle(s.bar,ctx.material,false);
-    s.right.style.fontSize = s.initialFont;s.right.style.top=s.initialTop;s.hero.style.minHeight = s.initialMin;
+    s.right.style.fontSize = s.initialFont;s.hero.style.minHeight = s.initialMin;
     if (s.item && s.item.last === s.more) s.item.last = play;
     if (s.kp) s.kp.textContent = s.oldKP;
     win.removeEventListener('resize',s.resize,false);
@@ -537,7 +536,7 @@ function createTVOSDetail(ctx) {
     var prepared=ctx.sharedHero&&ctx.sharedHero.preview(activity,data);
     var s = current = {activity:activity,movie:data,owner:hero,hero:hero,bg:bg,backdropHost:bg ? bg.parentElement : null,right:right,bar:bar,shortcuts:{},h:0,
       initializing:true,committed:false,logoReady:true,ratingReady:true,artReady:false,posterReady:true,artFailed:false,
-      carry:borrowed,initialFont:right.style.fontSize,initialTop:right.style.top,initialMin:hero.style.minHeight,text:typeof data.overview === 'string' ? data.overview : '',
+      carry:borrowed,initialFont:right.style.fontSize,initialMin:hero.style.minHeight,text:typeof data.overview === 'string' ? data.overview : '',
       tv:!!(L.Platform && L.Platform.is && (L.Platform.is('tizen') || L.Platform.is('webos') || L.Platform.is('orsay') || L.Platform.is('android') && L.Platform.screen && L.Platform.screen('tv')))};
     // Native completion is not emitted for restricted cards. Only a previously eligible
     // retained native root may be decorated again on Back or orientation change.
