@@ -1,0 +1,55 @@
+/* A native grid, bookmark folder, calendar or feed remains itself. Apply
+   only the common visual presentation, not a second feed or scroll layout. */
+body.tvd-catalog .activity--active.tvd-catalog-skin{
+  background-color:rgba(8,9,12,.18);
+}
+body.tvd-theme .activity--active.tvd-catalog-skin .items-line__title{
+  font-size:2.4vh;font-weight:700;color:#fff;
+}
+body.tvd-theme .activity--active.tvd-catalog-skin .card__view,
+body.tvd-theme .activity--active.tvd-catalog-skin .card-more__box{
+  border-radius:1.1vh;
+}
+body.tvd-theme .activity--active.tvd-catalog-skin .card__img{
+  border-radius:inherit;
+}
+body.tvd-theme .activity--active.tvd-catalog-skin .card__title{
+  font-weight:600;line-height:1.24;color:rgba(255,255,255,.94);
+}
+body.tvd-theme .activity--active.tvd-catalog-skin .card__age{
+  color:rgba(255,255,255,.64);
+}
+body.tvd-theme .activity--active.tvd-catalog-skin .card__vote{
+  font-weight:700;color:white;border-radius:1em;background:rgba(22,24,30,.70);border:1px solid rgba(255,255,255,.18);
+}
+body.tvd-theme .activity--active.tvd-catalog-skin .bookmarks-folder__layer{
+  background:rgba(35,38,45,.84);border:1px solid rgba(255,255,255,.16);border-radius:1.1em;
+}
+body.tvd-theme .activity--active.tvd-catalog-skin .category-full__more.focus,
+body.tvd-theme .activity--active.tvd-catalog-skin .category-full__more.hover,
+body.tvd-theme .activity--active.tvd-catalog-skin .items-line__more.focus,
+body.tvd-theme .activity--active.tvd-catalog-skin .items-line__more.hover{
+  background:rgba(255,255,255,.16)!important;color:#fff!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.16);border-radius:1em;
+}
+/* Keep the actual desktop Back button on non-root sections and retain
+   important native title/extra controls. Central shortcuts are unchanged. */
+body.tvd-catalog.mouse--controll:not(.true--mobile) .head .tvd-home-head .head__backward,
+body.tvd-feed-category.mouse--controll:not(.true--mobile) .head .tvd-home-head .head__backward{
+  display:flex!important;position:absolute;left:.8vw;top:50%;transform:translateY(-50%);z-index:2;pointer-events:auto;
+}
+body.tvd-catalog .head .tvd-home-head .head__title,
+body.tvd-feed-category .head .tvd-home-head .head__title{
+  display:block;position:absolute;left:4.7vw;max-width:15vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  font-size:1.65vh;font-weight:600;color:rgba(255,255,255,.9);
+}
+body.tvd-catalog .head .tvd-head-dock .watch-history__filter{
+  width:auto;min-width:3.9vh;padding:0 .65em;white-space:nowrap;border-radius:1.4em;font-size:.94em;
+}
+@media (max-aspect-ratio:3/2){
+  body.tvd-catalog .head .tvd-home-head .head__title,
+  body.tvd-feed-category .head .tvd-home-head .head__title{max-width:10vw;font-size:1.45vh;left:4.2vw;}
+}
+@media (max-width:767px),(orientation:portrait){
+  body.tvd-catalog .head .tvd-home-head .head__title,
+  body.tvd-feed-category .head .tvd-home-head .head__title{max-width:none;position:static;}
+}

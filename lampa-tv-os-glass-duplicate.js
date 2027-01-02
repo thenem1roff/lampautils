@@ -1,7 +1,7 @@
 /* TV OS duplicate, first clean-room preview. Factories and styles are inserted by build.py. */
 (function (win, doc) {
   'use strict';
-  var VERSION = '0.10.3 (бета)';
+  var VERSION = '0.10.4 (бета)';
   var OWNER = '__LAMPAGLASS_TEST_TOPNAV__';
   var L = win.Lampa, enabledKey = 'tvos_clean_enabled', materialKey = 'tvos_clean_material';
   var legacy = 'appletv_agnative_duplicate_', scope = 'appletv-agnative-topnav';
@@ -84,6 +84,165 @@ function createTVOSRatingMark(owner, source, shortLabel) {
   return mark;
 }
 
+/* Only enrich missing IMDb/KP values for the active selection through the
+   already installed native CUB detail endpoint. No catalogue mutation. */
+function createTVOSRatingEnrichment(ctx) {
+  var L=ctx.Lampa, win=ctx.win, enabled=false, listening=false, generation=0;
+  var pending=null, interest=null, timer=null, memo=Object.create(null), order=[];
+  var TTL=600000, NEGATIVE=120000, LIMIT=80, DEBOUNCE=400, WATCHDOG=35000;
+  function value(v){
+    if(typeof v!=='number' && typeof v!=='string')return '';
+    var s=String(v).trim().replace(',','.');
+    if(!/^\d{1,2}(?:\.\d+)?$/.test(s))return '';
+    var n=Number(s);return n>0&&n<=10?n.toFixed(1):'';
+  }
+  function typeOf(c){
+    if(!c||typeof c!=='object')return '';
+    var t=c.media_type||c.method||c.type;
+    if(t==='movie'||t==='tv')return t;
+    if(t==='person'||t==='collection'||c.known_for_department)return '';
+    var tv=!!(c.first_air_date||c.original_name||c.name||c.number_of_seasons),
+        movie=!!(c.release_date||c.original_title||c.title);
+    return tv===movie?'':tv?'tv':'movie';
+  }
+  function allowed(i){
+    if(!enabled || !i)return false;
+    try{
+      var cfg=win.lampa_settings||{}, permit=L.Account&&L.Account.Permit;
+      if(cfg.demo||cfg.white_use||cfg.read_only||cfg.iptv||cfg.disable_features&&cfg.disable_features.cub || permit&&permit.child)return false;
+      if(i.restricted)return false;
+      if(L.Utils&&typeof L.Utils.dcma==='function'&&L.Utils.dcma(i.type,i.id))return false;
+      return !!(L.Api&&L.Api.sources&&L.Api.sources.cub&&typeof L.Api.sources.cub.list==='function'&&L.TMDB&&typeof L.TMDB.key==='function');
+    }catch(ignore){return false;}
+  }
+  function describe(c,source,kind){
+    if(!c)return null;
+    source=c.source||source;
+    if(source!=='cub'&&source!=='tmdb')return null;
+    var type=typeOf(c), id=String(c.tmdb_id||c.id||'');
+    if(!type || kind&&type!==kind || !/^[1-9]\d{0,11}$/.test(id))return null;
+    if(c.tmdb_id&&source==='tmdb'&&String(c.id)!==id)return null;
+    var restricted=!!(c.adult||c.softcore||c.blocked||c.lgbt);
+    try{var t=L.Api&&L.Api.sources&&L.Api.sources.tmdb;if(t&&typeof t.isAdult==='function'&&t.isAdult(c))restricted=true;}catch(ignore){restricted=true;}
+    return {type:type,id:id,key:type+'/'+id,source:source,restricted:restricted};
+  }
+  function validReply(i,reply,provider){
+    if(!i||!reply||typeof reply!=='object'||reply.status_code||reply.blocked||reply.adult||reply.softcore||reply.lgbt)return false;
+    if(reply.source&&reply.source!==provider)return false;
+    if(String(reply.id||'')!==i.id||reply.tmdb_id&&String(reply.tmdb_id)!==i.id||typeOf(reply)!==i.type)return false;
+    try{var t=L.Api&&L.Api.sources&&L.Api.sources.tmdb;if(t&&t.isAdult&&t.isAdult(reply))return false;}catch(ignore){return false;}
+    return true;
+  }
+  function cache(i){
+    var r=allowed(i)&&memo[i.key], now=Date.now();
+    return r&&r.until>now?{imdb:r.imdb,kp:r.kp,negativeUntil:r.negativeUntil}:null;
+  }
+  function save(i,reply,provider){
+    if(!allowed(i)||!validReply(i,reply,provider))return false;
+    var previous=cache(i), now=Date.now(), imdb=value(reply.imdb_rating), kp=value(reply.kp_rating);
+    if(!memo[i.key]){
+      if(order.length>=LIMIT)delete memo[order.shift()];
+      order.push(i.key);
+    }
+    // Preserve known confirmed values if a later partial answer doesn't
+    // include them. A present validated CUB value may refresh the cache.
+    memo[i.key]={imdb:imdb||previous&&previous.imdb||'',kp:kp||previous&&previous.kp||'',
+      until:now+TTL,negativeUntil:now+NEGATIVE};
+    return true;
+  }
+  function absent(i){
+    if(!allowed(i))return;
+    if(!memo[i.key]){
+      if(order.length>=LIMIT)delete memo[order.shift()];
+      order.push(i.key);
+    }
+    var now=Date.now(), old=cache(i);
+    memo[i.key]={imdb:old&&old.imdb||'',kp:old&&old.kp||'',until:old?now+TTL:now+NEGATIVE,negativeUntil:now+NEGATIVE};
+  }
+  function needs(w){
+    if(!w||w.defer||!allowed(w.info))return false;
+    var active=ctx.active&&ctx.active();
+    if(active && (w.owner==='home'&&!(active.component==='main'||typeof tvosFeedPage==='function'&&tvosFeedPage(active))||w.owner==='detail'&&active.component!=='full'))return false;
+    var r=cache(w.info), missing=!(value(w.native.imdb)||r&&r.imdb)||!(value(w.native.kp)||r&&r.kp);
+    return missing && !(r&&r.negativeUntil>Date.now());
+  }
+  function clearTimer(){if(timer!==null){win.clearTimeout(timer);timer=null;}}
+  function dispatch(w){
+    if(!w||interest!==w||!allowed(w.info))return;
+    try{w.callback(cache(w.info));}catch(ignore){}
+  }
+  function enqueue(){
+    clearTimer();
+    if(pending||!needs(interest))return;
+    var w=interest, delay=Math.max(0,w.since+DEBOUNCE-Date.now());
+    timer=win.setTimeout(function(){timer=null;if(interest===w&&needs(w)&&!pending)request(w);},delay);
+  }
+  function request(w){
+    var i=w.info, stamp=generation, job={info:i,generation:stamp,watch:null};
+    pending=job;
+    function done(reply){
+      if(pending!==job)return;
+      pending=null;win.clearTimeout(job.watch);
+      if(stamp===generation&&allowed(i)){
+        if(!save(i,reply,'cub'))absent(i);
+        if(interest&&interest.info.key===i.key)dispatch(interest);
+      }
+      enqueue();
+    }
+    job.watch=win.setTimeout(function(){done(null);},WATCHDOG);
+    try{
+      // Native CUB.list attaches its own service routing/account context and
+      // uses the application's native cache. Never touch its shared clear().
+      var lang=L.Storage&&L.Storage.field&&String(L.Storage.field('tmdb_lang')||'ru');
+      if(!/^[a-z]{2}(?:[-_][a-z]{2})?$/i.test(lang))lang='ru';
+      var key=L.TMDB.key();
+      if(typeof key!=='string'||!key){done(null);return;}
+      var path='3/'+i.type+'/'+i.id+'?append_to_response=images&include_image_language='+encodeURIComponent(lang.slice(0,2))+',null&language='+encodeURIComponent(lang)+'&api_key='+encodeURIComponent(key);
+      L.Api.sources.cub.list({url:path},done,function(){done(null);});
+    }catch(ignore){done(null);}
+  }
+  function want(owner,i,native,callback,defer){
+    if(!i||!allowed(i)){
+      cancel(owner);return null;
+    }
+    var same=interest&&interest.owner===owner&&interest.info.key===i.key,
+        wasDeferred=same&&interest.defer;
+    if(!same){clearTimer();interest={owner:owner,info:i,native:native||{},callback:callback,since:Date.now(),defer:!!defer};}
+    else{interest.info=i;interest.native=native||{};interest.callback=callback;interest.defer=!!defer;}
+    if(!same||wasDeferred!==interest.defer||timer===null)enqueue();
+    return cache(i);
+  }
+  function cancel(owner){
+    if(interest&&interest.owner===owner){interest=null;clearTimer();}
+  }
+  function reset(){
+    generation++;clearTimer();memo=Object.create(null);order=[];
+    var w=interest;interest=null;
+    if(w)try{w.callback(null);}catch(ignore){}
+  }
+  function scopeChange(e){
+    if(!e||!e.name||/^(account(?:_|$)|parental_control|adult_content_view)/.test(e.name))reset();
+  }
+  function enable(on){
+    if(enabled===!!on)return;
+    enabled=!!on;reset();
+    var bus=L.Storage&&L.Storage.listener;
+    if(bus&&bus.follow&&bus.remove){
+      if(enabled&&!listening){bus.follow('change',scopeChange);listening=true;}
+      else if(!enabled&&listening){bus.remove('change',scopeChange);listening=false;}
+    }
+  }
+  function observe(i,reply,provider){
+    if(provider!=='cub'||!i||!allowed(i))return false;
+    // The full/detail/preview data is already a native response; a second
+    // lookup immediately after it returned no ratings has no value.
+    if(!save(i,reply,provider))return false;
+    if(interest&&interest.info.key===i.key){dispatch(interest);enqueue();}
+    return true;
+  }
+  return {enable:enable,describe:describe,validReply:validReply,value:value,want:want,cancel:cancel,observe:observe,failure:function(i){if(i&&i.source==='cub')absent(i);}};
+}
+
 /* Home is a presentation of the existing main activity: no replacement router,
    no snapshot of storage, no cloned poster, no catalogue/page requests. */
 function createTVOSHome(ctx) {
@@ -94,6 +253,8 @@ function createTVOSHome(ctx) {
   var finger, touchFrame, settlingTouch = false;
   var parked=false, subscriptionsActive=false, lastPick=0, shownSensitive=false;
   var observed = ['hover:focus', 'hover:hover', 'hover:touch', 'focusin'];
+  function feedRoute(page){return page&&(page.component==='main'||(ctx.isFeed&&ctx.isFeed(page)));}
+  function catalogRoute(page){return ctx.isCatalog&&ctx.isCatalog(page);}
   function node(tag, name, parent) {
     var el = doc.createElement(tag); el.className = name;
     if (parent) parent.appendChild(el);
@@ -225,6 +386,30 @@ function createTVOSHome(ctx) {
     backdrop.hidden=true;backdrop.setAttribute('data-tvd-url',url);
     if(url)backdrop.src=url;else backdrop.removeAttribute('src');
   }
+  function ratingNumbers(base,extra){
+    var valid=ctx.ratings?ctx.ratings.value:score;
+    return {tmdb:score(extra&&extra.tmdb)||score(base.tmdb),
+      imdb:valid(base.imdb)||valid(extra&&extra.imdb),kp:valid(base.kp)||valid(extra&&extra.kp)};
+  }
+  function showScores(v,overlay){
+    if(!scores)return;
+    var rates=[v.tmdb,v.imdb||overlay&&overlay.imdb||'',v.kp||overlay&&overlay.kp||''];
+    for(var i=0;i<rates.length;i++){
+      var r=rates[i],chip=scores.children[i];if(chip.hidden===!!r)chip.hidden=!r;text(chip.firstChild,r);
+    }
+    scores.hidden=!rates[0]&&!rates[1]&&!rates[2];
+  }
+  function paintScores(base,extra){
+    var job=selected, v=ratingNumbers(base,extra), overlay=null;
+    if(ctx.ratings&&job){
+      job.nativeRatings=v;
+      overlay=ctx.ratings.want('home',job.rating,v,function(a){
+        var active=ctx.active();
+        if(host&&!parked&&selected===job&&active&&(active.component==='main'||typeof tvosFeedPage==='function'&&tvosFeedPage(active)))showScores(job.nativeRatings,a);
+      },job.waitRatingVisual);
+    }
+    showScores(v,overlay);
+  }
   function paint(base, extra, type) {
     function get(k) { var a = extra && extra[k]; return Array.isArray(a) ? a.length ? a : base[k] : a || base[k]; }
     var child=childProfile(), flagged=base.sensitive || extra && extra.sensitive;
@@ -243,11 +428,7 @@ function createTVOSHome(ctx) {
     }
     var cal = /^([1-9]\d{3})(?:-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))?$/.exec(y);
     text(date,concat([cal ? cal[1] : '', countriesOf(get('countries'))], ' · '));
-    var ratingData = [['TMDB',get('tmdb')],['IMDb',get('imdb')],['КП',get('kp')]];
-    for (var i=0;i<ratingData.length;i++){
-      var r = score(ratingData[i][1]); var chip=scores.children[i];if(chip.hidden===!!r)chip.hidden=!r;text(chip.firstChild,r);
-    }
-    scores.hidden = !score(get('tmdb')) && !score(get('imdb')) && !score(get('kp'));
+    paintScores(base,extra);
     text(overview,get('overview'));
     var genres = get('genres');
     if (!genres.length && get('genre_ids').length && (type === 'movie' || type === 'tv')) {
@@ -270,10 +451,18 @@ function createTVOSHome(ctx) {
       pending = null; win.clearTimeout(guard);
       var ok = reply && String(reply.id) === String(job.id) && !reply.status_code;
       var data = ok ? slim(reply) : null;
+      if(ctx.ratings&&job.rating){
+        var verified=ok&&ctx.ratings.validReply(job.rating,reply,job.source);
+        if(data&&!verified){data.imdb=undefined;data.kp=undefined;}
+        if(job.source==='cub'){
+          if(verified)ctx.ratings.observe(job.rating,reply,'cub');
+          else ctx.ratings.failure(job.rating);
+        }
+      }
       if (count >= 40) {memo=Object.create(null);count=0;}
       if (!memo[job.key]) count++;
       memo[job.key] = {data:data,until:Date.now()+(ok ? 600000 : 30000)};
-      if (host && selected && selected.key === job.key) {selected.logoPending=false;paint(selected.base,data,selected.type);}
+      if (host && selected && selected.key === job.key) {selected.logoPending=false;selected.waitRatingVisual=false;paint(selected.base,data,selected.type);}
       if (host && selected && selected.key !== job.key && selected.ready && !cached(selected.key)) request(selected);
     }
     guard=win.setTimeout(function(){done(null);},12000);
@@ -289,6 +478,7 @@ function createTVOSHome(ctx) {
   function pick(el) {
     if (!el || !host || !host.contains(el) || el === painted) return;
     var info=cardInfo(el);if(!info)return;
+    if(ctx.ratings)ctx.ratings.cancel('home');
     var c = info.card, type = kind(c), active = ctx.active() || {}, src = c.source || active.source || '';
     var lang = readLanguage(),id = c.tmdb_id || c.id, key = [src,type,id,lang].join('/');
     painted = el;var activeLine=lineOf(el,active);fitExistingLine(activeLine);prepareVisible(el,active);nearbyProgress(el); win.clearTimeout(settle);
@@ -302,6 +492,10 @@ function createTVOSHome(ctx) {
     // the final title only when native input repeats.
     if(job.base.logo && job.base.countries.length && job.base.genres.length && (type==='tv' ? job.base.seasons && job.base.episodes : job.base.runtime))canRequest=false;
     job.logoPending=canRequest;
+    job.rating=ctx.ratings&&ctx.ratings.describe(c,src,type);
+    // Reuse the native CUB visual-detail response (including a negative
+    // answer) rather than issue two requests to the same endpoint.
+    job.waitRatingVisual=!!(job.rating&&src==='cub'&&canRequest);
     paint(job.base,found && found.data,type);
     if(job.deferArt || canRequest)settle=win.setTimeout(function(){
       if(selected!==job || !host || parked)return;
@@ -309,7 +503,7 @@ function createTVOSHome(ctx) {
         job.deferArt=false;var current=cached(key);
         paint(job.base,current && current.data,job.type);
       }
-      if(canRequest){var hit=cached(key);if(!hit){job.ready=true;request(job);}else if(job.logoPending){job.logoPending=false;paint(job.base,hit.data,job.type);}}
+      if(canRequest){var hit=cached(key);if(!hit){job.ready=true;request(job);}else if(job.logoPending){job.logoPending=false;job.waitRatingVisual=false;paint(job.base,hit.data,job.type);}}
     },job.deferArt?280:180);
   }
   var timelineIndex=null,indexTimer=null;
@@ -450,18 +644,19 @@ function createTVOSHome(ctx) {
       if(!changed)return row;var r=copyObject(row);r.results=results;return r;
     });
   }
-  function styledMain(params){return posterOn&&params&&params.component==='main'&&win.innerWidth>=768&&win.innerWidth>win.innerHeight;}
+  function styledMain(params){return posterOn&&feedRoute(params)&&win.innerWidth>=768&&win.innerWidth>win.innerHeight;}
   function posterStyle(on){
     on=!!on;if(on===posterOn)return;posterOn=on;
     if(!on){while(posterHooks.length){var h=posterHooks.pop();if(h[0][h[1]]===h[3])h[0][h[1]]=h[2];}return;}
     function wrap(o,n,make){if(!o||typeof o[n]!=='function')return;var old=o[n],next=make(old);o[n]=next;posterHooks.push([o,n,old,next]);}
     function receiver(params,fn){return function(rows){var args=Array.prototype.slice.call(arguments);if(styledMain(params))args[0]=normaliseRows(rows);return fn.apply(this,args);};}
-    wrap(L.Api,'main',function(native){return function(params,done,fail){
+    function feedReceiver(native){return function(params,done,fail){
       if(!styledMain(params)||typeof done!=='function')return native.apply(this,arguments);
       var args=Array.prototype.slice.call(arguments);args[1]=receiver(params,done);
       var more=native.apply(this,args);
       return typeof more==='function'?function(ok,no){var a=Array.prototype.slice.call(arguments);if(typeof ok==='function')a[0]=receiver(params,ok);return more.apply(this,a);}:more;
-    };});
+    };}
+    wrap(L.Api,'main',feedReceiver);wrap(L.Api,'category',feedReceiver);
     wrap(L.ContentRows,'attach',function(native){return function(params,callback){
       if(!styledMain(params)||typeof callback!=='function')return native.apply(this,arguments);
       var a=Array.prototype.slice.call(arguments);a[1]=receiver(params,callback);return native.apply(this,a);
@@ -510,7 +705,7 @@ function createTVOSHome(ctx) {
     cancelFocusCall();
     var alreadyGuarded=guardedSurface;guardedSurface=false;
     var c=el && el.card_data,a=ctx.active(),ld=L.Storage,who=L.Controller && L.Controller.enabled && L.Controller.enabled();
-    if(!c || !a || a.component!=='main' || !a.activity || parked || !host || !rail || !rail.contains(el) ||
+    if(!c || !a || !feedRoute(a) || !a.activity || parked || !host || !rail || !rail.contains(el) ||
        !scene || scene.parentNode!==host || !doc.body.classList.contains('tvd-home') || win.innerWidth<=win.innerHeight ||
        !backdrop || backdrop.hidden || !backdrop.complete || !backdrop.naturalWidth || !el.card_data ||
        !L.Background || typeof L.Background.change!=='function' || childProfile() || restricted(c) || c.blocked ||
@@ -553,6 +748,7 @@ function createTVOSHome(ctx) {
     guardedSurface=false;
   }
   function focus(e) {
+    if(mouseDrag&&mouseDrag.active||selectingDrag)return;
     var el = e.target;
     while (el && el !== host && !el.card_data && !(el.classList&&el.classList.contains('card-episode'))) el=el.parentNode;
     if(el && el!==host){if(e.type==='hover:focus')holdCoveredBackground(el);pick(el);}
@@ -598,16 +794,22 @@ function createTVOSHome(ctx) {
     // their back/search/settings controls, title, controller or menu.
     mountDock(doc.querySelector('.head__body'));
   }
+  function currentTab(activity){
+    if(activity.component==='main')return 'main';
+    if(activity.component==='category'){if(String(activity.genres)==='16')return 'cartoon';if(activity.url==='movie'||activity.url==='tv')return activity.url;}
+    return '';
+  }
+  function markTab(activity){var tabs=nav.querySelectorAll('.tvd-home-tab'),key=currentTab(activity);for(var i=0;i<tabs.length;i++){if(tabs[i].getAttribute('data-tvd-action')===key)tabs[i].setAttribute('aria-current','page');else tabs[i].removeAttribute('aria-current');}}
   function header(activity) {
-    if (!activity || (activity.component!=='main' && activity.component!=='full') || win.innerWidth<768 || win.innerWidth<=win.innerHeight){clearHeader();return;}
+    if (!activity || (!feedRoute(activity) && !catalogRoute(activity) && activity.component!=='full') || win.innerWidth<768 || win.innerWidth<=win.innerHeight){clearHeader();return;}
     var head=doc.querySelector('.head__body');
     if(!head) return;
-    if(nav && head.contains(nav)){if(homeTab){if(activity.component==='main')homeTab.setAttribute('aria-current','page');else homeTab.removeAttribute('aria-current');}return;}
+    if(nav && head.contains(nav)){markTab(activity);return;}
     nav=node('div','tvd-home-nav '+(ctx.material || 'tvd-material'));nav.setAttribute('role','navigation');
     var tabs=[['tv','Сериалы'],['cartoon','Мультфильмы'],['movie','Фильмы'],['main','Главная']];
     for(var i=0;i<tabs.length;i++){
       var el=node('div','selector tvd-home-tab',nav);el.setAttribute('data-tvd-action',tabs[i][0]);
-      el.setAttribute('role','button');el.tabIndex=0;text(el,tabs[i][1]);if(i===3){homeTab=el;if(activity.component==='main')el.setAttribute('aria-current','page');}
+      el.setAttribute('role','button');el.tabIndex=0;text(el,tabs[i][1]);if(i===3)homeTab=el;
     }
     var actions=[['search','Поиск','sprite-search'],['menu','Меню','sprite-menu'],['favorite','Избранное','sprite-bookmark'],['settings','Настройки','sprite-settings'],['reload','Обновить','']];
     var glyph={'favorite':'M5 3h10v15l-5-3-5 3z', 'reload':'M15.8 7A6.2 6.2 0 1 0 16 13 M12 7h4V3'};
@@ -620,7 +822,7 @@ function createTVOSHome(ctx) {
       else icon.setAttributeNS('http://www.w3.org/1999/xlink','href','#'+d[2]);
       svg.appendChild(icon);cmd.appendChild(svg);
     }
-    headerHost=head;head.classList.add('tvd-home-head');
+    markTab(activity);headerHost=head;head.classList.add('tvd-home-head');
     nav.addEventListener('hover:enter',navAction,true);
     head.insertBefore(nav,head.querySelector('.head__actions'));
     // Lampa owns pointer -> hover:enter translation for .selector peers in head.
@@ -662,6 +864,8 @@ function createTVOSHome(ctx) {
     if(subscriptionsActive)return;
     subscriptionsActive=true;
     if(L.Storage && L.Storage.listener && L.Storage.listener.follow && L.Storage.listener.remove)L.Storage.listener.follow('change',settingsChange);
+    rail.addEventListener('mousedown',mouseStart,true);rail.addEventListener('mouseenter',dragHover,true);rail.addEventListener('mouseleave',dragHover,true);
+    rail.addEventListener('dragstart',dragNative,true);rail.addEventListener('selectstart',dragNative,true);rail.addEventListener('hover:long',dragLong,true);
     rail.addEventListener('touchstart',touchStart,false);rail.addEventListener('touchend',touchEnd,false);
     rail.addEventListener('touchcancel',touchCancel,false);rail.addEventListener('scroll',scrollSettled,true);
     for(var i=0;i<observed.length;i++)host.addEventListener(observed[i],focus,true);
@@ -674,9 +878,142 @@ function createTVOSHome(ctx) {
     if(host)for(var i=0;i<observed.length;i++)host.removeEventListener(observed[i],focus,true);
     if(L.Listener&&L.Listener.remove)L.Listener.remove('state:changed',historyChanged);
     if(rail){
+      rail.removeEventListener('mousedown',mouseStart,true);rail.removeEventListener('mouseenter',dragHover,true);rail.removeEventListener('mouseleave',dragHover,true);
+      rail.removeEventListener('dragstart',dragNative,true);rail.removeEventListener('selectstart',dragNative,true);rail.removeEventListener('hover:long',dragLong,true);
       rail.removeEventListener('touchstart',touchStart,false);rail.removeEventListener('touchend',touchEnd,false);
       rail.removeEventListener('touchcancel',touchCancel,false);rail.removeEventListener('scroll',scrollSettled,true);
     }
+  }
+  // Mouse dragging uses the row's own finite native Scroll. No duplicate
+  // catalogue, no extra page fetching and no updates to off-screen rows.
+  var mouseDrag=null,dragClickTimer=null,dragClickOwner=null,selectingDrag=false;
+  function dragCard(el){
+    while(el && el!==rail){
+      if(el.classList&&(el.classList.contains('card')||el.classList.contains('card-episode')||el.classList.contains('card-more')))return el;
+      el=el.parentNode;
+    }
+    return null;
+  }
+  function dragNative(e){if(mouseDrag&&mouseDrag.row.contains(e.target))e.preventDefault();}
+  function dragLong(e){if(mouseDrag&&mouseDrag.active&&mouseDrag.row.contains(e.target)){e.stopPropagation();e.preventDefault();}}
+  function mouseStart(e){
+    clearDragClick();if(mouseDrag)cancelMouse();
+    if(parked||!rail||e.button!==0||e.ctrlKey||e.altKey||e.metaKey||e.shiftKey)return;
+    var el=dragCard(e.target),active=ctx.active(),line=el&&lineOf(el,active);
+    var sc=line&&line.scroll,inner=sc&&typeof sc.render==='function'&&sc.render(true);
+    if(!line||!line.html||!inner||!line.html.contains(inner)||!rail.contains(inner)||
+       !sc||typeof sc.shift!=='function'||typeof sc.vieport!=='function')return;
+    var slot=rail.getBoundingClientRect(),rowBox=line.html.getBoundingClientRect();
+    if(Math.min(slot.bottom,rowBox.bottom)-Math.max(slot.top,rowBox.top)<Math.min(slot.height,rowBox.height)*.7)return;
+    mouseDrag={line:line,row:line.html,inner:inner,track:inner.querySelector('.scroll__body'),scroll:sc,page:active,x:e.clientX,y:e.clientY,last:e.clientX,latest:e.clientX,active:false,ticket:null,reveal:0};
+    win.addEventListener('mousemove',mouseMove,true);win.addEventListener('mouseup',mouseEnd,true);
+    win.addEventListener('blur',mouseAbort,true);win.addEventListener('keydown',mouseAbort,true);
+  }
+  function pressMoved(e){
+    var g=mouseDrag;if(!g || g.page!==ctx.active()||parked||typeof e.clientX!=='number'||typeof e.clientY!=='number')return false;
+    g.latest=e.clientX;
+    if(!g.active){
+      var dx=Math.abs(g.latest-g.x),dy=Math.abs(e.clientY-g.y);
+      if(dy>10&&dy>dx){cancelMouse();return false;}
+      if(dx<8||dx<dy*1.15)return false;
+      g.active=true;g.row.classList.add('tvd-mouse-drag');
+      win.clearTimeout(settle);if(selected)selected.ready=false;
+    }
+    return true;
+  }
+  function scheduleDrag(g){
+    if(g.ticket!==null)return;
+    var raf=win.requestAnimationFrame||function(fn){return win.setTimeout(fn,16);};
+    g.ticket=raf.call(win,function(){g.ticket=null;if(mouseDrag===g&&g.active)dragFrame(g);});
+  }
+  function mouseMove(e){
+    if(!mouseDrag)return;
+    if(typeof e.buttons==='number'&&!(e.buttons&1)){mouseEnd(e);return;}
+    if(pressMoved(e)){e.preventDefault();scheduleDrag(mouseDrag);}
+  }
+  function dragHover(e){
+    if(!mouseDrag||!mouseDrag.row.contains(e.target))return;
+    // mouseenter is delivered before mousemove on a crossed card.
+    if(pressMoved(e)){e.stopPropagation();scheduleDrag(mouseDrag);}
+  }
+  function dragFrame(g){
+    if(!g||!host||parked||g.page!==ctx.active()||!rail.contains(g.inner))return;
+    var delta=g.last-g.latest;if(Math.abs(delta)<.5)return;
+    var view=g.scroll.vieport(),position=Math.abs(view.position||0),line=g.line;
+    // Reveal more of *this* native page only as its existing track approaches
+    // the edge. The native line still owns the More item and all card events.
+    if(delta>0&&line.items&&line.data&&Array.isArray(line.data.results)&&
+       typeof line.emit==='function'&&whole(line.view)&&line.items.length<line.data.results.length&&
+       position+delta+view.content*1.15>=Math.max(view.body,g.track&&g.track.scrollWidth||0)){
+      var previous=line.view;
+      try{line.view=Math.max(previous,Math.min(line.data.results.length,line.items.length+Math.max(3,previous))-1);line.emit('scroll',position);}
+      finally{line.view=previous;}
+    }
+    g.last=g.latest;g.scroll.shift(delta);
+    g.reveal+=Math.abs(delta);
+    if(g.reveal>=48){g.reveal=0;if(L.Layer&&typeof L.Layer.visible==='function')L.Layer.visible(g.inner);}
+  }
+  function clearDragClick(){
+    win.clearTimeout(dragClickTimer);dragClickTimer=null;dragClickOwner=null;
+    win.removeEventListener('click',swallowDragClick,true);win.removeEventListener('mousedown',clearDragClick,true);
+  }
+  function swallowDragClick(e){
+    var scope=dragClickOwner,t=e.target,inside=scope&&t&&(scope.contains(t)||(t.contains&&t.contains(scope)));
+    clearDragClick();if(inside){e.preventDefault();e.stopImmediatePropagation();}
+  }
+  function suppressDragClick(g){
+    clearDragClick();dragClickOwner=g.row;win.addEventListener('click',swallowDragClick,true);win.addEventListener('mousedown',clearDragClick,true);
+    dragClickTimer=win.setTimeout(clearDragClick,350);
+  }
+  function cancelMouse(){
+    var g=mouseDrag;mouseDrag=null;
+    if(!g)return;
+    if(g.ticket!==null){var cancel=win.cancelAnimationFrame||win.clearTimeout;cancel.call(win,g.ticket);g.ticket=null;}
+    g.row.classList.remove('tvd-mouse-drag');
+    win.removeEventListener('mousemove',mouseMove,true);win.removeEventListener('mouseup',mouseEnd,true);
+    win.removeEventListener('blur',mouseAbort,true);win.removeEventListener('keydown',mouseAbort,true);
+  }
+  function visibleDragCard(g){
+    var box=g.inner.getBoundingClientRect(),cards=g.row.querySelectorAll('.card,.card-episode'),best=null;
+    for(var i=0;i<cards.length;i++){
+      var el=cards[i],b=el.getBoundingClientRect();
+      if(!b.width||!cardInfo(el)||Math.min(box.right,b.right)-Math.max(box.left,b.left)<b.width*.55)continue;
+      best=el;break;
+    }
+    return best;
+  }
+  function finishDrag(g){
+    if(!host||parked||g.page!==ctx.active()||!rail.contains(g.inner))return;
+    if(L.Layer&&typeof L.Layer.visible==='function')L.Layer.visible(g.inner);
+    var target=visibleDragCard(g),controller=L.Controller,old=g.scroll.update;
+    if(!target||!controller||typeof controller.focus!=='function')return;
+    // The chosen visible poster must also be the native line's keyboard
+    // target. Suppress only that row's synchronous recentring during the
+    // normal focus sequence; never overwrite Navigator or scroll internals.
+    var hold=function(){};
+    if(typeof old==='function')g.scroll.update=hold;
+    try{
+      selectingDrag=true;
+      if(L.Utils&&typeof L.Utils.trigger==='function')L.Utils.trigger(target,'hover:touch');
+      if(controller.own&&!controller.own(g.line)&&g.line.toggle)g.line.toggle();
+      var focused=rail.querySelectorAll('.card.focus,.card-episode.focus,.card-more.focus');
+      for(var i=0;i<focused.length;i++)if(focused[i]!==target)focused[i].classList.remove('focus');
+      selectingDrag=false;painted=null;controller.focus(target);
+      if(win.Navigator&&typeof win.Navigator.focused==='function')win.Navigator.focused(target);
+      target.classList.add('focus');
+      if(painted!==target)pick(target);
+    }finally{selectingDrag=false;if(g.scroll.update===hold)g.scroll.update=old;}
+  }
+  function mouseEnd(e){
+    var g=mouseDrag;if(!g)return;
+    if(g.active&&e&&typeof e.clientX==='number')g.latest=e.clientX;
+    if(g.active)dragFrame(g);
+    cancelMouse();
+    if(g.active){suppressDragClick(g);finishDrag(g);}
+  }
+  function mouseAbort(){
+    var g=mouseDrag;if(!g)return;
+    cancelMouse();if(g.active){suppressDragClick(g);finishDrag(g);}
   }
   // Lampa does not focus a new card after momentum scrolling on touch devices.
   // Read just the card at the first visible slot when the gesture has settled.
@@ -731,9 +1068,10 @@ function createTVOSHome(ctx) {
     nav=homeTab=null;
   }
   function cancelWork(){
+    if(ctx.ratings)ctx.ratings.cancel('home');
     cancelFocusCall();guardedSurface=false;
     win.clearTimeout(settle);win.clearTimeout(guard);clearLogoWait();
-    pending=null;selected=null;lastPick=0;touchCancel();resetIndex();
+    pending=null;selected=null;lastPick=0;touchCancel();cancelMouse();clearDragClick();resetIndex();
   }
   function park(){
     if(parked)return true;
@@ -759,18 +1097,41 @@ function createTVOSHome(ctx) {
     if(preserveHeader===true){memo=Object.create(null);count=0;}else clearHeader();
     shownSensitive=false;scene=host=rail=backdrop=logo=words=date=scores=overview=facts=null;
   }
+  function alignNativeRow(row){
+    var target=row && row.html || row;
+    if(!rail || !target || !target.classList || !target.classList.contains('items-line') ||
+       !rail.contains(target) || !rail.Scroll || typeof rail.Scroll.immediate!=='function')return;
+    // Once restored, row height is different from the temporary native
+    // geometry used while the same slide was detached. Re-anchor the actual
+    // native selected row after the CSS is installed, not the cached pixel
+    // distance calculated for its old height. Keep the inner scroll/focus.
+    var box=rail.querySelector('.scroll__body');
+    // Visual geometry can still be animating from the archived position;
+    // compare the native target offset with the row's stable body-relative
+    // coordinate, so even a visually aligned in-flight frame is repaired.
+    var expected=box&&target.getBoundingClientRect().top-box.getBoundingClientRect().top;
+    var nativePosition=typeof rail.Scroll.position==='function'&&rail.Scroll.position();
+    if(typeof expected==='number'&&typeof nativePosition==='number'&&Math.abs(expected+nativePosition)>1){
+      rail.Scroll.immediate(target,false);
+      if(L.Layer && typeof L.Layer.visible==='function')L.Layer.visible(rail);
+    }
+  }
   function update(activity,root,reason,e) {
-    if(!activity || activity.component!=='main' || !root || win.innerWidth<768 || win.innerWidth<=win.innerHeight){if(host||nav)destroy();return;}
+    if(!activity || !feedRoute(activity) || !root || win.innerWidth<768 || win.innerWidth<=win.innerHeight){if(host||nav)destroy();return;}
     var outer=root.querySelector('.scroll.scroll--over') || root.querySelector('.scroll:not(.scroll--horizontal)');
     var match=outer && outer.querySelector('.items-line .card,.items-line .card-episode');
     if(!outer||!match) return; // Empty, loading and third-party layouts stay native.
-    var returnCard=null;
-    if(host!==outer.parentNode || rail!==outer){destroy();install(outer.parentNode,outer);}
-    else if(parked){returnCard=painted && outer.contains(painted) ? painted : null;resume();}
-    if(reason==='resize')sizeScene();
+    var returnCard=null,restoreRow=false;
+    if(host!==outer.parentNode || rail!==outer){destroy();install(outer.parentNode,outer);restoreRow=true;}
+    else if(parked){returnCard=painted && outer.contains(painted) ? painted : null;resume();restoreRow=true;}
+    if(reason==='resize'){cancelMouse();sizeScene();}
+    if(mouseDrag&&mouseDrag.active)return;
     header(activity);
     var ctrl=L.Controller&&L.Controller.enabled&&L.Controller.enabled(),link=ctrl&&ctrl.controller&&ctrl.controller.link;
     var row=link&&link.html&&outer.contains(link.html)?link:null, candidate=null;
+    var main=activity.activity&&activity.activity.component;
+    if(!row&&main&&main.items&&main.items[main.active]&&main.items[main.active].html&&outer.contains(main.items[main.active].html))row=main.items[main.active];
+    if(restoreRow||reason==='resize')alignNativeRow(row);
     if(row){
       fitExistingLine(row);
       candidate=row.html.querySelector('.card.focus,.card-episode.focus');
@@ -908,6 +1269,44 @@ function createTVOSDetail(ctx) {
       toggle(label,'tvd-rating-label-hidden',true);
       s.ratingMarks.push({label:label,mark:mark});
     }
+  }
+  function clearExtraRatings(s){
+    if(!s||!s.extraRatings)return;
+    drop(s.extraRatings.imdb);drop(s.extraRatings.kp);
+    s.extraRatings=null;
+  }
+  function extraRatings(s,overlay){
+    if(current!==s||!s.hero||!ctx.ratings||!ctx.active()||ctx.active()!==s.activity)return;
+    s.extraRatings=s.extraRatings||{};
+    var list=[['imdb','IMDb','imdb_rating'],['kp','КП','kp_rating']];
+    for(var i=0;i<list.length;i++){
+      var d=list[i], key=d[0], saved=s.extraRatings[key], host=s.hero.querySelector('.rate--'+key);
+      var val=!ctx.ratings.value(s.movie[d[2]])&&overlay&&overlay[key];
+      // The native chips and their data remain untouched, including hidden
+      // placeholders. Insert/remove only our locally labelled missing rating.
+      if(!val||!host||!host.parentNode||!host.classList.contains('hide')){
+        if(saved)drop(saved);delete s.extraRatings[key];continue;
+      }
+      if(!saved){
+        saved=element('div','full-start__rate tvd-enriched-rate');
+        var n=element('div','tvd-enriched-number',val);saved.appendChild(n);
+        saved.appendChild(createTVOSRatingMark(doc,d[1]));
+        host.parentNode.insertBefore(saved,host.nextSibling);s.extraRatings[key]=saved;
+      }else if(saved.firstChild.textContent!==val)saved.firstChild.textContent=val;
+    }
+    tinyState(s);
+  }
+  function hydrateRatings(s,e){
+    if(!ctx.ratings)return;
+    var data=s.movie, activity=s.activity, src=data.source||activity.source,
+        identity=ctx.ratings.describe(data,src,activity.method);
+    s.ratingIdentity=identity;
+    // Only actual native full completion from the CUB provider may seed.
+    if(identity && src==='cub' && activity.source==='cub' && e && e.type==='complite' && e.data && e.data.movie===data)
+      ctx.ratings.observe(identity,data,'cub');
+    var own={imdb:data.imdb_rating,kp:data.kp_rating};
+    var overlay=ctx.ratings.want('detail',identity,own,function(v){extraRatings(s,v);},false);
+    extraRatings(s,overlay);
   }
   function restoreRatingMarks(s) {
     if (!s.ratingMarks) return;
@@ -1146,7 +1545,9 @@ function createTVOSDetail(ctx) {
     return null;
   }
   function destroy() {
+    if(ctx.ratings)ctx.ratings.cancel('detail');
     var s = current; if (!s) return;
+    clearExtraRatings(s);
     current = null;
     if (scheduled) { caf.call(win,scheduled); scheduled = 0; }
     if (s.item && s.module) s.item.unuse(s.module);
@@ -1154,7 +1555,7 @@ function createTVOSDetail(ctx) {
     if (s.bg) s.bg.removeEventListener('error',s.fail,false);
     if (s.more) { $(s.more).off('.tvd');drop(s.more); }
     drop(s.summary);
-    restoreExternalWatch(s);toggle(s.bar,'tvd-empty-capsule',false);
+    restoreExternalWatch(s);toggle(s.bar,'tvd-empty-capsule',false);toggle(s.bar,'tvd-pointer-actions',false);
     var play = s.bar.querySelector('.button--play');
     if (s.optionsListener && L.Listener && L.Listener.remove) L.Listener.remove('full',s.optionsListener);
     restoreSections(s);releaseReaction(s);releaseWatch(s);removeShortcut(s,'torrent',play);removeShortcut(s,'trailer',play);
@@ -1199,10 +1600,15 @@ function createTVOSDetail(ctx) {
     s.slide=slideOf(hero);toggle(s.slide,'tvd-detail-slide',true);
     setStyle(s.right,'fontSize',unitFor(s)+'px');
     toggle(bg.parentElement,'tvd-feature-backdrop',true);toggle(hero,'tvd-feature',true);toggle(bg,'tvd-feature-art',true);toggle(bar,ctx.material,true);
+    // Match the native mode in which mouseenter transfers focus. Its labels
+    // must not resize adjacent hit targets beneath a moving pointer.
+    toggle(bar,'tvd-pointer-actions',!!(L.Storage && L.Storage.field && L.Storage.field('navigation_type') === 'mouse' &&
+      !(L.Utils && L.Utils.isTouchDevice && L.Utils.isTouchDevice())));
     toggle(hero,'tvd-real-reactions',false);
     s.kp = hero.querySelector('.rate--kp > div:last-child');
     if (s.kp && s.kp.textContent === 'KP' && locale() === 'ru') {s.oldKP='KP';s.kp.textContent='КП';} else s.kp=null;
     decorateRatingMarks(s);
+    hydrateRatings(s,e);
     s.fail = function () { if (current === s) {hero.tvdApprovedFull=false;destroy();} };
     bg.addEventListener('error',s.fail,false);
     var title = right.querySelector('.full-start-new__title'), url = artwork(data);
@@ -1565,6 +1971,42 @@ function createTVOSShorts(ctx) {
    preference key, no guessing provider-specific IDs, no profile/account writes. */
 function createTVOSNavigation(ctx){
   var L=ctx.Lampa,doc=ctx.doc,win=ctx.win,active=false,previous='',wanted='',pending=[],timer=null,priorSource='';
+  var backOwner=null,backOriginal=null,backWrapper=null,backPage=null,menuIntent=null,topPages=[],pointerBack=null;
+  function menuAction(e){
+    if(!e||e.type!=='action')return;
+    var r={main:'main',movie:'category',tv:'category',anime:'category',cartoon:'category',catalog:'category|category_full',favorite:'bookmarks',history:'favorite|watch_history',subscribes:'subscribes',timetable:'timetable|timetable_lately',feed:'feed',relise:'relise|releases',myperson:'myperson'};
+    menuIntent=r[e.action]?r[e.action].split('|'):null;
+  }
+  function pointerClick(e){
+    var n=e&&e.target;while(n&&n!==doc){if(n.classList&&n.classList.contains('head__backward')){pointerBack=e;var token=e;win.setTimeout(function(){if(pointerBack===token)pointerBack=null;},0);return;}n=n.parentNode;}pointerBack=null;
+  }
+  function restoreBack(){
+    if(backOwner&&backOwner.back===backWrapper)backOwner.back=backOriginal;
+    backOwner=backOriginal=backWrapper=backPage=null;
+  }
+  function backEligible(page){
+    var b=doc.body;
+    if(!active||!page||!b||!b.classList||!b.classList.contains('tvd-theme')||
+       (win.innerWidth&&win.innerWidth<768)||(win.innerHeight&&win.innerWidth<=win.innerHeight)||
+       b.classList.contains('settings--open')||b.classList.contains('selectbox--open')||b.classList.contains('menu--open')||
+       doc.querySelector('.modal,.player,.search,.youtube-player'))return false;
+    var all=L.Activity&&L.Activity.all?L.Activity.all():[page];
+    return typeof tvosTopCatalogBack==='function'?tvosTopCatalogBack(page,all,topPages.indexOf(page)>=0):page.component==='main';
+  }
+  function bindBack(name,page){
+    var st=L.Controller&&L.Controller.enabled&&L.Controller.enabled(),c=st&&st.controller;
+    if(!/^(?:items_line|content)$/.test(name)||!c||typeof c.back!=='function'||!backEligible(page)){restoreBack();return;}
+    if(c===backOwner&&page===backPage&&c.back===backWrapper)return;
+    restoreBack();backOwner=c;backPage=page;backOriginal=c.back;
+    var original=backOriginal;
+    backWrapper=function(){
+      var now=L.Controller.enabled();
+      if(pointerBack){pointerBack=null;return original.apply(this,arguments);}
+      if(now&&now.controller===c&&ctx.active()===page&&backEligible(page))return L.Controller.toggle('head');
+      return original.apply(this,arguments);
+    };
+    c.back=backWrapper;
+  }
   function provider(s){return s==='tmdb'||s==='cub';}
   function source(){return L.Storage && (L.Storage.field?L.Storage.field('source'):L.Storage.get('source','tmdb'));}
   function child(){return L.Account && L.Account.Permit && L.Account.Permit.child;}
@@ -1627,33 +2069,43 @@ function createTVOSNavigation(ctx){
   }
   function toggle(e){
     var name=e&&e.name||ctrl(),old=previous;previous=name;
+    if(menuIntent&&!/^(?:menu|select|modal|keybord|keyboard)$/.test(name))menuIntent=null;
     // Native Head has already installed its collection. Keep its own
     // geometry navigation for all subsequent horizontal moves.
-    var page=ctx.active();
-    if(name==='head' && /^(?:items_line|content)$/.test(old) && page&&page.component==='main' &&
+    var page=ctx.active();bindBack(name,page);
+    if(name==='head' && /^(?:items_line|content)$/.test(old) && page&&(page.component==='main'||ctx.isFeed&&ctx.isFeed(page)||ctx.isCatalog&&ctx.isCatalog(page)) &&
        L.Controller.collectionFocus){
-      var tab=doc.querySelector('.head .tvd-home-tab[data-tvd-action="main"]'),head=doc.querySelector('.head');
+      var tab=doc.querySelector('.head .tvd-home-tab[aria-current="page"]')||doc.querySelector('.head .tvd-home-tab[data-tvd-action="main"]'),head=doc.querySelector('.head');
       if(tab && head) L.Controller.collectionFocus(tab,head,true);
     }
     schedule();
   }
   function activity(e){
     if(!active||!e)return;
+    if(e.type==='init'){
+      if(menuIntent&&e.object&&menuIntent.indexOf(e.object.component)>=0&&topPages.indexOf(e.object)<0)topPages.push(e.object);
+      menuIntent=null;return;
+    }
     if(e.type==='destroy'){
+      var t=topPages.indexOf(e.object);if(t>=0)topPages.splice(t,1);
       var i=pending.indexOf(e.object);
       if(i>=0)pending.splice(i,1);
-    }else if(e.type==='start'||e.type==='archive')schedule();
+      if(backPage===e.object)restoreBack();
+    }else if(e.type==='start'||e.type==='archive'){bindBack(ctrl(),ctx.active());schedule();}
   }
   function listen(a,fn,event){if(a&&a.follow&&a.remove)a.follow(event,fn);}
   function start(){
     if(active)return;active=true;previous=ctrl();priorSource=source();
     listen(L.Controller && L.Controller.listener,toggle,'toggle');
     listen(L.Storage && L.Storage.listener,storage,'change');
+    listen(L.Listener,menuAction,'menu');
+    if(doc.addEventListener)doc.addEventListener('click',pointerClick,true);
+    bindBack(previous,ctx.active());
   }
   function destroy(){
-    if(!active)return;active=false;cancel();previous='';
+    if(!active)return;active=false;cancel();restoreBack();previous='';menuIntent=null;topPages=[];pointerBack=null;
     var c=L.Controller&&L.Controller.listener,s=L.Storage&&L.Storage.listener;
-    if(c&&c.remove)c.remove('toggle',toggle);if(s&&s.remove)s.remove('change',storage);
+    if(c&&c.remove)c.remove('toggle',toggle);if(s&&s.remove)s.remove('change',storage);if(L.Listener&&L.Listener.remove)L.Listener.remove('menu',menuAction);if(doc.removeEventListener)doc.removeEventListener('click',pointerClick,true);
   }
   return {start:start,destroy:destroy,activity:activity};
 }
@@ -3693,7 +4145,116 @@ function createTVOSPlayer(ctx, issue) {
   };
 }
 
-  var css = "/* Source marks only. Keep the existing chip geometry and numeric style. */\n.tvd-home-stage .tvd-home-rate .tvd-home-source { opacity:1; }\n.tvd-home-stage .tvd-rating-mark,.tvd-feature .tvd-rating-mark { display:inline-block; white-space:nowrap; line-height:1; }\n.tvd-home-stage .tvd-rating-mark .tvd-rating-image,.tvd-feature .tvd-rating-mark .tvd-rating-image { display:inline-block; vertical-align:-.17em; object-fit:contain; }\n.tvd-home-stage .tvd-rating-tmdb .tvd-rating-image,.tvd-feature .tvd-rating-tmdb .tvd-rating-image { width:4.2em; height:.546em; }\n.tvd-home-stage .tvd-rating-kp .tvd-rating-image,.tvd-feature .tvd-rating-kp .tvd-rating-image { width:1.28em; height:1.28em; }\n.tvd-home-stage .tvd-rating-imdb,.tvd-feature .tvd-rating-imdb { color:#f1d582; }\n.tvd-home-stage .tvd-rating-kp,.tvd-feature .tvd-rating-kp { color:#ffb278; }\n\n/* The native vertical Scroll retains its offset, active row and history;\n   it now has room for exactly one complete row. No poster clones. */\n.activity .tvd-home-stage{position:relative;height:100%;isolation:isolate;}\n.activity .tvd-home-stage>.tvd-home-scene{position:absolute;left:0;right:0;top:-15vh;bottom:0;overflow:hidden;pointer-events:none;color:#fff;background:#10131a;z-index:0;}\n.tvd-home-stage .tvd-home-backdrop{width:100%;height:100%;display:block;object-fit:cover;object-position:center 25%;}\n.tvd-home-stage .tvd-home-scene:after{content:\"\";position:absolute;left:0;right:0;top:0;bottom:0;background:linear-gradient(90deg,rgba(0,0,0,.91),rgba(0,0,0,.54) 36%,transparent 73%),linear-gradient(to top,#08090c 3%,rgba(8,9,12,.82) 37%,transparent 65%);}\n.tvd-home-stage .tvd-home-info{position:absolute;z-index:1;left:2vw;bottom:45.1vh;width:45vw;color:#fff;font-size:2.08vh;line-height:1.3;text-shadow:0 1px 5px #111;}\n.tvd-home-stage .tvd-home-title{font-size:4.7vh;line-height:1.08;font-weight:700;max-height:15vh;overflow:hidden;}\n.tvd-home-stage .tvd-home-logo{display:block;max-height:15vh;max-width:85%;object-fit:contain;object-position:left bottom;}\n.tvd-home-stage .tvd-home-scene [hidden],.tvd-home-stage .tvd-home-info div:empty,.tvd-home-stage .tvd-home-rate:empty{display:none!important;}\n.tvd-home-stage .tvd-home-date,.tvd-home-stage .tvd-home-ratings,.tvd-home-stage .tvd-home-overview,.tvd-home-stage .tvd-home-facts{margin-top:.62em;}\n.tvd-home-stage .tvd-home-overview{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;max-height:3.9em;overflow:hidden;}\n.tvd-home-stage .tvd-home-facts,.tvd-home-stage .tvd-home-date{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}\n.tvd-home-stage .tvd-home-rate{display:inline-block;margin-right:.55em;padding:.35em .72em;line-height:1.22;background:rgba(22,24,30,.6);border:1px solid rgba(255,255,255,.18);border-radius:1.5em;font-weight:600;}\n.tvd-home-stage .tvd-home-shelf{position:absolute!important;z-index:1;bottom:0;left:0;width:100%;height:44.8vh!important;padding:0!important;scroll-snap-type:y mandatory;}\n.tvd-home-stage .tvd-home-shelf>.scroll__content,.tvd-home-stage .tvd-home-shelf>.scroll__content>.scroll__body{padding:0!important;margin:0!important;}\n.tvd-home-stage .tvd-home-shelf,.tvd-home-stage .tvd-home-shelf .scroll{mask-image:none!important;-webkit-mask-image:none!important;}\n.tvd-home-stage .tvd-home-shelf .items-line{height:44.8vh;min-height:44.8vh;padding:0!important;margin:0!important;scroll-snap-align:start;}\n.tvd-home-stage .tvd-home-shelf .items-line__head{margin:0!important;padding:0 2vw!important;height:7vh;align-items:center;}\n.tvd-home-stage .tvd-home-shelf .items-line__title{font-size:2.85vh;line-height:1.15;font-weight:700;}\n.tvd-home-stage .tvd-home-shelf .items-line__more{display:none;}\n.tvd-home-stage .tvd-home-shelf .items-line__body .scroll__content{padding:0 2vw!important;overflow:visible;}\n.tvd-home-stage .tvd-home-shelf .items-line__body .scroll__body{padding:0!important;display:flex;flex-wrap:nowrap;}\n.tvd-home-stage .tvd-home-shelf .items-line .card,.tvd-home-stage .tvd-home-shelf .items-line .card-more{box-sizing:border-box;width:23.2vh!important;flex:0 0 23.2vh!important;padding:0!important;margin:0 2.0vh 0 0!important;transform:none!important;}\n.tvd-home-stage .tvd-home-shelf .card .card__view,.tvd-home-stage .tvd-home-shelf .card-more .card-more__box{height:34.8vh!important;padding:0!important;border-radius:1.1vh;overflow:hidden;}\n.tvd-home-stage .tvd-home-shelf .card .card__img{border-radius:0;}\n.tvd-home-stage .tvd-home-shelf .card .card__view:before,.tvd-home-stage .tvd-home-shelf .card .card__view:after,.tvd-home-stage .tvd-home-shelf .card__title,.tvd-home-stage .tvd-home-shelf .card__age,.tvd-home-stage .tvd-home-shelf .card__type,.tvd-home-stage .tvd-home-shelf .card__vote,.tvd-home-stage .tvd-home-shelf .card__quality,.tvd-home-stage .tvd-home-shelf .card__textbox{display:none!important;}\n.head .head__body.tvd-home-head{position:relative;height:7.6vh;min-height:3.3em;padding:.4em 1.3vw;}\n.head__body.tvd-home-head .head__title,.head__body.tvd-home-head .head__markers,.head__body.tvd-home-head .head__logo-icon{display:none;}\n.tvd-home-head .tvd-home-nav{position:absolute;left:45%;top:50%;transform:translate(-50%,-50%);display:flex;align-items:center;white-space:nowrap;min-height:5.7vh;padding:.14em .45em;border-radius:2.2em;border:1px solid rgba(255,255,255,.16);background:rgba(24,27,34,.72);font-size:1.8vh;line-height:1.2;color:#fff;}\n.tvd-home-head .tvd-home-tab,.tvd-home-head .tvd-home-command{display:flex;align-items:center;justify-content:center;cursor:pointer;font-weight:700;border-radius:2em;height:3.9vh;}\n.tvd-home-head .tvd-home-tab{padding:0 .98em;}\n.tvd-home-head .tvd-home-command{width:2.25em;}\n.tvd-home-head .tvd-home-command svg{width:1.12em;height:1.12em;display:block;}\n/* Only one right-hand material. Native controls are never cloned or rebound. */\n.head__body .head__actions.tvd-head-dock{display:flex;align-items:center;order:4;margin:0 0 0 auto;padding:.14em .45em;box-sizing:border-box;min-height:5.7vh;border-radius:2.2em;font-size:1.8vh;}\n.head__body .tvd-head-dock>.head__action{width:3.9vh;height:3.9vh;min-width:0;margin:0 .06em;box-sizing:border-box;padding:.39em;color:#fff;border-radius:2em;}\n.head__body .tvd-head-dock>.head__action:not(.focus):not(.hover){background:transparent!important;}\n.head__body .tvd-head-dock>.head__action{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;}\n.head__body .tvd-head-dock>.head__action svg{width:1.12em!important;height:1.12em!important;}\n.head__body .tvd-head-dock>.open--profile{order:9;margin:0 .1em;overflow:hidden;}\n.head__body .tvd-head-dock>.open--profile>img,.head__body .tvd-head-dock>.open--profile>svg{width:1.42em!important;height:1.42em!important;object-fit:cover;border-radius:100%;}\n.head__body .tvd-head-dock>.head__time{order:10;display:flex;align-items:center;margin:0;padding:0 .3em;min-height:0;border:0;border-radius:0;background:transparent!important;box-shadow:none;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;}\n.head__body .tvd-head-dock>.head__time .head__time-now{margin:0;font-size:1.04em;font-weight:700;}\n.head__body .tvd-head-dock>.head__time>div:not(:first-child){display:none;}\n.head__body.tvd-home-head .head__backward,.head__body.tvd-home-head .head__menu-icon{display:none;}\n@media (max-aspect-ratio:3/2){.tvd-home-stage .tvd-home-info{width:60vw;}.tvd-home-head .tvd-home-tab{padding:0 .55em;}}\n.activity .tvd-home-stage>.tvd-home-shelf .card{height:34.8vh!important;}\n.tvd-home-stage .tvd-home-rate .tvd-home-source{margin-left:.5em;font-weight:600;font-size:.78em;}\n.tvd-home-stage .tvd-home-source-plain{opacity:.76;}\n/* Keep the stock actions in place. The main four shortcuts have native\n   equivalents outside the themed views; unrelated third-party icons survive. */\n.head__body.tvd-home-head .head__actions>.open--search,\n.head__body.tvd-home-head .head__actions>.open--settings,\nbody.tvd-theme .head .head__actions>.new-year__button,\n.head__body.tvd-home-head .head__actions>.full--screen{display:none;}\n.tvd-home-head .tvd-home-nav{padding-left:.75em;padding-right:.75em;}\n\n.head .head__body.tvd-home-head .head__menu-icon,\n.head .head__body.tvd-home-head .head__backward{display:none!important;}\n\n.tvd-home-stage .tvd-home-progress{position:absolute;z-index:4;bottom:3%;left:5%;width:90%;height:4px;overflow:hidden;border-radius:4px;background:rgba(0,0,0,.7);pointer-events:none;}\n.tvd-home-stage .tvd-home-progress-bar{height:100%;background:#fff;}\n.tvd-home-stage .tvd-home-progress-label{display:none;position:absolute;z-index:4;left:6%;right:5%;bottom:7%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#fff;font-size:.81em;line-height:1.2;text-shadow:1px 0 #111,-1px 0 #111,0 1px #111,0 -1px #111;pointer-events:none;}\n.tvd-home-stage .card.focus .tvd-home-progress-label,.tvd-home-stage .card.hover .tvd-home-progress-label{display:block;}\n@media (hover:hover){.tvd-home-stage .card:hover .tvd-home-progress-label{display:block;}}\n.tvd-home-stage .tvd-home-has-caption .card-watched{background:transparent;}\n.tvd-home-stage .tvd-home-has-caption .card-watched__item:first-child{display:none;}\n.head__body.tvd-home-head .head__actions>.open--broadcast{display:none!important;}\n\n/* The native activity owns the archived slide; leave no unstyled added item\n   visible during its transition into another screen. */\nbody:not(.tvd-home) .tvd-home-scene, body:not(.tvd-home) .tvd-home-progress,\nbody:not(.tvd-home) .tvd-home-progress-label,\nbody .tvd-home-scene.tvd-home-parked{display:none!important;}\n\n/* Each native row owns a hard clip. Episode footers/promos from other row\n   variants must not extend into the current row or hero, even on old WebKit. */\n.tvd-home-stage .tvd-home-shelf{overflow:hidden!important;}\n.tvd-home-stage .tvd-home-shelf .items-line{position:relative;overflow:hidden!important;box-sizing:border-box;}\n.tvd-home-stage .tvd-home-shelf .card{position:relative;}\n.tvd-home-stage .tvd-home-shelf .card--wide .card__promo{display:none!important;}\n.tvd-home-stage .tvd-home-shelf .card .card__subscribe{position:absolute!important;left:5%;right:5%;bottom:11%;max-width:90%;margin:0!important;overflow:hidden;white-space:nowrap;z-index:5;pointer-events:none;}\n.tvd-home-stage .tvd-home-shelf .card .card__subscribe-voice{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}\n/* Native timetable episode thumbnails retain their landscape shape, their\n   episode details and click action. The redundant mini poster footer is hidden. */\n.tvd-home-stage .tvd-home-shelf .card-episode{width:53vh!important;max-width:45vw;flex:0 0 53vh;margin:0 3.25vh 0 0!important;position:relative;transform:none!important;}\n.tvd-home-stage .tvd-home-shelf .card-episode__footer{display:none!important;}\n.tvd-home-stage .tvd-home-shelf .card-episode__body{margin:0!important;position:relative;}\n.tvd-home-stage .tvd-home-shelf .card-episode .full-episode{position:relative;display:block;margin:0;overflow:hidden;border-radius:1.1vh;height:29.8vh;}\n.tvd-home-stage .tvd-home-shelf .card-episode .full-episode__img{position:absolute!important;left:0;right:0;top:0;bottom:0;width:100%!important;height:100%!important;padding:0!important;overflow:hidden;border-radius:1.1vh;}\n.tvd-home-stage .tvd-home-shelf .card-episode .full-episode__img img{width:100%;height:100%;object-fit:cover;}\n.tvd-home-stage .tvd-home-shelf .card-episode .full-episode__body{position:absolute!important;left:1em;right:1em;bottom:1em;z-index:3;max-height:55%;overflow:hidden;margin:0!important;text-shadow:0 1px 3px #000;pointer-events:none;}\n.tvd-home-stage .tvd-home-has-caption .card-watched .time-line{display:none!important;}\n.tvd-home-stage .card-episode.focus .tvd-home-progress-label,.tvd-home-stage .card-episode.hover .tvd-home-progress-label{display:block;}\n\n/* One short lift into a persistent zoom. Only artwork is transformed; native\n   hitboxes, rows, scroll coordinates and progress data do not move. These\n   are the film/episode templates in activities and search, not player UI. */\n@-webkit-keyframes tvd-poster-lift {\n  from { -webkit-transform:translateY(0) scale(1); }\n  38% { -webkit-transform:translateY(-.9em) scale(1.045); }\n  to { -webkit-transform:translateY(0) scale(1.10); }\n}\n@keyframes tvd-poster-lift {\n  from { transform:translateY(0) scale(1); }\n  38% { transform:translateY(-.9em) scale(1.045); }\n  to { transform:translateY(0) scale(1.10); }\n}\nbody.tvd-theme .activity--active .card > .card__view,\nbody.tvd-theme .activity--active .card-more > .card-more__box,\nbody.tvd-theme .activity--active .card-episode .full-episode,\nbody.tvd-theme .search .card > .card__view,\nbody.tvd-theme .search .card-more > .card-more__box {\n  transition:transform .16s ease-out;\n}\nbody.tvd-theme .activity--active .card.focus > .card__view,\nbody.tvd-theme .activity--active .card.hover > .card__view,\nbody.tvd-theme .activity--active .card-more.focus > .card-more__box,\nbody.tvd-theme .activity--active .card-more.hover > .card-more__box,\nbody.tvd-theme .activity--active .card-episode.focus .full-episode,\nbody.tvd-theme .activity--active .card-episode.hover .full-episode,\nbody.tvd-theme .search .card.focus > .card__view,\nbody.tvd-theme .search .card.hover > .card__view,\nbody.tvd-theme .search .card-more.focus > .card-more__box,\nbody.tvd-theme .search .card-more.hover > .card-more__box {\n  transform:translateY(0) scale(1.10);\n  -webkit-animation:tvd-poster-lift .30s ease-out !important;\n  animation:tvd-poster-lift .30s ease-out !important;\n}\nbody.tvd-theme .activity--active .card.focus > .card__view:after,\nbody.tvd-theme .activity--active .card.hover > .card__view:after,\nbody.tvd-theme .activity--active .card-more.focus > .card-more__box:after,\nbody.tvd-theme .activity--active .card-more.hover > .card-more__box:after,\nbody.tvd-theme .activity--active .card-episode.focus .full-episode:after,\nbody.tvd-theme .activity--active .card-episode.hover .full-episode:after,\nbody.tvd-theme .search .card.focus > .card__view:after,\nbody.tvd-theme .search .card.hover > .card__view:after,\nbody.tvd-theme .search .card-more.focus > .card-more__box:after,\nbody.tvd-theme .search .card-more.hover > .card-more__box:after { content:none; }\nbody.tvd-theme.no--animation .activity--active .selector > .card__view,\nbody.tvd-theme.no--animation .activity--active .selector > .card-more__box,\nbody.tvd-theme.no--animation .activity--active .card-episode .full-episode,\nbody.tvd-theme.no--animation .search .selector > .card__view,\nbody.tvd-theme.no--animation .search .selector > .card-more__box { -webkit-animation:none!important;animation:none!important;transition:none; }\n@media(prefers-reduced-motion:reduce) {\n  body.tvd-theme .activity--active .selector.selector > .card__view,\n  body.tvd-theme .activity--active .selector.selector > .card-more__box,\n  body.tvd-theme .activity--active .card-episode.selector .full-episode,\n  body.tvd-theme .search .selector.selector > .card__view,\n  body.tvd-theme .search .selector.selector > .card-more__box { -webkit-animation:none!important;animation:none!important;transition:none; }\n}\n/* The row remains clipped. Reserve a small gutter *inside* the horizontal\n   viewport so keyboard and touch both show the top edge of the focused art. */\n.tvd-home-stage .items-line__body .scroll--horizontal { margin-top:-1.4vh;padding-top:2.5vh;padding-bottom:1.4vh; }\n\n/* Only the current native Full activity. No app-wide native template overrides. */\ndiv.activity.activity--active .tvd-feature-art {\n  top:auto; bottom:0; left:0; width:100%; max-width:none; height:100vh;\n  object-fit:cover; object-position:50% 45%;\n  -webkit-mask-image:none; mask-image:none;\n}\ndiv.activity.activity--active .tvd-feature-art.loaded { opacity:1; }\ndiv.activity.activity--active .tvd-feature-art.dim { opacity:.22; }\ndiv.activity--active .tvd-feature {\n  box-sizing:border-box; position:relative; padding:0 2.8vw 4.5vh;\n  display:flex; flex-direction:column; justify-content:flex-end; overflow:visible;\n}\ndiv.activity.activity--active .tvd-feature-backdrop:before {\n  content:\"\"; position:absolute; bottom:0; left:0; right:0; height:100vh; z-index:-1; pointer-events:none;\n  background:linear-gradient(0deg,rgba(0,0,0,.86),rgba(0,0,0,0) 57%),linear-gradient(90deg,rgba(0,0,0,.93),rgba(0,0,0,.5) 40%,transparent 83%);\n}\ndiv.activity.activity--active .tvd-feature-art { z-index:-2; }\ndiv.activity--active .tvd-feature .full-start-new__body { width:100%; position:relative; }\ndiv.activity--active .tvd-feature .full-start-new__left { display:none; }\ndiv.activity--active .tvd-feature .full-start-new__right {\n  flex:0 1 48.4%; max-width:48em; min-width:0; margin:0; padding:0; background:none;\n  display:flex; flex-direction:column; align-items:flex-start; text-align:left; overflow:visible;\n}\ndiv.activity--active .tvd-feature .full-start-new__title {\n  order:0; font-size:2.9em; line-height:1.1; max-width:100%;\n  margin:0 0 .25em; color:white; text-shadow:0 2px 9px #202020;\n  display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden;\n}\ndiv.activity--active .tvd-feature .tvd-feature-logo { display:none; }\ndiv.activity--active .tvd-has-logo .full-start-new__title { display:none; }\ndiv.activity--active .tvd-has-logo .tvd-feature-logo {\n  display:block; order:0; width:82%; max-height:13.8vh; margin-bottom:.7em;\n  object-fit:contain; object-position:left bottom;\n}\ndiv.activity--active .tvd-feature .full-start-new__head {\n  order:1; color:rgba(255,255,255,.82); font-size:1.05em; line-height:1.35; margin:0 0 .3em;\n}\ndiv.activity--active .tvd-feature .full-start-new__rate-line { order:2; margin:0 0 .55em; flex-wrap:wrap; }\ndiv.activity--active .tvd-feature .full-start__rate,\ndiv.activity--active .tvd-feature .full-start__pg,\ndiv.activity--active .tvd-feature .full-start__status {\n  color:white; background:rgba(22,24,30,.6); border:1px solid rgba(255,255,255,.22);\n  border-radius:1em; margin-right:.4em; padding:.24em .55em;\n}\ndiv.activity--active .tvd-feature .full-start__rate { display:inline-flex; align-items:center; font-size:1em; padding:.3em .65em; min-height:2.1em; }\ndiv.activity--active .tvd-feature .full-start__rate > div:first-child { width:auto; height:auto; background:transparent; }\ndiv.activity--active .tvd-feature .full-start-new__rate-line > * { margin-right:.45em!important; }\ndiv.activity--active .tvd-feature .full-start-new__details > * { margin:.22em; }\ndiv.activity--active .tvd-feature .full-start-new__details > :first-child { margin-left:0; }\ndiv.activity--active .tvd-feature .full-start__rate > div:first-child { font-size:1em; line-height:1.15; font-weight:900; }\ndiv.activity--active .tvd-feature .full-start__rate > div + div,\ndiv.activity--active .tvd-feature .full-start__rate > .tvd-rating-mark { line-height:1; font-size:.7em; margin-left:.3em; }\ndiv.activity--active .tvd-feature .full-start__rate > .tvd-rating-label-hidden { display:none !important; }\ndiv.activity--active .tvd-feature .full-start-new__tagline { display:none; }\ndiv.activity--active .tvd-feature .tvd-overview {\n  order:3; font-size:1.04em; line-height:1.45; color:rgba(255,255,255,.86); margin:0 0 .35em;\n  display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:5; overflow:hidden;\n}\ndiv.activity--active .tvd-feature .tvd-more {\n  order:4; margin:0 0 .5em; padding:.25em .6em; color:white; font-size:.86em; border-radius:1em; cursor:pointer;\n}\ndiv.activity--active .tvd-feature .tvd-more.focus,\ndiv.activity--active .tvd-feature .tvd-more.hover { background:rgba(255,255,255,.16); box-shadow:inset 0 1px 0 rgba(255,255,255,.12); }\ndiv.activity--active .tvd-feature .full-start-new__details { order:5; font-size:1.05em; line-height:1.3; margin:0 0 .65em; color:rgba(255,255,255,.9); }\ndiv.activity--active .tvd-feature .full-start-new__reactions { display:none; }\ndiv.activity--active .tvd-suppressed-row { display:none !important; }\ndiv.activity--active .tvd-feature .full-start-new__buttons {\n  order:7; box-sizing:border-box; display:inline-flex; flex-wrap:wrap; align-items:center; max-width:100%;\n  margin:0; padding:.24em .34em; border:1px solid rgba(255,255,255,.13); border-radius:1.8em;\n  color:white; background:rgba(22,24,30,.68);\n}\ndiv.activity--active .tvd-feature .tvd-empty-capsule { display:none !important; }\ndiv.activity--active .tvd-feature .tvd-source-fallback { order:8; align-self:flex-start; margin:.4em 0 0; }\ndiv.activity--active .tvd-feature .full-start-new__buttons > .full-start__button {\n  font-size:1em; line-height:1.2; min-width:3.05em; min-height:2.8em; margin:0 .06em; padding:.55em .75em; max-width:100%;\n  display:inline-flex; justify-content:center; box-sizing:border-box; border:1px solid transparent; border-radius:1.5em;\n  box-shadow:none; background:transparent; color:white;\n}\ndiv.activity--active .tvd-feature .full-start-new__buttons > .full-start__button > svg { width:1.35em; height:1.35em; }\ndiv.activity--active .tvd-feature .full-start-new__buttons > .full-start__button.focus,\ndiv.activity--active .tvd-feature .full-start-new__buttons > .full-start__button.hover {\n  background:rgba(255,255,255,.16); border-color:rgba(255,255,255,.19); box-shadow:inset 0 1px 0 rgba(255,255,255,.12); color:white;\n}\ndiv.activity--active .tvd-feature .full-start-new__buttons > .full-start__button:not(.focus):not(.hover) > svg + span,\ndiv.activity--active .tvd-feature .full-start-new__buttons > .tvd-source-replaced,\ndiv.activity--active .tvd-feature .full-start-new__buttons > .tvd-suppressed-action { display:none; }\nbody.tvd-glass .activity.activity--active:not(.activity--load) .tvd-feature .full-start-new__buttons.tvd-material { background-color:rgba(22,24,30,.28); }\n@media (min-aspect-ratio:205/100) { div.activity--active .tvd-feature .full-start-new__right { flex-basis:42%; } }\n@media (max-aspect-ratio:16/10) { div.activity--active .tvd-feature .full-start-new__right { flex-basis:62%; } }\n\n/* No flashes of the restored native layout during the old slide's exit.\n * Only actual, previously themed Full slides are marked. The active native\n * loader/fallback continue to render; no global delayed visibility gate. */\nbody.tvd-theme .activity.tvd-detail-slide:not(.activity--active) {visibility:hidden;}\nbody.tvd-theme .activity.tvd-detail-slide.activity--active .full-person.focus,\nbody.tvd-theme .activity.tvd-detail-slide.activity--active .full-person.hover,\nbody.tvd-theme .activity.tvd-detail-slide.activity--active .tvd-source-fallback.focus,\nbody.tvd-theme .activity.tvd-detail-slide.activity--active .tvd-source-fallback.hover {\n  background:rgba(255,255,255,.16); color:#fff; box-shadow:inset 0 1px 0 rgba(255,255,255,.12);\n}\nbody.tvd-theme .activity.tvd-detail-slide.activity--active .full-episode.focus::after,\nbody.tvd-theme .activity.tvd-detail-slide.activity--active .full-episode.hover::after {display:none;}\nbody.tvd-theme .activity.tvd-detail-slide.activity--active .full-episode {\n  -webkit-transition:-webkit-transform .18s ease-out; transition:transform .18s ease-out;\n}\nbody.tvd-theme .activity.tvd-detail-slide.activity--active .full-episode.focus,\nbody.tvd-theme .activity.tvd-detail-slide.activity--active .full-episode.hover {\n  z-index:1; -webkit-transform:translateY(-.18em) scale(1.07); transform:translateY(-.18em) scale(1.07);\n}\nbody.tvd-theme.no--animation .activity.tvd-detail-slide.activity--active .full-episode {transition:none;-webkit-transition:none;}\n@media (prefers-reduced-motion:reduce) {\n  body.tvd-theme .activity.tvd-detail-slide.activity--active .full-episode {transition:none;-webkit-transition:none;}\n  body.tvd-theme .activity.tvd-detail-slide.activity--active .full-person .full-person__photo {animation:none!important;-webkit-animation:none!important;}\n}\n\n/* Both islands and film actions use a single local surface; children do not filter. */\n.head .tvd-material, .tvd-feature .tvd-material {\n  background:rgba(35,38,45,.84); border:1px solid rgba(255,255,255,.16);\n  color:#fff; border-radius:1.55em;\n  box-shadow:inset 0 1px 0 rgba(255,255,255,.10), 0 4px 12px rgba(0,0,0,.12);\n}\n@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){\nbody.tvd-glass .head .tvd-material,\nbody.tvd-glass:not(.settings--open):not(.selectbox--open) div.activity.activity--active:not(.activity--load) .tvd-feature .full-start-new__buttons.tvd-material {\n  background:rgba(22,24,30,.28);\n  -webkit-backdrop-filter:blur(18px) saturate(140%); backdrop-filter:blur(18px) saturate(140%);\n}\n}\n\n/* Native Lampa drawers, not proxy menus. Their controllers, list order,\n   scrolling, parental checks, editor and click-to-close stay native. */\nbody.tvd-theme .settings__layer,body.tvd-theme .selectbox__layer{\n  background:rgba(0,0,0,.24);-webkit-backdrop-filter:none!important;backdrop-filter:none!important;\n}\nbody.tvd-theme .settings__content,body.tvd-theme .selectbox__content{\n  box-sizing:border-box;background:rgba(25,28,34,.93)!important;border:1px solid rgba(255,255,255,.12);\n  box-shadow:inset 0 1px 0 rgba(255,255,255,.09),0 12px 30px rgba(0,0,0,.24);\n  border-radius:1.35em;color:white;overflow:hidden;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;\n}\nbody.tvd-theme .settings__head{padding:1.75em 2em 2.35em;}\nbody.tvd-theme .selectbox__head{padding:.12em .2em .6em;}\nbody.tvd-theme .settings__title{margin:0;text-align:left;font-size:2.2em;font-weight:300;color:#fff;}\nbody.tvd-theme .selectbox__title{\n  margin:0;text-align:center;font-size:1.12em;font-weight:700;line-height:1.45;color:#fff;\n}\nbody.tvd-theme .settings__body,body.tvd-theme .selectbox__body{\n  min-height:0;flex:1 1 auto;padding:.28em .1em;box-sizing:border-box;overflow:hidden;\n}\nbody.tvd-theme .settings__body>.scroll,body.tvd-theme .selectbox__body>.scroll{min-height:0;height:100%!important;max-height:100%!important;}\nbody.tvd-theme .settings__body .scroll__content{padding:1.9em 0 .18em;}\nbody.tvd-theme .selectbox__body .scroll__content{padding:2.05em 0 .18em;}\nbody.tvd-theme .settings__body .settings-folder,\nbody.tvd-theme .settings__body .settings-param,\nbody.tvd-theme .selectbox__body .selectbox-item{\n  border-radius:1em;padding:.75em 1em;margin:0 0 .30em;color:rgba(255,255,255,.94);\n  background:rgba(255,255,255,.05)!important;border:1px solid rgba(255,255,255,.065);\n  box-sizing:border-box;box-shadow:none;will-change:auto;\n}\nbody.tvd-theme .selectbox__body .selectbox-item.selected{border-color:rgba(255,255,255,.29);background:rgba(255,255,255,.10)!important;}\nbody.tvd-theme .selectbox__body .selectbox-item.selected:after{border-color:#fff;}\nbody.tvd-theme .settings__body .settings-folder__name,\nbody.tvd-theme .settings__body .settings-param__name,\nbody.tvd-theme .selectbox__body .selectbox-item__title{font-size:1em;font-weight:600;line-height:1.25;color:inherit;}\nbody.tvd-theme .settings__body .settings-folder__descr,\nbody.tvd-theme .settings__body .settings-param__descr,\nbody.tvd-theme .settings__body .settings-param__value,\nbody.tvd-theme .selectbox__body .selectbox-item__subtitle{font-size:.84em;color:rgba(255,255,255,.7);line-height:1.35;}\nbody.tvd-theme .settings__body .settings-folder__icon{width:1.65em;height:1.65em;margin-right:.85em;color:inherit;filter:none;}\nbody.tvd-theme .settings__body .settings-param-title{color:rgba(255,255,255,.55);font-size:.84em;}\nbody.tvd-theme .menu__item{padding:.45em .88em;border-radius:20em;min-height:2.35em;box-sizing:border-box;}\nbody.tvd-theme .menu__item .menu__ico{margin-right:.55em;width:1.22em;height:1.22em;}\nbody.tvd-theme .menu__item .menu__ico>svg{width:1.22em;height:1.22em;}\nbody.tvd-theme .menu__item .menu__text{font-size:1.2em;font-weight:300;line-height:1.15;}\nbody.tvd-theme .menu__item.focus .menu__ico>img,\nbody.tvd-theme .menu__item.hover .menu__ico>img,\nbody.tvd-theme .menu__item.traverse .menu__ico>img{filter:none;-webkit-filter:none;}\nbody.tvd-theme .menu__item.focus .menu__ico [stroke],\nbody.tvd-theme .menu__item.hover .menu__ico [stroke],\nbody.tvd-theme .menu__item.traverse .menu__ico [stroke]{stroke:#fff;}\nbody.tvd-theme .menu__list{padding:.12em;margin:0;}\nbody.tvd-theme .menu__split{width:auto;margin:.27em .55em;border-width:1px;}\n@media (min-width:768px) and (orientation:landscape){\n  body.tvd-theme:not(.menu--always):not(.light--version) .wrap__left{\n    position:fixed;top:50%;left:1em;right:auto;bottom:auto;margin:0;padding:.32em;\n    width:10.8em;max-width:28vw;height:auto!important;max-height:63vh;overflow:hidden;\n    box-sizing:border-box;z-index:15;opacity:0;pointer-events:none;\n    border-radius:1.35em;background:rgba(25,28,34,.93);border:1px solid rgba(255,255,255,.12);\n    box-shadow:inset 0 1px 0 rgba(255,255,255,.09),0 12px 30px rgba(0,0,0,.24);\n    font-size:2.5vh;transform:translate(-120%,-50%);transition:transform .24s ease,opacity .18s ease;will-change:auto;\n    -webkit-backdrop-filter:none!important;backdrop-filter:none!important;\n  }\n  body.tvd-theme.menu--open:not(.menu--always):not(.light--version) .wrap__left{\n    opacity:1;pointer-events:auto;transform:translate(0,-50%);\n  }\n  body.tvd-theme.menu--open:not(.menu--always):not(.light--version) .wrap__content{transform:none;}\n  body.tvd-theme:not(.menu--always):not(.light--version) .wrap__left>.scroll{\n    -webkit-mask-image:none;mask-image:none;\n    max-height:calc(63vh - .7em);height:auto!important;\n  }\n  body.tvd-theme:not(.menu--always):not(.light--version) .wrap__left>.scroll>.scroll__content{\n    padding:0;max-height:calc(63vh - .7em);-webkit-mask-image:none;mask-image:none;\n  }\n  body.tvd-theme .settings,body.tvd-theme .selectbox{font-size:2.2vh;}\n  body.tvd-theme .settings .settings__content,body.tvd-theme .selectbox .selectbox__content{\n    top:5vh;bottom:5vh;left:auto;right:1em;width:32em;max-width:42vw;\n    height:auto!important;min-height:0;max-height:none;margin:0;padding:1em .95em .8em;\n    opacity:0;visibility:hidden;transform:translateX(112%);transition:transform .25s ease,opacity .2s ease,visibility 0s linear .25s;will-change:auto;\n    display:flex;flex-direction:column;\n  }\n  body.tvd-theme.settings--open .settings .settings__content,\n  body.tvd-theme.selectbox--open .selectbox .selectbox__content{\n    opacity:1;visibility:visible;transform:translateX(0);transition-delay:0s;\n  }\n  body.tvd-theme .settings.animate .settings__content,\n  body.tvd-theme .selectbox.animate .selectbox__content,\n  body.tvd-theme .settings.animate-down .settings__content,\n  body.tvd-theme .selectbox.animate-down .selectbox__content{\n    animation:none!important;-webkit-animation:none!important;\n  }\n}\n@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){\n  /* Exactly one active drawer surface; native full-screen scrims stay flat. */\n  body.tvd-glass.settings--open:not(.selectbox--open) .settings__content,\n  body.tvd-glass.selectbox--open .selectbox__content{\n    background:rgba(22,24,30,.42)!important;\n    -webkit-backdrop-filter:blur(22px) saturate(140%)!important;\n    backdrop-filter:blur(22px) saturate(140%)!important;\n  }\n  @media (min-width:768px) and (orientation:landscape){\n    body.tvd-glass.menu--open:not(.menu--always):not(.light--version):not(.settings--open):not(.selectbox--open) .wrap__left{\n      background:rgba(22,24,30,.42);\n      -webkit-backdrop-filter:blur(22px) saturate(140%)!important;\n      backdrop-filter:blur(22px) saturate(140%)!important;\n    }\n  }\n  /* The top bar stays glass; stop filtering the covered film action strip. */\n  body.tvd-glass.settings--open .tvd-feature .tvd-material,body.tvd-glass.selectbox--open .tvd-feature .tvd-material{\n    -webkit-backdrop-filter:none!important;backdrop-filter:none!important;\n  }\n}\n\nbody.tvd-theme.tvd-header .wrap__left .menu:not(.editable) .menu__item[data-action=\"main\"],\nbody.tvd-theme.tvd-header .wrap__left .menu:not(.editable) .menu__item[data-action=\"movie\"],\nbody.tvd-theme.tvd-header .wrap__left .menu:not(.editable) .menu__item[data-action=\"tv\"],\nbody.tvd-theme.tvd-header .wrap__left .menu:not(.editable) .menu__item[data-action=\"cartoon\"]{display:none!important;}\nbody.tvd-theme .menu__item.focus .menu__ico path[fill]:not([fill=\"none\"]),\nbody.tvd-theme .menu__item.hover .menu__ico path[fill]:not([fill=\"none\"]),\nbody.tvd-theme .menu__item.traverse .menu__ico path[fill]:not([fill=\"none\"]){fill:currentColor!important;}\n\n@media (max-width:767px),(orientation:portrait){\n  body.tvd-theme .settings__head{padding:.75em 1em .45em;}\n  body.tvd-theme .settings__title{font-size:1.75em;}\n  body.tvd-theme .settings__body .scroll__content,\n  body.tvd-theme .selectbox__body .scroll__content{padding:.4em 0;}\n}\n\n/* One focus colour for buttons, never a filter on the individual control. */\nbody.tvd-theme .head .head__action.focus,body.tvd-theme .head .head__action.hover,\nbody.tvd-theme .head .tvd-home-nav .selector.focus,body.tvd-theme .head .tvd-home-nav .selector.hover,\nbody.tvd-theme .menu__item.focus,body.tvd-theme .menu__item.hover,body.tvd-theme .menu__item.traverse,\nbody.tvd-theme .settings__body .selector.focus,body.tvd-theme .settings__body .selector.hover,\nbody.tvd-theme .selectbox__body .selectbox-item.focus,body.tvd-theme .selectbox__body .selectbox-item.hover,\nbody.tvd-theme .player-panel .button.selector.focus,body.tvd-theme .player-panel .button.selector.hover,\nbody.tvd-theme .simple-keyboard .hg-button.focus,body.tvd-theme .simple-keyboard .hg-button.hover,\nbody.tvd-theme .simple-keyboard .hg-button.hg-activeButton,\nbody.tvd-theme .modal .simple-button.focus,body.tvd-theme .modal .simple-button.hover,\nbody.tvd-theme .search .search-history-key.focus,body.tvd-theme .search .search-history-key.hover,\nbody.tvd-theme .search .search-source.focus,body.tvd-theme .search .search-source.hover,\nbody.tvd-theme .modal .modal__button.focus,body.tvd-theme .modal .modal__button.hover,\nbody.tvd-theme .navigation-tabs__button.focus,body.tvd-theme .navigation-tabs__button.hover{\n  background:rgba(255,255,255,.16)!important;color:#fff!important;border-color:rgba(255,255,255,.19);\n  box-shadow:inset 0 1px 0 rgba(255,255,255,.16);outline:none;\n}\nbody.tvd-theme .settings__body .settings-folder.focus .settings-folder__icon,\nbody.tvd-theme .selectbox__body .selectbox-item.focus .selectbox-item__checkbox{filter:none;-webkit-filter:none;}\n/* If Settings remains mounted underneath a Select, its lettering and old\n   scrim must not be sampled into the new surface (including flat mode).\n   Small/portrait sheets can have different heights: do not leave a second\n   panel below them. Native hit testing / Back stay with the foreground. */\nbody.tvd-theme.selectbox--open .settings .settings__content{visibility:hidden!important;opacity:0!important;transition:none!important;}\nbody.tvd-theme.selectbox--open .settings .settings__layer{background:transparent;}\n@media (min-width:768px) and (orientation:landscape){\n  /* For a direct same-size Settings -> Select, the stationary lower sheet\n     owns the original material; only the new sheet's content slides. */\n  body.tvd-theme.tvd-select-on-settings.selectbox--open .settings .settings__content{\n    visibility:visible!important;opacity:1!important;transition:none!important;transform:none!important;pointer-events:none;\n  }\n  body.tvd-theme.tvd-select-on-settings.selectbox--open .settings__content>*{visibility:hidden!important;}\n  body.tvd-theme.tvd-select-on-settings.selectbox--open .settings__layer{display:block;background:rgba(0,0,0,.24);}\n  body.tvd-theme.tvd-select-on-settings.selectbox--open .selectbox__layer{background:transparent;}\n  body.tvd-theme.tvd-select-on-settings.selectbox--open .selectbox .selectbox__content{\n    background:transparent!important;box-shadow:none!important;border-color:transparent;\n    -webkit-backdrop-filter:none!important;backdrop-filter:none!important;\n  }\n  body.tvd-glass.tvd-select-on-settings.selectbox--open .settings .settings__content{\n    background:rgba(22,24,30,.42)!important;-webkit-backdrop-filter:blur(22px) saturate(140%)!important;backdrop-filter:blur(22px) saturate(140%)!important;\n  }\n}\n\n/* The host reserves 1.65em, but stock external icons request 2em. Size both\n   images and inline SVG to their actual slot, including on old TV engines. */\nbody.tvd-theme .settings__body .settings-folder__icon{align-items:center;justify-content:center;flex:0 0 1.65em;}\nbody.tvd-theme .settings__body .settings-folder__icon>img,\nbody.tvd-theme .settings__body .settings-folder__icon>svg{\n  display:block;width:100%;height:100%;min-width:0;max-width:100%;max-height:100%;object-fit:contain;flex:0 0 auto;\n}\n\n/* Native dialogs (= notification inbox, CUB, confirmations), toast, bell\n   and input share the drawer material. Scrims, individual rows and the\n   full-screen keyboard/modal NEVER allocate a full-screen blur surface. */\nbody.tvd-theme .modal,body.tvd-theme .settings-input,body.tvd-theme .noty,\nbody.tvd-theme .modal.modal--full>.modal__content{\n  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;\n}\nbody.tvd-theme .modal{background-color:rgba(0,0,0,.32);}\nbody.tvd-theme .settings-input--free{background:rgba(0,0,0,.32)!important;}\nbody.tvd-theme .modal:not(.modal--full)>.modal__content,\nbody.tvd-theme .settings-input>.settings-input__content,\nbody.tvd-theme .bell .bell__item,\nbody.tvd-theme .noty,\nbody.tvd-theme .loading-layer__box,body.tvd-theme .media-loading__status{\n  color:#fff;background:rgba(25,28,34,.93)!important;border:1px solid rgba(255,255,255,.12);\n  box-shadow:inset 0 1px 0 rgba(255,255,255,.09),0 8px 24px rgba(0,0,0,.22);\n  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;\n}\nbody.tvd-theme .modal:not(.modal--full)>.modal__content,body.tvd-theme .bell .bell__item,\nbody.tvd-theme .loading-layer__box,body.tvd-theme .media-loading__status{border-radius:1em;}\nbody.tvd-theme .noty{left:.75em;right:.75em;bottom:.6em;margin:auto;max-width:42em;border-radius:1em;}\nbody.tvd-theme .noty:not(.noty--visible){visibility:hidden;}\nbody.tvd-theme .noty__body{padding:.85em 1.2em;}\nbody.tvd-theme .noty--style--error{border-color:rgba(255,121,121,.7);}\nbody.tvd-theme .noty--style--success{border-color:rgba(101,234,167,.62);}\nbody.tvd-theme .modal .modal__button,body.tvd-theme .modal .simple-button,\nbody.tvd-theme .modal .navigation-tabs__button,body.tvd-theme .modal .notice.selector{\n  border-radius:.8em;color:#fff;background:rgba(255,255,255,.05);\n}\nbody.tvd-theme .modal .navigation-tabs__button.active{background:rgba(255,255,255,.11);}\nbody.tvd-theme .modal .selector.focus,body.tvd-theme .modal .selector.hover{\n  color:#fff!important;background:rgba(255,255,255,.16)!important;\n  box-shadow:inset 0 1px 0 rgba(255,255,255,.16);outline:none;\n}\nbody.tvd-theme .modal.modal--full>.modal__content{background:#262829!important;}\n@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){\n  body.tvd-glass[data-tvd-saturation=\"100\"]{--tvd-popup-filter:blur(22px);}\n  body.tvd-glass[data-tvd-saturation=\"110\"]{--tvd-popup-filter:blur(22px) saturate(110%);}\n  body.tvd-glass[data-tvd-saturation=\"120\"]{--tvd-popup-filter:blur(22px) saturate(120%);}\n  body.tvd-glass[data-tvd-saturation=\"130\"]{--tvd-popup-filter:blur(22px) saturate(130%);}\n  body.tvd-glass .modal:not(.modal--full):not(.hide)>.modal__content,\n  body.tvd-glass .bell.show .bell__item.show,body.tvd-glass .noty.noty--visible,\n  body.tvd-glass .loading-layer__box,body.tvd-glass .media-loading__status{\n    background:rgba(22,24,30,.50)!important;\n    -webkit-backdrop-filter:blur(22px) saturate(140%)!important;backdrop-filter:blur(22px) saturate(140%)!important;\n    -webkit-backdrop-filter:var(--tvd-popup-filter,blur(22px) saturate(140%))!important;backdrop-filter:var(--tvd-popup-filter,blur(22px) saturate(140%))!important;\n  }\n  @media(min-width:768px){\n    body.tvd-glass .settings-input>.settings-input__content{\n      background:rgba(22,24,30,.50)!important;\n      -webkit-backdrop-filter:blur(22px) saturate(140%)!important;backdrop-filter:blur(22px) saturate(140%)!important;\n      -webkit-backdrop-filter:var(--tvd-popup-filter,blur(22px) saturate(140%))!important;backdrop-filter:var(--tvd-popup-filter,blur(22px) saturate(140%))!important;\n    }\n  }\n}\n\n/* Exact CUB Shots UI; never suppress unrelated movies/videos by name. */\nbody.tvd-no-shots .tvd-shots-muted,\nbody.tvd-no-shots .shots-view-button,\nbody.tvd-no-shots .shots-player-button,\nbody.tvd-no-shots .shots-player-segments,\nbody.tvd-no-shots .full-episode__shot-icon,\nbody.tvd-no-shots .settings [data-component=\"shots\"],\nbody.tvd-no-shots .settings-param[data-name=\"shots_in_card\"],\nbody.tvd-no-shots .settings-param[data-name=\"shots_in_player\"],\nbody.tvd-no-shots .settings-param[data-name=\"content_rows_shots_main\"],\nbody.tvd-no-shots .menu-edit-list__item[data-row=\"shots_main\"],\nbody.tvd-no-shots .menu__item[data-action=\"shots\"],\nbody.tvd-no-shots .head__action[data-action=\"shots\"]{display:none!important;}\n\nbody.tvd-glass[data-tvd-saturation=\"100\"] .head .tvd-material,body.tvd-glass[data-tvd-saturation=\"100\"]:not(.settings--open):not(.selectbox--open) div.activity.activity--active:not(.activity--load) .tvd-feature .full-start-new__buttons.tvd-material { -webkit-backdrop-filter:blur(18px); backdrop-filter:blur(18px); }\n\nbody.tvd-glass.settings--open:not(.selectbox--open)[data-tvd-saturation=\"100\"] .settings__content { -webkit-backdrop-filter:blur(22px)!important; backdrop-filter:blur(22px)!important; }\nbody.tvd-glass.selectbox--open[data-tvd-saturation=\"100\"] .selectbox__content { -webkit-backdrop-filter:blur(22px)!important; backdrop-filter:blur(22px)!important; }\n@media (min-width:768px) and (orientation:landscape){body.tvd-glass.tvd-select-on-settings.selectbox--open[data-tvd-saturation=\"100\"] .settings .settings__content { -webkit-backdrop-filter:blur(22px)!important; backdrop-filter:blur(22px)!important; }}\n@media (min-width:768px) and (orientation:landscape){body.tvd-glass.menu--open:not(.menu--always):not(.light--version):not(.settings--open):not(.selectbox--open)[data-tvd-saturation=\"100\"] .wrap__left { -webkit-backdrop-filter:blur(22px)!important; backdrop-filter:blur(22px)!important; }}\nbody.tvd-glass[data-tvd-saturation=\"110\"] .head .tvd-material,body.tvd-glass[data-tvd-saturation=\"110\"]:not(.settings--open):not(.selectbox--open) div.activity.activity--active:not(.activity--load) .tvd-feature .full-start-new__buttons.tvd-material { -webkit-backdrop-filter:blur(18px) saturate(110%); backdrop-filter:blur(18px) saturate(110%); }\n\nbody.tvd-glass.settings--open:not(.selectbox--open)[data-tvd-saturation=\"110\"] .settings__content { -webkit-backdrop-filter:blur(22px) saturate(110%)!important; backdrop-filter:blur(22px) saturate(110%)!important; }\nbody.tvd-glass.selectbox--open[data-tvd-saturation=\"110\"] .selectbox__content { -webkit-backdrop-filter:blur(22px) saturate(110%)!important; backdrop-filter:blur(22px) saturate(110%)!important; }\n@media (min-width:768px) and (orientation:landscape){body.tvd-glass.tvd-select-on-settings.selectbox--open[data-tvd-saturation=\"110\"] .settings .settings__content { -webkit-backdrop-filter:blur(22px) saturate(110%)!important; backdrop-filter:blur(22px) saturate(110%)!important; }}\n@media (min-width:768px) and (orientation:landscape){body.tvd-glass.menu--open:not(.menu--always):not(.light--version):not(.settings--open):not(.selectbox--open)[data-tvd-saturation=\"110\"] .wrap__left { -webkit-backdrop-filter:blur(22px) saturate(110%)!important; backdrop-filter:blur(22px) saturate(110%)!important; }}\nbody.tvd-glass[data-tvd-saturation=\"120\"] .head .tvd-material,body.tvd-glass[data-tvd-saturation=\"120\"]:not(.settings--open):not(.selectbox--open) div.activity.activity--active:not(.activity--load) .tvd-feature .full-start-new__buttons.tvd-material { -webkit-backdrop-filter:blur(18px) saturate(120%); backdrop-filter:blur(18px) saturate(120%); }\n\nbody.tvd-glass.settings--open:not(.selectbox--open)[data-tvd-saturation=\"120\"] .settings__content { -webkit-backdrop-filter:blur(22px) saturate(120%)!important; backdrop-filter:blur(22px) saturate(120%)!important; }\nbody.tvd-glass.selectbox--open[data-tvd-saturation=\"120\"] .selectbox__content { -webkit-backdrop-filter:blur(22px) saturate(120%)!important; backdrop-filter:blur(22px) saturate(120%)!important; }\n@media (min-width:768px) and (orientation:landscape){body.tvd-glass.tvd-select-on-settings.selectbox--open[data-tvd-saturation=\"120\"] .settings .settings__content { -webkit-backdrop-filter:blur(22px) saturate(120%)!important; backdrop-filter:blur(22px) saturate(120%)!important; }}\n@media (min-width:768px) and (orientation:landscape){body.tvd-glass.menu--open:not(.menu--always):not(.light--version):not(.settings--open):not(.selectbox--open)[data-tvd-saturation=\"120\"] .wrap__left { -webkit-backdrop-filter:blur(22px) saturate(120%)!important; backdrop-filter:blur(22px) saturate(120%)!important; }}\nbody.tvd-glass[data-tvd-saturation=\"130\"] .head .tvd-material,body.tvd-glass[data-tvd-saturation=\"130\"]:not(.settings--open):not(.selectbox--open) div.activity.activity--active:not(.activity--load) .tvd-feature .full-start-new__buttons.tvd-material { -webkit-backdrop-filter:blur(18px) saturate(130%); backdrop-filter:blur(18px) saturate(130%); }\n\nbody.tvd-glass.settings--open:not(.selectbox--open)[data-tvd-saturation=\"130\"] .settings__content { -webkit-backdrop-filter:blur(22px) saturate(130%)!important; backdrop-filter:blur(22px) saturate(130%)!important; }\nbody.tvd-glass.selectbox--open[data-tvd-saturation=\"130\"] .selectbox__content { -webkit-backdrop-filter:blur(22px) saturate(130%)!important; backdrop-filter:blur(22px) saturate(130%)!important; }\n@media (min-width:768px) and (orientation:landscape){body.tvd-glass.tvd-select-on-settings.selectbox--open[data-tvd-saturation=\"130\"] .settings .settings__content { -webkit-backdrop-filter:blur(22px) saturate(130%)!important; backdrop-filter:blur(22px) saturate(130%)!important; }}\n@media (min-width:768px) and (orientation:landscape){body.tvd-glass.menu--open:not(.menu--always):not(.light--version):not(.settings--open):not(.selectbox--open)[data-tvd-saturation=\"130\"] .wrap__left { -webkit-backdrop-filter:blur(22px) saturate(130%)!important; backdrop-filter:blur(22px) saturate(130%)!important; }}";
+/* Explicitly supported native catalog routes. The main and category movie/TV
+   feeds share a single-row presentation; heterogeneous native folders,
+   schedules, grids and social lists keep their native layout and actions. */
+function tvosFeedPage(page){
+  if(!page)return false;
+  if(page.component==='main')return true;
+  return page.component==='category' && /^(?:cub|tmdb)$/.test(page.source||'') &&
+    /^(?:movie|tv|anime)$/.test(page.url||'');
+}
+function tvosCatalogPage(page){
+  return !!page && !tvosFeedPage(page) &&
+    /^(?:category|category_full|favorite|watch_history|bookmarks|relise|releases|subscribes|timetable|timetable_lately|feed|myperson|collection|collections)$/.test(page.component||'');
+}
+function tvosTopCatalogBack(page,all,explicitMenu){
+  if(!page)return false;
+  if(page.component==='main')return true;
+  if(explicitMenu&&(tvosFeedPage(page)||tvosCatalogPage(page)))return true;
+  // Never consume a native Back from More, an actor, a movie, a filter
+  // result, or a favorite folder opened inside Bookmarks.
+  if(page.component==='category_full'||page.component==='collection'||page.component==='collections')return false;
+  var prev=all&&all.length>1?all[all.length-2]:null;
+  if(prev && /^(?:full|actor|company|episodes|torrents|mytorrents|recomend|ai_recommendations|ai_facts|friend)$/.test(prev.component||''))return false;
+  if(page.component==='favorite')return page.type==='history'&&(!prev||prev.component!=='bookmarks');
+  return tvosFeedPage(page)||/^(?:watch_history|bookmarks|relise|releases|subscribes|timetable|timetable_lately|feed|myperson)$/.test(page.component||'');
+}
+function createTVOSCatalogShell(ctx){
+  var root=null;
+  function destroy(){if(root&&root.classList)root.classList.remove('tvd-catalog-skin');root=null;}
+  function update(page,node){
+    if(!tvosCatalogPage(page)||!node){destroy();return;}
+    if(root!==node){destroy();root=node;}
+    if(root.classList)root.classList.add('tvd-catalog-skin');
+  }
+  return {update:update,destroy:destroy};
+}
+
+/* Approved native torrent list skin. No parser hooks, requests, row copies,
+   new images, storage changes, focus proxies or independent scroll states. */
+function createTVOSTorrents(ctx){
+  var doc=ctx.doc, win=ctx.win, root=null, head=null, nav=null, dock=null, moved=[], decorated=[];
+  function move(el,parent){
+    if(!el||!el.parentNode||el.parentNode===parent)return;
+    moved.push({node:el,parent:el.parentNode,next:el.nextSibling,owner:parent});
+    parent.appendChild(el);
+  }
+  function mark(el,name){
+    if(!el||el.classList.contains(name))return;
+    el.classList.add(name);decorated.push({node:el,name:name});
+  }
+  function clearHeader(){
+    // Restore in reverse order so adjacent native siblings retain their
+    // positions. Do not steal a node that another component already moved.
+    while(moved.length){
+      var m=moved.pop();
+      if(m.node.parentNode===m.owner){
+        m.parent.insertBefore(m.node,m.next&&m.next.parentNode===m.parent?m.next:null);
+      }
+    }
+    while(decorated.length){
+      var d=decorated.pop();d.node.classList.remove(d.name);
+    }
+    if(nav&&nav.parentNode)nav.parentNode.removeChild(nav);
+    nav=dock=head=null;
+  }
+  function header(){
+    var eligible=win.innerWidth>=768&&win.innerWidth>=win.innerHeight;
+    if(!eligible){clearHeader();return;}
+    var h=doc.querySelector('.head .head__body');
+    if(!h || h.classList.contains('tvd-home-head')){clearHeader();return;}
+    if(head===h&&nav&&nav.parentNode===h&&dock&&dock.parentNode===h)return;
+    clearHeader();
+    var actions=h.querySelector('.head__actions'),title=h.querySelector('.head__title');
+    if(!actions||!title||actions.parentNode!==h||title.parentNode!==h||actions.classList.contains('tvd-head-dock'))return;
+    head=h;dock=actions;
+    nav=doc.createElement('div');nav.className='tvd-torrent-nav '+(ctx.material||'tvd-material');
+    h.insertBefore(nav,title);
+    // Native desktop Back and pointer menu icon are the original nodes with
+    // original native handlers. Native TV remote access remains via Controller.
+    move(h.querySelector('.head__backward'),nav);
+    move(h.querySelector('.head__menu-icon'),nav);
+    move(title,nav);
+    mark(h,'tvd-torrent-head');
+    mark(dock,'tvd-head-dock');mark(dock,ctx.material||'tvd-material');
+    // Keep profile and clock at the end, preserving the original native
+    // action order upon close or theme disable (including third-party icons).
+    var clock=h.querySelector('.head__time');
+    move(clock,dock);
+    var profile=dock.querySelector('.open--profile');
+    if(profile&&clock&&clock.parentNode===dock&&profile.parentNode===dock){
+      moved.push({node:profile,parent:dock,next:profile.nextSibling,owner:dock});
+      dock.insertBefore(profile,clock);
+    }
+  }
+  function destroy(){
+    clearHeader();if(root&&root.classList)root.classList.remove('tvd-torrent-slide');root=null;
+    if(doc.body&&doc.body.classList)doc.body.classList.remove('tvd-torrent-ready');
+  }
+  function update(page,node){
+    if(!page||page.component!=='torrents'||!node||!node.classList){destroy();return;}
+    var explorer=node.classList.contains('explorer')?node:node.querySelector('.explorer');
+    if(!explorer || !explorer.querySelector('.explorer__files') || !explorer.querySelector('.explorer__files-head')){
+      destroy();return;
+    }
+    if(root!==node){destroy();root=node;}
+    root.classList.add('tvd-torrent-slide');if(doc.body&&doc.body.classList)doc.body.classList.add('tvd-torrent-ready');header();
+  }
+  return {update:update,destroy:destroy};
+}
+
+  var css = "/* Source marks only. Keep the existing chip geometry and numeric style. */\n.tvd-home-stage .tvd-home-rate .tvd-home-source { opacity:1; }\n.tvd-home-stage .tvd-rating-mark,.tvd-feature .tvd-rating-mark { display:inline-block; white-space:nowrap; line-height:1; }\n.tvd-home-stage .tvd-rating-mark .tvd-rating-image,.tvd-feature .tvd-rating-mark .tvd-rating-image { display:inline-block; vertical-align:-.17em; object-fit:contain; }\n.tvd-home-stage .tvd-rating-tmdb .tvd-rating-image,.tvd-feature .tvd-rating-tmdb .tvd-rating-image { width:4.2em; height:.546em; }\n.tvd-home-stage .tvd-rating-kp .tvd-rating-image,.tvd-feature .tvd-rating-kp .tvd-rating-image { width:1.28em; height:1.28em; }\n.tvd-home-stage .tvd-rating-imdb,.tvd-feature .tvd-rating-imdb { color:#f1d582; }\n.tvd-home-stage .tvd-rating-kp,.tvd-feature .tvd-rating-kp { color:#ffb278; }\n\n/* The native vertical Scroll retains its offset, active row and history;\n   it now has room for exactly one complete row. No poster clones. */\n.activity .tvd-home-stage{position:relative;height:100%;isolation:isolate;}\n.activity .tvd-home-stage>.tvd-home-scene{position:absolute;left:0;right:0;top:-15vh;bottom:0;overflow:hidden;pointer-events:none;color:#fff;background:#10131a;z-index:0;}\n.tvd-home-stage .tvd-home-backdrop{width:100%;height:100%;display:block;object-fit:cover;object-position:center 25%;}\n.tvd-home-stage .tvd-home-scene:after{content:\"\";position:absolute;left:0;right:0;top:0;bottom:0;background:linear-gradient(90deg,rgba(0,0,0,.91),rgba(0,0,0,.54) 36%,transparent 73%),linear-gradient(to top,#08090c 3%,rgba(8,9,12,.82) 37%,transparent 65%);}\n.tvd-home-stage .tvd-home-info{position:absolute;z-index:1;left:2vw;bottom:45.1vh;width:45vw;color:#fff;font-size:2.08vh;line-height:1.3;text-shadow:0 1px 5px #111;}\n.tvd-home-stage .tvd-home-title{font-size:4.7vh;line-height:1.08;font-weight:700;max-height:15vh;overflow:hidden;}\n.tvd-home-stage .tvd-home-logo{display:block;max-height:15vh;max-width:85%;object-fit:contain;object-position:left bottom;}\n.tvd-home-stage .tvd-home-scene [hidden],.tvd-home-stage .tvd-home-info div:empty,.tvd-home-stage .tvd-home-rate:empty{display:none!important;}\n.tvd-home-stage .tvd-home-date,.tvd-home-stage .tvd-home-ratings,.tvd-home-stage .tvd-home-overview,.tvd-home-stage .tvd-home-facts{margin-top:.62em;}\n.tvd-home-stage .tvd-home-overview{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;max-height:3.9em;overflow:hidden;}\n.tvd-home-stage .tvd-home-facts,.tvd-home-stage .tvd-home-date{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}\n.tvd-home-stage .tvd-home-rate{display:inline-block;margin-right:.55em;padding:.35em .72em;line-height:1.22;background:rgba(22,24,30,.6);border:1px solid rgba(255,255,255,.18);border-radius:1.5em;font-weight:600;}\n.tvd-home-stage .tvd-home-shelf{position:absolute!important;z-index:1;bottom:0;left:0;width:100%;height:44.8vh!important;padding:0!important;scroll-snap-type:y mandatory;}\n.tvd-home-stage .tvd-home-shelf>.scroll__content,.tvd-home-stage .tvd-home-shelf>.scroll__content>.scroll__body{padding:0!important;margin:0!important;}\n.tvd-home-stage .tvd-home-shelf,.tvd-home-stage .tvd-home-shelf .scroll{mask-image:none!important;-webkit-mask-image:none!important;}\n.tvd-home-stage .tvd-home-shelf .items-line{height:44.8vh;min-height:44.8vh;padding:0!important;margin:0!important;scroll-snap-align:start;}\n.tvd-home-stage .tvd-home-shelf .items-line__head{margin:0!important;padding:0 2vw!important;height:7vh;align-items:center;}\n.tvd-home-stage .tvd-home-shelf .items-line__title{font-size:2.85vh;line-height:1.15;font-weight:700;}\n.tvd-home-stage .tvd-home-shelf .items-line__more{display:none;}\n.tvd-home-stage .tvd-home-shelf .items-line__body .scroll__content{padding:0 2vw!important;overflow:visible;}\n.tvd-home-stage .tvd-home-shelf .items-line__body .scroll__body{padding:0!important;display:flex;flex-wrap:nowrap;}\n.tvd-home-stage .tvd-home-shelf .items-line .card,.tvd-home-stage .tvd-home-shelf .items-line .card-more{box-sizing:border-box;width:23.2vh!important;flex:0 0 23.2vh!important;padding:0!important;margin:0 2.0vh 0 0!important;transform:none!important;}\n.tvd-home-stage .tvd-home-shelf .card .card__view,.tvd-home-stage .tvd-home-shelf .card-more .card-more__box{height:34.8vh!important;padding:0!important;border-radius:1.1vh;overflow:hidden;}\n.tvd-home-stage .tvd-home-shelf .card .card__img{border-radius:0;}\n.tvd-home-stage .tvd-home-shelf .card .card__view:before,.tvd-home-stage .tvd-home-shelf .card .card__view:after,.tvd-home-stage .tvd-home-shelf .card__title,.tvd-home-stage .tvd-home-shelf .card__age,.tvd-home-stage .tvd-home-shelf .card__type,.tvd-home-stage .tvd-home-shelf .card__vote,.tvd-home-stage .tvd-home-shelf .card__quality,.tvd-home-stage .tvd-home-shelf .card__textbox{display:none!important;}\n.head .head__body.tvd-home-head{position:relative;height:7.6vh;min-height:3.3em;padding:.4em 1.3vw;}\n.head__body.tvd-home-head .head__title,.head__body.tvd-home-head .head__markers,.head__body.tvd-home-head .head__logo-icon{display:none;}\n.tvd-home-head .tvd-home-nav{position:absolute;left:45%;top:50%;transform:translate(-50%,-50%);display:flex;align-items:center;white-space:nowrap;min-height:5.7vh;padding:.14em .45em;border-radius:2.2em;border:1px solid rgba(255,255,255,.16);background:rgba(24,27,34,.72);font-size:1.8vh;line-height:1.2;color:#fff;}\n.tvd-home-head .tvd-home-tab,.tvd-home-head .tvd-home-command{display:flex;align-items:center;justify-content:center;cursor:pointer;font-weight:700;border-radius:2em;height:3.9vh;}\n.tvd-home-head .tvd-home-tab{padding:0 .98em;}\n.tvd-home-head .tvd-home-command{width:2.25em;}\n.tvd-home-head .tvd-home-command svg{width:1.12em;height:1.12em;display:block;}\n/* Only one right-hand material. Native controls are never cloned or rebound. */\n.head__body .head__actions.tvd-head-dock{display:flex;align-items:center;order:4;margin:0 0 0 auto;padding:.14em .45em;box-sizing:border-box;min-height:5.7vh;border-radius:2.2em;font-size:1.8vh;}\n.head__body .tvd-head-dock>.head__action{width:3.9vh;height:3.9vh;min-width:0;margin:0 .06em;box-sizing:border-box;padding:.39em;color:#fff;border-radius:2em;}\n.head__body .tvd-head-dock>.head__action:not(.focus):not(.hover){background:transparent!important;}\n.head__body .tvd-head-dock>.head__action{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;}\n.head__body .tvd-head-dock>.head__action svg{width:1.12em!important;height:1.12em!important;}\n.head__body .tvd-head-dock>.open--profile{order:9;margin:0 .1em;overflow:hidden;}\n.head__body .tvd-head-dock>.open--profile>img,.head__body .tvd-head-dock>.open--profile>svg{width:1.42em!important;height:1.42em!important;object-fit:cover;border-radius:100%;}\n.head__body .tvd-head-dock>.head__time{order:10;display:flex;align-items:center;margin:0;padding:0 .3em;min-height:0;border:0;border-radius:0;background:transparent!important;box-shadow:none;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;}\n.head__body .tvd-head-dock>.head__time .head__time-now{margin:0;font-size:1.04em;font-weight:700;}\n.head__body .tvd-head-dock>.head__time>div:not(:first-child){display:none;}\n.head__body.tvd-home-head .head__backward,.head__body.tvd-home-head .head__menu-icon{display:none;}\n@media (max-aspect-ratio:3/2){.tvd-home-stage .tvd-home-info{width:60vw;}.tvd-home-head .tvd-home-tab{padding:0 .55em;}}\n.activity .tvd-home-stage>.tvd-home-shelf .card{height:34.8vh!important;}\n.tvd-home-stage .tvd-home-rate .tvd-home-source{margin-left:.5em;font-weight:600;font-size:.78em;}\n.tvd-home-stage .tvd-home-source-plain{opacity:.76;}\n/* Keep the stock actions in place. The main four shortcuts have native\n   equivalents outside the themed views; unrelated third-party icons survive. */\n.head__body.tvd-home-head .head__actions>.open--search,\n.head__body.tvd-home-head .head__actions>.open--settings,\nbody.tvd-theme .head .head__actions>.new-year__button,\n.head__body.tvd-home-head .head__actions>.full--screen{display:none;}\n.tvd-home-head .tvd-home-nav{padding-left:.75em;padding-right:.75em;}\n\n.head .head__body.tvd-home-head .head__menu-icon,\n.head .head__body.tvd-home-head .head__backward{display:none!important;}\n\n.tvd-home-stage .tvd-home-progress{position:absolute;z-index:4;bottom:3%;left:5%;width:90%;height:4px;overflow:hidden;border-radius:4px;background:rgba(0,0,0,.7);pointer-events:none;}\n.tvd-home-stage .tvd-home-progress-bar{height:100%;background:#fff;}\n.tvd-home-stage .tvd-home-progress-label{display:none;position:absolute;z-index:4;left:6%;right:5%;bottom:7%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#fff;font-size:.81em;line-height:1.2;text-shadow:1px 0 #111,-1px 0 #111,0 1px #111,0 -1px #111;pointer-events:none;}\n.tvd-home-stage .card.focus .tvd-home-progress-label,.tvd-home-stage .card.hover .tvd-home-progress-label{display:block;}\n@media (hover:hover){.tvd-home-stage .card:hover .tvd-home-progress-label{display:block;}}\n.tvd-home-stage .tvd-home-has-caption .card-watched{background:transparent;}\n.tvd-home-stage .tvd-home-has-caption .card-watched__item:first-child{display:none;}\n.head__body.tvd-home-head .head__actions>.open--broadcast{display:none!important;}\n\n/* The native activity owns the archived slide; leave no unstyled added item\n   visible during its transition into another screen. */\nbody:not(.tvd-home) .tvd-home-scene, body:not(.tvd-home) .tvd-home-progress,\nbody:not(.tvd-home) .tvd-home-progress-label,\nbody .tvd-home-scene.tvd-home-parked{display:none!important;}\n\n/* Each native row owns a hard clip. Episode footers/promos from other row\n   variants must not extend into the current row or hero, even on old WebKit. */\n.tvd-home-stage .tvd-home-shelf{overflow:hidden!important;}\n.tvd-home-stage .tvd-home-shelf .items-line{position:relative;overflow:hidden!important;box-sizing:border-box;}\n.tvd-home-stage .tvd-home-shelf .card{position:relative;}\n.tvd-home-stage .tvd-home-shelf .card--wide .card__promo{display:none!important;}\n.tvd-home-stage .tvd-home-shelf .card .card__subscribe{position:absolute!important;left:5%;right:5%;bottom:11%;max-width:90%;margin:0!important;overflow:hidden;white-space:nowrap;z-index:5;pointer-events:none;}\n.tvd-home-stage .tvd-home-shelf .card .card__subscribe-voice{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}\n/* Native timetable episode thumbnails retain their landscape shape, their\n   episode details and click action. The redundant mini poster footer is hidden. */\n.tvd-home-stage .tvd-home-shelf .card-episode{width:53vh!important;max-width:45vw;flex:0 0 53vh;margin:0 3.25vh 0 0!important;position:relative;transform:none!important;}\n.tvd-home-stage .tvd-home-shelf .card-episode__footer{display:none!important;}\n.tvd-home-stage .tvd-home-shelf .card-episode__body{margin:0!important;position:relative;}\n.tvd-home-stage .tvd-home-shelf .card-episode .full-episode{position:relative;display:block;margin:0;overflow:hidden;border-radius:1.1vh;height:29.8vh;}\n.tvd-home-stage .tvd-home-shelf .card-episode .full-episode__img{position:absolute!important;left:0;right:0;top:0;bottom:0;width:100%!important;height:100%!important;padding:0!important;overflow:hidden;border-radius:1.1vh;}\n.tvd-home-stage .tvd-home-shelf .card-episode .full-episode__img img{width:100%;height:100%;object-fit:cover;}\n.tvd-home-stage .tvd-home-shelf .card-episode .full-episode__body{position:absolute!important;left:1em;right:1em;bottom:1em;z-index:3;max-height:55%;overflow:hidden;margin:0!important;text-shadow:0 1px 3px #000;pointer-events:none;}\n.tvd-home-stage .tvd-home-has-caption .card-watched .time-line{display:none!important;}\n.tvd-home-stage .card-episode.focus .tvd-home-progress-label,.tvd-home-stage .card-episode.hover .tvd-home-progress-label{display:block;}\n\n/* One short lift into a persistent zoom. Only artwork is transformed; native\n   hitboxes, rows, scroll coordinates and progress data do not move. These\n   are the film/episode templates in activities and search, not player UI. */\n@-webkit-keyframes tvd-poster-lift {\n  from { -webkit-transform:translateY(0) scale(1); }\n  38% { -webkit-transform:translateY(-.9em) scale(1.045); }\n  to { -webkit-transform:translateY(0) scale(1.10); }\n}\n@keyframes tvd-poster-lift {\n  from { transform:translateY(0) scale(1); }\n  38% { transform:translateY(-.9em) scale(1.045); }\n  to { transform:translateY(0) scale(1.10); }\n}\nbody.tvd-theme .activity--active .card > .card__view,\nbody.tvd-theme .activity--active .card-more > .card-more__box,\nbody.tvd-theme .activity--active .card-episode .full-episode,\nbody.tvd-theme .search .card > .card__view,\nbody.tvd-theme .search .card-more > .card-more__box {\n  transition:transform .16s ease-out;\n}\nbody.tvd-theme .activity--active .card.focus > .card__view,\nbody.tvd-theme .activity--active .card.hover > .card__view,\nbody.tvd-theme .activity--active .card-more.focus > .card-more__box,\nbody.tvd-theme .activity--active .card-more.hover > .card-more__box,\nbody.tvd-theme .activity--active .card-episode.focus .full-episode,\nbody.tvd-theme .activity--active .card-episode.hover .full-episode,\nbody.tvd-theme .search .card.focus > .card__view,\nbody.tvd-theme .search .card.hover > .card__view,\nbody.tvd-theme .search .card-more.focus > .card-more__box,\nbody.tvd-theme .search .card-more.hover > .card-more__box {\n  transform:translateY(0) scale(1.10);\n  -webkit-animation:tvd-poster-lift .30s ease-out !important;\n  animation:tvd-poster-lift .30s ease-out !important;\n}\nbody.tvd-theme .activity--active .card.focus > .card__view:after,\nbody.tvd-theme .activity--active .card.hover > .card__view:after,\nbody.tvd-theme .activity--active .card-more.focus > .card-more__box:after,\nbody.tvd-theme .activity--active .card-more.hover > .card-more__box:after,\nbody.tvd-theme .activity--active .card-episode.focus .full-episode:after,\nbody.tvd-theme .activity--active .card-episode.hover .full-episode:after,\nbody.tvd-theme .search .card.focus > .card__view:after,\nbody.tvd-theme .search .card.hover > .card__view:after,\nbody.tvd-theme .search .card-more.focus > .card-more__box:after,\nbody.tvd-theme .search .card-more.hover > .card-more__box:after { content:none; }\nbody.tvd-theme.no--animation .activity--active .selector > .card__view,\nbody.tvd-theme.no--animation .activity--active .selector > .card-more__box,\nbody.tvd-theme.no--animation .activity--active .card-episode .full-episode,\nbody.tvd-theme.no--animation .search .selector > .card__view,\nbody.tvd-theme.no--animation .search .selector > .card-more__box { -webkit-animation:none!important;animation:none!important;transition:none; }\n@media(prefers-reduced-motion:reduce) {\n  body.tvd-theme .activity--active .selector.selector > .card__view,\n  body.tvd-theme .activity--active .selector.selector > .card-more__box,\n  body.tvd-theme .activity--active .card-episode.selector .full-episode,\n  body.tvd-theme .search .selector.selector > .card__view,\n  body.tvd-theme .search .selector.selector > .card-more__box { -webkit-animation:none!important;animation:none!important;transition:none; }\n}\n/* The row remains clipped. Reserve a small gutter *inside* the horizontal\n   viewport so keyboard and touch both show the top edge of the focused art. */\n.tvd-home-stage .items-line__body .scroll--horizontal { margin-top:-1.4vh;padding-top:2.5vh;padding-bottom:1.4vh; }\n\n/* Never start a native image drag or select text while pulling a native row. */\n.tvd-home-stage .items-line.tvd-mouse-drag,.tvd-home-stage .items-line.tvd-mouse-drag *{cursor:grabbing!important;-webkit-user-select:none;user-select:none;}\n\n/* Only the current native Full activity. No app-wide native template overrides. */\ndiv.activity.activity--active .tvd-feature-art {\n  top:auto; bottom:0; left:0; width:100%; max-width:none; height:100vh;\n  object-fit:cover; object-position:50% 45%;\n  -webkit-mask-image:none; mask-image:none;\n}\ndiv.activity.activity--active .tvd-feature-art.loaded { opacity:1; }\ndiv.activity.activity--active .tvd-feature-art.dim { opacity:.22; }\ndiv.activity--active .tvd-feature {\n  box-sizing:border-box; position:relative; padding:0 2.8vw 4.5vh;\n  display:flex; flex-direction:column; justify-content:flex-end; overflow:visible;\n}\ndiv.activity.activity--active .tvd-feature-backdrop:before {\n  content:\"\"; position:absolute; bottom:0; left:0; right:0; height:100vh; z-index:-1; pointer-events:none;\n  background:linear-gradient(0deg,rgba(0,0,0,.86),rgba(0,0,0,0) 57%),linear-gradient(90deg,rgba(0,0,0,.93),rgba(0,0,0,.5) 40%,transparent 83%);\n}\ndiv.activity.activity--active .tvd-feature-art { z-index:-2; }\ndiv.activity--active .tvd-feature .full-start-new__body { width:100%; position:relative; }\ndiv.activity--active .tvd-feature .full-start-new__left { display:none; }\ndiv.activity--active .tvd-feature .full-start-new__right {\n  flex:0 1 48.4%; max-width:48em; min-width:0; margin:0; padding:0; background:none;\n  display:flex; flex-direction:column; align-items:flex-start; text-align:left; overflow:visible;\n}\ndiv.activity--active .tvd-feature .full-start-new__title {\n  order:0; font-size:2.9em; line-height:1.1; max-width:100%;\n  margin:0 0 .25em; color:white; text-shadow:0 2px 9px #202020;\n  display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden;\n}\ndiv.activity--active .tvd-feature .tvd-feature-logo { display:none; }\ndiv.activity--active .tvd-has-logo .full-start-new__title { display:none; }\ndiv.activity--active .tvd-has-logo .tvd-feature-logo {\n  display:block; order:0; width:82%; max-height:13.8vh; margin-bottom:.7em;\n  object-fit:contain; object-position:left bottom;\n}\ndiv.activity--active .tvd-feature .full-start-new__head {\n  order:1; color:rgba(255,255,255,.82); font-size:1.05em; line-height:1.35; margin:0 0 .3em;\n}\ndiv.activity--active .tvd-feature .full-start-new__rate-line { order:2; margin:0 0 .55em; flex-wrap:wrap; }\ndiv.activity--active .tvd-feature .full-start__rate,\ndiv.activity--active .tvd-feature .full-start__pg,\ndiv.activity--active .tvd-feature .full-start__status {\n  color:white; background:rgba(22,24,30,.6); border:1px solid rgba(255,255,255,.22);\n  border-radius:1em; margin-right:.4em; padding:.24em .55em;\n}\ndiv.activity--active .tvd-feature .full-start__rate { display:inline-flex; align-items:center; font-size:1em; padding:.3em .65em; min-height:2.1em; }\ndiv.activity--active .tvd-feature .full-start__rate > div:first-child { width:auto; height:auto; background:transparent; }\ndiv.activity--active .tvd-feature .full-start-new__rate-line > * { margin-right:.45em!important; }\ndiv.activity--active .tvd-feature .full-start-new__details > * { margin:.22em; }\ndiv.activity--active .tvd-feature .full-start-new__details > :first-child { margin-left:0; }\ndiv.activity--active .tvd-feature .full-start__rate > div:first-child { font-size:1em; line-height:1.15; font-weight:900; }\ndiv.activity--active .tvd-feature .full-start__rate > div + div,\ndiv.activity--active .tvd-feature .full-start__rate > .tvd-rating-mark { line-height:1; font-size:.7em; margin-left:.3em; }\ndiv.activity--active .tvd-feature .full-start__rate > .tvd-rating-label-hidden { display:none !important; }\ndiv.activity--active .tvd-feature .full-start-new__tagline { display:none; }\ndiv.activity--active .tvd-feature .tvd-overview {\n  order:3; font-size:1.04em; line-height:1.45; color:rgba(255,255,255,.86); margin:0 0 .35em;\n  display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:5; overflow:hidden;\n}\ndiv.activity--active .tvd-feature .tvd-more {\n  order:4; margin:0 0 .5em; padding:.25em .6em; color:white; font-size:.86em; border-radius:1em; cursor:pointer;\n}\ndiv.activity--active .tvd-feature .tvd-more.focus,\ndiv.activity--active .tvd-feature .tvd-more.hover { background:rgba(255,255,255,.16); box-shadow:inset 0 1px 0 rgba(255,255,255,.12); }\ndiv.activity--active .tvd-feature .full-start-new__details { order:5; font-size:1.05em; line-height:1.3; margin:0 0 .65em; color:rgba(255,255,255,.9); }\ndiv.activity--active .tvd-feature .full-start-new__reactions { display:none; }\ndiv.activity--active .tvd-suppressed-row { display:none !important; }\ndiv.activity--active .tvd-feature .full-start-new__buttons {\n  order:7; box-sizing:border-box; display:inline-flex; flex-wrap:wrap; align-items:center; max-width:100%;\n  margin:0; padding:.24em .34em; border:1px solid rgba(255,255,255,.13); border-radius:1.8em;\n  color:white; background:rgba(22,24,30,.68);\n}\ndiv.activity--active .tvd-feature .tvd-empty-capsule { display:none !important; }\ndiv.activity--active .tvd-feature .tvd-source-fallback { order:8; align-self:flex-start; margin:.4em 0 0; }\ndiv.activity--active .tvd-feature .full-start-new__buttons > .full-start__button {\n  font-size:1em; line-height:1.2; min-width:3.05em; min-height:2.8em; margin:0 .06em; padding:.55em .75em; max-width:100%;\n  display:inline-flex; justify-content:center; box-sizing:border-box; border:1px solid transparent; border-radius:1.5em;\n  box-shadow:none; background:transparent; color:white;\n}\ndiv.activity--active .tvd-feature .full-start-new__buttons > .full-start__button > svg { width:1.35em; height:1.35em; }\ndiv.activity--active .tvd-feature .full-start-new__buttons > .full-start__button.focus,\ndiv.activity--active .tvd-feature .full-start-new__buttons > .full-start__button.hover {\n  background:rgba(255,255,255,.16); border-color:rgba(255,255,255,.19); box-shadow:inset 0 1px 0 rgba(255,255,255,.12); color:white;\n}\n/* Mouse: keep label widths through focus changes. Original expansion stays\n * intact for remote and touch; no extra pointer handlers or layout reads. */\ndiv.activity--active .tvd-feature .full-start-new__buttons.tvd-pointer-actions > .full-start__button > svg + span {\n  display:block; min-width:0; max-width:12em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;\n}\n/* Keep native feedback on the glyph, not on the pointer's hit target.\n * The native click animation and non-mouse focus remain unchanged. */\ndiv.activity--active .tvd-feature .tvd-pointer-actions > .full-start__button.focus:not(.animate-trigger-enter),\ndiv.activity--active .tvd-feature .tvd-pointer-actions > .full-start__button.hover:not(.animate-trigger-enter) {\n  -webkit-animation-name:none; animation-name:none;\n}\n@media (prefers-reduced-motion:no-preference) {\n  body.advanced--animation:not(.no--animation) .tvd-feature .tvd-pointer-actions > .full-start__button.focus > svg,\n  body.advanced--animation:not(.no--animation) .tvd-feature .tvd-pointer-actions > .full-start__button.hover > svg {\n    -webkit-animation:animation-button-focus .2s; animation:animation-button-focus .2s;\n  }\n}\ndiv.activity--active .tvd-feature .full-start-new__buttons:not(.tvd-pointer-actions) > .full-start__button:not(.focus):not(.hover) > svg + span,\ndiv.activity--active .tvd-feature .full-start-new__buttons > .tvd-source-replaced,\ndiv.activity--active .tvd-feature .full-start-new__buttons > .tvd-suppressed-action { display:none; }\nbody.tvd-glass .activity.activity--active:not(.activity--load) .tvd-feature .full-start-new__buttons.tvd-material { background-color:rgba(22,24,30,.28); }\n@media (min-aspect-ratio:205/100) { div.activity--active .tvd-feature .full-start-new__right { flex-basis:42%; } }\n@media (max-aspect-ratio:16/10) { div.activity--active .tvd-feature .full-start-new__right { flex-basis:62%; } }\n\n/* No flashes of the restored native layout during the old slide's exit.\n * Only actual, previously themed Full slides are marked. The active native\n * loader/fallback continue to render; no global delayed visibility gate. */\nbody.tvd-theme .activity.tvd-detail-slide:not(.activity--active) {visibility:hidden;}\nbody.tvd-theme .activity.tvd-detail-slide.activity--active .full-person.focus,\nbody.tvd-theme .activity.tvd-detail-slide.activity--active .full-person.hover,\nbody.tvd-theme .activity.tvd-detail-slide.activity--active .tvd-source-fallback.focus,\nbody.tvd-theme .activity.tvd-detail-slide.activity--active .tvd-source-fallback.hover {\n  background:rgba(255,255,255,.16); color:#fff; box-shadow:inset 0 1px 0 rgba(255,255,255,.12);\n}\nbody.tvd-theme .activity.tvd-detail-slide.activity--active .full-episode.focus::after,\nbody.tvd-theme .activity.tvd-detail-slide.activity--active .full-episode.hover::after {display:none;}\nbody.tvd-theme .activity.tvd-detail-slide.activity--active .full-episode {\n  -webkit-transition:-webkit-transform .18s ease-out; transition:transform .18s ease-out;\n}\nbody.tvd-theme .activity.tvd-detail-slide.activity--active .full-episode.focus,\nbody.tvd-theme .activity.tvd-detail-slide.activity--active .full-episode.hover {\n  z-index:1; -webkit-transform:translateY(-.18em) scale(1.07); transform:translateY(-.18em) scale(1.07);\n}\nbody.tvd-theme.no--animation .activity.tvd-detail-slide.activity--active .full-episode {transition:none;-webkit-transition:none;}\n@media (prefers-reduced-motion:reduce) {\n  body.tvd-theme .activity.tvd-detail-slide.activity--active .full-episode {transition:none;-webkit-transition:none;}\n  body.tvd-theme .activity.tvd-detail-slide.activity--active .full-person .full-person__photo {animation:none!important;-webkit-animation:none!important;}\n}\n\n/* Both islands and film actions use a single local surface; children do not filter. */\n.head .tvd-material, .tvd-feature .tvd-material {\n  background:rgba(35,38,45,.84); border:1px solid rgba(255,255,255,.16);\n  color:#fff; border-radius:1.55em;\n  box-shadow:inset 0 1px 0 rgba(255,255,255,.10), 0 4px 12px rgba(0,0,0,.12);\n}\n@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){\nbody.tvd-glass .head .tvd-material,\nbody.tvd-glass:not(.settings--open):not(.selectbox--open) div.activity.activity--active:not(.activity--load) .tvd-feature .full-start-new__buttons.tvd-material {\n  background:rgba(22,24,30,.28);\n  -webkit-backdrop-filter:blur(18px) saturate(140%); backdrop-filter:blur(18px) saturate(140%);\n}\n}\n\n/* Native Lampa drawers, not proxy menus. Their controllers, list order,\n   scrolling, parental checks, editor and click-to-close stay native. */\nbody.tvd-theme .settings__layer,body.tvd-theme .selectbox__layer{\n  background:rgba(0,0,0,.24);-webkit-backdrop-filter:none!important;backdrop-filter:none!important;\n}\nbody.tvd-theme .settings__content,body.tvd-theme .selectbox__content{\n  box-sizing:border-box;background:rgba(25,28,34,.93)!important;border:1px solid rgba(255,255,255,.12);\n  box-shadow:inset 0 1px 0 rgba(255,255,255,.09),0 12px 30px rgba(0,0,0,.24);\n  border-radius:1.35em;color:white;overflow:hidden;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;\n}\nbody.tvd-theme .settings__head{padding:1.75em 2em 2.35em;}\nbody.tvd-theme .selectbox__head{padding:.12em .2em .6em;}\nbody.tvd-theme .settings__title{margin:0;text-align:left;font-size:2.2em;font-weight:300;color:#fff;}\nbody.tvd-theme .selectbox__title{\n  margin:0;text-align:center;font-size:1.12em;font-weight:700;line-height:1.45;color:#fff;\n}\nbody.tvd-theme .settings__body,body.tvd-theme .selectbox__body{\n  min-height:0;flex:1 1 auto;padding:.28em .1em;box-sizing:border-box;overflow:hidden;\n}\nbody.tvd-theme .settings__body>.scroll,body.tvd-theme .selectbox__body>.scroll{min-height:0;height:100%!important;max-height:100%!important;}\nbody.tvd-theme .settings__body .scroll__content{padding:1.9em 0 .18em;}\nbody.tvd-theme .selectbox__body .scroll__content{padding:2.05em 0 .18em;}\nbody.tvd-theme .settings__body .settings-folder,\nbody.tvd-theme .settings__body .settings-param,\nbody.tvd-theme .selectbox__body .selectbox-item{\n  border-radius:1em;padding:.75em 1em;margin:0 0 .30em;color:rgba(255,255,255,.94);\n  background:rgba(255,255,255,.05)!important;border:1px solid rgba(255,255,255,.065);\n  box-sizing:border-box;box-shadow:none;will-change:auto;\n}\nbody.tvd-theme .selectbox__body .selectbox-item.selected{border-color:rgba(255,255,255,.29);background:rgba(255,255,255,.10)!important;}\nbody.tvd-theme .selectbox__body .selectbox-item.selected:after{border-color:#fff;}\nbody.tvd-theme .settings__body .settings-folder__name,\nbody.tvd-theme .settings__body .settings-param__name,\nbody.tvd-theme .selectbox__body .selectbox-item__title{font-size:1em;font-weight:600;line-height:1.25;color:inherit;}\nbody.tvd-theme .settings__body .settings-folder__descr,\nbody.tvd-theme .settings__body .settings-param__descr,\nbody.tvd-theme .settings__body .settings-param__value,\nbody.tvd-theme .selectbox__body .selectbox-item__subtitle{font-size:.84em;color:rgba(255,255,255,.7);line-height:1.35;}\nbody.tvd-theme .settings__body .settings-folder__icon{width:1.65em;height:1.65em;margin-right:.85em;color:inherit;filter:none;}\nbody.tvd-theme .settings__body .settings-param-title{color:rgba(255,255,255,.55);font-size:.84em;}\nbody.tvd-theme .menu__item{padding:.45em .88em;border-radius:20em;min-height:2.35em;box-sizing:border-box;}\nbody.tvd-theme .menu__item .menu__ico{margin-right:.55em;width:1.22em;height:1.22em;}\nbody.tvd-theme .menu__item .menu__ico>svg{width:1.22em;height:1.22em;}\nbody.tvd-theme .menu__item .menu__text{font-size:1.2em;font-weight:300;line-height:1.15;}\nbody.tvd-theme .menu__item.focus .menu__ico>img,\nbody.tvd-theme .menu__item.hover .menu__ico>img,\nbody.tvd-theme .menu__item.traverse .menu__ico>img{filter:none;-webkit-filter:none;}\nbody.tvd-theme .menu__item.focus .menu__ico [stroke],\nbody.tvd-theme .menu__item.hover .menu__ico [stroke],\nbody.tvd-theme .menu__item.traverse .menu__ico [stroke]{stroke:#fff;}\nbody.tvd-theme .menu__list{padding:.12em;margin:0;}\nbody.tvd-theme .menu__split{width:auto;margin:.27em .55em;border-width:1px;}\n@media (min-width:768px) and (orientation:landscape){\n  body.tvd-theme:not(.menu--always):not(.light--version) .wrap__left{\n    position:fixed;top:50%;left:1em;right:auto;bottom:auto;margin:0;padding:.32em;\n    width:10.8em;max-width:28vw;height:auto!important;max-height:63vh;overflow:hidden;\n    box-sizing:border-box;z-index:15;opacity:0;pointer-events:none;\n    border-radius:1.35em;background:rgba(25,28,34,.93);border:1px solid rgba(255,255,255,.12);\n    box-shadow:inset 0 1px 0 rgba(255,255,255,.09),0 12px 30px rgba(0,0,0,.24);\n    font-size:2.5vh;transform:translate(-120%,-50%);transition:transform .24s ease,opacity .18s ease;will-change:auto;\n    -webkit-backdrop-filter:none!important;backdrop-filter:none!important;\n  }\n  body.tvd-theme.menu--open:not(.menu--always):not(.light--version) .wrap__left{\n    opacity:1;pointer-events:auto;transform:translate(0,-50%);\n  }\n  body.tvd-theme.menu--open:not(.menu--always):not(.light--version) .wrap__content{transform:none;}\n  body.tvd-theme:not(.menu--always):not(.light--version) .wrap__left>.scroll{\n    -webkit-mask-image:none;mask-image:none;\n    max-height:calc(63vh - .7em);height:auto!important;\n  }\n  body.tvd-theme:not(.menu--always):not(.light--version) .wrap__left>.scroll>.scroll__content{\n    padding:0;max-height:calc(63vh - .7em);-webkit-mask-image:none;mask-image:none;\n  }\n  body.tvd-theme .settings,body.tvd-theme .selectbox{font-size:2.2vh;}\n  body.tvd-theme .settings .settings__content,body.tvd-theme .selectbox .selectbox__content{\n    top:5vh;bottom:5vh;left:auto;right:1em;width:32em;max-width:42vw;\n    height:auto!important;min-height:0;max-height:none;margin:0;padding:1em .95em .8em;\n    opacity:0;visibility:hidden;transform:translateX(112%);transition:transform .25s ease,opacity .2s ease,visibility 0s linear .25s;will-change:auto;\n    display:flex;flex-direction:column;\n  }\n  body.tvd-theme.settings--open .settings .settings__content,\n  body.tvd-theme.selectbox--open .selectbox .selectbox__content{\n    opacity:1;visibility:visible;transform:translateX(0);transition-delay:0s;\n  }\n  body.tvd-theme .settings.animate .settings__content,\n  body.tvd-theme .selectbox.animate .selectbox__content,\n  body.tvd-theme .settings.animate-down .settings__content,\n  body.tvd-theme .selectbox.animate-down .selectbox__content{\n    animation:none!important;-webkit-animation:none!important;\n  }\n}\n@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){\n  /* Exactly one active drawer surface; native full-screen scrims stay flat. */\n  body.tvd-glass.settings--open:not(.selectbox--open) .settings__content,\n  body.tvd-glass.selectbox--open .selectbox__content{\n    background:rgba(22,24,30,.42)!important;\n    -webkit-backdrop-filter:blur(22px) saturate(140%)!important;\n    backdrop-filter:blur(22px) saturate(140%)!important;\n  }\n  @media (min-width:768px) and (orientation:landscape){\n    body.tvd-glass.menu--open:not(.menu--always):not(.light--version):not(.settings--open):not(.selectbox--open) .wrap__left{\n      background:rgba(22,24,30,.42);\n      -webkit-backdrop-filter:blur(22px) saturate(140%)!important;\n      backdrop-filter:blur(22px) saturate(140%)!important;\n    }\n  }\n  /* The top bar stays glass; stop filtering the covered film action strip. */\n  body.tvd-glass.settings--open .tvd-feature .tvd-material,body.tvd-glass.selectbox--open .tvd-feature .tvd-material{\n    -webkit-backdrop-filter:none!important;backdrop-filter:none!important;\n  }\n}\n\nbody.tvd-theme.tvd-header .wrap__left .menu:not(.editable) .menu__item[data-action=\"main\"],\nbody.tvd-theme.tvd-header .wrap__left .menu:not(.editable) .menu__item[data-action=\"movie\"],\nbody.tvd-theme.tvd-header .wrap__left .menu:not(.editable) .menu__item[data-action=\"tv\"],\nbody.tvd-theme.tvd-header .wrap__left .menu:not(.editable) .menu__item[data-action=\"cartoon\"]{display:none!important;}\nbody.tvd-theme .menu__item.focus .menu__ico path[fill]:not([fill=\"none\"]),\nbody.tvd-theme .menu__item.hover .menu__ico path[fill]:not([fill=\"none\"]),\nbody.tvd-theme .menu__item.traverse .menu__ico path[fill]:not([fill=\"none\"]){fill:currentColor!important;}\n\n@media (max-width:767px),(orientation:portrait){\n  body.tvd-theme .settings__head{padding:.75em 1em .45em;}\n  body.tvd-theme .settings__title{font-size:1.75em;}\n  body.tvd-theme .settings__body .scroll__content,\n  body.tvd-theme .selectbox__body .scroll__content{padding:.4em 0;}\n}\n\n/* One focus colour for buttons, never a filter on the individual control. */\nbody.tvd-theme .head .head__action.focus,body.tvd-theme .head .head__action.hover,\nbody.tvd-theme .head .tvd-home-nav .selector.focus,body.tvd-theme .head .tvd-home-nav .selector.hover,\nbody.tvd-theme .menu__item.focus,body.tvd-theme .menu__item.hover,body.tvd-theme .menu__item.traverse,\nbody.tvd-theme .settings__body .selector.focus,body.tvd-theme .settings__body .selector.hover,\nbody.tvd-theme .selectbox__body .selectbox-item.focus,body.tvd-theme .selectbox__body .selectbox-item.hover,\nbody.tvd-theme .player-panel .button.selector.focus,body.tvd-theme .player-panel .button.selector.hover,\nbody.tvd-theme .simple-keyboard .hg-button.focus,body.tvd-theme .simple-keyboard .hg-button.hover,\nbody.tvd-theme .simple-keyboard .hg-button.hg-activeButton,\nbody.tvd-theme .modal .simple-button.focus,body.tvd-theme .modal .simple-button.hover,\nbody.tvd-theme .search .search-history-key.focus,body.tvd-theme .search .search-history-key.hover,\nbody.tvd-theme .search .search-source.focus,body.tvd-theme .search .search-source.hover,\nbody.tvd-theme .modal .modal__button.focus,body.tvd-theme .modal .modal__button.hover,\nbody.tvd-theme .navigation-tabs__button.focus,body.tvd-theme .navigation-tabs__button.hover{\n  background:rgba(255,255,255,.16)!important;color:#fff!important;border-color:rgba(255,255,255,.19);\n  box-shadow:inset 0 1px 0 rgba(255,255,255,.16);outline:none;\n}\nbody.tvd-theme .settings__body .settings-folder.focus .settings-folder__icon,\nbody.tvd-theme .selectbox__body .selectbox-item.focus .selectbox-item__checkbox{filter:none;-webkit-filter:none;}\n/* If Settings remains mounted underneath a Select, its lettering and old\n   scrim must not be sampled into the new surface (including flat mode).\n   Small/portrait sheets can have different heights: do not leave a second\n   panel below them. Native hit testing / Back stay with the foreground. */\nbody.tvd-theme.selectbox--open .settings .settings__content{visibility:hidden!important;opacity:0!important;transition:none!important;}\nbody.tvd-theme.selectbox--open .settings .settings__layer{background:transparent;}\n@media (min-width:768px) and (orientation:landscape){\n  /* For a direct same-size Settings -> Select, the stationary lower sheet\n     owns the original material; only the new sheet's content slides. */\n  body.tvd-theme.tvd-select-on-settings.selectbox--open .settings .settings__content{\n    visibility:visible!important;opacity:1!important;transition:none!important;transform:none!important;pointer-events:none;\n  }\n  body.tvd-theme.tvd-select-on-settings.selectbox--open .settings__content>*{visibility:hidden!important;}\n  body.tvd-theme.tvd-select-on-settings.selectbox--open .settings__layer{display:block;background:rgba(0,0,0,.24);}\n  body.tvd-theme.tvd-select-on-settings.selectbox--open .selectbox__layer{background:transparent;}\n  body.tvd-theme.tvd-select-on-settings.selectbox--open .selectbox .selectbox__content{\n    background:transparent!important;box-shadow:none!important;border-color:transparent;\n    -webkit-backdrop-filter:none!important;backdrop-filter:none!important;\n  }\n  body.tvd-glass.tvd-select-on-settings.selectbox--open .settings .settings__content{\n    background:rgba(22,24,30,.42)!important;-webkit-backdrop-filter:blur(22px) saturate(140%)!important;backdrop-filter:blur(22px) saturate(140%)!important;\n  }\n}\n\n/* The host reserves 1.65em, but stock external icons request 2em. Size both\n   images and inline SVG to their actual slot, including on old TV engines. */\nbody.tvd-theme .settings__body .settings-folder__icon{align-items:center;justify-content:center;flex:0 0 1.65em;}\nbody.tvd-theme .settings__body .settings-folder__icon>img,\nbody.tvd-theme .settings__body .settings-folder__icon>svg{\n  display:block;width:100%;height:100%;min-width:0;max-width:100%;max-height:100%;object-fit:contain;flex:0 0 auto;\n}\n\n/* Native dialogs (= notification inbox, CUB, confirmations), toast, bell\n   and input share the drawer material. Scrims, individual rows and the\n   full-screen keyboard/modal NEVER allocate a full-screen blur surface. */\nbody.tvd-theme .modal,body.tvd-theme .settings-input,body.tvd-theme .noty,\nbody.tvd-theme .modal.modal--full>.modal__content{\n  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;\n}\nbody.tvd-theme .modal{background-color:rgba(0,0,0,.32);}\nbody.tvd-theme .settings-input--free{background:rgba(0,0,0,.32)!important;}\nbody.tvd-theme .modal:not(.modal--full)>.modal__content,\nbody.tvd-theme .settings-input>.settings-input__content,\nbody.tvd-theme .bell .bell__item,\nbody.tvd-theme .noty,\nbody.tvd-theme .loading-layer__box,body.tvd-theme .media-loading__status{\n  color:#fff;background:rgba(25,28,34,.93)!important;border:1px solid rgba(255,255,255,.12);\n  box-shadow:inset 0 1px 0 rgba(255,255,255,.09),0 8px 24px rgba(0,0,0,.22);\n  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;\n}\nbody.tvd-theme .modal:not(.modal--full)>.modal__content,body.tvd-theme .bell .bell__item,\nbody.tvd-theme .loading-layer__box,body.tvd-theme .media-loading__status{border-radius:1em;}\nbody.tvd-theme .noty{left:.75em;right:.75em;bottom:.6em;margin:auto;max-width:42em;border-radius:1em;}\nbody.tvd-theme .noty:not(.noty--visible){visibility:hidden;}\nbody.tvd-theme .noty__body{padding:.85em 1.2em;}\nbody.tvd-theme .noty--style--error{border-color:rgba(255,121,121,.7);}\nbody.tvd-theme .noty--style--success{border-color:rgba(101,234,167,.62);}\nbody.tvd-theme .modal .modal__button,body.tvd-theme .modal .simple-button,\nbody.tvd-theme .modal .navigation-tabs__button,body.tvd-theme .modal .notice.selector{\n  border-radius:.8em;color:#fff;background:rgba(255,255,255,.05);\n}\nbody.tvd-theme .modal .navigation-tabs__button.active{background:rgba(255,255,255,.11);}\nbody.tvd-theme .modal .selector.focus,body.tvd-theme .modal .selector.hover{\n  color:#fff!important;background:rgba(255,255,255,.16)!important;\n  box-shadow:inset 0 1px 0 rgba(255,255,255,.16);outline:none;\n}\nbody.tvd-theme .modal.modal--full>.modal__content{background:#262829!important;}\n@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){\n  body.tvd-glass[data-tvd-saturation=\"100\"]{--tvd-popup-filter:blur(22px);}\n  body.tvd-glass[data-tvd-saturation=\"110\"]{--tvd-popup-filter:blur(22px) saturate(110%);}\n  body.tvd-glass[data-tvd-saturation=\"120\"]{--tvd-popup-filter:blur(22px) saturate(120%);}\n  body.tvd-glass[data-tvd-saturation=\"130\"]{--tvd-popup-filter:blur(22px) saturate(130%);}\n  body.tvd-glass .modal:not(.modal--full):not(.hide)>.modal__content,\n  body.tvd-glass .bell.show .bell__item.show,body.tvd-glass .noty.noty--visible,\n  body.tvd-glass .loading-layer__box,body.tvd-glass .media-loading__status{\n    background:rgba(22,24,30,.50)!important;\n    -webkit-backdrop-filter:blur(22px) saturate(140%)!important;backdrop-filter:blur(22px) saturate(140%)!important;\n    -webkit-backdrop-filter:var(--tvd-popup-filter,blur(22px) saturate(140%))!important;backdrop-filter:var(--tvd-popup-filter,blur(22px) saturate(140%))!important;\n  }\n  @media(min-width:768px){\n    body.tvd-glass .settings-input>.settings-input__content{\n      background:rgba(22,24,30,.50)!important;\n      -webkit-backdrop-filter:blur(22px) saturate(140%)!important;backdrop-filter:blur(22px) saturate(140%)!important;\n      -webkit-backdrop-filter:var(--tvd-popup-filter,blur(22px) saturate(140%))!important;backdrop-filter:var(--tvd-popup-filter,blur(22px) saturate(140%))!important;\n    }\n  }\n}\n\n/* Exact CUB Shots UI; never suppress unrelated movies/videos by name. */\nbody.tvd-no-shots .tvd-shots-muted,\nbody.tvd-no-shots .shots-view-button,\nbody.tvd-no-shots .shots-player-button,\nbody.tvd-no-shots .shots-player-segments,\nbody.tvd-no-shots .full-episode__shot-icon,\nbody.tvd-no-shots .settings [data-component=\"shots\"],\nbody.tvd-no-shots .settings-param[data-name=\"shots_in_card\"],\nbody.tvd-no-shots .settings-param[data-name=\"shots_in_player\"],\nbody.tvd-no-shots .settings-param[data-name=\"content_rows_shots_main\"],\nbody.tvd-no-shots .menu-edit-list__item[data-row=\"shots_main\"],\nbody.tvd-no-shots .menu__item[data-action=\"shots\"],\nbody.tvd-no-shots .head__action[data-action=\"shots\"]{display:none!important;}\n\n/* A native grid, bookmark folder, calendar or feed remains itself. Apply\n   only the common visual presentation, not a second feed or scroll layout. */\nbody.tvd-catalog .activity--active.tvd-catalog-skin{\n  background-color:rgba(8,9,12,.18);\n}\nbody.tvd-theme .activity--active.tvd-catalog-skin .items-line__title{\n  font-size:2.4vh;font-weight:700;color:#fff;\n}\nbody.tvd-theme .activity--active.tvd-catalog-skin .card__view,\nbody.tvd-theme .activity--active.tvd-catalog-skin .card-more__box{\n  border-radius:1.1vh;\n}\nbody.tvd-theme .activity--active.tvd-catalog-skin .card__img{\n  border-radius:inherit;\n}\nbody.tvd-theme .activity--active.tvd-catalog-skin .card__title{\n  font-weight:600;line-height:1.24;color:rgba(255,255,255,.94);\n}\nbody.tvd-theme .activity--active.tvd-catalog-skin .card__age{\n  color:rgba(255,255,255,.64);\n}\nbody.tvd-theme .activity--active.tvd-catalog-skin .card__vote{\n  font-weight:700;color:white;border-radius:1em;background:rgba(22,24,30,.70);border:1px solid rgba(255,255,255,.18);\n}\nbody.tvd-theme .activity--active.tvd-catalog-skin .bookmarks-folder__layer{\n  background:rgba(35,38,45,.84);border:1px solid rgba(255,255,255,.16);border-radius:1.1em;\n}\nbody.tvd-theme .activity--active.tvd-catalog-skin .category-full__more.focus,\nbody.tvd-theme .activity--active.tvd-catalog-skin .category-full__more.hover,\nbody.tvd-theme .activity--active.tvd-catalog-skin .items-line__more.focus,\nbody.tvd-theme .activity--active.tvd-catalog-skin .items-line__more.hover{\n  background:rgba(255,255,255,.16)!important;color:#fff!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.16);border-radius:1em;\n}\n/* Keep the actual desktop Back button on non-root sections and retain\n   important native title/extra controls. Central shortcuts are unchanged. */\nbody.tvd-catalog.mouse--controll:not(.true--mobile) .head .tvd-home-head .head__backward,\nbody.tvd-feed-category.mouse--controll:not(.true--mobile) .head .tvd-home-head .head__backward{\n  display:flex!important;position:absolute;left:.8vw;top:50%;transform:translateY(-50%);z-index:2;pointer-events:auto;\n}\nbody.tvd-catalog .head .tvd-home-head .head__title,\nbody.tvd-feed-category .head .tvd-home-head .head__title{\n  display:block;position:absolute;left:4.7vw;max-width:15vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;\n  font-size:1.65vh;font-weight:600;color:rgba(255,255,255,.9);\n}\nbody.tvd-catalog .head .tvd-head-dock .watch-history__filter{\n  width:auto;min-width:3.9vh;padding:0 .65em;white-space:nowrap;border-radius:1.4em;font-size:.94em;\n}\n@media (max-aspect-ratio:3/2){\n  body.tvd-catalog .head .tvd-home-head .head__title,\n  body.tvd-feed-category .head .tvd-home-head .head__title{max-width:10vw;font-size:1.45vh;left:4.2vw;}\n}\n@media (max-width:767px),(orientation:portrait){\n  body.tvd-catalog .head .tvd-home-head .head__title,\n  body.tvd-feed-category .head .tvd-home-head .head__title{max-width:none;position:static;}\n}\n\n/* Native result screen; same visual language as the approved concept.\n   Existing list geometry, scroll state, pagination and native background\n   stay authoritative. Not a second renderer and no per-row filter. */\nbody.tvd-theme.tvd-torrents.tvd-torrent-ready .head__body.tvd-torrent-head{padding:.4em 1.3vw;}\nbody.tvd-theme.tvd-torrents.tvd-torrent-ready .tvd-torrent-nav{\n  display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;\n  white-space:nowrap;min-height:5.7vh;max-width:38vw;min-width:0;\n  padding:.14em .45em;margin-right:.65em;border-radius:2.2em;\n  font-size:1.8vh;line-height:1.2;color:#fff;\n}\nbody.tvd-theme.tvd-torrents.tvd-torrent-ready .tvd-torrent-head .head__logo-icon{display:none;}\nbody.tvd-theme.tvd-torrents.tvd-torrent-ready .tvd-torrent-head .tvd-torrent-nav .head__title{\n  margin:0;padding:0 .6em 0 .28em;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;\n  font-size:1em;font-weight:700;line-height:1.2;color:#fff;\n}\nbody.tvd-theme.tvd-torrents.tvd-torrent-ready .tvd-torrent-head .tvd-torrent-nav .head__backward,\nbody.tvd-theme.tvd-torrents.tvd-torrent-ready .tvd-torrent-head .tvd-torrent-nav .head__menu-icon{\n  -webkit-align-items:center;align-items:center;-webkit-justify-content:center;justify-content:center;\n  display:-webkit-inline-flex;display:inline-flex;\n  width:3.9vh;height:3.9vh;padding:.55em;margin:0 .06em;border-radius:2em;box-sizing:border-box;\n}\nbody.tvd-theme.tvd-torrents.tvd-torrent-ready .tvd-torrent-nav .head__backward>svg,\nbody.tvd-theme.tvd-torrents.tvd-torrent-ready .tvd-torrent-nav .head__menu-icon>svg{\n  display:block;width:100%;height:100%;margin:0;\n}\n@media (hover:hover){\n  body.tvd-theme.tvd-torrents.tvd-torrent-ready .tvd-torrent-nav .head__backward:hover,\n  body.tvd-theme.tvd-torrents.tvd-torrent-ready .tvd-torrent-nav .head__menu-icon:hover{background:rgba(255,255,255,.16);}\n}\nbody.tvd-theme.tvd-torrents.tvd-torrent-ready .tvd-torrent-head .head__markers{margin-left:auto;margin-right:.45em;}\nbody.tvd-theme.tvd-torrents.tvd-torrent-ready .tvd-torrent-head .head__actions.tvd-head-dock{margin-left:0;}\nbody.tvd-theme.tvd-torrents.tvd-torrent-ready .tvd-torrent-head .head__actions .open--profile,\nbody.tvd-theme.tvd-torrents.tvd-torrent-ready .tvd-torrent-head .head__actions .head__time{flex-shrink:0;-webkit-flex-shrink:0;}\n/* No synthetic image or expensive backdrop pass: reuse the native movie\n   backdrop, darken it slightly behind information, and no separate filters. */\nbody.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active.tvd-torrent-slide,\nbody.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .tvd-torrent-slide{\n  background-color:rgba(8,12,20,.30);\n  background-image:linear-gradient(90deg,rgba(8,12,20,.20),rgba(8,12,20,.44) 50%,rgba(8,12,20,.56));\n}\n\nbody.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .tvd-torrent-slide .explorer,\nbody.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active.tvd-torrent-slide .explorer,\nbody.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .explorer.tvd-torrent-slide{\n  padding:0 2.4vw;box-sizing:border-box;\n}\nbody.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .explorer__left{\n  width:27%;padding-top:.6em;box-sizing:border-box;\n}\nbody.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .explorer__files{\n  width:73%;max-width:none!important;padding:0 0 0 1.75em!important;box-sizing:border-box;\n}\nbody.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .explorer--fullsize .explorer__files{\n  width:100%;padding-left:0!important;\n}\nbody.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .explorer__card{padding-left:0;padding-right:.8em;}\nbody.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .explorer__left .scroll__content{padding:0 .3em!important;}\nbody.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .explorer-card__head{\n  margin-bottom:1em;-webkit-align-items:center;align-items:center;-webkit-flex-wrap:wrap;flex-wrap:wrap;\n}\nbody.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .explorer-card__head-left{\n  width:10em;max-width:65%;margin-right:.85em;\n}\nbody.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .explorer-card__head-img,\nbody.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .explorer-card__head-img>img{\n  border-radius:.7em;\n}\nbody.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .explorer-card__head-img>img{object-fit:cover;}\nbody.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .explorer-card__head-body{\n  -webkit-flex:1 1 4em;flex:1 1 4em;min-width:0;font-size:.92em;opacity:.92;\n}\nbody.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .explorer-card__head-rate{margin-top:.7em;}\nbody.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .explorer-card__title{\n  font-weight:700;font-size:1.85em;line-height:1.12;margin-bottom:.3em;overflow-wrap:break-word;word-wrap:break-word;\n}\nbody.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .explorer-card__title.small{font-size:1.55em;}\nbody.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .explorer-card__genres{\n  font-size:.98em;font-weight:600;color:rgba(255,255,255,.82);margin-bottom:1.1em;\n}\nbody.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .explorer-card__descr{\n  font-size:1em;line-height:1.58;color:rgba(255,255,255,.82);font-weight:400;\n}\nbody.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .explorer__files-head{padding:.75em 0 .65em!important;margin-bottom:.25em;}\nbody.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .explorer__files .torrent-filter{\n  margin:0 auto 0 0!important;max-width:100%;\n  border-color:rgba(255,255,255,.12)!important;box-shadow:none!important;\n  background:rgba(22,24,30,.28)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;\n}\nbody.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .explorer__files .torrent-filter .simple-button{\n  background:rgba(255,255,255,.05)!important;border-color:rgba(255,255,255,.065)!important;color:#fff!important;\n  border-radius:2em!important;margin:.08em .14em;\n}\nbody.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .explorer__files .torrent-filter .simple-button.focus,\nbody.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .explorer__files .torrent-filter .simple-button.hover{\n  background:rgba(255,255,255,.16)!important;border-color:rgba(255,255,255,.19)!important;\n  box-shadow:inset 0 1px 0 rgba(255,255,255,.16)!important;\n}\nbody.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .torrent-list{padding:0 .12em!important;}\n/* Right-aligned stats are existing descendants positioned out of the\n   details line. No row DOM mutation, even when native inserts new results. */\nbody.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .torrent-item.selector{\n  position:relative;min-height:6.25em;padding:.68em 8.35em .65em .88em;\n  border-radius:.8em!important;background:rgba(22,24,30,.38)!important;\n  border:1px solid rgba(255,255,255,.09)!important;\n  box-shadow:none!important;transform:none!important;\n  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;\n}\nbody.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .torrent-item+.torrent-item{margin-top:.38em;}\nbody.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .torrent-item.focus,\nbody.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .torrent-item.hover,\nbody.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .watched-history.focus,\nbody.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .watched-history.hover{\n  background:rgba(255,255,255,.16)!important;border-color:rgba(255,255,255,.19)!important;\n  box-shadow:inset 0 1px 0 rgba(255,255,255,.16)!important;outline:none;\n}\nbody.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .torrent-item.focus:after,\nbody.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .torrent-item.focus:before,\nbody.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .torrent-item.hover:after,\nbody.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .torrent-item.hover:before,\nbody.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .watched-history.focus:after,\nbody.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .watched-history.focus:before{display:none!important;}\nbody.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .torrent-item__title{\n  font-size:1.25em;color:#fff;font-weight:600;line-height:1.3;\n  word-break:normal;word-wrap:break-word;overflow-wrap:break-word;\n}\nbody.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .torrent-item__ffprobe{font-size:1em;padding-top:.12em;line-height:1.2;}\nbody.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .torrent-item__ffprobe>div{\n  background:rgba(255,255,255,.09)!important;color:rgba(255,255,255,.94);\n  font-weight:600;border:1px solid rgba(255,255,255,.07);border-radius:.32em;\n}\nbody.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .torrent-item__ffprobe>div.m-resolution{\n  color:#d8f6ea;background:rgba(132,211,183,.12)!important;\n}\nbody.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .torrent-item__details{\n  position:static;margin-top:.18em;font-size:.93em;font-weight:500;line-height:1.3;color:rgba(255,255,255,.72);\n  -webkit-flex-wrap:wrap;flex-wrap:wrap;\n}\nbody.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .torrent-item__details:after{\n  content:'';position:absolute;top:.8em;bottom:.8em;right:7.65em;width:1px;background:rgba(255,255,255,.07);pointer-events:none;\n}\nbody.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .torrent-item__details>*{margin:.16em .5em .05em 0!important;}\nbody.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .torrent-item__tracker{\n  -webkit-flex:0 1 auto;flex:0 1 auto;max-width:100%;padding-right:.4em;\n}\nbody.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .torrent-item__bitrate>span,\nbody.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .torrent-item__grabs>span,\nbody.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .torrent-item__seeds>span{\n  background:transparent!important;color:rgba(255,255,255,.93);padding:0;min-width:0;\n}\nbody.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .torrent-item__size{\n  position:absolute;right:.62em;top:.82em;max-width:5.2em;text-align:right;\n  padding:0;background:transparent!important;color:#fff;font-size:1.56em;font-weight:700;white-space:nowrap;margin:0!important;\n}\nbody.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .torrent-item__seeds{\n  position:absolute;right:1em;top:3.5em;margin:0!important;white-space:nowrap;\n  font-size:1em;color:rgba(255,255,255,.72);padding:0;\n}\nbody.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .torrent-item__seeds>span{color:#b6eccf;font-weight:700;}\nbody.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .watched-history{\n  border-radius:.7em;color:rgba(255,255,255,.88);padding:.5em .9em!important;border:1px solid rgba(255,255,255,.07);\n  background:rgba(255,255,255,.045)!important;\n}\nbody.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .torrent-item__viewed{\n  background:rgba(255,255,255,.19);color:#fff;border:1px solid rgba(255,255,255,.21);\n}\n/* At narrow widths (including portrait/touch) maintain all fields. The\n   native parser may add unknown/localized badges, so put stats back inline. */\n@media(max-width:900px),(orientation:portrait){\n  body.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .explorer__left{display:none;}\n  body.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .explorer__files{width:100%;padding-left:0!important;}\n  body.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .torrent-item.selector{padding-right:.88em;min-height:0;}\n  body.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .torrent-item__size,\n  body.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .torrent-item__seeds{\n    position:static;max-width:none;white-space:normal;\n  }\n  body.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .torrent-item__size{font-size:1.21em;margin-left:auto!important;}\n  body.tvd-theme.tvd-torrents.tvd-torrent-ready .activity--active .torrent-item__details:after{display:none;}\n}\n/* Preserve the previously ported Season grouping and native file selectors.\n   Only align their visible material/focus and labels with the torrent list. */\nbody.tvd-theme .modal .torrent-files .torrent-serial.selector,\nbody.tvd-theme .modal .torrent-files .torrent-file.selector{\n  border-radius:.8em!important;background:rgba(255,255,255,.05)!important;\n  border-color:rgba(255,255,255,.09)!important;\n  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;\n}\nbody.tvd-theme .modal .torrent-files .torrent-serial.selector.focus,\nbody.tvd-theme .modal .torrent-files .torrent-serial.selector.hover,\nbody.tvd-theme .modal .torrent-files .torrent-file.selector.focus,\nbody.tvd-theme .modal .torrent-files .torrent-file.selector.hover,\nbody.tvd-theme .modal .torrent-files .glass-season-toggle.focus,\nbody.tvd-theme .modal .torrent-files .glass-season-toggle.hover{\n  background:rgba(255,255,255,.16)!important;border-color:rgba(255,255,255,.19)!important;\n  box-shadow:inset 0 1px 0 rgba(255,255,255,.16)!important;\n}\nbody.tvd-theme .modal .torrent-files .torrent-serial.selector.focus:after,\nbody.tvd-theme .modal .torrent-files .torrent-serial.selector.focus:before,\nbody.tvd-theme .modal .torrent-files .torrent-file.selector.focus:after,\nbody.tvd-theme .modal .torrent-files .torrent-file.selector.focus:before{display:none!important;}\n\nbody.tvd-glass[data-tvd-saturation=\"100\"] .head .tvd-material,body.tvd-glass[data-tvd-saturation=\"100\"]:not(.settings--open):not(.selectbox--open) div.activity.activity--active:not(.activity--load) .tvd-feature .full-start-new__buttons.tvd-material { -webkit-backdrop-filter:blur(18px); backdrop-filter:blur(18px); }\n\nbody.tvd-glass.settings--open:not(.selectbox--open)[data-tvd-saturation=\"100\"] .settings__content { -webkit-backdrop-filter:blur(22px)!important; backdrop-filter:blur(22px)!important; }\nbody.tvd-glass.selectbox--open[data-tvd-saturation=\"100\"] .selectbox__content { -webkit-backdrop-filter:blur(22px)!important; backdrop-filter:blur(22px)!important; }\n@media (min-width:768px) and (orientation:landscape){body.tvd-glass.tvd-select-on-settings.selectbox--open[data-tvd-saturation=\"100\"] .settings .settings__content { -webkit-backdrop-filter:blur(22px)!important; backdrop-filter:blur(22px)!important; }}\n@media (min-width:768px) and (orientation:landscape){body.tvd-glass.menu--open:not(.menu--always):not(.light--version):not(.settings--open):not(.selectbox--open)[data-tvd-saturation=\"100\"] .wrap__left { -webkit-backdrop-filter:blur(22px)!important; backdrop-filter:blur(22px)!important; }}\nbody.tvd-glass[data-tvd-saturation=\"110\"] .head .tvd-material,body.tvd-glass[data-tvd-saturation=\"110\"]:not(.settings--open):not(.selectbox--open) div.activity.activity--active:not(.activity--load) .tvd-feature .full-start-new__buttons.tvd-material { -webkit-backdrop-filter:blur(18px) saturate(110%); backdrop-filter:blur(18px) saturate(110%); }\n\nbody.tvd-glass.settings--open:not(.selectbox--open)[data-tvd-saturation=\"110\"] .settings__content { -webkit-backdrop-filter:blur(22px) saturate(110%)!important; backdrop-filter:blur(22px) saturate(110%)!important; }\nbody.tvd-glass.selectbox--open[data-tvd-saturation=\"110\"] .selectbox__content { -webkit-backdrop-filter:blur(22px) saturate(110%)!important; backdrop-filter:blur(22px) saturate(110%)!important; }\n@media (min-width:768px) and (orientation:landscape){body.tvd-glass.tvd-select-on-settings.selectbox--open[data-tvd-saturation=\"110\"] .settings .settings__content { -webkit-backdrop-filter:blur(22px) saturate(110%)!important; backdrop-filter:blur(22px) saturate(110%)!important; }}\n@media (min-width:768px) and (orientation:landscape){body.tvd-glass.menu--open:not(.menu--always):not(.light--version):not(.settings--open):not(.selectbox--open)[data-tvd-saturation=\"110\"] .wrap__left { -webkit-backdrop-filter:blur(22px) saturate(110%)!important; backdrop-filter:blur(22px) saturate(110%)!important; }}\nbody.tvd-glass[data-tvd-saturation=\"120\"] .head .tvd-material,body.tvd-glass[data-tvd-saturation=\"120\"]:not(.settings--open):not(.selectbox--open) div.activity.activity--active:not(.activity--load) .tvd-feature .full-start-new__buttons.tvd-material { -webkit-backdrop-filter:blur(18px) saturate(120%); backdrop-filter:blur(18px) saturate(120%); }\n\nbody.tvd-glass.settings--open:not(.selectbox--open)[data-tvd-saturation=\"120\"] .settings__content { -webkit-backdrop-filter:blur(22px) saturate(120%)!important; backdrop-filter:blur(22px) saturate(120%)!important; }\nbody.tvd-glass.selectbox--open[data-tvd-saturation=\"120\"] .selectbox__content { -webkit-backdrop-filter:blur(22px) saturate(120%)!important; backdrop-filter:blur(22px) saturate(120%)!important; }\n@media (min-width:768px) and (orientation:landscape){body.tvd-glass.tvd-select-on-settings.selectbox--open[data-tvd-saturation=\"120\"] .settings .settings__content { -webkit-backdrop-filter:blur(22px) saturate(120%)!important; backdrop-filter:blur(22px) saturate(120%)!important; }}\n@media (min-width:768px) and (orientation:landscape){body.tvd-glass.menu--open:not(.menu--always):not(.light--version):not(.settings--open):not(.selectbox--open)[data-tvd-saturation=\"120\"] .wrap__left { -webkit-backdrop-filter:blur(22px) saturate(120%)!important; backdrop-filter:blur(22px) saturate(120%)!important; }}\nbody.tvd-glass[data-tvd-saturation=\"130\"] .head .tvd-material,body.tvd-glass[data-tvd-saturation=\"130\"]:not(.settings--open):not(.selectbox--open) div.activity.activity--active:not(.activity--load) .tvd-feature .full-start-new__buttons.tvd-material { -webkit-backdrop-filter:blur(18px) saturate(130%); backdrop-filter:blur(18px) saturate(130%); }\n\nbody.tvd-glass.settings--open:not(.selectbox--open)[data-tvd-saturation=\"130\"] .settings__content { -webkit-backdrop-filter:blur(22px) saturate(130%)!important; backdrop-filter:blur(22px) saturate(130%)!important; }\nbody.tvd-glass.selectbox--open[data-tvd-saturation=\"130\"] .selectbox__content { -webkit-backdrop-filter:blur(22px) saturate(130%)!important; backdrop-filter:blur(22px) saturate(130%)!important; }\n@media (min-width:768px) and (orientation:landscape){body.tvd-glass.tvd-select-on-settings.selectbox--open[data-tvd-saturation=\"130\"] .settings .settings__content { -webkit-backdrop-filter:blur(22px) saturate(130%)!important; backdrop-filter:blur(22px) saturate(130%)!important; }}\n@media (min-width:768px) and (orientation:landscape){body.tvd-glass.menu--open:not(.menu--always):not(.light--version):not(.settings--open):not(.selectbox--open)[data-tvd-saturation=\"130\"] .wrap__left { -webkit-backdrop-filter:blur(22px) saturate(130%)!important; backdrop-filter:blur(22px) saturate(130%)!important; }}";
   var body, style, menus, shorts, navigation, player, ready = false, on = false, modes = {}, current = null, currentMode = '';
   var pendingInit = null, lastFull = null, lastFailure = null, subscriptions = [];
   function pref(k, d) { try { return L.Storage.get(k,d); } catch (ignored) { return d; } }
@@ -3734,6 +4295,9 @@ function createTVOSPlayer(ctx, issue) {
     parkedHome=null; watchParked(false);
     try { modes.home.destroy(true); } catch(err) { issue('unpark',err); }
   }
+  function isFeed(page){return page && (page.component==='main'||(typeof tvosFeedPage==='function'&&tvosFeedPage(page)));}
+  function isCatalog(page){return typeof tvosCatalogPage==='function'&&tvosCatalogPage(page);}
+  ctx.isFeed=isFeed;ctx.isCatalog=isCatalog;
   function cleanPage(keepHome) {
     var mode = currentMode, previous = current;
     currentMode = ''; current = null;
@@ -3746,15 +4310,58 @@ function createTVOSPlayer(ctx, issue) {
     if (modes.home && modes.home.clearHeader) modes.home.clearHeader();
     toggle(body,'tvd-header',false);
     toggle(body,'tvd-'+mode,false);
+    toggle(body,'tvd-feed-category',false);
+  }
+  var provisionalHeader=false;
+  function homeGeometry(){return win.innerWidth>=768&&win.innerWidth>win.innerHeight;}
+  // Render.app creates the real native header before Activity.last runs.
+  // Anticipate only a supported native start route; no welcome manipulation.
+  function initialHeaderPage(){
+    if(!on||!homeGeometry()||active()||!L.Storage||!L.Storage.field)return null;
+    if(win.lampa_settings&&win.lampa_settings.iptv)return null;
+    function known(p){return p&&(isFeed(p)||(modes.catalog&&isCatalog(p)))?p:null;}
+    if(win.start_deep_link)return known(win.start_deep_link);
+    var startFrom=L.Storage.field('start_page');
+    if(typeof startFrom!=='string')return null;
+    if(startFrom==='last'){
+      var last=pref('activity',false);
+      if(last&&typeof last==='object')return known(last);
+      if(last&&last!=='false')return null;
+    }
+    var parts=startFrom.split('@'),name=parts[0];
+    if(name==='mytorrents')return null;
+    if(name==='favorite')return known({component:parts[1]==='bookmarks'?'bookmarks':'favorite',type:parts[1]});
+    return {component:'main'};
+  }
+  function prepareInitialHeader(){
+    var page=initialHeaderPage();
+    if(!page||!modes.home.mountHeader||!doc.querySelector||!doc.querySelector('.head .head__body'))return;
+    provisionalHeader=true;
+    toggle(body,'tvd-header',true);
+    modes.home.mountHeader(page);
+  }
+  function clearProvisionalHeader(){
+    if(!provisionalHeader)return;
+    provisionalHeader=false;
+    if(modes.home.clearHeader)modes.home.clearHeader();
+    toggle(body,'tvd-header',false);
   }
   function which(page) {
-    if (!on || !page || win.innerWidth < 768 || win.innerWidth < win.innerHeight) return '';
-    if (page.component === 'main') return 'home';
+    if(!on||!page)return '';
+    if(page.component==='torrents'&&modes.torrents)return 'torrents';
+    if(!homeGeometry())return '';
+    if (isFeed(page)) return 'home';
     if (page.component === 'full') return 'detail';
+    if (isCatalog(page)&&modes.catalog) return 'catalog';
     return '';
   }
   function update(page,reason,e) {
     var mode = which(page);
+    if(provisionalHeader){
+      if(page&&(mode==='home'||mode==='catalog'))provisionalHeader=false;
+      else if(page||!on||!homeGeometry())clearProvisionalHeader();
+      else return;
+    }
     if (current !== page || mode !== currentMode) {
       if (parkedHome && ((mode === 'detail' && currentMode === 'detail' && current !== page) || (mode !== 'detail' && (mode !== 'home' || parkedHome !== page)))) forgetParked();
       cleanPage(mode==='detail');
@@ -3762,6 +4369,7 @@ function createTVOSPlayer(ctx, issue) {
       if (mode === 'home' && parkedHome === page) { parkedHome=null; watchParked(false); }
       if (lastFailure === page) return;
       current = page; currentMode = mode; toggle(body,'tvd-'+mode,true);
+      toggle(body,'tvd-feed-category',mode==='home'&&page.component==='category');
     }
     if (!mode || !currentMode) return;
     try {
@@ -3769,8 +4377,8 @@ function createTVOSPlayer(ctx, issue) {
       modes[mode].update(page,root,reason,e || {});
       // Only replace the visible native header when an eligible screen has
       // actually mounted. Restricted or unknown layouts keep the native head.
-      if (modes.home.mountHeader && root) {
-        var mounted = root.querySelector(mode === 'detail' ? '.tvd-feature' : '.tvd-home-stage');
+      if (mode!=='torrents' && modes.home.mountHeader && root) {
+        var mounted = mode==='catalog' ? root : root.querySelector(mode === 'detail' ? '.tvd-feature' : '.tvd-home-stage');
         var boot=mode==='home'&&reason!=='home:ready'&&root.classList&&root.classList.contains('activity--load');
         toggle(body,'tvd-header',!!mounted||boot);
         if (mounted||boot) modes.home.mountHeader(page);
@@ -3793,7 +4401,7 @@ function createTVOSPlayer(ctx, issue) {
     if (e.type === 'init') {
       pendingInit = e.component === 'full' ? e.object : null; lastFull = null;
       var page=e.object,slide=page&&page.activity;
-      if(e.component==='main'&&slide&&typeof slide.loader==='function'){
+      if(isFeed(page)&&slide&&typeof slide.loader==='function'){
         var original=slide.loader;
         slide.loader=function readyMain(status){
           if(status===false){
@@ -3880,13 +4488,14 @@ function createTVOSPlayer(ctx, issue) {
     if (!/^(100|110|120|130|140)$/.test(sat)) sat = '140';
     if (live) body.setAttribute('data-tvd-saturation',sat);
     else body.removeAttribute('data-tvd-saturation');
+    if (ctx.ratings) ctx.ratings.enable(on);
     if (player) { if (on) player.start(); else player.destroy(); }
     if (menus) { if (on) menus.start(); else menus.destroy(); }
     if (shorts) { if (on) shorts.start(); else shorts.destroy(); }
     if (navigation) { if (on) navigation.start(); else navigation.destroy(); }
     if (modes.home&&modes.home.posterStyle) modes.home.posterStyle(on);
-    if (!on) { cleanPage(); forgetParked(); if(modes.home.clearHeader)modes.home.clearHeader(); pendingInit = null; lastFull = null; lastFailure = null; }
-    else update(active(),'route');
+    if (!on) { clearProvisionalHeader(); cleanPage(); forgetParked(); if(modes.home.clearHeader)modes.home.clearHeader(); pendingInit = null; lastFull = null; lastFailure = null; }
+    else {var page=active();if(!page)prepareInitialHeader();update(page,'route');}
   }
   function arrangeSettings() {
     var api = L.SettingsApi;
@@ -3908,13 +4517,25 @@ function createTVOSPlayer(ctx, issue) {
   function start() {
     if (ready || !doc.body) return;
     body = doc.body;
+    if(typeof createTVOSRatingEnrichment==='function')ctx.ratings=createTVOSRatingEnrichment(ctx);
     modes.home = createTVOSHome(ctx); modes.detail = createTVOSDetail(ctx);
+    if (typeof createTVOSTorrents==='function') modes.torrents=createTVOSTorrents(ctx);
+    if (typeof createTVOSCatalogShell==='function') modes.catalog=createTVOSCatalogShell(ctx);
     if (typeof createTVOSPlayer === 'function') player = createTVOSPlayer(ctx,issue);
     if (typeof createTVOSMenus === 'function') menus = createTVOSMenus(ctx);
     if (typeof createTVOSNavigation === 'function') navigation = createTVOSNavigation(ctx);
     style = doc.createElement('style'); style.id='tvd-stage-one'; style.textContent=css; (doc.head || body).appendChild(style);
     ready = true; arrangeSettings();
     add('activity',activity); add('full',full); add('line',line);
+    // Native resize_end is debounced 100 ms. When the desktop becomes
+    // eligible for the themed main screen, do the one route transition on
+    // resize_start before paint. Ordinary resizes keep the native debounce.
+    add('resize_start',function(){
+      if(!on)return;
+      var page=active();
+      if(!page){if(homeGeometry())prepareInitialHeader();else clearProvisionalHeader();return;}
+      if((isFeed(page)||isCatalog(page))&&which(page)!==currentMode){forgetParked();update(page,'resize');}
+    });
     add('resize_end',function(){ forgetParked(); if (on) update(active(),'resize'); });
     applyPrefs();
   }
@@ -3922,6 +4543,7 @@ function createTVOSPlayer(ctx, issue) {
   if (win.appready) start(); else add('app',app);
   // One owner for the window lifetime. Native Back changes activities, not the plugin.
   win.addEventListener('unload',function(){
+    if(ctx.ratings)ctx.ratings.enable(false);
     if (player) player.destroy();
     if (menus) menus.destroy();
     if (shorts) shorts.destroy();

@@ -81,7 +81,24 @@ div.activity--active .tvd-feature .full-start-new__buttons > .full-start__button
 div.activity--active .tvd-feature .full-start-new__buttons > .full-start__button.hover {
   background:rgba(255,255,255,.16); border-color:rgba(255,255,255,.19); box-shadow:inset 0 1px 0 rgba(255,255,255,.12); color:white;
 }
-div.activity--active .tvd-feature .full-start-new__buttons > .full-start__button:not(.focus):not(.hover) > svg + span,
+/* Mouse: keep label widths through focus changes. Original expansion stays
+ * intact for remote and touch; no extra pointer handlers or layout reads. */
+div.activity--active .tvd-feature .full-start-new__buttons.tvd-pointer-actions > .full-start__button > svg + span {
+  display:block; min-width:0; max-width:12em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+/* Keep native feedback on the glyph, not on the pointer's hit target.
+ * The native click animation and non-mouse focus remain unchanged. */
+div.activity--active .tvd-feature .tvd-pointer-actions > .full-start__button.focus:not(.animate-trigger-enter),
+div.activity--active .tvd-feature .tvd-pointer-actions > .full-start__button.hover:not(.animate-trigger-enter) {
+  -webkit-animation-name:none; animation-name:none;
+}
+@media (prefers-reduced-motion:no-preference) {
+  body.advanced--animation:not(.no--animation) .tvd-feature .tvd-pointer-actions > .full-start__button.focus > svg,
+  body.advanced--animation:not(.no--animation) .tvd-feature .tvd-pointer-actions > .full-start__button.hover > svg {
+    -webkit-animation:animation-button-focus .2s; animation:animation-button-focus .2s;
+  }
+}
+div.activity--active .tvd-feature .full-start-new__buttons:not(.tvd-pointer-actions) > .full-start__button:not(.focus):not(.hover) > svg + span,
 div.activity--active .tvd-feature .full-start-new__buttons > .tvd-source-replaced,
 div.activity--active .tvd-feature .full-start-new__buttons > .tvd-suppressed-action { display:none; }
 body.tvd-glass .activity.activity--active:not(.activity--load) .tvd-feature .full-start-new__buttons.tvd-material { background-color:rgba(22,24,30,.28); }

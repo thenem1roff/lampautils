@@ -153,3 +153,6 @@ body.tvd-theme.no--animation .search .selector > .card-more__box { -webkit-anima
 /* The row remains clipped. Reserve a small gutter *inside* the horizontal
    viewport so keyboard and touch both show the top edge of the focused art. */
 .tvd-home-stage .items-line__body .scroll--horizontal { margin-top:-1.4vh;padding-top:2.5vh;padding-bottom:1.4vh; }
+
+/* Never start a native image drag or select text while pulling a native row. */
+.tvd-home-stage .items-line.tvd-mouse-drag,.tvd-home-stage .items-line.tvd-mouse-drag *{cursor:grabbing!important;-webkit-user-select:none;user-select:none;}

@@ -124,6 +124,44 @@ function createTVOSDetail(ctx) {
       s.ratingMarks.push({label:label,mark:mark});
     }
   }
+  function clearExtraRatings(s){
+    if(!s||!s.extraRatings)return;
+    drop(s.extraRatings.imdb);drop(s.extraRatings.kp);
+    s.extraRatings=null;
+  }
+  function extraRatings(s,overlay){
+    if(current!==s||!s.hero||!ctx.ratings||!ctx.active()||ctx.active()!==s.activity)return;
+    s.extraRatings=s.extraRatings||{};
+    var list=[['imdb','IMDb','imdb_rating'],['kp','КП','kp_rating']];
+    for(var i=0;i<list.length;i++){
+      var d=list[i], key=d[0], saved=s.extraRatings[key], host=s.hero.querySelector('.rate--'+key);
+      var val=!ctx.ratings.value(s.movie[d[2]])&&overlay&&overlay[key];
+      // The native chips and their data remain untouched, including hidden
+      // placeholders. Insert/remove only our locally labelled missing rating.
+      if(!val||!host||!host.parentNode||!host.classList.contains('hide')){
+        if(saved)drop(saved);delete s.extraRatings[key];continue;
+      }
+      if(!saved){
+        saved=element('div','full-start__rate tvd-enriched-rate');
+        var n=element('div','tvd-enriched-number',val);saved.appendChild(n);
+        saved.appendChild(createTVOSRatingMark(doc,d[1]));
+        host.parentNode.insertBefore(saved,host.nextSibling);s.extraRatings[key]=saved;
+      }else if(saved.firstChild.textContent!==val)saved.firstChild.textContent=val;
+    }
+    tinyState(s);
+  }
+  function hydrateRatings(s,e){
+    if(!ctx.ratings)return;
+    var data=s.movie, activity=s.activity, src=data.source||activity.source,
+        identity=ctx.ratings.describe(data,src,activity.method);
+    s.ratingIdentity=identity;
+    // Only actual native full completion from the CUB provider may seed.
+    if(identity && src==='cub' && activity.source==='cub' && e && e.type==='complite' && e.data && e.data.movie===data)
+      ctx.ratings.observe(identity,data,'cub');
+    var own={imdb:data.imdb_rating,kp:data.kp_rating};
+    var overlay=ctx.ratings.want('detail',identity,own,function(v){extraRatings(s,v);},false);
+    extraRatings(s,overlay);
+  }
   function restoreRatingMarks(s) {
     if (!s.ratingMarks) return;
     for (var i=0;i<s.ratingMarks.length;i++) {
@@ -361,7 +399,9 @@ function createTVOSDetail(ctx) {
     return null;
   }
   function destroy() {
+    if(ctx.ratings)ctx.ratings.cancel('detail');
     var s = current; if (!s) return;
+    clearExtraRatings(s);
     current = null;
     if (scheduled) { caf.call(win,scheduled); scheduled = 0; }
     if (s.item && s.module) s.item.unuse(s.module);
@@ -369,7 +409,7 @@ function createTVOSDetail(ctx) {
     if (s.bg) s.bg.removeEventListener('error',s.fail,false);
     if (s.more) { $(s.more).off('.tvd');drop(s.more); }
     drop(s.summary);
-    restoreExternalWatch(s);toggle(s.bar,'tvd-empty-capsule',false);
+    restoreExternalWatch(s);toggle(s.bar,'tvd-empty-capsule',false);toggle(s.bar,'tvd-pointer-actions',false);
     var play = s.bar.querySelector('.button--play');
     if (s.optionsListener && L.Listener && L.Listener.remove) L.Listener.remove('full',s.optionsListener);
     restoreSections(s);releaseReaction(s);releaseWatch(s);removeShortcut(s,'torrent',play);removeShortcut(s,'trailer',play);
@@ -414,10 +454,15 @@ function createTVOSDetail(ctx) {
     s.slide=slideOf(hero);toggle(s.slide,'tvd-detail-slide',true);
     setStyle(s.right,'fontSize',unitFor(s)+'px');
     toggle(bg.parentElement,'tvd-feature-backdrop',true);toggle(hero,'tvd-feature',true);toggle(bg,'tvd-feature-art',true);toggle(bar,ctx.material,true);
+    // Match the native mode in which mouseenter transfers focus. Its labels
+    // must not resize adjacent hit targets beneath a moving pointer.
+    toggle(bar,'tvd-pointer-actions',!!(L.Storage && L.Storage.field && L.Storage.field('navigation_type') === 'mouse' &&
+      !(L.Utils && L.Utils.isTouchDevice && L.Utils.isTouchDevice())));
     toggle(hero,'tvd-real-reactions',false);
     s.kp = hero.querySelector('.rate--kp > div:last-child');
     if (s.kp && s.kp.textContent === 'KP' && locale() === 'ru') {s.oldKP='KP';s.kp.textContent='КП';} else s.kp=null;
     decorateRatingMarks(s);
+    hydrateRatings(s,e);
     s.fail = function () { if (current === s) {hero.tvdApprovedFull=false;destroy();} };
     bg.addEventListener('error',s.fail,false);
     var title = right.querySelector('.full-start-new__title'), url = artwork(data);

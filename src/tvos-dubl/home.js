@@ -8,6 +8,8 @@ function createTVOSHome(ctx) {
   var finger, touchFrame, settlingTouch = false;
   var parked=false, subscriptionsActive=false, lastPick=0, shownSensitive=false;
   var observed = ['hover:focus', 'hover:hover', 'hover:touch', 'focusin'];
+  function feedRoute(page){return page&&(page.component==='main'||(ctx.isFeed&&ctx.isFeed(page)));}
+  function catalogRoute(page){return ctx.isCatalog&&ctx.isCatalog(page);}
   function node(tag, name, parent) {
     var el = doc.createElement(tag); el.className = name;
     if (parent) parent.appendChild(el);
@@ -139,6 +141,30 @@ function createTVOSHome(ctx) {
     backdrop.hidden=true;backdrop.setAttribute('data-tvd-url',url);
     if(url)backdrop.src=url;else backdrop.removeAttribute('src');
   }
+  function ratingNumbers(base,extra){
+    var valid=ctx.ratings?ctx.ratings.value:score;
+    return {tmdb:score(extra&&extra.tmdb)||score(base.tmdb),
+      imdb:valid(base.imdb)||valid(extra&&extra.imdb),kp:valid(base.kp)||valid(extra&&extra.kp)};
+  }
+  function showScores(v,overlay){
+    if(!scores)return;
+    var rates=[v.tmdb,v.imdb||overlay&&overlay.imdb||'',v.kp||overlay&&overlay.kp||''];
+    for(var i=0;i<rates.length;i++){
+      var r=rates[i],chip=scores.children[i];if(chip.hidden===!!r)chip.hidden=!r;text(chip.firstChild,r);
+    }
+    scores.hidden=!rates[0]&&!rates[1]&&!rates[2];
+  }
+  function paintScores(base,extra){
+    var job=selected, v=ratingNumbers(base,extra), overlay=null;
+    if(ctx.ratings&&job){
+      job.nativeRatings=v;
+      overlay=ctx.ratings.want('home',job.rating,v,function(a){
+        var active=ctx.active();
+        if(host&&!parked&&selected===job&&active&&(active.component==='main'||typeof tvosFeedPage==='function'&&tvosFeedPage(active)))showScores(job.nativeRatings,a);
+      },job.waitRatingVisual);
+    }
+    showScores(v,overlay);
+  }
   function paint(base, extra, type) {
     function get(k) { var a = extra && extra[k]; return Array.isArray(a) ? a.length ? a : base[k] : a || base[k]; }
     var child=childProfile(), flagged=base.sensitive || extra && extra.sensitive;
@@ -157,11 +183,7 @@ function createTVOSHome(ctx) {
     }
     var cal = /^([1-9]\d{3})(?:-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))?$/.exec(y);
     text(date,concat([cal ? cal[1] : '', countriesOf(get('countries'))], ' · '));
-    var ratingData = [['TMDB',get('tmdb')],['IMDb',get('imdb')],['КП',get('kp')]];
-    for (var i=0;i<ratingData.length;i++){
-      var r = score(ratingData[i][1]); var chip=scores.children[i];if(chip.hidden===!!r)chip.hidden=!r;text(chip.firstChild,r);
-    }
-    scores.hidden = !score(get('tmdb')) && !score(get('imdb')) && !score(get('kp'));
+    paintScores(base,extra);
     text(overview,get('overview'));
     var genres = get('genres');
     if (!genres.length && get('genre_ids').length && (type === 'movie' || type === 'tv')) {
@@ -184,10 +206,18 @@ function createTVOSHome(ctx) {
       pending = null; win.clearTimeout(guard);
       var ok = reply && String(reply.id) === String(job.id) && !reply.status_code;
       var data = ok ? slim(reply) : null;
+      if(ctx.ratings&&job.rating){
+        var verified=ok&&ctx.ratings.validReply(job.rating,reply,job.source);
+        if(data&&!verified){data.imdb=undefined;data.kp=undefined;}
+        if(job.source==='cub'){
+          if(verified)ctx.ratings.observe(job.rating,reply,'cub');
+          else ctx.ratings.failure(job.rating);
+        }
+      }
       if (count >= 40) {memo=Object.create(null);count=0;}
       if (!memo[job.key]) count++;
       memo[job.key] = {data:data,until:Date.now()+(ok ? 600000 : 30000)};
-      if (host && selected && selected.key === job.key) {selected.logoPending=false;paint(selected.base,data,selected.type);}
+      if (host && selected && selected.key === job.key) {selected.logoPending=false;selected.waitRatingVisual=false;paint(selected.base,data,selected.type);}
       if (host && selected && selected.key !== job.key && selected.ready && !cached(selected.key)) request(selected);
     }
     guard=win.setTimeout(function(){done(null);},12000);
@@ -203,6 +233,7 @@ function createTVOSHome(ctx) {
   function pick(el) {
     if (!el || !host || !host.contains(el) || el === painted) return;
     var info=cardInfo(el);if(!info)return;
+    if(ctx.ratings)ctx.ratings.cancel('home');
     var c = info.card, type = kind(c), active = ctx.active() || {}, src = c.source || active.source || '';
     var lang = readLanguage(),id = c.tmdb_id || c.id, key = [src,type,id,lang].join('/');
     painted = el;var activeLine=lineOf(el,active);fitExistingLine(activeLine);prepareVisible(el,active);nearbyProgress(el); win.clearTimeout(settle);
@@ -216,6 +247,10 @@ function createTVOSHome(ctx) {
     // the final title only when native input repeats.
     if(job.base.logo && job.base.countries.length && job.base.genres.length && (type==='tv' ? job.base.seasons && job.base.episodes : job.base.runtime))canRequest=false;
     job.logoPending=canRequest;
+    job.rating=ctx.ratings&&ctx.ratings.describe(c,src,type);
+    // Reuse the native CUB visual-detail response (including a negative
+    // answer) rather than issue two requests to the same endpoint.
+    job.waitRatingVisual=!!(job.rating&&src==='cub'&&canRequest);
     paint(job.base,found && found.data,type);
     if(job.deferArt || canRequest)settle=win.setTimeout(function(){
       if(selected!==job || !host || parked)return;
@@ -223,7 +258,7 @@ function createTVOSHome(ctx) {
         job.deferArt=false;var current=cached(key);
         paint(job.base,current && current.data,job.type);
       }
-      if(canRequest){var hit=cached(key);if(!hit){job.ready=true;request(job);}else if(job.logoPending){job.logoPending=false;paint(job.base,hit.data,job.type);}}
+      if(canRequest){var hit=cached(key);if(!hit){job.ready=true;request(job);}else if(job.logoPending){job.logoPending=false;job.waitRatingVisual=false;paint(job.base,hit.data,job.type);}}
     },job.deferArt?280:180);
   }
   var timelineIndex=null,indexTimer=null;
@@ -364,18 +399,19 @@ function createTVOSHome(ctx) {
       if(!changed)return row;var r=copyObject(row);r.results=results;return r;
     });
   }
-  function styledMain(params){return posterOn&&params&&params.component==='main'&&win.innerWidth>=768&&win.innerWidth>win.innerHeight;}
+  function styledMain(params){return posterOn&&feedRoute(params)&&win.innerWidth>=768&&win.innerWidth>win.innerHeight;}
   function posterStyle(on){
     on=!!on;if(on===posterOn)return;posterOn=on;
     if(!on){while(posterHooks.length){var h=posterHooks.pop();if(h[0][h[1]]===h[3])h[0][h[1]]=h[2];}return;}
     function wrap(o,n,make){if(!o||typeof o[n]!=='function')return;var old=o[n],next=make(old);o[n]=next;posterHooks.push([o,n,old,next]);}
     function receiver(params,fn){return function(rows){var args=Array.prototype.slice.call(arguments);if(styledMain(params))args[0]=normaliseRows(rows);return fn.apply(this,args);};}
-    wrap(L.Api,'main',function(native){return function(params,done,fail){
+    function feedReceiver(native){return function(params,done,fail){
       if(!styledMain(params)||typeof done!=='function')return native.apply(this,arguments);
       var args=Array.prototype.slice.call(arguments);args[1]=receiver(params,done);
       var more=native.apply(this,args);
       return typeof more==='function'?function(ok,no){var a=Array.prototype.slice.call(arguments);if(typeof ok==='function')a[0]=receiver(params,ok);return more.apply(this,a);}:more;
-    };});
+    };}
+    wrap(L.Api,'main',feedReceiver);wrap(L.Api,'category',feedReceiver);
     wrap(L.ContentRows,'attach',function(native){return function(params,callback){
       if(!styledMain(params)||typeof callback!=='function')return native.apply(this,arguments);
       var a=Array.prototype.slice.call(arguments);a[1]=receiver(params,callback);return native.apply(this,a);
@@ -424,7 +460,7 @@ function createTVOSHome(ctx) {
     cancelFocusCall();
     var alreadyGuarded=guardedSurface;guardedSurface=false;
     var c=el && el.card_data,a=ctx.active(),ld=L.Storage,who=L.Controller && L.Controller.enabled && L.Controller.enabled();
-    if(!c || !a || a.component!=='main' || !a.activity || parked || !host || !rail || !rail.contains(el) ||
+    if(!c || !a || !feedRoute(a) || !a.activity || parked || !host || !rail || !rail.contains(el) ||
        !scene || scene.parentNode!==host || !doc.body.classList.contains('tvd-home') || win.innerWidth<=win.innerHeight ||
        !backdrop || backdrop.hidden || !backdrop.complete || !backdrop.naturalWidth || !el.card_data ||
        !L.Background || typeof L.Background.change!=='function' || childProfile() || restricted(c) || c.blocked ||
@@ -467,6 +503,7 @@ function createTVOSHome(ctx) {
     guardedSurface=false;
   }
   function focus(e) {
+    if(mouseDrag&&mouseDrag.active||selectingDrag)return;
     var el = e.target;
     while (el && el !== host && !el.card_data && !(el.classList&&el.classList.contains('card-episode'))) el=el.parentNode;
     if(el && el!==host){if(e.type==='hover:focus')holdCoveredBackground(el);pick(el);}
@@ -512,16 +549,22 @@ function createTVOSHome(ctx) {
     // their back/search/settings controls, title, controller or menu.
     mountDock(doc.querySelector('.head__body'));
   }
+  function currentTab(activity){
+    if(activity.component==='main')return 'main';
+    if(activity.component==='category'){if(String(activity.genres)==='16')return 'cartoon';if(activity.url==='movie'||activity.url==='tv')return activity.url;}
+    return '';
+  }
+  function markTab(activity){var tabs=nav.querySelectorAll('.tvd-home-tab'),key=currentTab(activity);for(var i=0;i<tabs.length;i++){if(tabs[i].getAttribute('data-tvd-action')===key)tabs[i].setAttribute('aria-current','page');else tabs[i].removeAttribute('aria-current');}}
   function header(activity) {
-    if (!activity || (activity.component!=='main' && activity.component!=='full') || win.innerWidth<768 || win.innerWidth<=win.innerHeight){clearHeader();return;}
+    if (!activity || (!feedRoute(activity) && !catalogRoute(activity) && activity.component!=='full') || win.innerWidth<768 || win.innerWidth<=win.innerHeight){clearHeader();return;}
     var head=doc.querySelector('.head__body');
     if(!head) return;
-    if(nav && head.contains(nav)){if(homeTab){if(activity.component==='main')homeTab.setAttribute('aria-current','page');else homeTab.removeAttribute('aria-current');}return;}
+    if(nav && head.contains(nav)){markTab(activity);return;}
     nav=node('div','tvd-home-nav '+(ctx.material || 'tvd-material'));nav.setAttribute('role','navigation');
     var tabs=[['tv','Сериалы'],['cartoon','Мультфильмы'],['movie','Фильмы'],['main','Главная']];
     for(var i=0;i<tabs.length;i++){
       var el=node('div','selector tvd-home-tab',nav);el.setAttribute('data-tvd-action',tabs[i][0]);
-      el.setAttribute('role','button');el.tabIndex=0;text(el,tabs[i][1]);if(i===3){homeTab=el;if(activity.component==='main')el.setAttribute('aria-current','page');}
+      el.setAttribute('role','button');el.tabIndex=0;text(el,tabs[i][1]);if(i===3)homeTab=el;
     }
     var actions=[['search','Поиск','sprite-search'],['menu','Меню','sprite-menu'],['favorite','Избранное','sprite-bookmark'],['settings','Настройки','sprite-settings'],['reload','Обновить','']];
     var glyph={'favorite':'M5 3h10v15l-5-3-5 3z', 'reload':'M15.8 7A6.2 6.2 0 1 0 16 13 M12 7h4V3'};
@@ -534,7 +577,7 @@ function createTVOSHome(ctx) {
       else icon.setAttributeNS('http://www.w3.org/1999/xlink','href','#'+d[2]);
       svg.appendChild(icon);cmd.appendChild(svg);
     }
-    headerHost=head;head.classList.add('tvd-home-head');
+    markTab(activity);headerHost=head;head.classList.add('tvd-home-head');
     nav.addEventListener('hover:enter',navAction,true);
     head.insertBefore(nav,head.querySelector('.head__actions'));
     // Lampa owns pointer -> hover:enter translation for .selector peers in head.
@@ -576,6 +619,8 @@ function createTVOSHome(ctx) {
     if(subscriptionsActive)return;
     subscriptionsActive=true;
     if(L.Storage && L.Storage.listener && L.Storage.listener.follow && L.Storage.listener.remove)L.Storage.listener.follow('change',settingsChange);
+    rail.addEventListener('mousedown',mouseStart,true);rail.addEventListener('mouseenter',dragHover,true);rail.addEventListener('mouseleave',dragHover,true);
+    rail.addEventListener('dragstart',dragNative,true);rail.addEventListener('selectstart',dragNative,true);rail.addEventListener('hover:long',dragLong,true);
     rail.addEventListener('touchstart',touchStart,false);rail.addEventListener('touchend',touchEnd,false);
     rail.addEventListener('touchcancel',touchCancel,false);rail.addEventListener('scroll',scrollSettled,true);
     for(var i=0;i<observed.length;i++)host.addEventListener(observed[i],focus,true);
@@ -588,9 +633,142 @@ function createTVOSHome(ctx) {
     if(host)for(var i=0;i<observed.length;i++)host.removeEventListener(observed[i],focus,true);
     if(L.Listener&&L.Listener.remove)L.Listener.remove('state:changed',historyChanged);
     if(rail){
+      rail.removeEventListener('mousedown',mouseStart,true);rail.removeEventListener('mouseenter',dragHover,true);rail.removeEventListener('mouseleave',dragHover,true);
+      rail.removeEventListener('dragstart',dragNative,true);rail.removeEventListener('selectstart',dragNative,true);rail.removeEventListener('hover:long',dragLong,true);
       rail.removeEventListener('touchstart',touchStart,false);rail.removeEventListener('touchend',touchEnd,false);
       rail.removeEventListener('touchcancel',touchCancel,false);rail.removeEventListener('scroll',scrollSettled,true);
     }
+  }
+  // Mouse dragging uses the row's own finite native Scroll. No duplicate
+  // catalogue, no extra page fetching and no updates to off-screen rows.
+  var mouseDrag=null,dragClickTimer=null,dragClickOwner=null,selectingDrag=false;
+  function dragCard(el){
+    while(el && el!==rail){
+      if(el.classList&&(el.classList.contains('card')||el.classList.contains('card-episode')||el.classList.contains('card-more')))return el;
+      el=el.parentNode;
+    }
+    return null;
+  }
+  function dragNative(e){if(mouseDrag&&mouseDrag.row.contains(e.target))e.preventDefault();}
+  function dragLong(e){if(mouseDrag&&mouseDrag.active&&mouseDrag.row.contains(e.target)){e.stopPropagation();e.preventDefault();}}
+  function mouseStart(e){
+    clearDragClick();if(mouseDrag)cancelMouse();
+    if(parked||!rail||e.button!==0||e.ctrlKey||e.altKey||e.metaKey||e.shiftKey)return;
+    var el=dragCard(e.target),active=ctx.active(),line=el&&lineOf(el,active);
+    var sc=line&&line.scroll,inner=sc&&typeof sc.render==='function'&&sc.render(true);
+    if(!line||!line.html||!inner||!line.html.contains(inner)||!rail.contains(inner)||
+       !sc||typeof sc.shift!=='function'||typeof sc.vieport!=='function')return;
+    var slot=rail.getBoundingClientRect(),rowBox=line.html.getBoundingClientRect();
+    if(Math.min(slot.bottom,rowBox.bottom)-Math.max(slot.top,rowBox.top)<Math.min(slot.height,rowBox.height)*.7)return;
+    mouseDrag={line:line,row:line.html,inner:inner,track:inner.querySelector('.scroll__body'),scroll:sc,page:active,x:e.clientX,y:e.clientY,last:e.clientX,latest:e.clientX,active:false,ticket:null,reveal:0};
+    win.addEventListener('mousemove',mouseMove,true);win.addEventListener('mouseup',mouseEnd,true);
+    win.addEventListener('blur',mouseAbort,true);win.addEventListener('keydown',mouseAbort,true);
+  }
+  function pressMoved(e){
+    var g=mouseDrag;if(!g || g.page!==ctx.active()||parked||typeof e.clientX!=='number'||typeof e.clientY!=='number')return false;
+    g.latest=e.clientX;
+    if(!g.active){
+      var dx=Math.abs(g.latest-g.x),dy=Math.abs(e.clientY-g.y);
+      if(dy>10&&dy>dx){cancelMouse();return false;}
+      if(dx<8||dx<dy*1.15)return false;
+      g.active=true;g.row.classList.add('tvd-mouse-drag');
+      win.clearTimeout(settle);if(selected)selected.ready=false;
+    }
+    return true;
+  }
+  function scheduleDrag(g){
+    if(g.ticket!==null)return;
+    var raf=win.requestAnimationFrame||function(fn){return win.setTimeout(fn,16);};
+    g.ticket=raf.call(win,function(){g.ticket=null;if(mouseDrag===g&&g.active)dragFrame(g);});
+  }
+  function mouseMove(e){
+    if(!mouseDrag)return;
+    if(typeof e.buttons==='number'&&!(e.buttons&1)){mouseEnd(e);return;}
+    if(pressMoved(e)){e.preventDefault();scheduleDrag(mouseDrag);}
+  }
+  function dragHover(e){
+    if(!mouseDrag||!mouseDrag.row.contains(e.target))return;
+    // mouseenter is delivered before mousemove on a crossed card.
+    if(pressMoved(e)){e.stopPropagation();scheduleDrag(mouseDrag);}
+  }
+  function dragFrame(g){
+    if(!g||!host||parked||g.page!==ctx.active()||!rail.contains(g.inner))return;
+    var delta=g.last-g.latest;if(Math.abs(delta)<.5)return;
+    var view=g.scroll.vieport(),position=Math.abs(view.position||0),line=g.line;
+    // Reveal more of *this* native page only as its existing track approaches
+    // the edge. The native line still owns the More item and all card events.
+    if(delta>0&&line.items&&line.data&&Array.isArray(line.data.results)&&
+       typeof line.emit==='function'&&whole(line.view)&&line.items.length<line.data.results.length&&
+       position+delta+view.content*1.15>=Math.max(view.body,g.track&&g.track.scrollWidth||0)){
+      var previous=line.view;
+      try{line.view=Math.max(previous,Math.min(line.data.results.length,line.items.length+Math.max(3,previous))-1);line.emit('scroll',position);}
+      finally{line.view=previous;}
+    }
+    g.last=g.latest;g.scroll.shift(delta);
+    g.reveal+=Math.abs(delta);
+    if(g.reveal>=48){g.reveal=0;if(L.Layer&&typeof L.Layer.visible==='function')L.Layer.visible(g.inner);}
+  }
+  function clearDragClick(){
+    win.clearTimeout(dragClickTimer);dragClickTimer=null;dragClickOwner=null;
+    win.removeEventListener('click',swallowDragClick,true);win.removeEventListener('mousedown',clearDragClick,true);
+  }
+  function swallowDragClick(e){
+    var scope=dragClickOwner,t=e.target,inside=scope&&t&&(scope.contains(t)||(t.contains&&t.contains(scope)));
+    clearDragClick();if(inside){e.preventDefault();e.stopImmediatePropagation();}
+  }
+  function suppressDragClick(g){
+    clearDragClick();dragClickOwner=g.row;win.addEventListener('click',swallowDragClick,true);win.addEventListener('mousedown',clearDragClick,true);
+    dragClickTimer=win.setTimeout(clearDragClick,350);
+  }
+  function cancelMouse(){
+    var g=mouseDrag;mouseDrag=null;
+    if(!g)return;
+    if(g.ticket!==null){var cancel=win.cancelAnimationFrame||win.clearTimeout;cancel.call(win,g.ticket);g.ticket=null;}
+    g.row.classList.remove('tvd-mouse-drag');
+    win.removeEventListener('mousemove',mouseMove,true);win.removeEventListener('mouseup',mouseEnd,true);
+    win.removeEventListener('blur',mouseAbort,true);win.removeEventListener('keydown',mouseAbort,true);
+  }
+  function visibleDragCard(g){
+    var box=g.inner.getBoundingClientRect(),cards=g.row.querySelectorAll('.card,.card-episode'),best=null;
+    for(var i=0;i<cards.length;i++){
+      var el=cards[i],b=el.getBoundingClientRect();
+      if(!b.width||!cardInfo(el)||Math.min(box.right,b.right)-Math.max(box.left,b.left)<b.width*.55)continue;
+      best=el;break;
+    }
+    return best;
+  }
+  function finishDrag(g){
+    if(!host||parked||g.page!==ctx.active()||!rail.contains(g.inner))return;
+    if(L.Layer&&typeof L.Layer.visible==='function')L.Layer.visible(g.inner);
+    var target=visibleDragCard(g),controller=L.Controller,old=g.scroll.update;
+    if(!target||!controller||typeof controller.focus!=='function')return;
+    // The chosen visible poster must also be the native line's keyboard
+    // target. Suppress only that row's synchronous recentring during the
+    // normal focus sequence; never overwrite Navigator or scroll internals.
+    var hold=function(){};
+    if(typeof old==='function')g.scroll.update=hold;
+    try{
+      selectingDrag=true;
+      if(L.Utils&&typeof L.Utils.trigger==='function')L.Utils.trigger(target,'hover:touch');
+      if(controller.own&&!controller.own(g.line)&&g.line.toggle)g.line.toggle();
+      var focused=rail.querySelectorAll('.card.focus,.card-episode.focus,.card-more.focus');
+      for(var i=0;i<focused.length;i++)if(focused[i]!==target)focused[i].classList.remove('focus');
+      selectingDrag=false;painted=null;controller.focus(target);
+      if(win.Navigator&&typeof win.Navigator.focused==='function')win.Navigator.focused(target);
+      target.classList.add('focus');
+      if(painted!==target)pick(target);
+    }finally{selectingDrag=false;if(g.scroll.update===hold)g.scroll.update=old;}
+  }
+  function mouseEnd(e){
+    var g=mouseDrag;if(!g)return;
+    if(g.active&&e&&typeof e.clientX==='number')g.latest=e.clientX;
+    if(g.active)dragFrame(g);
+    cancelMouse();
+    if(g.active){suppressDragClick(g);finishDrag(g);}
+  }
+  function mouseAbort(){
+    var g=mouseDrag;if(!g)return;
+    cancelMouse();if(g.active){suppressDragClick(g);finishDrag(g);}
   }
   // Lampa does not focus a new card after momentum scrolling on touch devices.
   // Read just the card at the first visible slot when the gesture has settled.
@@ -645,9 +823,10 @@ function createTVOSHome(ctx) {
     nav=homeTab=null;
   }
   function cancelWork(){
+    if(ctx.ratings)ctx.ratings.cancel('home');
     cancelFocusCall();guardedSurface=false;
     win.clearTimeout(settle);win.clearTimeout(guard);clearLogoWait();
-    pending=null;selected=null;lastPick=0;touchCancel();resetIndex();
+    pending=null;selected=null;lastPick=0;touchCancel();cancelMouse();clearDragClick();resetIndex();
   }
   function park(){
     if(parked)return true;
@@ -673,18 +852,41 @@ function createTVOSHome(ctx) {
     if(preserveHeader===true){memo=Object.create(null);count=0;}else clearHeader();
     shownSensitive=false;scene=host=rail=backdrop=logo=words=date=scores=overview=facts=null;
   }
+  function alignNativeRow(row){
+    var target=row && row.html || row;
+    if(!rail || !target || !target.classList || !target.classList.contains('items-line') ||
+       !rail.contains(target) || !rail.Scroll || typeof rail.Scroll.immediate!=='function')return;
+    // Once restored, row height is different from the temporary native
+    // geometry used while the same slide was detached. Re-anchor the actual
+    // native selected row after the CSS is installed, not the cached pixel
+    // distance calculated for its old height. Keep the inner scroll/focus.
+    var box=rail.querySelector('.scroll__body');
+    // Visual geometry can still be animating from the archived position;
+    // compare the native target offset with the row's stable body-relative
+    // coordinate, so even a visually aligned in-flight frame is repaired.
+    var expected=box&&target.getBoundingClientRect().top-box.getBoundingClientRect().top;
+    var nativePosition=typeof rail.Scroll.position==='function'&&rail.Scroll.position();
+    if(typeof expected==='number'&&typeof nativePosition==='number'&&Math.abs(expected+nativePosition)>1){
+      rail.Scroll.immediate(target,false);
+      if(L.Layer && typeof L.Layer.visible==='function')L.Layer.visible(rail);
+    }
+  }
   function update(activity,root,reason,e) {
-    if(!activity || activity.component!=='main' || !root || win.innerWidth<768 || win.innerWidth<=win.innerHeight){if(host||nav)destroy();return;}
+    if(!activity || !feedRoute(activity) || !root || win.innerWidth<768 || win.innerWidth<=win.innerHeight){if(host||nav)destroy();return;}
     var outer=root.querySelector('.scroll.scroll--over') || root.querySelector('.scroll:not(.scroll--horizontal)');
     var match=outer && outer.querySelector('.items-line .card,.items-line .card-episode');
     if(!outer||!match) return; // Empty, loading and third-party layouts stay native.
-    var returnCard=null;
-    if(host!==outer.parentNode || rail!==outer){destroy();install(outer.parentNode,outer);}
-    else if(parked){returnCard=painted && outer.contains(painted) ? painted : null;resume();}
-    if(reason==='resize')sizeScene();
+    var returnCard=null,restoreRow=false;
+    if(host!==outer.parentNode || rail!==outer){destroy();install(outer.parentNode,outer);restoreRow=true;}
+    else if(parked){returnCard=painted && outer.contains(painted) ? painted : null;resume();restoreRow=true;}
+    if(reason==='resize'){cancelMouse();sizeScene();}
+    if(mouseDrag&&mouseDrag.active)return;
     header(activity);
     var ctrl=L.Controller&&L.Controller.enabled&&L.Controller.enabled(),link=ctrl&&ctrl.controller&&ctrl.controller.link;
     var row=link&&link.html&&outer.contains(link.html)?link:null, candidate=null;
+    var main=activity.activity&&activity.activity.component;
+    if(!row&&main&&main.items&&main.items[main.active]&&main.items[main.active].html&&outer.contains(main.items[main.active].html))row=main.items[main.active];
+    if(restoreRow||reason==='resize')alignNativeRow(row);
     if(row){
       fitExistingLine(row);
       candidate=row.html.querySelector('.card.focus,.card-episode.focus');

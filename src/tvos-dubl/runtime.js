@@ -1,7 +1,7 @@
 /* TV OS duplicate, first clean-room preview. Factories and styles are inserted by build.py. */
 (function (win, doc) {
   'use strict';
-  var VERSION = '0.10.3 (бета)';
+  var VERSION = '0.10.4 (бета)';
   var OWNER = '__LAMPAGLASS_TEST_TOPNAV__';
   var L = win.Lampa, enabledKey = 'tvos_clean_enabled', materialKey = 'tvos_clean_material';
   var legacy = 'appletv_agnative_duplicate_', scope = 'appletv-agnative-topnav';
@@ -90,6 +90,9 @@
     parkedHome=null; watchParked(false);
     try { modes.home.destroy(true); } catch(err) { issue('unpark',err); }
   }
+  function isFeed(page){return page && (page.component==='main'||(typeof tvosFeedPage==='function'&&tvosFeedPage(page)));}
+  function isCatalog(page){return typeof tvosCatalogPage==='function'&&tvosCatalogPage(page);}
+  ctx.isFeed=isFeed;ctx.isCatalog=isCatalog;
   function cleanPage(keepHome) {
     var mode = currentMode, previous = current;
     currentMode = ''; current = null;
@@ -102,15 +105,58 @@
     if (modes.home && modes.home.clearHeader) modes.home.clearHeader();
     toggle(body,'tvd-header',false);
     toggle(body,'tvd-'+mode,false);
+    toggle(body,'tvd-feed-category',false);
+  }
+  var provisionalHeader=false;
+  function homeGeometry(){return win.innerWidth>=768&&win.innerWidth>win.innerHeight;}
+  // Render.app creates the real native header before Activity.last runs.
+  // Anticipate only a supported native start route; no welcome manipulation.
+  function initialHeaderPage(){
+    if(!on||!homeGeometry()||active()||!L.Storage||!L.Storage.field)return null;
+    if(win.lampa_settings&&win.lampa_settings.iptv)return null;
+    function known(p){return p&&(isFeed(p)||(modes.catalog&&isCatalog(p)))?p:null;}
+    if(win.start_deep_link)return known(win.start_deep_link);
+    var startFrom=L.Storage.field('start_page');
+    if(typeof startFrom!=='string')return null;
+    if(startFrom==='last'){
+      var last=pref('activity',false);
+      if(last&&typeof last==='object')return known(last);
+      if(last&&last!=='false')return null;
+    }
+    var parts=startFrom.split('@'),name=parts[0];
+    if(name==='mytorrents')return null;
+    if(name==='favorite')return known({component:parts[1]==='bookmarks'?'bookmarks':'favorite',type:parts[1]});
+    return {component:'main'};
+  }
+  function prepareInitialHeader(){
+    var page=initialHeaderPage();
+    if(!page||!modes.home.mountHeader||!doc.querySelector||!doc.querySelector('.head .head__body'))return;
+    provisionalHeader=true;
+    toggle(body,'tvd-header',true);
+    modes.home.mountHeader(page);
+  }
+  function clearProvisionalHeader(){
+    if(!provisionalHeader)return;
+    provisionalHeader=false;
+    if(modes.home.clearHeader)modes.home.clearHeader();
+    toggle(body,'tvd-header',false);
   }
   function which(page) {
-    if (!on || !page || win.innerWidth < 768 || win.innerWidth < win.innerHeight) return '';
-    if (page.component === 'main') return 'home';
+    if(!on||!page)return '';
+    if(page.component==='torrents'&&modes.torrents)return 'torrents';
+    if(!homeGeometry())return '';
+    if (isFeed(page)) return 'home';
     if (page.component === 'full') return 'detail';
+    if (isCatalog(page)&&modes.catalog) return 'catalog';
     return '';
   }
   function update(page,reason,e) {
     var mode = which(page);
+    if(provisionalHeader){
+      if(page&&(mode==='home'||mode==='catalog'))provisionalHeader=false;
+      else if(page||!on||!homeGeometry())clearProvisionalHeader();
+      else return;
+    }
     if (current !== page || mode !== currentMode) {
       if (parkedHome && ((mode === 'detail' && currentMode === 'detail' && current !== page) || (mode !== 'detail' && (mode !== 'home' || parkedHome !== page)))) forgetParked();
       cleanPage(mode==='detail');
@@ -118,6 +164,7 @@
       if (mode === 'home' && parkedHome === page) { parkedHome=null; watchParked(false); }
       if (lastFailure === page) return;
       current = page; currentMode = mode; toggle(body,'tvd-'+mode,true);
+      toggle(body,'tvd-feed-category',mode==='home'&&page.component==='category');
     }
     if (!mode || !currentMode) return;
     try {
@@ -125,8 +172,8 @@
       modes[mode].update(page,root,reason,e || {});
       // Only replace the visible native header when an eligible screen has
       // actually mounted. Restricted or unknown layouts keep the native head.
-      if (modes.home.mountHeader && root) {
-        var mounted = root.querySelector(mode === 'detail' ? '.tvd-feature' : '.tvd-home-stage');
+      if (mode!=='torrents' && modes.home.mountHeader && root) {
+        var mounted = mode==='catalog' ? root : root.querySelector(mode === 'detail' ? '.tvd-feature' : '.tvd-home-stage');
         var boot=mode==='home'&&reason!=='home:ready'&&root.classList&&root.classList.contains('activity--load');
         toggle(body,'tvd-header',!!mounted||boot);
         if (mounted||boot) modes.home.mountHeader(page);
@@ -149,7 +196,7 @@
     if (e.type === 'init') {
       pendingInit = e.component === 'full' ? e.object : null; lastFull = null;
       var page=e.object,slide=page&&page.activity;
-      if(e.component==='main'&&slide&&typeof slide.loader==='function'){
+      if(isFeed(page)&&slide&&typeof slide.loader==='function'){
         var original=slide.loader;
         slide.loader=function readyMain(status){
           if(status===false){
@@ -236,13 +283,14 @@
     if (!/^(100|110|120|130|140)$/.test(sat)) sat = '140';
     if (live) body.setAttribute('data-tvd-saturation',sat);
     else body.removeAttribute('data-tvd-saturation');
+    if (ctx.ratings) ctx.ratings.enable(on);
     if (player) { if (on) player.start(); else player.destroy(); }
     if (menus) { if (on) menus.start(); else menus.destroy(); }
     if (shorts) { if (on) shorts.start(); else shorts.destroy(); }
     if (navigation) { if (on) navigation.start(); else navigation.destroy(); }
     if (modes.home&&modes.home.posterStyle) modes.home.posterStyle(on);
-    if (!on) { cleanPage(); forgetParked(); if(modes.home.clearHeader)modes.home.clearHeader(); pendingInit = null; lastFull = null; lastFailure = null; }
-    else update(active(),'route');
+    if (!on) { clearProvisionalHeader(); cleanPage(); forgetParked(); if(modes.home.clearHeader)modes.home.clearHeader(); pendingInit = null; lastFull = null; lastFailure = null; }
+    else {var page=active();if(!page)prepareInitialHeader();update(page,'route');}
   }
   function arrangeSettings() {
     var api = L.SettingsApi;
@@ -264,13 +312,25 @@
   function start() {
     if (ready || !doc.body) return;
     body = doc.body;
+    if(typeof createTVOSRatingEnrichment==='function')ctx.ratings=createTVOSRatingEnrichment(ctx);
     modes.home = createTVOSHome(ctx); modes.detail = createTVOSDetail(ctx);
+    if (typeof createTVOSTorrents==='function') modes.torrents=createTVOSTorrents(ctx);
+    if (typeof createTVOSCatalogShell==='function') modes.catalog=createTVOSCatalogShell(ctx);
     if (typeof createTVOSPlayer === 'function') player = createTVOSPlayer(ctx,issue);
     if (typeof createTVOSMenus === 'function') menus = createTVOSMenus(ctx);
     if (typeof createTVOSNavigation === 'function') navigation = createTVOSNavigation(ctx);
     style = doc.createElement('style'); style.id='tvd-stage-one'; style.textContent=css; (doc.head || body).appendChild(style);
     ready = true; arrangeSettings();
     add('activity',activity); add('full',full); add('line',line);
+    // Native resize_end is debounced 100 ms. When the desktop becomes
+    // eligible for the themed main screen, do the one route transition on
+    // resize_start before paint. Ordinary resizes keep the native debounce.
+    add('resize_start',function(){
+      if(!on)return;
+      var page=active();
+      if(!page){if(homeGeometry())prepareInitialHeader();else clearProvisionalHeader();return;}
+      if((isFeed(page)||isCatalog(page))&&which(page)!==currentMode){forgetParked();update(page,'resize');}
+    });
     add('resize_end',function(){ forgetParked(); if (on) update(active(),'resize'); });
     applyPrefs();
   }
@@ -278,6 +338,7 @@
   if (win.appready) start(); else add('app',app);
   // One owner for the window lifetime. Native Back changes activities, not the plugin.
   win.addEventListener('unload',function(){
+    if(ctx.ratings)ctx.ratings.enable(false);
     if (player) player.destroy();
     if (menus) menus.destroy();
     if (shorts) shorts.destroy();

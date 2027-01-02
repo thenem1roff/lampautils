@@ -8,17 +8,18 @@ function make(opt={}) {
   const calls=[],writes=[],listeners={},rows={},subs={},classes=new Set(),styles=[],attrs={},log=[];
   const node={nodeType:1,contains:n=>n===node};
   const page=(name,id)=>({component:name,id,activity:{component:{},render:()=>node}});
-  let current=page('main',1);
+  let current=opt.noActivity?null:page('main',1);
   const local=Object.assign({},opt.storage);
   const w={innerWidth:1920,innerHeight:1080,appready:opt.ready!==false,
     addEventListener:(k,fn)=>subs[k]=fn,console:{warn:()=>{}},
     CSS:{supports:()=>opt.blur!==false},mod:(name,ctx)=>({update:(a,r,s,e)=>{calls.push([name,'update',a.id,s,r]);if(opt.throw===a.id)throw Error('test')},
-      park:()=>{calls.push([name,'park']);return !!opt.park},destroy:(preserve)=>calls.push([name,'destroy',!!preserve])})};
+      park:()=>{calls.push([name,'park']);return !!opt.park},destroy:(preserve)=>calls.push([name,'destroy',!!preserve]),...(opt.header&&name==='home'?{mountHeader:a=>calls.push(['head','mount',a.component]),clearHeader:()=>calls.push(['head','clear'])}:{})})};
   const d={body:{classList:{add:k=>classes.add(k),remove:k=>classes.delete(k),contains:k=>classes.has(k)},
     setAttribute:(k,v)=>attrs[k]=v,removeAttribute:k=>delete attrs[k]},head:{appendChild:x=>styles.push(x)},createElement:()=>({})};
   w.Lampa={Listener:{follow:(n,fn)=>(listeners[n]||(listeners[n]=[])).push(fn),remove:(n,fn)=>listeners[n]=listeners[n].filter(a=>a!==fn)},
     SettingsApi:{addComponent:()=>{},addParam:o=>rows[o.param.name]=o},Storage:{get:(k,d)=>Object.hasOwn(local,k)?local[k]:d,set:(k,v)=>writes.push([k,v]),listener:{follow:(n,fn)=>{subs['pref:'+n]=fn},remove:(n,fn)=>{if(subs['pref:'+n]===fn)delete subs['pref:'+n]}}},
     Activity:{active:()=>current},Plugins:{get:()=>opt.plugins||[{url:dupe,status:1}],loaded:()=>opt.loaded||[],awaits:()=>opt.queued||[]},Account:{Permit:{access:opt.auth}}};
+  if(opt.header){d.querySelector=()=>node;node.querySelector=()=>node;w.Lampa.Storage.field=k=>k==='start_page'?(local.start_page||'main'):local[k];}
   if(opt.w)Object.assign(w,opt.w);
   const run=s=>vm.runInNewContext(s||src,{window:w,document:d});
   const send=(n,e)=>{for(const fn of (listeners[n]||[]).slice())fn(e||{});};
@@ -29,7 +30,7 @@ function make(opt={}) {
 }
 test('fresh install only owns duplicate; native storage remains entirely untouched',()=>{
  let h=make(); assert.equal(h.w.__LAMPAGLASS_ACTIVE_CHANNEL__,'duplicate'); assert.deepEqual(h.writes,[]);
- assert.equal(h.classes.has('tvd-home'),true); assert.equal(h.styles.length,1); assert.equal(h.w.__LAMPAGLASS_ACTIVE_VERSION__,'0.10.3 (бета)');
+ assert.equal(h.classes.has('tvd-home'),true); assert.equal(h.styles.length,1); assert.equal(h.w.__LAMPAGLASS_ACTIVE_VERSION__,'0.10.4 (бета)');
  h.run();assert.equal(h.styles.length,1);assert.equal(h.listeners.activity.length,1);
 });
 test('stable channel wins regardless of native plugin queue/order',()=>{
@@ -95,4 +96,37 @@ test('early native full build events do not mount or rearrange the header',()=>{
  let h=make(),p=h.page('full',2);h.start(p);let i=h.calls.length;
  for(let type of ['start','build','build'])h.send('full',{type,link:p.activity.component});
  assert.equal(h.calls.length,i);h.send('full',{type:'complite',link:p.activity.component});assert.equal(h.calls.length,i+1);
+});
+
+test('prepare only a known initial main header before the active route is created',()=>{
+ const h=make({noActivity:true,header:true});
+ assert.equal(h.classes.has('tvd-header'),true);
+ assert.deepEqual(h.calls.filter(c=>c[0]==='head'),[['head','mount','main']]);
+ // Do not leave a speculative home header on a different first route.
+ h.start(h.page('favorite',2));
+ assert.equal(h.classes.has('tvd-header'),false);
+ assert.ok(h.calls.some(c=>c[0]==='head'&&c[1]==='clear'));
+ assert.deepEqual(h.writes,[]);
+ for(const storage of [{start_page:'favorite@history'},{start_page:'mytorrents'},{start_page:'last',activity:{component:'full'}}]){
+   const h=make({noActivity:true,header:true,storage});
+   assert.equal(h.classes.has('tvd-header'),false,storage.start_page);
+ }
+ const last=make({noActivity:true,header:true,storage:{start_page:'last',activity:{component:'main'}}});
+ assert.equal(last.classes.has('tvd-header'),true);
+ const deep=make({noActivity:true,header:true,w:{start_deep_link:{component:'full'}}});
+ assert.equal(deep.classes.has('tvd-header'),false);
+ const disabled=make({noActivity:true,header:true});
+ disabled.setPref('tvos_clean_enabled','off');
+ assert.equal(disabled.classes.has('tvd-header'),false);
+});
+test('crossing main eligibility on native resize_start does not wait for resize_end',()=>{
+ const h=make({w:{innerWidth:640,innerHeight:480}});
+ assert.equal(h.classes.has('tvd-home'),false);
+ h.w.innerWidth=1280;h.w.innerHeight=720;h.send('resize_start');
+ assert.equal(h.classes.has('tvd-home'),true);
+ const n=h.calls.length;h.w.innerWidth=1300;h.send('resize_start');
+ assert.equal(h.calls.length,n);
+ h.w.innerWidth=480;h.send('resize_start');
+ assert.equal(h.classes.has('tvd-home'),false);
+ assert.deepEqual(h.writes,[]);
 });
