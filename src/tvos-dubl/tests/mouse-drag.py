@@ -1,6 +1,8 @@
 """Real mouse down/move/up plus native keyboard/More on a finite home row."""
 from native import *
 import native
+# Exercise a real finite fallback More; supported page append has its own native tests.
+native.fx=native.fx.replace("url:'?sort=now_playing'","url:'qa-no-native-next'")
 native.fx+="\nlocalStorage.setItem('navigation_type','mouse');"
 def test(p):
  errors=[];p.on('pageerror',lambda e: errors.append(str(e)))

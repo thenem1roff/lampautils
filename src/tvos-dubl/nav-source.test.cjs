@@ -30,3 +30,11 @@ test('native main-source switch refreshes eligible existing catalog on first ret
  setting=true;child=true;go('select');change('cub');child=false;go('content');tick();assert.equal(result.length,2);
  api.destroy();assert.equal(hooks.size,0);
 });
+
+test('native History More returns to Main directly, while top-level History still uses Head',()=>{
+ const base={component:'main'},more={component:'watch_history'},menu={component:'watch_history'};let page=more,heads=0,backs=0,owner={back:()=>backs++};
+ const ctl={name:'content',controller:owner},handlers={};
+ const ctx={homeHistory:{isMore:p=>p===more},Lampa:{Controller:{enabled:()=>ctl,toggle:()=>heads++,listener:{follow:(n,fn)=>handlers[n]=fn,remove:()=>{}}},Activity:{all:()=>[base,page]},Storage:{field:()=> 'cub'}},doc:{body:{classList:{contains:k=>k==='tvd-theme'}},querySelector:()=>null},win:{innerWidth:1280,innerHeight:720,setTimeout:()=>0,clearTimeout:()=>{}},active:()=>page};
+ const api=vm.runInNewContext('function tvosTopCatalogBack(){return true;}\n'+src+'\ncreateTVOSNavigation(ctx)',{ctx});api.start();owner.back();assert.equal(backs,1);assert.equal(heads,0);
+ page=menu;api.activity({type:'start',object:menu});owner.back();assert.equal(heads,1);assert.equal(backs,1);api.destroy();owner.back();assert.equal(backs,2);
+});

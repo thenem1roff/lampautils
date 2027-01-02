@@ -22,8 +22,8 @@ def checks(p):
  assert p.evaluate("Lampa.Activity.active().component")=='main'
  p.evaluate("document.body.classList.add('tvd-home');draw();")
  p.wait_for_timeout(300)
- state=p.evaluate("""()=>[saved===document.querySelector('.tvd-home-backdrop'),savedLogo===document.querySelector('.tvd-home-logo'),main===document.querySelector('.tvd-home-stage'),savedUrl===saved.getAttribute('src'),typeof saved.onload,document.querySelectorAll('.tvd-home-scene').length]""")
- assert state==[True,True,True,True,'function',1],state
+ state=p.evaluate("""()=>[saved===document.querySelector('.tvd-home-backdrop'),savedLogo===document.querySelector('.tvd-home-logo'),main===document.querySelector('.tvd-home-stage'),savedUrl===saved.getAttribute('src'),saved.onload===null,document.querySelectorAll('.tvd-home-scene').length]""")
+ assert state==[True,True,True,True,True,1],state
  # Discard parked scene while full still owns the common head.
  p.evaluate("skin.park();document.body.classList.remove('tvd-home','tvd-header');")
  p.keyboard.press('Enter');p.wait_for_timeout(800)

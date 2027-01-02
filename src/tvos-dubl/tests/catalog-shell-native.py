@@ -1,6 +1,9 @@
 """Actual native Lampa catalog/menu/back entry points; synthetic providers.
 Preserve More -> category_full -> Back, film details, folders and noncatalog."""
 from native import *
+import native
+# Exercise a real finite fallback More; supported page append has its own native tests.
+native.fx=native.fx.replace("url:'?sort=now_playing'","url:'qa-no-native-next'")
 def verify(p):
  errors=[];p.on('pageerror',lambda e: errors.append(str(e)))
  p.add_script_tag(path=str(R/'lampa-tv-os-glass-duplicate.js'));p.wait_for_selector('.tvd-home-shelf');p.wait_for_timeout(450)
@@ -37,8 +40,8 @@ def verify(p):
   if state()['more']:break
   keywait('ArrowRight',160)
  assert state()['more'],state();keywait('Enter',700)
- p.wait_for_selector('.activity--active.tvd-catalog-skin',timeout=8000)
- g=state();print('more-grid',g,flush=True);assert g['scene']=='category_full' and g['catalog'] and g['nav'],g
+ p.wait_for_selector('.activity--active .tvd-home-grid',timeout=8000)
+ g=state();print('more-grid',g,flush=True);assert g['scene']=='category_full' and g['home'] and g['nav'],g
  keywait('Escape',800);s=state();print('more-back',s,flush=True)
  assert s['scene']=='category' and s['more'],s
  # Native bookmarks include categories and ordinary cards. Keep both.
@@ -47,15 +50,15 @@ def verify(p):
  p.wait_for_selector('.activity--active.tvd-catalog-skin',timeout=8000)
  s=state();print('bookmarks',s,flush=True);assert s['scene']=='bookmarks' and s['catalog'] and s['nav'] and not s['home'] and s['posters']>=1,s
  backhead()
- # Native history remains a grid/own route; no hidden metadata or lost controls.
+ # Native history uses the same horizontal presentation when its rows are pure media.
  ev("Lampa.Controller.toggle('menu')");w(280);choose('.wrap__left .menu__item[data-action="history"]')
- p.wait_for_selector('.activity--active.tvd-catalog-skin',timeout=8000)
- s=state();print('history',s,flush=True);assert s['scene'] in ('favorite','watch_history') and s['catalog'] and not s['home'],s
+ p.wait_for_selector('.activity--active .tvd-home-grid,.activity--active.tvd-catalog-skin',timeout=8000)
+ s=state();print('history',s,flush=True);assert s['scene'] in ('favorite','watch_history') and (s['home'] or s['catalog']),s
  backhead()
  # Preserve native specialized screens outside catalog shell.
  ev("Lampa.Activity.push({component:'mytorrents',title:'Торренты'})");w(500)
  s=state();print('specialized',s,flush=True);assert s['scene']=='mytorrents' and not s['catalog'] and not s['home'] and not s['nav'],s
- ev('Lampa.Activity.backward()');w(600);assert state()['catalog'],state()
+ ev('Lampa.Activity.backward()');w(600);assert state()['catalog'] or state()['home'],state()
  assert not errors,errors
  print('PASS native catalog shell, Back-to-head, More/Full and specialized route',flush=True)
 if __name__=='__main__':run(verify,settings={'appletv_agnative_duplicate_perf_mode':'max'})

@@ -1,0 +1,87 @@
+/* Preserve native focused labels if the module couldn't mount. On a mounted
+ * focus, or a now-unfocused poster, only the genuine native timeline stays
+ * in its old native holder, which has no paint or filter of its own. */
+body.tvd-captions:not(.light--version) .activity--active .card:not(.focus):not(.hover) .card-watched,
+body.tvd-captions:not(.light--version) .search .card:not(.focus):not(.hover) .card-watched,
+body.tvd-captions:not(.light--version) .activity--active .tvd-card-caption-mounted .card-watched,
+body.tvd-captions:not(.light--version) .search .tvd-card-caption-mounted .card-watched {
+  display:block!important;position:absolute;top:auto;left:5%;right:5%;bottom:3%;z-index:4;background:transparent!important;box-shadow:none!important;border:0!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;pointer-events:none;
+}
+body.tvd-captions:not(.light--version) .activity--active .card:not(.focus):not(.hover) .card-watched .card-watched__inner,
+body.tvd-captions:not(.light--version) .search .card:not(.focus):not(.hover) .card-watched .card-watched__inner,
+body.tvd-captions:not(.light--version) .activity--active .tvd-card-caption-mounted .card-watched .card-watched__inner,
+body.tvd-captions:not(.light--version) .search .tvd-card-caption-mounted .card-watched .card-watched__inner {
+  padding:0;
+}
+body.tvd-captions:not(.light--version) .activity--active .card:not(.focus):not(.hover) .card-watched .card-watched__item,
+body.tvd-captions:not(.light--version) .search .card:not(.focus):not(.hover) .card-watched .card-watched__item,
+body.tvd-captions:not(.light--version) .activity--active .tvd-card-caption-mounted .card-watched .card-watched__item,
+body.tvd-captions:not(.light--version) .search .tvd-card-caption-mounted .card-watched .card-watched__item {
+  margin:0;opacity:1!important;
+}
+body.tvd-captions:not(.light--version) .activity--active .card:not(.focus):not(.hover) .card-watched .card-watched__item > span,
+body.tvd-captions:not(.light--version) .search .card:not(.focus):not(.hover) .card-watched .card-watched__item > span,
+body.tvd-captions:not(.light--version) .activity--active .tvd-card-caption-mounted .card-watched .card-watched__item > span,
+body.tvd-captions:not(.light--version) .search .tvd-card-caption-mounted .card-watched .card-watched__item > span {
+  display:none!important;
+}
+body.tvd-captions:not(.light--version) .activity--active .card:not(.focus):not(.hover) .card-watched .time-line,
+body.tvd-captions:not(.light--version) .search .card:not(.focus):not(.hover) .card-watched .time-line,
+body.tvd-captions:not(.light--version) .activity--active .tvd-card-caption-mounted .card-watched .time-line,
+body.tvd-captions:not(.light--version) .search .tvd-card-caption-mounted .card-watched .time-line {
+  margin:0;height:4px;overflow:hidden;border-radius:4px;background:rgba(0,0,0,.7);
+}
+body.tvd-captions:not(.light--version) .activity--active .card:not(.focus):not(.hover) .card-watched .time-line > div,
+body.tvd-captions:not(.light--version) .search .card:not(.focus):not(.hover) .card-watched .time-line > div,
+body.tvd-captions:not(.light--version) .activity--active .tvd-card-caption-mounted .card-watched .time-line > div,
+body.tvd-captions:not(.light--version) .search .tvd-card-caption-mounted .card-watched .time-line > div {
+  height:100%;border-radius:0;background:#fff;
+}
+body.tvd-captions .tvd-home-stage .tvd-home-has-caption.tvd-card-caption-mounted .card-watched__item:first-child {display:block;}
+body.tvd-captions .tvd-home-has-progress .card-watched .time-line {display:none!important;}
+/* A tiny static matte material is the fallback on engines with no native
+ * backdrop filter. No overlay exists when there is no actual label. */
+body.tvd-captions .tvd-card-caption {
+  box-sizing:border-box;position:absolute;left:5%;right:5%;bottom:7%;z-index:5;pointer-events:none;
+  padding:.42em .34em;border:1px solid rgba(255,255,255,.16);border-radius:.82em;
+  background:rgba(35,38,45,.84);color:#fff;text-align:center;
+  font-size:.8em;line-height:1.28;max-height:62%;overflow:hidden;
+  text-shadow:0 1px 2px #111;
+}
+body.tvd-captions .tvd-card-caption .tvd-caption-line,
+body.tvd-captions .tvd-home-stage .tvd-card-caption .tvd-home-progress-label {
+  display:block;position:static;left:auto;right:auto;bottom:auto;z-index:auto;
+  width:auto;max-width:100%;font-size:1em;line-height:1.28;white-space:normal;
+  word-wrap:break-word;overflow:hidden;text-overflow:clip;max-height:2.56em;color:#fff;text-shadow:0 1px 2px #111;
+}
+/* Long genuine countdowns can wrap into three or four lines on large-
+ * font TV layouts. Keep these, unlike optional long native episode names. */
+body.tvd-captions .tvd-card-caption .tvd-caption-upcoming,
+body.tvd-captions .tvd-home-stage .tvd-card-caption .tvd-home-progress-label {max-height:5.12em;}
+body.tvd-captions .tvd-card-caption > :not(:first-child) {margin-top:.22em;}
+body.tvd-captions .tvd-card-caption.tvd-caption-many .tvd-caption-line:not(.tvd-caption-upcoming) {white-space:nowrap;text-overflow:ellipsis;max-height:1.28em;}
+body.tvd-captions .tvd-card-caption.tvd-caption-many {font-size:.73em;padding:.35em .3em;}
+@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
+  body.tvd-glass.tvd-captions:not(.settings--open):not(.selectbox--open):not(.menu--open) .tvd-card-caption {
+    background:rgba(22,24,30,.62);-webkit-backdrop-filter:blur(18px) saturate(140%);backdrop-filter:blur(18px) saturate(140%);
+  }
+}
+body.tvd-captions.settings--open .tvd-card-caption,
+body.tvd-captions.selectbox--open .tvd-card-caption,
+body.tvd-captions.menu--open .tvd-card-caption {display:none!important;}
+/* This wrapper is never retained on a nonfocused or inactive activity. The
+ * extra CSS guard prevents a transient frame during native class changes. */
+body.tvd-captions .activity:not(.activity--active) .tvd-card-caption,
+body.tvd-captions .card:not(.focus):not(.hover) .tvd-card-caption,
+body.tvd-captions .card-episode:not(.focus):not(.hover) .tvd-card-caption {display:none!important;}
+
+/* Progress preference is supplied by the existing duplicate setting. Native
+ * timeline data remains in place and upcoming messages do not disappear.
+ * Older clients without MutationObserver keep the original first Watched
+ * item convention (current viewed episode first), not an unsupported :has. */
+body.tvd-no-poster-progress .activity--active .card .card-watched .time-line,
+body.tvd-no-poster-progress .search .card .card-watched .time-line,
+body.tvd-no-poster-progress .tvd-home-stage .tvd-home-progress,
+body.tvd-no-poster-progress .tvd-home-stage .tvd-home-progress-label,
+body.tvd-no-poster-progress:not(.tvd-captions) .activity--active .card .card-watched__item:first-child > span,
+body.tvd-no-poster-progress:not(.tvd-captions) .search .card .card-watched__item:first-child > span {display:none!important;}

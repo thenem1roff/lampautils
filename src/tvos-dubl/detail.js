@@ -150,6 +150,40 @@ function createTVOSDetail(ctx) {
     }
     tinyState(s);
   }
+  // The native Full has finished, so we never delay permission checks,
+  // native loading/error screens or actions. Only commit the decorative
+  // image and noninteractive metadata once, at readiness or one deadline.
+  function readyToPaint(s) {
+    if (s===current && !s.initializing && !s.committed && s.ratingReady && s.logoReady &&
+        s.artReady && (!s.artFailed || s.posterReady)) commit(s);
+  }
+  function commit(s) {
+    if (s!==current || s.committed || ctx.active()!==s.activity) return;
+    s.committed=true;win.clearTimeout(s.readyTimer);s.readyTimer=null;
+    if (!s.logoReady && s.logo) {
+      s.logo.onload=s.logo.onerror=null; // native title is final fallback for this visit
+      toggle(s.hero,'tvd-has-logo',false);
+    }
+    if (!s.artReady) {
+      s.artFailed=true;toggle(s.hero,'tvd-no-landscape',true);
+      toggle(s.bg,'tvd-art-timeout',true);
+    }
+    if (s.artFailed && !s.posterReady) toggle(s.poster,'tvd-art-timeout',true);
+    toggle(s.hero,'tvd-detail-pending',false);
+    toggle(s.backdropHost,'tvd-stage-pending',false);
+    drop(s.notice);s.notice=null;
+    tinyState(s);
+  }
+  function startCommit(s) {
+    s.initializing=false;
+    readyToPaint(s);
+    if (s.committed) return;
+    toggle(s.hero,'tvd-detail-pending',true);
+    toggle(s.backdropHost,'tvd-stage-pending',true);
+    s.notice=element('div','tvd-detail-loading',(L.Lang && L.Lang.translate ? L.Lang.translate('loading') : '…')+'…');
+    s.notice.setAttribute('role','status');s.right.appendChild(s.notice);
+    s.readyTimer=win.setTimeout(function(){commit(s);},5000);
+  }
   function hydrateRatings(s,e){
     if(!ctx.ratings)return;
     var data=s.movie, activity=s.activity, src=data.source||activity.source,
@@ -159,7 +193,20 @@ function createTVOSDetail(ctx) {
     if(identity && src==='cub' && activity.source==='cub' && e && e.type==='complite' && e.data && e.data.movie===data)
       ctx.ratings.observe(identity,data,'cub');
     var own={imdb:data.imdb_rating,kp:data.kp_rating};
-    var overlay=ctx.ratings.want('detail',identity,own,function(v){extraRatings(s,v);},false);
+    var coordinated=typeof ctx.ratings.ready==='function';
+    s.ratingReady=!coordinated || ctx.ratings.ready(identity,own);
+    var overlay=ctx.ratings.want('detail',identity,own,function(v){
+      if(s!==current)return;
+      if(s.committed && coordinated){
+        // A scope/account reset may revoke a cached score. Otherwise cache
+        // late results for the next visit, without a second visible paint.
+        if(v===null)extraRatings(s,null);
+        return;
+      }
+      extraRatings(s,v);
+      s.ratingReady=!coordinated || ctx.ratings.ready(identity,own);
+      readyToPaint(s);
+    },false);
     extraRatings(s,overlay);
   }
   function restoreRatingMarks(s) {
@@ -402,6 +449,10 @@ function createTVOSDetail(ctx) {
     if(ctx.ratings)ctx.ratings.cancel('detail');
     var s = current; if (!s) return;
     clearExtraRatings(s);
+    win.clearTimeout(s.readyTimer);drop(s.notice);
+    if(s.poster){s.poster.removeEventListener('load',s.posterSettled,false);s.poster.removeEventListener('error',s.posterSettled,false);}
+    toggle(s.poster,'tvd-art-timeout',false);toggle(s.bg,'tvd-art-timeout',false);
+    toggle(s.hero,'tvd-detail-pending',false);toggle(s.backdropHost,'tvd-stage-pending',false);
     current = null;
     if (scheduled) { caf.call(win,scheduled); scheduled = 0; }
     if (s.item && s.module) s.item.unuse(s.module);
@@ -447,6 +498,7 @@ function createTVOSDetail(ctx) {
     if (!right || !bar) return;
     destroy();
     var s = current = {activity:activity,movie:data,owner:hero,hero:hero,bg:bg,backdropHost:bg ? bg.parentElement : null,right:right,bar:bar,shortcuts:{},h:0,
+      initializing:true,committed:false,logoReady:true,ratingReady:true,artReady:false,posterReady:true,artFailed:false,
       initialFont:right.style.fontSize,initialMin:hero.style.minHeight,text:typeof data.overview === 'string' ? data.overview : '',
       tv:!!(L.Platform && L.Platform.is && (L.Platform.is('tizen') || L.Platform.is('webos') || L.Platform.is('orsay') || L.Platform.is('android') && L.Platform.screen && L.Platform.screen('tv')))};
     // Native completion is not emitted for restricted cards. Only a previously eligible
@@ -472,21 +524,50 @@ function createTVOSDetail(ctx) {
     // Failed or missing artwork must not tear down actions or restore the
     // classic card on top of a movie that is already safe to show. Use only
     // the existing native poster, and a quiet gradient if it too is absent.
-    s.fail = function () { if (current === s) toggle(hero,'tvd-no-landscape',true); };
+    s.poster=hero.querySelector('.full--poster');
+    if(s.poster && !doc.body.classList.contains('card--no-cover') && !doc.body.classList.contains('no--poster')){
+      s.posterSettled=function(){
+        if(s!==current || s.committed)return;
+        // Poster has a native fallback URL after error. Wait for that image,
+        // not an intermediate failed transport; no extra requests are made.
+        if(!s.poster.complete)return;
+        s.posterReady=true;readyToPaint(s);
+      };
+      s.posterReady=!!s.poster.complete;
+      s.poster.addEventListener('load',s.posterSettled,false);s.poster.addEventListener('error',s.posterSettled,false);
+    }
+    s.fail = function () {
+      if (current !== s || s.committed) return;
+      s.artReady=s.artFailed=true;
+      toggle(hero,'tvd-no-landscape',true);readyToPaint(s);
+    };
     // Lampa's own imgLoad swaps a failed URL to img_broken.svg. Its
     // successful load must not promote the placeholder to a real backdrop.
     function isPlaceholder(){return /(?:^|\/)img_broken\.svg(?:[?#]|$)/i.test(bg.getAttribute('src') || '');}
-    s.loaded = function () { if (current === s) toggle(hero,'tvd-no-landscape',isPlaceholder()); };
+    s.loaded = function () {
+      if (current !== s || s.committed || s.artFailed) return;
+      if(isPlaceholder() || !bg.naturalWidth){s.fail();return;}
+      s.artReady=true;readyToPaint(s);
+    };
     if (bg) {
       bg.addEventListener('error',s.fail,false);bg.addEventListener('load',s.loaded,false);
       if (isPlaceholder() || bg.complete && bg.getAttribute('src') && !bg.naturalWidth) s.fail();
+      else if(bg.complete && bg.naturalWidth)s.loaded();
     } else s.fail();
     var title = right.querySelector('.full-start-new__title'), url = artwork(data);
     if (title && url) {
+      s.logoReady=false;
       s.logo = element('img','tvd-feature-logo');s.logo.alt = data.title || data.name || '';
-      s.logo.onload = function () { if (current === s && s.logo.naturalWidth) {toggle(hero,'tvd-has-logo',true);tinyState(s);} };
-      s.logo.onerror = function () { if (current === s) toggle(hero,'tvd-has-logo',false); };
+      s.logo.onload = function () {
+        if (current !== s || s.committed) return;
+        s.logoReady=true;toggle(hero,'tvd-has-logo',!!s.logo.naturalWidth);readyToPaint(s);
+      };
+      s.logo.onerror = function () {
+        if (current !== s || s.committed) return;
+        s.logoReady=true;toggle(hero,'tvd-has-logo',false);readyToPaint(s);
+      };
       right.insertBefore(s.logo,title);s.logo.src=url;
+      if(s.logo.complete){if(s.logo.naturalWidth)s.logo.onload();else s.logo.onerror();}
     }
     if (s.text) {
       s.summary=element('div','tvd-overview',s.text);right.appendChild(s.summary);
@@ -512,7 +593,7 @@ function createTVOSDetail(ctx) {
       s.h=geometry(s);
       if (s.h) setStyle(s.hero,'minHeight',s.h+'px');
     }
-    win.addEventListener('resize',s.resize,false);tinyState(s);
+    win.addEventListener('resize',s.resize,false);tinyState(s);startCommit(s);
   }
   return {update:update,destroy:destroy};
 }

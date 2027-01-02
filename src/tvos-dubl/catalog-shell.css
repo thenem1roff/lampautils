@@ -42,7 +42,8 @@ body.tvd-feed-category .head .tvd-home-head .head__title{
   display:block;position:absolute;left:4.7vw;max-width:15vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
   font-size:1.65vh;font-weight:600;color:rgba(255,255,255,.9);
 }
-body.tvd-catalog .head .tvd-head-dock .watch-history__filter{
+body.tvd-catalog .head .tvd-head-dock .watch-history__filter,
+body.tvd-grid-active .head .tvd-head-dock .watch-history__filter{
   width:auto;min-width:3.9vh;padding:0 .65em;white-space:nowrap;border-radius:1.4em;font-size:.94em;
 }
 @media (max-aspect-ratio:3/2){
@@ -52,4 +53,43 @@ body.tvd-catalog .head .tvd-head-dock .watch-history__filter{
 @media (max-width:767px),(orientation:portrait){
   body.tvd-catalog .head .tvd-home-head .head__title,
   body.tvd-feed-category .head .tvd-home-head .head__title{max-width:none;position:static;}
+}
+
+/* One long native horizontal shelf. Retain the original Grid body/Scroll
+   and native cached-page recycling; only axes and card geometry change. */
+body.tvd-theme .tvd-home-shelf .tvd-home-grid{
+  display:-webkit-flex;display:flex;-webkit-flex-wrap:nowrap;flex-wrap:nowrap;
+  padding:0 2vw!important;margin:0!important;box-sizing:border-box;
+}
+body.tvd-theme .tvd-home-shelf .tvd-home-grid>.card{
+  width:23.2vh!important;-webkit-flex:0 0 23.2vh!important;flex:0 0 23.2vh!important;
+  box-sizing:border-box;height:34.8vh!important;padding:0!important;
+  margin:7vh 2vh 0 0!important;position:relative;transform:none!important;
+}
+body.tvd-theme .tvd-home-shelf .tvd-home-grid>.card>.card__view{
+  width:100%;height:34.8vh!important;padding:0!important;margin:0;
+  border-radius:1.1vh;overflow:hidden;
+}
+body.tvd-theme .tvd-home-shelf .tvd-home-grid>.card .card__img{object-fit:cover;border-radius:0;}
+body.tvd-theme .tvd-home-shelf .tvd-home-grid>.card .card__view:before,
+body.tvd-theme .tvd-home-shelf .tvd-home-grid>.card .card__view:after,
+body.tvd-theme .tvd-home-shelf .tvd-home-grid>.card .card__title,
+body.tvd-theme .tvd-home-shelf .tvd-home-grid>.card .card__age,
+body.tvd-theme .tvd-home-shelf .tvd-home-grid>.card .card__type,
+body.tvd-theme .tvd-home-shelf .tvd-home-grid>.card .card__vote,
+body.tvd-theme .tvd-home-shelf .tvd-home-grid>.card .card__quality,
+body.tvd-theme .tvd-home-shelf .tvd-home-grid>.card .card__textbox,
+body.tvd-theme .tvd-home-shelf .tvd-home-grid>.card .card__promo{display:none!important;}
+body.tvd-theme .tvd-home-shelf.tvd-grid-scroll{scroll-snap-type:none;}
+body.tvd-theme.touch-device .tvd-home-shelf.tvd-grid-scroll{overflow-x:auto!important;overflow-y:hidden!important;scroll-snap-type:none;}
+body.tvd-theme .tvd-home-shelf.tvd-grid-scroll::-webkit-scrollbar{display:none;}
+body.tvd-grid-active.mouse--controll:not(.true--mobile) .head .tvd-home-head .head__backward{
+  display:flex!important;position:absolute;left:.8vw;top:50%;transform:translateY(-50%);z-index:2;pointer-events:auto;
+}
+body.tvd-grid-active .head .tvd-home-head .head__title{
+  display:block;position:absolute;left:4.7vw;max-width:15vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  font-size:1.65vh;font-weight:600;color:rgba(255,255,255,.9);
+}
+body.tvd-grid-active .head .head__navigator{
+  padding:.25em .6em;margin-right:.3em;white-space:nowrap;font-size:.95em;cursor:pointer;flex-shrink:0;
 }

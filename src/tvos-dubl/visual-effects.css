@@ -1,0 +1,190 @@
+/* Four user switches are scoped to this theme. Default classes are absent,
+   so previously approved Standard rendering stays byte-for-byte unchanged. */
+/* No focus outline has been reintroduced: the static matte spot includes
+   a high-contrast short top marker on light and dark posters. */
+body.tvd-theme.tvd-focus-zoom-off .activity--active .card.focus > .card__view,
+body.tvd-theme.tvd-focus-zoom-off .activity--active .card.hover > .card__view,
+body.tvd-theme.tvd-focus-zoom-off .activity--active .card-more.focus > .card-more__box,
+body.tvd-theme.tvd-focus-zoom-off .activity--active .card-more.hover > .card-more__box,
+body.tvd-theme.tvd-focus-zoom-off .activity--active .card-episode.focus .full-episode,
+body.tvd-theme.tvd-focus-zoom-off .activity--active .card-episode.hover .full-episode,
+body.tvd-theme.tvd-focus-zoom-off .activity--active .full-episode.focus,
+body.tvd-theme.tvd-focus-zoom-off .activity--active .full-episode.hover,
+body.tvd-theme.tvd-focus-zoom-off .search .card.focus > .card__view,
+body.tvd-theme.tvd-focus-zoom-off .search .card.hover > .card__view,
+body.tvd-theme.tvd-focus-zoom-off .search .card-more.focus > .card-more__box,
+body.tvd-theme.tvd-focus-zoom-off .search .card-more.hover > .card-more__box {
+  -webkit-transform:none;transform:none;
+}
+body.tvd-theme.tvd-focus-zoom-off:not(.tvd-card-motion-off):not(.no--animation) .activity--active .card.focus > .card__view,
+body.tvd-theme.tvd-focus-zoom-off:not(.tvd-card-motion-off):not(.no--animation) .activity--active .card.hover > .card__view,
+body.tvd-theme.tvd-focus-zoom-off:not(.tvd-card-motion-off):not(.no--animation) .activity--active .card-more.focus > .card-more__box,
+body.tvd-theme.tvd-focus-zoom-off:not(.tvd-card-motion-off):not(.no--animation) .activity--active .card-more.hover > .card-more__box,
+body.tvd-theme.tvd-focus-zoom-off:not(.tvd-card-motion-off):not(.no--animation) .activity--active .card-episode.focus .full-episode,
+body.tvd-theme.tvd-focus-zoom-off:not(.tvd-card-motion-off):not(.no--animation) .activity--active .card-episode.hover .full-episode,
+body.tvd-theme.tvd-focus-zoom-off:not(.tvd-card-motion-off):not(.no--animation) .activity--active .full-episode.focus,
+body.tvd-theme.tvd-focus-zoom-off:not(.tvd-card-motion-off):not(.no--animation) .activity--active .full-episode.hover,
+body.tvd-theme.tvd-focus-zoom-off:not(.tvd-card-motion-off):not(.no--animation) .search .card.focus > .card__view,
+body.tvd-theme.tvd-focus-zoom-off:not(.tvd-card-motion-off):not(.no--animation) .search .card.hover > .card__view,
+body.tvd-theme.tvd-focus-zoom-off:not(.tvd-card-motion-off):not(.no--animation) .search .card-more.focus > .card-more__box,
+body.tvd-theme.tvd-focus-zoom-off:not(.tvd-card-motion-off):not(.no--animation) .search .card-more.hover > .card-more__box {
+  -webkit-animation-name:tvd-poster-rise-only!important;animation-name:tvd-poster-rise-only!important;
+}
+body.tvd-theme.tvd-focus-zoom-off .activity--active .full-person.focus .full-person__photo,
+body.tvd-theme.tvd-focus-zoom-off .activity--active .full-person.hover .full-person__photo{
+  -webkit-animation:none!important;animation:none!important;
+}
+/* Same lift movement, with the scale removed. */
+@-webkit-keyframes tvd-poster-rise-only{
+  from{-webkit-transform:translateY(0)}38%{-webkit-transform:translateY(-.9em)}to{-webkit-transform:translateY(0)}
+}
+@keyframes tvd-poster-rise-only{
+  from{transform:translateY(0)}38%{transform:translateY(-.9em)}to{transform:translateY(0)}
+}
+body.tvd-theme.tvd-focus-zoom-off .activity--active .card.focus > .card__view::after,
+body.tvd-theme.tvd-focus-zoom-off .activity--active .card.hover > .card__view::after,
+body.tvd-theme.tvd-focus-zoom-off .activity--active .card-more.focus > .card-more__box::after,
+body.tvd-theme.tvd-focus-zoom-off .activity--active .card-more.hover > .card-more__box::after,
+body.tvd-theme.tvd-focus-zoom-off .activity--active .card-episode.focus .full-episode::after,
+body.tvd-theme.tvd-focus-zoom-off .activity--active .card-episode.hover .full-episode::after,
+body.tvd-theme.tvd-focus-zoom-off .activity--active .full-episode.focus::after,
+body.tvd-theme.tvd-focus-zoom-off .activity--active .full-episode.hover::after,
+body.tvd-theme.tvd-focus-zoom-off .search .card.focus > .card__view::after,
+body.tvd-theme.tvd-focus-zoom-off .search .card.hover > .card__view::after,
+body.tvd-theme.tvd-focus-zoom-off .search .card-more.focus > .card-more__box::after,
+body.tvd-theme.tvd-focus-zoom-off .search .card-more.hover > .card-more__box::after{
+  content:""!important;display:block!important;position:absolute!important;
+  top:.42em!important;left:50%!important;right:auto!important;bottom:auto!important;
+  width:1.55em!important;height:.34em!important;margin:0!important;padding:0!important;
+  -webkit-transform:translateX(-50%)!important;transform:translateX(-50%)!important;
+  border:0!important;border-radius:.22em!important;outline:none!important;
+  background:rgba(255,255,255,.92)!important;box-shadow:0 1px 5px 1px rgba(0,0,0,.8)!important;
+  z-index:12;opacity:1!important;pointer-events:none;
+}
+body.tvd-theme.tvd-focus-zoom-off .activity--active .card.focus > .card__view::before,
+body.tvd-theme.tvd-focus-zoom-off .activity--active .card.hover > .card__view::before,
+body.tvd-theme.tvd-focus-zoom-off .activity--active .card-more.focus > .card-more__box::before,
+body.tvd-theme.tvd-focus-zoom-off .activity--active .card-more.hover > .card-more__box::before,
+body.tvd-theme.tvd-focus-zoom-off .activity--active .card-episode.focus .full-episode::before,
+body.tvd-theme.tvd-focus-zoom-off .activity--active .card-episode.hover .full-episode::before,
+body.tvd-theme.tvd-focus-zoom-off .activity--active .full-episode.focus::before,
+body.tvd-theme.tvd-focus-zoom-off .activity--active .full-episode.hover::before,
+body.tvd-theme.tvd-focus-zoom-off .search .card.focus > .card__view::before,
+body.tvd-theme.tvd-focus-zoom-off .search .card.hover > .card__view::before,
+body.tvd-theme.tvd-focus-zoom-off .search .card-more.focus > .card-more__box::before,
+body.tvd-theme.tvd-focus-zoom-off .search .card-more.hover > .card-more__box::before{
+  content:""!important;display:block!important;position:absolute!important;
+  top:0!important;left:0!important;right:0!important;bottom:0!important;
+  width:auto!important;height:auto!important;margin:0!important;border:0!important;
+  background:rgba(255,255,255,.12)!important;box-shadow:none!important;
+  -webkit-transform:none!important;transform:none!important;z-index:3;pointer-events:none;
+}
+/* Turning off card transitions preserves the normal static scale. Neither
+   the card layout nor its original hitbox changes. */
+body.tvd-theme.tvd-card-motion-off .activity--active .selector > .card__view,
+body.tvd-theme.tvd-card-motion-off .activity--active .selector > .card-more__box,
+body.tvd-theme.tvd-card-motion-off .activity--active .card-episode .full-episode,
+body.tvd-theme.tvd-card-motion-off .activity--active .full-episode,
+body.tvd-theme.tvd-card-motion-off .activity--active .full-person__photo,
+body.tvd-theme.tvd-card-motion-off .search .selector > .card__view,
+body.tvd-theme.tvd-card-motion-off .search .selector > .card-more__box,
+body.tvd-theme.no--animation .activity--active .selector > .card__view,
+body.tvd-theme.no--animation .activity--active .selector > .card-more__box,
+body.tvd-theme.no--animation .activity--active .card-episode .full-episode,
+body.tvd-theme.no--animation .activity--active .full-episode,
+body.tvd-theme.no--animation .activity--active .full-person__photo,
+body.tvd-theme.no--animation .search .selector > .card__view,
+body.tvd-theme.no--animation .search .selector > .card-more__box{
+  -webkit-animation:none!important;animation:none!important;
+  -webkit-transition:none!important;transition:none!important;
+}
+@media(prefers-reduced-motion:reduce){
+  body.tvd-theme .activity--active .selector > .card__view,
+  body.tvd-theme .activity--active .selector > .card-more__box,
+  body.tvd-theme .activity--active .card-episode .full-episode,
+  body.tvd-theme .activity--active .full-episode,
+  body.tvd-theme .activity--active .full-person__photo,
+  body.tvd-theme .search .selector > .card__view,
+  body.tvd-theme .search .selector > .card-more__box{
+    -webkit-animation:none!important;animation:none!important;
+    -webkit-transition:none!important;transition:none!important;
+  }
+}
+/* Opening/closing and button feedback on the actual themed panels; never
+   disable loading spinners, activity loader, player's seek animations or
+   blanket-transform a native controller. */
+body.tvd-theme.tvd-ui-motion-off .wrap__left,
+body.tvd-theme.tvd-ui-motion-off .settings__content,
+body.tvd-theme.tvd-ui-motion-off .selectbox__content,
+body.tvd-theme.tvd-ui-motion-off .modal__content,
+body.tvd-theme.tvd-ui-motion-off .noty,
+body.tvd-theme.tvd-ui-motion-off .head .head__action,
+body.tvd-theme.tvd-ui-motion-off .head .tvd-home-nav .selector,
+body.tvd-theme.tvd-ui-motion-off .wrap__left .menu__item,
+body.tvd-theme.tvd-ui-motion-off .settings__body .selector,
+body.tvd-theme.tvd-ui-motion-off .settings__body .settings-folder__icon,
+body.tvd-theme.tvd-ui-motion-off .selectbox__body .selector,
+body.tvd-theme.tvd-ui-motion-off .modal .modal__button,
+body.tvd-theme.tvd-ui-motion-off .modal .simple-button,
+body.tvd-theme.tvd-ui-motion-off .modal .torrent-file,
+body.tvd-theme.tvd-ui-motion-off .modal .torrent-serial,
+body.tvd-theme.tvd-ui-motion-off .activity--active .torrent-item,
+body.tvd-theme.tvd-ui-motion-off .activity--active .watched-history,
+body.tvd-theme.tvd-ui-motion-off .activity--active .torrent-filter .simple-button,
+body.tvd-theme.tvd-ui-motion-off .activity--active .tvd-feature .full-start__button,
+body.tvd-theme.tvd-ui-motion-off .activity--active .tvd-feature .full-start__button > svg,
+body.tvd-theme.tvd-ui-motion-off .activity--active .tvd-catalog-skin .simple-button,
+body.tvd-theme.tvd-ui-motion-off .activity--active .tvd-feed-compact .simple-button,
+body.tvd-theme.tvd-ui-motion-off .player.tvd-native-player .player-panel .button,
+body.tvd-theme.tvd-ui-motion-off .player.tvd-native-player .player-panel,
+body.tvd-theme.tvd-ui-motion-off .player.tvd-native-player .player-info,
+body.tvd-theme.tvd-ui-motion-off .player.tvd-native-player .player-footer,
+body.tvd-theme.no--animation .wrap__left,
+body.tvd-theme.no--animation .settings__content,
+body.tvd-theme.no--animation .selectbox__content,
+body.tvd-theme.no--animation .modal__content{
+  -webkit-transition:none!important;transition:none!important;
+  -webkit-animation:none!important;animation:none!important;
+}
+/* Native TV Scroll needs a real transition-end event to call onScroll /
+   onAnimateEnd (focused collection, PageView, native paging). A step
+   timing function jumps immediately while retaining native duration,
+   so the native transition-end handler still runs with its normal guard.
+   Never override native shift()/immediate() reset classes. The movie shelf uses
+   its own native movement, independently of the menu/list preference. */
+body.tvd-theme.tvd-ui-motion-off .wrap__left .scroll__body:not(.notransition):not(.transition-reset),
+body.tvd-theme.tvd-ui-motion-off .settings .scroll__body:not(.notransition):not(.transition-reset),
+body.tvd-theme.tvd-ui-motion-off .selectbox .scroll__body:not(.notransition):not(.transition-reset),
+body.tvd-theme.tvd-ui-motion-off .modal .scroll__body:not(.notransition):not(.transition-reset),
+body.tvd-theme.tvd-ui-motion-off .search .scroll__body:not(.notransition):not(.transition-reset),
+body.tvd-theme.tvd-ui-motion-off .activity--active .tvd-catalog-skin .scroll__body:not(.notransition):not(.transition-reset),
+body.tvd-theme.tvd-ui-motion-off.tvd-torrents .activity--active .scroll__body:not(.notransition):not(.transition-reset){
+  -webkit-transition-timing-function:steps(1,start)!important;transition-timing-function:steps(1,start)!important;
+}
+@media(prefers-reduced-motion:reduce){
+  body.tvd-theme .wrap__left,
+  body.tvd-theme .settings__content,
+  body.tvd-theme .selectbox__content,
+  body.tvd-theme .modal__content,
+  body.tvd-theme .noty{
+    -webkit-animation:none!important;animation:none!important;
+    -webkit-transition:none!important;transition:none!important;
+  }
+}
+
+@media(prefers-reduced-motion:reduce){
+  body.tvd-theme.tvd-focus-zoom-off:not(.tvd-card-motion-off):not(.no--animation) .activity--active .card.focus > .card__view,
+  body.tvd-theme.tvd-focus-zoom-off:not(.tvd-card-motion-off):not(.no--animation) .activity--active .card.hover > .card__view,
+  body.tvd-theme.tvd-focus-zoom-off:not(.tvd-card-motion-off):not(.no--animation) .activity--active .card-more.focus > .card-more__box,
+  body.tvd-theme.tvd-focus-zoom-off:not(.tvd-card-motion-off):not(.no--animation) .activity--active .card-more.hover > .card-more__box,
+  body.tvd-theme.tvd-focus-zoom-off:not(.tvd-card-motion-off):not(.no--animation) .activity--active .card-episode.focus .full-episode,
+  body.tvd-theme.tvd-focus-zoom-off:not(.tvd-card-motion-off):not(.no--animation) .activity--active .card-episode.hover .full-episode,
+  body.tvd-theme.tvd-focus-zoom-off:not(.tvd-card-motion-off):not(.no--animation) .activity--active .full-episode.focus,
+  body.tvd-theme.tvd-focus-zoom-off:not(.tvd-card-motion-off):not(.no--animation) .activity--active .full-episode.hover,
+  body.tvd-theme.tvd-focus-zoom-off:not(.tvd-card-motion-off):not(.no--animation) .search .card.focus > .card__view,
+  body.tvd-theme.tvd-focus-zoom-off:not(.tvd-card-motion-off):not(.no--animation) .search .card.hover > .card__view,
+  body.tvd-theme.tvd-focus-zoom-off:not(.tvd-card-motion-off):not(.no--animation) .search .card-more.focus > .card-more__box,
+  body.tvd-theme.tvd-focus-zoom-off:not(.tvd-card-motion-off):not(.no--animation) .search .card-more.hover > .card-more__box {
+    -webkit-animation:none!important;animation:none!important;
+  }
+}

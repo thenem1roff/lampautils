@@ -165,3 +165,22 @@ body.tvd-theme.no--animation .activity.tvd-detail-slide.activity--active .full-e
   body.tvd-theme .activity.tvd-detail-slide.activity--active .full-episode {transition:none;-webkit-transition:none;}
   body.tvd-theme .activity.tvd-detail-slide.activity--active .full-person .full-person__photo {animation:none!important;-webkit-animation:none!important;}
 }
+
+/* Keep the native Full interactive while the approved decorative snapshot is
+ * assembled. Only noninteractive content is withheld; buttons, focus, Back,
+ * the original loader, permission screens and rows are not affected. */
+div.activity--active .tvd-feature.tvd-detail-pending .full-start-new__right {position:relative;}
+div.activity--active .tvd-feature.tvd-detail-pending .full-start-new__title,
+div.activity--active .tvd-feature.tvd-detail-pending .tvd-feature-logo,
+div.activity--active .tvd-feature.tvd-detail-pending .full-start-new__head,
+div.activity--active .tvd-feature.tvd-detail-pending .full-start-new__rate-line,
+div.activity--active .tvd-feature.tvd-detail-pending .full-start-new__details,
+div.activity--active .tvd-feature.tvd-detail-pending .tvd-overview,
+div.activity--active .tvd-feature.tvd-detail-pending .full-start-new__left,
+div.activity--active .tvd-stage-pending .tvd-feature-art,
+div.activity--active .tvd-feature-art.tvd-art-timeout,
+div.activity--active .tvd-feature .full--poster.tvd-art-timeout {visibility:hidden!important;}
+div.activity--active .tvd-detail-loading {
+  position:absolute;top:0;left:0;right:0;font-size:1.04em;color:rgba(255,255,255,.82);
+  pointer-events:none;z-index:1;
+}

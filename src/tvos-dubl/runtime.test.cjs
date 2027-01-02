@@ -13,7 +13,7 @@ function make(opt={}) {
   const w={innerWidth:1920,innerHeight:1080,appready:opt.ready!==false,
     addEventListener:(k,fn)=>subs[k]=fn,console:{warn:()=>{}},
     CSS:{supports:()=>opt.blur!==false},mod:(name,ctx)=>({update:(a,r,s,e)=>{calls.push([name,'update',a.id,s,r]);if(opt.throw===a.id)throw Error('test')},
-      park:()=>{calls.push([name,'park']);return !!opt.park},destroy:(preserve)=>calls.push([name,'destroy',!!preserve]),...(opt.header&&name==='home'?{mountHeader:a=>calls.push(['head','mount',a.component]),clearHeader:()=>calls.push(['head','clear'])}:{})})};
+      refreshProgress:()=>calls.push([name,'progress']),refreshMouseDrag:()=>calls.push([name,'drag']),park:()=>{calls.push([name,'park']);return !!opt.park},destroy:(preserve)=>calls.push([name,'destroy',!!preserve]),...(opt.header&&name==='home'?{mountHeader:a=>calls.push(['head','mount',a.component]),clearHeader:()=>calls.push(['head','clear'])}:{})})};
   const d={body:{classList:{add:k=>classes.add(k),remove:k=>classes.delete(k),contains:k=>classes.has(k)},
     setAttribute:(k,v)=>attrs[k]=v,removeAttribute:k=>delete attrs[k]},head:{appendChild:x=>styles.push(x)},createElement:()=>({})};
   w.Lampa={Listener:{follow:(n,fn)=>(listeners[n]||(listeners[n]=[])).push(fn),remove:(n,fn)=>listeners[n]=listeners[n].filter(a=>a!==fn)},
@@ -30,7 +30,7 @@ function make(opt={}) {
 }
 test('fresh install only owns duplicate; native storage remains entirely untouched',()=>{
  let h=make(); assert.equal(h.w.__LAMPAGLASS_ACTIVE_CHANNEL__,'duplicate'); assert.deepEqual(h.writes,[]);
- assert.equal(h.classes.has('tvd-home'),true); assert.equal(h.styles.length,1); assert.equal(h.w.__LAMPAGLASS_ACTIVE_VERSION__,'0.10.5 (бета)');
+ assert.equal(h.classes.has('tvd-home'),true); assert.equal(h.styles.length,1); assert.equal(h.w.__LAMPAGLASS_ACTIVE_VERSION__,'0.10.6 (бета)');
  h.run();assert.equal(h.styles.length,1);assert.equal(h.listeners.activity.length,1);
 });
 test('stable channel wins regardless of native plugin queue/order',()=>{
@@ -129,4 +129,22 @@ test('crossing main eligibility on native resize_start does not wait for resize_
  h.w.innerWidth=480;h.send('resize_start');
  assert.equal(h.classes.has('tvd-home'),false);
  assert.deepEqual(h.writes,[]);
+});
+
+test('poster progress switch isolates visual progress; no storage or history writes',()=>{
+ const key='appletv_agnative_duplicate_home_poster_progress',h=make();
+ assert.equal(h.rows[key].param.type,'trigger');assert.equal(h.rows[key].param.default,'true');assert.equal(h.rows[key].field.name,'Прогресс на постерах');
+ assert.ok(!h.classes.has('tvd-no-poster-progress'));let count=()=>h.calls.filter(x=>x[0]==='home'&&x[1]==='progress').length,n=count();
+ h.setPref(key,false);assert.ok(h.classes.has('tvd-no-poster-progress'));assert.equal(count(),n+1);
+ h.setPref(key,'off');assert.equal(count(),n+1);
+ h.setPref(key,'true');assert.ok(!h.classes.has('tvd-no-poster-progress'));assert.equal(count(),n+2);
+ h.setPref(key,'false');h.setPref('tvos_clean_enabled','off');assert.ok(!h.classes.has('tvd-no-poster-progress'));assert.deepEqual(h.writes,[]);
+ const p=make({storage:{[key]:false}});assert.ok(p.classes.has('tvd-no-poster-progress'));assert.deepEqual(p.writes,[]);
+});
+
+test('mouse scrolling switch has native stable label, defaults to existing enabled behavior, independent from progress',()=>{
+ const key='appletv_agnative_duplicate_home_mouse_drag',h=make();
+ assert.equal(h.rows[key].param.type,'trigger');assert.equal(h.rows[key].param.default,'true');assert.equal(h.rows[key].field.name,'Перелистывание мышью');
+ h.setPref(key,false);h.setPref(key,'true');assert.equal(h.calls.filter(x=>x[0]==='home'&&x[1]==='drag').length,2);
+ assert.ok(!h.classes.has('tvd-no-poster-progress'));assert.deepEqual(h.writes,[]);
 });

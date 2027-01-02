@@ -1,6 +1,8 @@
 """Lampa 3.5.3 native current-route card focus, More/back and reduced motion."""
 from native import *
 import native
+# Exercise a real finite fallback More; supported page append has its own native tests.
+native.fx=native.fx.replace("url:'?sort=now_playing'","url:'qa-no-native-next'")
 def test(p):
  errors=[];p.on('pageerror',lambda e:errors.append(str(e)))
  p.add_script_tag(path=str(R/'lampa-tv-os-glass-duplicate.js'))

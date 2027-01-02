@@ -271,7 +271,17 @@ function createTVOSPlayerCore(ctx, Lampa, pluginEnabled, reportGlassIssue) {
 
     // Move only existing native nodes. The original controller references and
     // click/touch handlers remain intact; restore their positions on disable.
-    var playerLayout=null, playerLayoutBound=false;
+    var playerLayout=null, playerLayoutBound=false, playerSkin=true;
+    var inputRoot=null, detachInput=null;
+    // Space/desktop HUD recovery is a playback fix, not part of the skin.
+    // One attachment per real active player, unchanged by a skin switch.
+    function syncDesktopInput(root){
+      if(root===inputRoot)return;
+      if(detachInput)detachInput();
+      inputRoot=root;detachInput=null;
+      if(root && typeof window!=='undefined' && typeof document!=='undefined')
+        detachInput=attachDesktopPlayerInput(root,Lampa,window,document,function(){return pluginEnabled()&&inputRoot===root;});
+    }
 
     // Exact 15-second seek, independent of the native accelerating rewind
     // preference. Setting currentTime preserves pause/play state and native
@@ -648,7 +658,6 @@ function createTVOSPlayerCore(ctx, Lampa, pluginEnabled, reportGlassIssue) {
       if(!l)return;
       playerLayout=null;
       if(l.styleRoot && l.styleRoot.classList)l.styleRoot.classList.remove('tvd-native-player');
-      if(l.detachPhysicalInput)l.detachPhysicalInput();
       restorePlayerHud(l);
       function put(node,parent,anchor){
         if(node&&parent)parent.insertBefore(node,anchor&&anchor.parentNode===parent?anchor:null);
@@ -678,10 +687,12 @@ function createTVOSPlayerCore(ctx, Lampa, pluginEnabled, reportGlassIssue) {
       syncPlayerTransport();
     }
     function syncPlayerLayout(data){
-      if(!pluginEnabled()||!data||data.iptv||data.iptv_player||data.tv){restorePlayerLayout();return;}
+      if(!pluginEnabled()||!data||data.iptv||data.iptv_player||data.tv){syncDesktopInput(null);restorePlayerLayout();return;}
       var render=Lampa.Player.render(), root=render&&render[0];
       var panel=root&&root.querySelector('.player-panel');
-      if(!panel)return;
+      if(!panel){syncDesktopInput(null);restorePlayerLayout();return;}
+      syncDesktopInput(root);
+      if(!playerSkin){restorePlayerLayout();return;}
       if(playerLayout&&playerLayout.panel!==panel)restorePlayerLayout();
       if(!playerLayout){
         var l={panel:panel,styleRoot:root};
@@ -716,12 +727,7 @@ function createTVOSPlayerCore(ctx, Lampa, pluginEnabled, reportGlassIssue) {
       installPlayerTransport(playerLayout,data);
       syncPlayerPlaylistVisibility();
       syncPlayerHud(playerLayout,root,data);
-      if(!data.iptv && !data.iptv_player && !data.tv && !playerLayout.detachPhysicalInput && typeof window!=='undefined' && typeof document!=='undefined'){
-        var owner=playerLayout;
-        owner.detachPhysicalInput=attachDesktopPlayerInput(root,Lampa,window,document,function(){return pluginEnabled() && playerLayout===owner;});
-      }else if((data.iptv || data.iptv_player || data.tv) && playerLayout.detachPhysicalInput){
-        playerLayout.detachPhysicalInput();playerLayout.detachPhysicalInput=null;
-      }
+
     }
     function recoverPlayerLayout(error) {
       reportGlassIssue('syncPlayerLayout',error);
@@ -739,7 +745,7 @@ function createTVOSPlayerCore(ctx, Lampa, pluginEnabled, reportGlassIssue) {
         };
         Lampa.Player.listener.follow('start',sync);
         Lampa.Player.listener.follow('ready',sync);
-        Lampa.Player.listener.follow('destroy',function(){try{restorePlayerLayout();}catch(e){reportGlassIssue('restorePlayerLayout',e);}});
+        Lampa.Player.listener.follow('destroy',function(){try{syncDesktopInput(null);restorePlayerLayout();}catch(e){reportGlassIssue('restorePlayerLayout',e);}});
         if(Lampa.PlayerPlaylist&&Lampa.PlayerPlaylist.listener&&Lampa.PlayerPlaylist.listener.follow){
           Lampa.PlayerPlaylist.listener.follow('set',function(){if(pluginEnabled())try{syncPlayerPlaylistVisibility();}catch(e){reportGlassIssue('syncPlayerPlaylistVisibility',e);}});
         }
@@ -1934,8 +1940,21 @@ function createTVOSPlayerCore(ctx, Lampa, pluginEnabled, reportGlassIssue) {
 
     // END PLAYER GLASS
 
+  function setSkin(on){
+    on=!!on;if(on===playerSkin)return;playerSkin=on;
+    if(!playerLayoutBound)return;
+    try{
+      var playing=Lampa.Player&&Lampa.Player.playdata&&Lampa.Player.playdata();
+      syncPlayerLayout(playing);
+      // A focused custom transport button can have disappeared. Ask the
+      // currently active native HUD controller to rebuild its own collection;
+      // never dismiss a settings menu, start playback or move activity focus.
+      var c=Lampa.Controller&&Lampa.Controller.enabled&&Lampa.Controller.enabled();
+      if(playing&&c&&(c.name==='player_panel'||c.name==='player_rewind')&&Lampa.Controller.toggle)Lampa.Controller.toggle(c.name);
+    }catch(error){recoverPlayerLayout(error);}
+  }
   function detach(){
-    restorePlayerLayout();
+    syncDesktopInput(null);restorePlayerLayout();
     if(integratedMkvSubtitles)integratedMkvSubtitles.stop();
     restoreSeasonLists(); clearTorrentPreloadSkip(true); syncContentScales(false);
     playerAudioState=null; subtitleSession=null;
@@ -1956,6 +1975,7 @@ function createTVOSPlayerCore(ctx, Lampa, pluginEnabled, reportGlassIssue) {
       // Only the root returned by Lampa.Player.render() gets the player skin.
       return (playerGlassCSS()+'\n'+unifiedControlsCSS()).replace(/ \.player(?=[ .{:\[])/g,' .player.tvd-native-player');
     },
+    skin:setSkin,
     scales:function(id){syncContentScales(true,id);},
     seasons:function(){if(optionalGlassFlag(seasonCollapseKey))bindSeasonGroups();else restoreSeasonLists();},
     ownsMKV:function(){return !!integratedMkvSubtitles;},

@@ -21,6 +21,7 @@ function createTVOSNavigation(ctx){
        (win.innerWidth&&win.innerWidth<768)||(win.innerHeight&&win.innerWidth<=win.innerHeight)||
        b.classList.contains('settings--open')||b.classList.contains('selectbox--open')||b.classList.contains('menu--open')||
        doc.querySelector('.modal,.player,.search,.youtube-player'))return false;
+    if(ctx.homeHistory&&ctx.homeHistory.isMore&&ctx.homeHistory.isMore(page))return false;
     var all=L.Activity&&L.Activity.all?L.Activity.all():[page];
     return typeof tvosTopCatalogBack==='function'?tvosTopCatalogBack(page,all,topPages.indexOf(page)>=0):page.component==='main';
   }

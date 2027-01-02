@@ -19,10 +19,10 @@ const empty={imdb:'',kp:''}, both={imdb:'7.6',kp:7.8};
 const read=r=>r?{imdb:r.imdb,kp:r.kp}:null;
 function last(arr){return arr[arr.length-1];}
 
-test('selected title debounce, one pending native call, only last selected gets update',()=>{
+test('selected title debounce, bounded draining slot, only last selected gets update',()=>{
   const s=stand(),updates=[];for(let i=1;i<=8;i++){s.r.want('home',s.info(i),empty,x=>updates.push([i,read(x)]));s.step(60);}assert.equal(s.calls.length,0);
   s.step(340);assert.equal(s.calls.length,1);assert.equal(s.calls[0].url,'search/movie');assert.equal(s.calls[0].query,'Item 8');
-  s.r.want('home',s.info(9),empty,x=>updates.push([9,read(x)]));s.step(600);assert.equal(s.calls.length,1);
+  s.r.want('home',s.info(9),empty,x=>updates.push([9,read(x)]));s.step(600);assert.equal(s.calls.length,2);
   s.calls[0].ok(s.reply(8));s.step(0);assert.equal(s.calls.length,2);assert.equal(updates.length,0);assert.equal(s.calls[1].query,'Item 9');
   s.calls[1].ok(s.reply(9));assert.deepEqual(updates,[[9,{imdb:'6.5',kp:'6.9'}]]);
   assert.deepEqual(read(s.r.want('home',s.info(8),empty,()=>{})),{imdb:'6.5',kp:'6.9'});s.step(500);assert.equal(s.calls.length,2);
@@ -51,7 +51,7 @@ test('native CUB visual hydration coalesces, partial/failed lookups retry only o
 test('watchdog releases lost native request; stale callback after account change ignored',()=>{
   const s=stand();let updates=[];s.r.want('home',s.info(1),empty,x=>updates.push(read(x)));s.step(400);s.scope('account_user');assert.deepEqual(updates,[null]);
   s.r.want('home',s.info(2),empty,x=>updates.push(read(x)));s.step(1000);s.calls[0].ok(s.reply(1));s.step(0);assert.equal(s.calls.length,2);assert.deepEqual(updates,[null]);
-  s.r.want('home',s.info(3),empty,x=>updates.push(read(x)));s.step(35000);assert.equal(s.calls.length,3);s.calls[1].ok(s.reply(2));assert.deepEqual(updates,[null]);
+  s.r.want('home',s.info(3),empty,x=>updates.push(read(x)));s.step(34450);assert.equal(s.calls.length,3);s.calls[1].ok(s.reply(2));assert.deepEqual(updates,[null]);
   s.calls[2].ok(s.reply(3));assert.deepEqual(last(updates),{imdb:'6.5',kp:'6.9'});
 });
 test('no CUB lookup for child, restricted, blocked, disabled, or unsupported native screen',()=>{
@@ -83,4 +83,83 @@ test('homonym, no exact match, duplicate or wrong provider never render; missing
     assert.deepEqual(out,{imdb:'',kp:''});
   }
   const s=stand();s.r.want('home',s.r.describe({id:1,media_type:'movie'},'tmdb'),empty,()=>{});s.step(500);assert.equal(s.calls.length,0);
+});
+
+test('ready and peek are read-only and resolve both native/cache values without a search',()=>{
+  const s=stand(),i=s.info(238615);
+  assert.equal(s.r.ready(i,empty),false);assert.equal(s.r.peek(i),null);
+  assert.equal(s.r.ready(i,both),true);assert.equal(s.r.ready(i),false);
+  assert.equal(s.r.observe(i,{...s.reply(238615),imdb_rating:6.5,kp_rating:null},'cub'),true);
+  assert.deepEqual(read(s.r.peek(i)),{imdb:'6.5',kp:''});
+  assert.equal(s.r.ready(i,{kp:6.9}),true);assert.equal(s.r.ready(i,empty),false);
+  const copy=s.r.peek(i);copy.imdb='10.0';
+  assert.equal(s.r.peek(i).imdb,'6.5');
+  s.r.observe(i,s.reply(238615),'cub');
+  assert.equal(s.r.ready(i,empty),true);
+  s.step(401);assert.equal(s.calls.length,0);
+  s.step(600001);assert.equal(s.r.peek(i),null);assert.equal(s.r.ready(i,empty),false);
+});
+test('ready distinguishes pending, cached negative, expiry, and current scoped cached value',()=>{
+  const s=stand(),i=s.info(2),notifications=[];
+  s.r.want('home',i,empty,r=>notifications.push(read(r)));s.step(400);
+  assert.equal(s.calls.length,1);assert.equal(s.r.ready(i,empty),false);
+  s.calls[0].err();
+  assert.equal(s.r.ready(i,empty),true);assert.deepEqual(notifications,[empty]);
+  s.r.cancel('home');s.step(119999);assert.equal(s.r.ready(i,empty),true);
+  s.step(2);assert.equal(s.r.ready(i,empty),false);assert.equal(s.r.peek(i),null);
+  assert.equal(s.r.observe(i,s.reply(2),'cub'),true);assert.equal(s.r.ready(i,empty),true);
+  s.scope('account_user');assert.equal(s.r.peek(i),null);assert.equal(s.r.ready(i,empty),false);
+  s.step(1000);assert.equal(s.calls.length,1);
+});
+test('denied or unsupported identities are immediately ready without leaking cached overlays',()=>{
+  const s=stand(),i=s.info(3);s.r.observe(i,s.reply(3),'cub');
+  const deny=[()=>s.child(true),()=>{s.child(false);s.dcma(true);},()=>{s.dcma(false);s.win.lampa_settings.disable_features={cub:true};},()=>{delete s.win.lampa_settings.disable_features;s.r.enable(false);}];
+  for(const block of deny){block();assert.equal(s.r.ready(i,empty),true);assert.equal(s.r.peek(i),null);}
+  s.r.enable(true);
+  for(const invalid of [null,s.r.describe({id:3,media_type:'movie'},'tmdb'),s.r.describe({...s.obj(3),blocked:true},'tmdb')]){
+    assert.equal(s.r.ready(invalid,empty),true);assert.equal(s.r.peek(invalid),null);
+  }
+  s.step(400);assert.equal(s.calls.length,0);
+});
+
+test('13s speculative CUB search does not starve a new foreground title; two-slot cap',()=>{
+  const s=stand(),updates=[];
+  s.r.want('home-prefetch',s.info(1),empty,r=>updates.push(['prefetch',read(r)]));s.step(400);assert.equal(s.calls.length,1);
+  s.r.cancel('home-prefetch');s.r.want('home',s.info(2),empty,r=>updates.push(['focus2',read(r)]));s.step(450);assert.equal(s.calls.length,2);
+  s.r.want('home-prefetch',s.info(3),empty,r=>updates.push(['unexpected',read(r)]));s.step(800);
+  s.calls[1].ok(s.reply(2));assert.deepEqual(updates,[['focus2',{imdb:'6.5',kp:'6.9'}]]);
+  s.r.cancel('home');s.r.want('home-prefetch',s.info(3),empty,r=>updates.push(['prefetch3',read(r)]));s.step(1000);
+  assert.equal(s.calls.length,2); // Do not start speculation beside a draining search.
+  s.r.cancel('home-prefetch');s.r.want('home',s.info(4),empty,r=>updates.push(['focus4',read(r)]));s.step(400);
+  assert.equal(s.calls.length,3); // Calls 1 and 4 are now the only two in flight.
+  s.r.want('home',s.info(5),empty,r=>updates.push(['focus5',read(r)]));s.step(10350);assert.equal(s.calls.length,3);
+  assert.equal(updates.length,1);
+  s.calls[0].ok(s.reply(1));s.step(0);assert.equal(s.calls.length,4);assert.equal(s.calls[3].query,'Item 5');
+  s.calls[2].ok(s.reply(4));assert.equal(updates.length,1);
+  s.calls[3].ok(s.reply(5));assert.equal(updates.length,2);assert.equal(last(updates)[0],'focus5');
+});
+test('promoted prefetch of same type/id shares one pending request and replaces callback',()=>{
+  const s=stand(),calls=[];
+  s.r.want('home-prefetch',s.info(2,'tv','tmdb'),empty,r=>calls.push('spec'));s.step(400);
+  s.r.cancel('home-prefetch');s.r.want('home',s.info(2,'tv','cub'),empty,r=>calls.push(read(r)));s.step(800);
+  assert.equal(s.calls.length,1);s.calls[0].ok(s.reply(2,'tv'));assert.deepEqual(calls,[{imdb:'6.5',kp:'6.9'}]);
+  assert.equal(s.r.ready(s.info(2,'tv'),empty),true);
+});
+test('new foreground can start beside retired foreground and stale replies only warm their scoped cache',()=>{
+  const s=stand(),updates=[];
+  s.r.want('home',s.info(1),empty,r=>updates.push('retired1'));s.step(400);
+  s.r.cancel('home');s.scene({component:'full'});s.r.want('detail',s.info(2),empty,r=>updates.push(['retired2',read(r)]));s.step(500);
+  assert.equal(s.calls.length,2);
+  s.r.cancel('detail');s.r.want('detail',s.info(3),empty,r=>updates.push(['latest',read(r)]));s.step(600);
+  assert.equal(s.calls.length,2);
+  s.calls[0].ok(s.reply(1));s.step(0);assert.equal(s.calls.length,3);assert.equal(s.calls[2].query,'Item 3');
+  assert.equal(s.r.ready(s.info(1),empty),true);s.calls[1].ok(s.reply(2));
+  assert.deepEqual(updates,[]);s.calls[2].ok(s.reply(3));assert.deepEqual(updates,[['latest',{imdb:'6.5',kp:'6.9'}]]);
+});
+test('speculative cannot cancel a foreground debounce; only runs on feed routes',()=>{
+  const s=stand();
+  s.r.want('home',s.info(1),empty,()=>{});
+  s.r.want('home-prefetch',s.info(2),empty,()=>{});s.step(400);
+  assert.equal(s.calls.length,1);assert.equal(s.calls[0].query,'Item 1');s.calls[0].ok(s.reply(1));s.r.cancel('home');
+  s.scene({component:'full'});s.r.want('home-prefetch',s.info(2),empty,()=>{});s.step(500);assert.equal(s.calls.length,1);
 });

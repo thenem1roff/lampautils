@@ -1,0 +1,68 @@
+/* Theme the existing native feed, including retained layout on Back. No row
+ * has backdrop-filter: one flat translucent surface per news entry. */
+body.tvd-theme .feed.tvd-feed-compact { padding:0 5.2vw;position:relative; }
+body.tvd-theme .tvd-feed-compact .feed-head { padding:0 0 1.15em;margin-top:.25em;align-items:center;position:relative;min-height:3.6em; }
+body.tvd-theme .tvd-feed-compact .feed-head__icon { width:3.4em;height:3.4em;margin:0 1.2em 0 0; }
+body.tvd-theme .tvd-feed-compact .feed-head__title { font-size:1.55em;font-weight:700;line-height:1.2; }
+body.tvd-theme .tvd-feed-compact .feed-head__info { font-size:.92em;opacity:.72;font-weight:400; }
+body.tvd-theme .tvd-feed-compact .feed-head__info br { display:none; }
+body.tvd-theme .tvd-feed-compact .feed-head__info b:before { content:' '; }
+body.tvd-theme .tvd-feed-compact .feed-head.focus { background:rgba(255,255,255,.085);border-radius:1em;box-shadow:none; }
+body.tvd-theme .tvd-feed-compact .tvd-feed-row {
+  display:flex;align-items:center;box-sizing:border-box;position:relative;padding:.82em 1.1em;margin:0 0 .72em;
+  border-radius:1.1em;background:rgba(22,24,30,.72);border:1px solid rgba(255,255,255,.11);min-height:9.55em;overflow:hidden;
+}
+body.tvd-theme .tvd-feed-compact .tvd-feed-row.tvd-feed-selected { background:rgba(255,255,255,.105); }
+body.tvd-theme .tvd-feed-compact .tvd-feed-row::after,body.tvd-theme .tvd-feed-compact .tvd-feed-row .feed-item__icon { display:none; }
+body.tvd-theme .tvd-feed-compact .tvd-feed-row .feed-item__head { margin:0 0 .5em;font-size:.83em; }
+body.tvd-theme .tvd-feed-compact .tvd-feed-row .feed-item__label {
+  font-size:.9em;font-weight:700;color:#e3eaf1;border:1px solid rgba(255,255,255,.12);padding:.32em .8em;border-radius:1em;background:rgba(255,255,255,.085);
+}
+body.tvd-theme .tvd-feed-compact .tvd-feed-row .feed-item__label--now { color:#accef7;background:rgba(63,118,192,.18); }
+body.tvd-theme .tvd-feed-compact .tvd-feed-row .feed-item__label--episode { color:#ffb1ab;background:rgba(189,65,57,.15); }
+body.tvd-theme .tvd-feed-compact .tvd-feed-row .feed-item__label--trailer { color:#ded0fc;background:rgba(123,97,177,.17); }
+body.tvd-theme .tvd-feed-compact .tvd-feed-row .feed-item__label--uhd { color:#b4edc7;background:rgba(52,164,101,.15); }
+body.tvd-theme .tvd-feed-compact .tvd-feed-row .feed-item__label--top,
+body.tvd-theme .tvd-feed-compact .tvd-feed-row .feed-item__label--popular { color:#f2d794;background:rgba(204,157,63,.15); }
+body.tvd-theme .tvd-feed-compact .tvd-feed-row .feed-item__label--now_playing { color:#f0b4ec;background:rgba(190,85,180,.15); }
+body.tvd-theme .tvd-feed-compact .tvd-feed-row .feed-item__right {
+  position:relative;flex:0 0 6.7em;width:6.7em;right:auto;top:auto;margin:0 1.2em 0 0;order:0;align-self:stretch;display:flex;align-items:center;
+}
+body.tvd-theme .tvd-feed-compact .tvd-feed-row .feed-item__poster-box { width:100%;padding-bottom:150%;overflow:hidden;border-radius:.65em; }
+body.tvd-theme .tvd-feed-compact .tvd-feed-row .feed-item__poster-img,
+body.tvd-theme .tvd-feed-compact .tvd-feed-row .feed-item__image-img { object-fit:cover;border-radius:.65em;min-width:0;width:100%;height:100%; }
+body.tvd-theme .tvd-feed-compact .tvd-feed-row.feed-item--episode .feed-item__right,
+body.tvd-theme .tvd-feed-compact .tvd-feed-row.feed-item--trailer .feed-item__right { flex-basis:15.5em;width:15.5em;display:flex;align-items:center; }
+body.tvd-theme .tvd-feed-compact .tvd-feed-row .feed-item__image-box { width:100%;border-radius:.65em;overflow:hidden;align-self:center;padding-bottom:56.2%; }
+body.tvd-theme .tvd-feed-compact .tvd-feed-row .feed-item__minicard { position:absolute;top:auto;bottom:.22em;right:.28em;left:auto;display:block;margin:0;z-index:1; }
+body.tvd-theme .tvd-feed-compact .tvd-feed-row .feed-item__minicard > div:first-child:empty { display:none; }
+body.tvd-theme .tvd-feed-compact .tvd-feed-row .feed-item__minicard-poster { width:3.2em;margin:0;border:1px solid rgba(255,255,255,.3);box-shadow:0 2px 6px rgba(0,0,0,.4);border-radius:.4em;overflow:hidden; }
+body.tvd-theme .tvd-feed-compact .tvd-feed-row .feed-item__minicard-poster .feed-item__poster-img { border-radius:0; }
+body.tvd-theme .tvd-feed-compact .tvd-feed-row .feed-item__body { flex:1 1 0;min-width:0;padding:0;width:auto;order:1;align-self:center;line-height:1.28;margin:0 1.2em 0 0; }
+body.tvd-theme .tvd-feed-compact .tvd-feed-row .feed-item__title { font-size:1.55em;font-weight:700;line-height:1.13;-webkit-line-clamp:1; }
+body.tvd-theme .tvd-feed-compact .tvd-feed-row .feed-item__info { font-size:.98em;opacity:.72;margin:.35em 0 0; }
+body.tvd-theme .tvd-feed-compact .tvd-feed-row .feed-item__descr { font-size:1em;color:rgba(255,255,255,.87);font-weight:400;line-height:1.42;margin:.66em 0 0;min-height:0;-webkit-line-clamp:2; }
+body.tvd-theme .tvd-feed-compact .tvd-feed-row .feed-item__tags { font-size:.92em;opacity:.67;margin-top:.55em; }
+body.tvd-theme .tvd-feed-compact .tvd-feed-row .feed-item__tags::before { display:none; }
+body.tvd-theme .tvd-feed-compact .tvd-feed-row .feed-item__buttons { order:2;flex:0 0 auto;margin:0;align-self:center;max-width:9em; }
+body.tvd-theme .tvd-feed-compact .tvd-feed-row .feed-item__buttons .simple-button {
+  font-size:1.03em;white-space:nowrap;display:block;border-radius:1.4em;border:1px solid rgba(255,255,255,.16);padding:.74em 1.05em;color:white;background:rgba(255,255,255,.075);box-shadow:none;
+}
+body.tvd-theme .tvd-feed-compact .tvd-feed-row .feed-item__buttons .simple-button.focus,
+body.tvd-theme .tvd-feed-compact .tvd-feed-row .feed-item__buttons .simple-button.hover { background:rgba(255,255,255,.18);box-shadow:inset 0 1px 0 rgba(255,255,255,.12);color:#fff; }
+body.tvd-theme .tvd-feed-compact .tvd-feed-row .feed-item__info.tvd-feed-ratings { display:flex;align-items:center;flex-wrap:wrap;opacity:1;color:rgba(255,255,255,.7); }
+body.tvd-theme .tvd-feed-compact .tvd-feed-row .tvd-feed-native-info { margin-right:.45em; }
+body.tvd-theme .tvd-feed-compact .tvd-feed-row .tvd-feed-rate {
+  display:inline-flex;align-items:center;padding:.18em .53em;margin:0 .45em .1em 0;border-radius:1em;border:1px solid rgba(255,255,255,.11);background:rgba(22,24,30,.56);font-size:.9em;color:#fff;
+}
+body.tvd-theme .tvd-feed-compact .tvd-feed-row .tvd-feed-rate-number { font-weight:800; }
+body.tvd-theme .tvd-feed-compact .tvd-feed-row .tvd-feed-rate .tvd-rating-mark { font-size:.74em;font-weight:700;white-space:nowrap;margin-left:.35em;color:#f1d582; }
+body.tvd-theme .tvd-feed-compact .tvd-feed-row .tvd-feed-rate .tvd-rating-kp { color:#ffb278; }
+body.tvd-theme.light--version .tvd-feed-compact .tvd-feed-row .feed-item__right { display:none!important; }
+body.tvd-theme.light--version .tvd-feed-compact .tvd-feed-row { min-height:0; }
+@media (max-width:900px){
+  body.tvd-theme .feed.tvd-feed-compact { padding:0 3vw; }
+  body.tvd-theme .tvd-feed-compact .tvd-feed-row.feed-item--episode .feed-item__right,
+  body.tvd-theme .tvd-feed-compact .tvd-feed-row.feed-item--trailer .feed-item__right { flex-basis:11.5em;width:11.5em; }
+  body.tvd-theme .tvd-feed-compact .tvd-feed-row .feed-item__buttons .simple-button { padding:.64em .75em; }
+}

@@ -2,7 +2,7 @@
    already installed native CUB catalogue search. No catalogue mutation. */
 function createTVOSRatingEnrichment(ctx) {
   var L=ctx.Lampa, win=ctx.win, enabled=false, listening=false, generation=0;
-  var pending=null, interest=null, timer=null, memo=Object.create(null), order=[];
+  var pending=[], interest=null, timer=null, memo=Object.create(null), order=[];
   var TTL=600000, NEGATIVE=120000, LIMIT=80, DEBOUNCE=400, WATCHDOG=35000;
   function value(v){
     if(typeof v!=='number' && typeof v!=='string')return '';
@@ -79,30 +79,47 @@ function createTVOSRatingEnrichment(ctx) {
     var now=Date.now(), old=cache(i);
     memo[i.key]={imdb:old&&old.imdb||'',kp:old&&old.kp||'',until:old?now+TTL:now+NEGATIVE,negativeUntil:now+NEGATIVE};
   }
+  // Read-only preparation helpers for an atomic selected-card presentation.
+  // "Ready" means no extra search is needed now, not that every score exists.
+  function ready(i,native){
+    if(!allowed(i)||!i.query)return true;
+    native=native||{};
+    var r=cache(i), missing=!(value(native.imdb)||r&&r.imdb)||!(value(native.kp)||r&&r.kp);
+    return !missing || !!(r&&r.negativeUntil>Date.now());
+  }
   function needs(w){
-    if(!w||w.defer||!allowed(w.info)||!w.info.query)return false;
+    if(!w||w.defer||ready(w.info,w.native))return false;
     var active=ctx.active&&ctx.active();
-    if(active && (w.owner==='home'&&!(active.component==='main'||typeof tvosFeedPage==='function'&&tvosFeedPage(active))||w.owner==='detail'&&active.component!=='full'))return false;
-    var r=cache(w.info), missing=!(value(w.native.imdb)||r&&r.imdb)||!(value(w.native.kp)||r&&r.kp);
-    return missing && !(r&&r.negativeUntil>Date.now());
+    if(active && ((w.owner==='home'||w.owner==='home-prefetch')&&!(active.component==='main'||ctx.isFeed&&ctx.isFeed(active)||typeof tvosFeedPage==='function'&&tvosFeedPage(active))||w.owner==='detail'&&active.component!=='full'))return false;
+    return true;
   }
   function clearTimer(){if(timer!==null){win.clearTimeout(timer);timer=null;}}
   function dispatch(w){
     if(!w||interest!==w||!allowed(w.info))return;
     try{w.callback(cache(w.info));}catch(ignore){}
   }
+  function canStart(w){
+    if(!needs(w))return false;
+    // The host's CUB.list provides no per-request abort; never clear its
+    // shared network queue. A speculative job (or a previous focus draining
+    // after cancellation) may occupy just one secondary slot. One real
+    // focus can run beside it; another speculative job waits for both.
+    for(var n=0;n<pending.length;n++)if(pending[n].generation===generation&&pending[n].info.key===w.info.key)return false;
+    return pending.length < (w.owner==='home-prefetch'?1:2);
+  }
   function enqueue(){
     clearTimer();
-    if(pending||!needs(interest))return;
+    if(!canStart(interest))return;
     var w=interest, delay=Math.max(0,w.since+DEBOUNCE-Date.now());
-    timer=win.setTimeout(function(){timer=null;if(interest===w&&needs(w)&&!pending)request(w);},delay);
+    timer=win.setTimeout(function(){timer=null;if(interest===w&&canStart(w))request(w);},delay);
   }
   function request(w){
     var i=w.info, stamp=generation, job={info:i,generation:stamp,watch:null};
-    pending=job;
+    pending.push(job);
     function done(reply){
-      if(pending!==job)return;
-      pending=null;win.clearTimeout(job.watch);
+      var index=pending.indexOf(job);
+      if(index===-1)return;
+      pending.splice(index,1);win.clearTimeout(job.watch);
       if(stamp===generation&&allowed(i)){
         var matched=null, rows=reply&&Array.isArray(reply.results)&&!reply.status_code?reply.results:[];
         for(var n=0;n<rows.length;n++){
@@ -128,6 +145,7 @@ function createTVOSRatingEnrichment(ctx) {
     if(!i||!allowed(i)){
       cancel(owner);return null;
     }
+    if(owner==='home-prefetch'&&interest&&interest.owner!=='home-prefetch')return cache(i);
     var same=interest&&interest.owner===owner&&interest.info.key===i.key,
         wasDeferred=same&&interest.defer;
     if(!same){clearTimer();interest={owner:owner,info:i,native:native||{},callback:callback,since:Date.now(),defer:!!defer};}
@@ -162,5 +180,5 @@ function createTVOSRatingEnrichment(ctx) {
     if(interest&&interest.info.key===i.key){dispatch(interest);enqueue();}
     return true;
   }
-  return {enable:enable,describe:describe,validReply:validReply,value:value,want:want,cancel:cancel,observe:observe};
+  return {enable:enable,describe:describe,validReply:validReply,value:value,want:want,cancel:cancel,observe:observe,ready:ready,peek:cache};
 }

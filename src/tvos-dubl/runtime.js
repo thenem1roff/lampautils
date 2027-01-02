@@ -1,7 +1,7 @@
 /* TV OS duplicate, first clean-room preview. Factories and styles are inserted by build.py. */
 (function (win, doc) {
   'use strict';
-  var VERSION = '0.10.5 (бета)';
+  var VERSION = '0.10.6 (бета)';
   var OWNER = '__LAMPAGLASS_TEST_TOPNAV__';
   var L = win.Lampa, enabledKey = 'tvos_clean_enabled', materialKey = 'tvos_clean_material';
   var legacy = 'appletv_agnative_duplicate_', scope = 'appletv-agnative-topnav';
@@ -58,7 +58,11 @@
   function rootOf(page) {
     return page && page.activity && typeof page.activity.render === 'function' ? unwrap(page.activity.render(true)) : null;
   }
-  var ctx = {win:win, doc:doc, Lampa:L, $:win.jQuery || win.$, active:active, material:'tvd-material'};
+  var progressKey=legacy+'home_poster_progress', dragKey=legacy+'home_mouse_drag', progressState=null;
+  function preferenceOn(key){var v=pref(key,true);return v!==false&&v!=='false'&&v!=='off';}
+  function progressEnabled(){return preferenceOn(progressKey);}
+  function mouseDragEnabled(){return preferenceOn(dragKey);}
+  var ctx = {win:win, doc:doc, Lampa:L, $:win.jQuery || win.$, active:active, material:'tvd-material',progressEnabled:progressEnabled,mouseDragEnabled:mouseDragEnabled};
   function issue(site, error) {
     // Fault isolation: leave the rest of the app and native navigation running.
     if (win.console && typeof win.console.warn === 'function') win.console.warn('[ТВ ОС дубль] ' + site + ': ' + (error && error.name || 'Error'));
@@ -92,7 +96,13 @@
   }
   function isFeed(page){return page && (page.component==='main'||(typeof tvosFeedPage==='function'&&tvosFeedPage(page)));}
   function isCatalog(page){return typeof tvosCatalogPage==='function'&&tvosCatalogPage(page);}
-  ctx.isFeed=isFeed;ctx.isCatalog=isCatalog;
+  function gridSurface(page){
+    if(L.Account&&L.Account.Permit&&L.Account.Permit.child)return null;
+    return grid?grid.surface(page):null;
+  }
+  ctx.gridSurface=gridSurface;ctx.isFeed=function(page){return isFeed(page)||!!gridSurface(page);};ctx.isCatalog=isCatalog;
+  var grid=typeof createTVOSGrid==='function'?createTVOSGrid(ctx,function(page){if(on&&page===active())update(page,'grid:mixed');}):null;
+  ctx.grid=grid;
   function cleanPage(keepHome) {
     var mode = currentMode, previous = current;
     currentMode = ''; current = null;
@@ -102,6 +112,8 @@
       if (mode === 'home' && keepHome && modes.home.park && modes.home.park()) { parkedHome=previous; watchParked(true); }
       else modes[mode].destroy();
     } catch (err) { issue('destroy',err); }
+    if(grid)grid.clear();
+    toggle(body,'tvd-grid-active',false);
     if (modes.home && modes.home.clearHeader) modes.home.clearHeader();
     toggle(body,'tvd-header',false);
     toggle(body,'tvd-'+mode,false);
@@ -145,7 +157,7 @@
     if(!on||!page)return '';
     if(page.component==='torrents'&&modes.torrents)return 'torrents';
     if(!homeGeometry())return '';
-    if (isFeed(page)) return 'home';
+    if (isFeed(page)||gridSurface(page)) return 'home';
     if (page.component === 'full') return 'detail';
     if (isCatalog(page)&&modes.catalog) return 'catalog';
     return '';
@@ -169,6 +181,9 @@
     if (!mode || !currentMode) return;
     try {
       var root = rootOf(page);
+      var gridPane=mode==='home'&&gridSurface(page);
+      toggle(body,'tvd-grid-active',!!gridPane);
+      if(grid&&gridPane)grid.watch(page,gridPane);
       modes[mode].update(page,root,reason,e || {});
       // Only replace the visible native header when an eligible screen has
       // actually mounted. Restricted or unknown layouts keep the native head.
@@ -197,7 +212,7 @@
     if (e.type === 'init') {
       pendingInit = e.component === 'full' ? e.object : null; lastFull = null;
       var page=e.object,slide=page&&page.activity;
-      if(isFeed(page)&&slide&&typeof slide.loader==='function'){
+      if((isFeed(page)||(typeof tvosGridCandidate==='function'&&tvosGridCandidate(page)))&&slide&&typeof slide.loader==='function'){
         var original=slide.loader;
         slide.loader=function readyMain(status){
           if(status===false){
@@ -275,23 +290,38 @@
     return !!(win.CSS && typeof win.CSS.supports === 'function' &&
       (win.CSS.supports('backdrop-filter','blur(1px)') || win.CSS.supports('-webkit-backdrop-filter','blur(1px)')));
   }
+  function syncPosterProgress(){
+    var show=on&&progressEnabled();
+    toggle(body,'tvd-no-poster-progress',on&&!show);
+    if(progressState===show)return;progressState=show;
+    if(on&&modes.home&&modes.home.refreshProgress)modes.home.refreshProgress();
+    if(on&&ctx.captions&&ctx.captions.refresh)ctx.captions.refresh();
+  }
+  function applyVisualPrefs() {
+    if(!body)return;
+    var material=ctx.effects?ctx.effects.material(initialMaterial):pref(materialKey,initialMaterial);
+    var live=on&&capable()&&material==='glass';
+    toggle(body,'tvd-glass',live);
+    if(ctx.effects)ctx.effects.apply(on);
+    var sat=String(pref(legacy+'panel_saturation','140'));
+    if(!/^(100|110|120|130|140)$/.test(sat))sat='140';
+    if(live)body.setAttribute('data-tvd-saturation',sat);else body.removeAttribute('data-tvd-saturation');
+  }
   function applyPrefs() {
     if (!ready) return;
     on = pref(enabledKey,legacyOn) === 'on';
-    var live = on && capable() && pref(materialKey,initialMaterial) === 'glass';
-    toggle(body,scope,on); toggle(body,'tvd-theme',on); toggle(body,'tvd-glass',live);
-    var sat = String(pref(legacy+'panel_saturation','140'));
-    if (!/^(100|110|120|130|140)$/.test(sat)) sat = '140';
-    if (live) body.setAttribute('data-tvd-saturation',sat);
-    else body.removeAttribute('data-tvd-saturation');
+    if(on&&ctx.performance&&ctx.performance.ensureDefault)ctx.performance.ensureDefault();
+    toggle(body,scope,on);toggle(body,'tvd-theme',on);applyVisualPrefs();syncPosterProgress();
     if (ctx.ratings) ctx.ratings.enable(on);
+    if (ctx.captions) { if(on)ctx.captions.start();else ctx.captions.destroy(); }
+    if(ctx.homePaging&&!on)ctx.homePaging.enable(false);
     if (player) { if (on) player.start(); else player.destroy(); }
     if (menus) { if (on) menus.start(); else menus.destroy(); }
     if (shorts) { if (on) shorts.start(); else shorts.destroy(); }
     if (navigation) { if (on) navigation.start(); else navigation.destroy(); }
     if (modes.home&&modes.home.posterStyle) modes.home.posterStyle(on);
     if (!on) { clearProvisionalHeader(); cleanPage(); forgetParked(); if(modes.home.clearHeader)modes.home.clearHeader(); pendingInit = null; lastFull = null; lastFailure = null; }
-    else {var page=active();if(!page)prepareInitialHeader();update(page,'route');}
+    else {var page=active();if(!page)prepareInitialHeader();update(page,'route');if(ctx.homePaging)ctx.homePaging.enable(true);}
   }
   function arrangeSettings() {
     var api = L.SettingsApi;
@@ -299,21 +329,33 @@
     api.addComponent({component:'agnative',after:'interface',name:'ТВ ОС дубль',
       icon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="4" width="20" height="14" rx="3"/><path d="M8 21h8"/></svg>'});
     function row(name,type,label,description,options,def,change) {
-      var param={name:name,type:type}; if (options) { param.values=options; param.default=def; }
+      var param={name:name,type:type};if(options)param.values=options;if(typeof def!=='undefined')param.default=def;
       api.addParam({component:'agnative',param:param,field:{name:label,description:description},onChange:change});
     }
     row('agnative_about_info','static','ТВ ОС дубль','Версия '+VERSION);
     row(enabledKey,'select','Оформление','Главная, карточка и панели меню.',{on:'Включено',off:'Выключено'},legacyOn,applyPrefs);
-    if (capable()) row(materialKey,'select','Панели','Размытие применяется только внутри видимой панели.',{flat:'Матовое',glass:'Размытие'},initialMaterial,applyPrefs);
-    if(player)player.settings(row);
+    if(!ctx.effects&&capable())row(materialKey,'select','Панели','Размытие применяется только внутри видимой панели.',{flat:'Матовое',glass:'Размытие'},initialMaterial,applyVisualPrefs);
+    row(progressKey,'trigger','Прогресс на постерах','Показывать подтверждённый прогресс просмотра на карточках фильмов и сериалов.',null,'true',syncPosterProgress);
+    row(dragKey,'trigger','Перелистывание мышью','Зажмите левую кнопку мыши и тяните ряд постеров.',null,'true',function(){if(modes.home&&modes.home.refreshMouseDrag)modes.home.refreshMouseDrag();});
+    if(player){row('agnative_player_title','title','Плеер и списки');player.settings(row);}
+    if(ctx.performance||ctx.effects){
+      row('agnative_performance_title','title','Производительность');
+      if(ctx.performance)ctx.performance.settings(api,applyVisualPrefs);
+      if(ctx.effects)ctx.effects.settings(api,applyVisualPrefs,initialMaterial);
+    }
     // Reserved row identifier is how Diagnostics detects a compatible settings folder.
-    row('agnative_open_service','static','О сборке',(capable() ? 'Каталоги вне главной используют оформление Lampa.' : 'На этом устройстве панели без живого размытия, с контрастной подложкой.')+' This product uses the TMDB API but is not endorsed or certified by TMDB.');
+    row('agnative_open_service','static','О сборке',(capable() ? 'Каталоги фильмов и сериалов оформляются единой темой. Специализированные списки остаются штатными.' : 'На этом устройстве панели без живого размытия, с контрастной подложкой.')+' This product uses the TMDB API but is not endorsed or certified by TMDB.');
     if (typeof win.__lampautilsLinkGlassDiagnostics === 'function') win.__lampautilsLinkGlassDiagnostics();
   }
   function start() {
     if (ready || !doc.body) return;
     body = doc.body;
+    if(typeof createTVOSPerformance==='function'){ctx.performance=createTVOSPerformance(ctx);ctx.weakProfile=ctx.performance.weak;}
+    if(typeof createTVOSVisualEffects==='function')ctx.effects=createTVOSVisualEffects(ctx);
     if(typeof createTVOSRatingEnrichment==='function')ctx.ratings=createTVOSRatingEnrichment(ctx);
+    if(typeof createTVOSHomeHistory==='function')ctx.homeHistory=createTVOSHomeHistory(ctx);
+    if(typeof createTVOSHomePaging==='function')ctx.homePaging=createTVOSHomePaging(ctx);
+    if(typeof createTVOSCardCaptions==='function')ctx.captions=createTVOSCardCaptions(ctx);
     modes.home = createTVOSHome(ctx); modes.detail = createTVOSDetail(ctx);
     if (typeof createTVOSTorrents==='function') modes.torrents=createTVOSTorrents(ctx);
     if (typeof createTVOSCatalogShell==='function') modes.catalog=createTVOSCatalogShell(ctx);
@@ -340,6 +382,9 @@
   // One owner for the window lifetime. Native Back changes activities, not the plugin.
   win.addEventListener('unload',function(){
     if(ctx.ratings)ctx.ratings.enable(false);
+    if(ctx.captions)ctx.captions.destroy();
+    if(ctx.effects)ctx.effects.destroy();
+    if(ctx.homePaging){if(ctx.homePaging.dispose)ctx.homePaging.dispose();else ctx.homePaging.enable(false);}
     if (player) player.destroy();
     if (menus) menus.destroy();
     if (shorts) shorts.destroy();

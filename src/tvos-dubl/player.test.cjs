@@ -58,7 +58,19 @@ test('duplicate lifecycle releases listeners, hooks, flags, DOM styles and never
 test('a later extension can wrap a player method without being detached; preset keys are isolated and scales accurate',()=>{
  const f=lifecycle(),original=f.L.PlayerPanel.setTracks;
  f.m.settings((k,t,n,d,options,def,change)=>{f.rows[k]={options,def,change};});
- assert.equal(Object.keys(f.rows).length,4);for(const n of ['player','torrents','episodes'])assert.deepEqual(Object.keys(f.rows['appletv_agnative_duplicate_scale_'+n].options),['80','90','100','110','120','130','140']);
+ assert.equal(Object.keys(f.rows).length,5);for(const n of ['player','torrents','episodes'])assert.deepEqual(Object.keys(f.rows['appletv_agnative_duplicate_scale_'+n].options),['80','90','100','110','120','130','140']);
  f.m.start();const foreign=(t)=>original(t);f.L.PlayerPanel.setTracks=foreign;f.m.destroy();
  assert.equal(f.L.PlayerPanel.setTracks,foreign);assert.deepEqual(f.issues,[]);
+});
+
+test('player appearance is isolated; independent player hooks survive repeated skin changes',()=>{
+ const f=lifecycle(),key='appletv_agnative_duplicate_player_appearance';
+ f.m.settings((k,t,n,d,options,def,change)=>{f.rows[k]={options,def,change};});
+ assert.deepEqual(Object.keys(f.rows[key].options),['on','off']);assert.equal(f.rows[key].def,'on');
+ f.store[key]='off';f.m.start();const count=f.buses.map(b=>b.count()),send=f.L.Player.listener.send,tracks=f.L.PlayerPanel.setTracks,load=f.L.Loading.start;
+ for(const val of ['on','off','off','on']){
+  f.store[key]=val;f.rows[key].change();assert.deepEqual(f.buses.map(b=>b.count()),count);assert.equal(f.L.Player.listener.send,send);
+  assert.equal(f.L.PlayerPanel.setTracks,tracks);assert.equal(f.L.Loading.start,load);assert.equal(f.win.lampaMkvSubtitles,true);assert.equal(f.style.length,1);
+ }
+ assert.deepEqual(Object.keys(f.store),[key]);f.m.destroy();assert.deepEqual(f.issues,[]);assert.ok(f.buses.every(b=>b.count()===0));
 });

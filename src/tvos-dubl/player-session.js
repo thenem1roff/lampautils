@@ -3,6 +3,8 @@ function createTVOSPlayer(ctx, issue) {
   'use strict';
   var owner=null, style=null;
   var prefix='appletv_agnative_duplicate_', names={player:'Масштаб плеера',torrents:'Масштаб списка торрентов',episodes:'Масштаб списка серий'};
+  var skinKey=prefix+'player_appearance';
+  function skinEnabled(){return ctx.Lampa.Storage.get(skinKey,'on')!=='off';}
   function release(session){
     if(!session || !session.live)return;
     session.live=false;
@@ -51,13 +53,15 @@ function createTVOSPlayer(ctx, issue) {
     try {
       s.core=createTVOSPlayerCore(ctx,L,function(){return s.live;},issue);
       if(!style){style=ctx.doc.createElement('style');style.id='tvd-native-player-style';style.textContent=s.core.css();(ctx.doc.head||ctx.doc.body).appendChild(style);}
-      s.core.attach();return s;
+      s.core.skin(skinEnabled());s.core.attach();return s;
     } catch(e){release(s);throw e;}
   }
   return {
     start:function(){if(!owner){try{owner=session();}catch(e){issue('player.start',e);}}},
     destroy:function(){release(owner);owner=null;},
     settings:function(row){
+      row(skinKey,'select','Внешний вид плеера','Меняет оформление и расположение кнопок. Озвучка и субтитры работают в обоих вариантах.',{on:'ТВ ОС',off:'Штатный'},'on',
+        function(){if(owner)owner.core.skin(skinEnabled());});
       var opts={};for(var n=80;n<=140;n+=10)opts[n]=n+'%';
       Object.keys(names).forEach(function(id){
         row(prefix+'scale_'+id,'select',names[id],'',opts,'100',function(){if(owner)owner.core.scales(id);});

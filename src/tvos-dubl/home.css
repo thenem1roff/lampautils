@@ -156,3 +156,9 @@ body.tvd-theme.no--animation .search .selector > .card-more__box { -webkit-anima
 
 /* Never start a native image drag or select text while pulling a native row. */
 .tvd-home-stage .items-line.tvd-mouse-drag,.tvd-home-stage .items-line.tvd-mouse-drag *{cursor:grabbing!important;-webkit-user-select:none;user-select:none;}
+
+/* A focus move is immediate. The preceding title's information and artwork
+   never appear under the next poster while its complete preview prepares. */
+.tvd-home-stage .tvd-home-scene[data-tvd-state="loading"] .tvd-home-info{visibility:hidden;}
+.tvd-home-stage .tvd-home-wait{display:none;position:absolute;z-index:1;bottom:45.1vh;left:2vw;font-size:2.08vh;color:#c5c6ca;}
+.tvd-home-stage .tvd-home-scene[data-tvd-state="loading"] .tvd-home-wait{display:block;}
